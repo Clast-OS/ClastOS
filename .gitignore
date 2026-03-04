@@ -1,0 +1,71 @@
+# ClastOS .gitignore
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Node / Electron
+node_modules/
+.npm
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+dist/
+out/
+.parcel-cache/
+
+# DuckDB files (never commit project databases)
+*.duckdb
+*.duckdb.wal
+
+# Parquet files
+*.parquet
+
+# Lock files (never commit project locks)
+project.lock
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Test data (never commit actual well data)
+/test_data/real/
+*.las
+*.dlis
+*.LAS
+*.DLIS
+
+# Exports and reports
+/exports/
+/reports/
+
+# Logs
+*.log
+logs/
+
+# Coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Build artifacts
+*.spec
