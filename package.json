@@ -1,0 +1,56 @@
+{
+  "name": "clastos",
+  "version": "1.0.0",
+  "description": "**The petrophysics platform built for the future.**",
+  "main": "dist/main/main.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && concurrently \"vite\" \"wait-on tcp:5173 && ./node_modules/.bin/electron .\"",
+    "build": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && vite build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Clast-OS/ClastOS.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Clast-OS/ClastOS/issues"
+  },
+  "homepage": "https://github.com/Clast-OS/ClastOS#readme",
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "electron-store": "^11.0.2",
+    "epsg-index": "^2.0.0",
+    "lodash": "^4.17.23",
+    "lucide-react": "^0.577.0",
+    "pixi.js": "^7.4.3",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "react-window": "^2.2.7",
+    "tailwind-merge": "^3.5.0",
+    "zustand": "^5.0.11"
+  },
+  "devDependencies": {
+    "@types/lodash": "^4.17.24",
+    "@types/node": "^25.3.3",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@types/react-window": "^2.0.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "autoprefixer": "^10.4.27",
+    "concurrently": "^7.6.0",
+    "electron": "^40.7.0",
+    "postcss": "^8.5.8",
+    "tailwindcss": "^3.4.19",
+    "tsx": "^3.14.0",
+    "typescript": "^5.9.3",
+    "vite": "^4.5.14",
+    "vitest": "^0.34.6",
+    "wait-on": "^7.2.0"
+  }
+}

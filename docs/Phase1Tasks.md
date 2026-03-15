@@ -41,10 +41,21 @@ Done when: React component can call GET /health and display "Backend connected".
 ### TASK-004: DuckDB schema initialization
 Tool: Codex
 Description: Implement the full database schema from ProductBible.md Part 3.
-All 12 tables. All columns. All constraints. All indexes.
+All 15 tables. All columns. All constraints. All indexes.
 On first project open, create the schema. On subsequent opens, verify it.
 Done when: All tables exist with correct columns. Unit tests pass for each table.
 Reference: ProductBible.md sections 3.2 (all table definitions)
+
+Critical rules:
+- projects.unit_system is 'ft' or 'm' — required field, no default
+- curve_data has 7 columns: curve_id, depth, depth_original, value,
+  value_original, unit_original, quality_flag
+- deviation_survey_data includes md_original, tvd_original, unit_original
+- null_value_registry must be seeded with all builtin null values on creation
+- curve_type_ranges must be seeded with all builtin ranges on creation
+- audit_log: enforce append-only at DB level — no UPDATE or DELETE triggers
+- All IDs are UUIDs — no integer auto-increment anywhere
+- depth_gaps table for missing intervals — no phantom nulls in curve_data
 
 ### TASK-005: Users table and authentication
 Tool: Codex
@@ -58,7 +69,7 @@ Done when: User is auto-detected and stored. user_id is available app-wide.
 Tool: Antigravity (has UI component)
 Description: Implement the New Project setup panel from ProductBible Part 7.3.
 Four fields: project name, location (file picker), coordinate system (searchable
-dropdown with EPSG codes), depth unit display (meters/feet toggle).
+dropdown with EPSG codes), unit system (feet/meters toggle — sets projects.unit_system).
 On submit: create the project folder structure, initialize project.duckdb,
 create the projects record, write project.lock.
 Done when: User fills in four fields, clicks Create, and the project folder
@@ -94,10 +105,13 @@ Description: Implement a LAS 1.2 and 2.0 file parser.
 Must handle: standard headers, curve sections, data sections, null values,
 common unit variations, non-standard but common mnemonics.
 Output: a structured object with well metadata, curve definitions, and data arrays.
-Use the aliases table to auto-map non-standard mnemonics to standard ones.
+Use the aliases table (seeded from PWLS — D-107) to auto-map non-standard
+mnemonics to standard ones. Every matched mnemonic should record the
+pwls_property_id and pwls_tool_class from the matched alias entry.
+Run the five-step null resolution pipeline on every curve during parsing.
 Done when: Parser correctly reads 10 test LAS files including edge cases.
 Test files should include: minimal LAS, LAS with missing optional sections,
-LAS with non-standard units, LAS with null values.
+LAS with non-standard units, LAS with null values, LAS with non-standard mnemonics.
 
 ### TASK-010: Loading pipeline (States 1-5)
 Tool: Antigravity (has significant UI)
@@ -117,7 +131,7 @@ Tool: Antigravity
 Description: Implement the full application shell from ProductBible Part 7.
 Global toolbar (4 items only), side panel (5 tabs, collapsed by default),
 status bar (cursor depth, zoom, well count, agent activity).
-The five views (Project Home, Log Display, Analysis, Workflow, Settings)
+The five views (Project Home, Well Canvas, Analysis, Workflow, Settings)
 accessible by Cmd+1 through Cmd+5.
 Done when: All five views exist (can be empty), keyboard shortcuts work,
 side panel collapses and expands correctly.

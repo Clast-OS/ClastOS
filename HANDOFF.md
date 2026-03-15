@@ -1,0 +1,14 @@
+- Last agent: Antigravity
+- Completed:
+  - Scaffolded registry pattern for crossplot templates and equations to meet the 80 lines constraint limit.
+  - Extracted generic neutron-density template to `backend/petrophysics/crossplot_templates/`.
+  - Extracted classical trendline equations (linear, polynomial, power_law, exponential, logarithmic, pickett) to individual files in `backend/petrophysics/equations/`.
+  - Refactored `backend/api/crossplot.py` to auto-discover equations using the `get_equation` registry pattern.
+  - Resolved `crossplot.py` tests failure to ensure no regression was introduced.
+  - Setup frontend workflow node registry in `src/renderer/features/workflow/registry.ts` and created dummy nodes for each category.
+  - Updated `WorkflowView.tsx` to automatically register the dummy workflow nodes using `import.meta.glob()`.
+- Next:
+  - Populate actual workflow node definitions as they're required in the petrophysics logic.
+  - Further decompose `backend/api/crossplot.py` or other files that might still be larger than 80 lines.
+- Warnings:
+  - The equation registry is strictly expecting a `compute` and `evaluate` method. Future trendlines need to abide by the module format created in `backend/petrophysics/equations/`.

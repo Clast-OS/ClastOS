@@ -1,5 +1,5 @@
 # ClastOS — Product Bible
-***Version:** 0.8
+**Version:** 1.0
 **Date:** March 2026
 **Status:** Living Document — Updated After Every Working Session
 
@@ -18,6 +18,13 @@
 | 007 | March 2026 | Expert review integration — 15 changes across all sections | D-079 to D-085 |
 | 008 | March 2026 | Multi-user strategy — Option 3: foundation now, full impl Phase 2 | D-086 to D-092 |
 | 009 | March 2026 | Project renamed to ClastOS | D-093 |
+| 010 | March 2026 | Unit system — project-level, load-time conversion, changeable | D-094 to D-098 |
+| 011 | March 2026 | Null value handling — five-step pipeline, registry, ranges | D-099 to D-106 |
+| 012 | March 2026 | OSDU alignment — PWLS as aliases source, export mapper, Phase 3 ingestion | D-107 to D-109 |
+| 013 | March 2026 | Phase 2 planning — flexible panels, drag-and-drop tracks, PWLS display defaults | D-110 to D-116 |
+| 014 | March 2026 | Curve display system — color palettes, multi-curve tracks, overlay groups, innovation space | D-117 to D-122 |
+| 015 | March 2026 | Well Canvas rebuild — persistence, multi-curve, properties panel, minimap, tabs | D-123 to D-130 |
+| 016 | March 2026 | Workflow Engine — typed ports, smart scanner, node taxonomy, floating window, React Flow + Pixi hybrid | D-131 to D-155 |
 
 ---
 
@@ -187,7 +194,7 @@ The software never executes anything it did not explicitly build.
 | D-002 | Raw files in immutable Vault with SHA-256 checksums |
 | D-003 | Analytical engine is DuckDB (single embedded file, no server) |
 | D-004 | Configuration and metadata as plain JSON files |
-| D-005 | All depth values stored internally in meters always |
+| D-005 | One unit system per project (ft or m), set at creation, changeable after. All data converted to project unit on load. |
 | D-006 | Curve processing creates new versioned curves — originals never overwritten |
 | D-007 | Legacy connections are read-only import bridges only |
 | D-008 | Entire project portable by folder copy, no export step needed |
@@ -269,7 +276,7 @@ Project -> Well -> Dataset -> Curve -> Formation Top -> Workflow
 | last_modified | TIMESTAMP | YES | |
 | coordinate_system | TEXT | YES | EPSG code |
 | depth_reference | TEXT | YES | KB/GL/DF/MSL |
-| depth_unit_display | TEXT | YES | meters or feet — display only |
+| unit_system | TEXT | YES | 'ft' or 'm' — set at creation, applies to all data |
 | created_by | TEXT | YES | FK -> users |
 | software_version | TEXT | YES | |
 | notes | TEXT | NO | |
@@ -341,12 +348,11 @@ Project -> Well -> Dataset -> Curve -> Formation Top -> Workflow
 | curve_name_original | TEXT | NO | As read from file |
 | curve_type | TEXT | YES | raw/processed/interpreted/synthetic/qc |
 | unit_original | TEXT | NO | As read from file |
-| unit | TEXT | YES | Standardized unit after loading |
+| unit | TEXT | YES | Standardized unit matching project unit_system |
 | unit_conversion_applied | BOOLEAN | YES | Was a unit conversion performed on load? |
-| unit_conversion_note | TEXT | NO | e.g. "feet to meters x 0.3048" |
-| depth_type | TEXT | YES | MD or TVD |
-| depth_from | REAL | YES | Meters |
-| depth_to | REAL | YES | Meters |
+| unit_conversion_note | TEXT | NO | e.g. "ft -> m x 0.3048" or "m -> ft x 3.28084" |
+| depth_from | REAL | YES | In project unit system |
+| depth_to | REAL | YES | In project unit system |
 | sample_rate | REAL | NO | Meters per sample |
 | null_value | REAL | NO | Original null e.g. -9999 |
 | point_count | INTEGER | YES | |
@@ -366,33 +372,198 @@ Project -> Well -> Dataset -> Curve -> Formation Top -> Workflow
 | Field | Type | Req | Notes |
 |---|---|---|---|
 | curve_id | TEXT | YES | FK -> curves |
-| depth | REAL | YES | Meters always |
-| value | REAL | YES | The measurement |
+| depth | REAL | YES | In project unit system |
+| depth_original | REAL | YES | As loaded from file |
+| value | REAL | YES | In project unit system |
+| value_original | REAL | YES | As loaded from file |
+| unit_original | TEXT | YES | 'ft' or 'm' — unit of original file |
 | quality_flag | INTEGER | YES | 0=good 1=suspect 2=bad 3=missing 4=interpolated |
 
 **Composite PK:** (curve_id, depth)
 **Storage order:** clustered by (curve_id, depth) — enforced, not assumed.
+**Unit rule:** depth and value are always in the project unit_system. depth_original and value_original are immutable — never changed after load.
 
 ---
 
-#### `aliases` (NEW — D-081)
+#### `aliases` (D-081, D-107)
 Maps non-standard curve names to standard mnemonics.
 Used by loading engine during ANALYZED state to auto-propose identities.
+**Builtin entries sourced from PWLS (Practical Well Log Standard) — 45,000+ entries.**
+PWLS JSON synced from github.com/OSdu/PWLS on app update.
 
 | Field | Type | Req | Notes |
 |---|---|---|---|
 | alias_id | TEXT | YES | UUID |
 | original_name | TEXT | YES | As found in file e.g. "GR_EDTC", "GAMMA" |
 | standard_mnemonic | TEXT | YES | e.g. "GR" |
+| pwls_property_id | TEXT | NO | PWLS property ID if sourced from PWLS |
+| pwls_tool_class | TEXT | NO | PWLS tool class e.g. "Gamma Ray" |
 | confidence | TEXT | YES | high / medium / low |
-| source | TEXT | YES | builtin / user_defined / community |
+| source | TEXT | YES | pwls / user_defined / community / file_declared |
+| pwls_version | TEXT | NO | PWLS version this entry was synced from |
 | added_by | TEXT | NO | FK -> users if user_defined |
 | added_date | TIMESTAMP | NO | |
 | notes | TEXT | NO | |
 
 ---
 
-#### `deviation_surveys`
+#### `null_value_registry` (NEW — D-100)
+Stores all known null values — builtin, file-declared, and user-defined.
+Used by the null resolution pipeline during ANALYZED state.
+
+| Field | Type | Req | Notes |
+|---|---|---|---|
+| registry_id | TEXT | YES | UUID |
+| value | REAL | YES | The null value e.g. -9999.25 |
+| label | TEXT | YES | e.g. "LAS standard", "Legacy integer null" |
+| source | TEXT | YES | builtin / file_declared / user_defined |
+| confidence | TEXT | YES | high / medium / low |
+| curve_type | TEXT | NO | If null only applies to specific curve type |
+| project_id | TEXT | NO | FK -> projects (project-specific overrides) |
+| added_by | TEXT | NO | FK -> users |
+| notes | TEXT | NO | |
+
+**Built-in entries (always present):**
+```
+-9999.25   LAS standard          high
+-9999      Truncated LAS null    high
+-999.25    Service company alt   medium
+-999       Short null            medium
+-32768     Legacy integer null   medium
+9999       Positive null         low
+999        Short positive null   low
+1e30       Scientific null       medium
+-1e30      Negative sci null     medium
+```
+
+---
+
+#### `curve_type_ranges` (NEW — D-101)
+Physically realistic value ranges per curve type.
+Used for out-of-range detection during null resolution pipeline.
+
+| Field | Type | Req | Notes |
+|---|---|---|---|
+| curve_type | TEXT | YES | PK e.g. 'GR', 'RHOB', 'NPHI' |
+| min_physical | REAL | YES | Minimum physically possible value |
+| max_physical | REAL | YES | Maximum physically possible value |
+| min_typical | REAL | YES | Typical minimum in most formations |
+| max_typical | REAL | YES | Typical maximum in most formations |
+| unit | TEXT | YES | Unit these ranges apply to |
+| notes | TEXT | NO | |
+
+**Built-in entries:**
+```
+GR      0      500    0      200    gAPI
+RHOB    1.0    3.5    1.8    3.0    g/cm3
+NPHI   -0.15   1.0   -0.05  0.45   v/v
+RT      0.01   1e5    0.1   1000   ohm.m
+DT      40     240    50    140    us/ft
+CALI    4      30     6     16     in
+PE      0      20     1     8      b/e
+```
+
+---
+
+#### `depth_gaps` (NEW — D-105)
+Records depth intervals where no measurement exists.
+No phantom null rows are inserted — gaps are stored here instead.
+
+| Field | Type | Req | Notes |
+|---|---|---|---|
+| gap_id | TEXT | YES | UUID |
+| curve_id | TEXT | YES | FK -> curves |
+| depth_from | REAL | YES | Start of gap in project unit system |
+| depth_to | REAL | YES | End of gap in project unit system |
+| gap_type | TEXT | YES | no_data / below_resolution / tool_off |
+| detected_on_load | BOOLEAN | YES | |
+| notes | TEXT | NO | |
+
+---
+
+#### `formation_tops` (D-131)
+Formation top picks per well. The fundamental unit of stratigraphic interpretation.
+
+| Field | Type | Req | Notes |
+|---|---|---|---|
+| top_id | TEXT | YES | UUID |
+| well_id | TEXT | YES | FK -> wells |
+| project_id | TEXT | YES | FK -> projects |
+| formation_name | TEXT | YES | e.g. "Brent", "Statfjord", "Top Triassic" |
+| depth_md | REAL | YES | Measured depth in project unit system |
+| depth_tvd | REAL | NO | True vertical depth, computed from deviation |
+| depth_md_original | REAL | YES | As loaded, before unit conversion |
+| depth_uncertainty | REAL | NO | +/- meters |
+| confidence | TEXT | YES | high / medium / low |
+| source | TEXT | YES | manual / agent / imported_csv / imported_las |
+| interpreted_by | TEXT | YES | FK -> users |
+| interpretation_date | TIMESTAMP | YES | |
+| color_hex | TEXT | NO | Display color override per formation |
+| notes | TEXT | NO | |
+| is_active | BOOLEAN | YES | Soft delete |
+
+**Import rule:** CSV import maps columns by header name.
+Required columns: formation_name, depth_md. All others optional.
+If well_name column present, auto-match to wells table.
+Duplicate detection: same formation_name + depth within 0.5m = warn user.
+
+---
+
+#### `canvas_documents` (D-124, D-125)
+Persistent Well Canvas configurations. One canvas = one named document.
+
+| Field | Type | Req | Notes |
+|---|---|---|---|
+| canvas_id | TEXT | YES | UUID |
+| project_id | TEXT | YES | FK -> projects |
+| well_id | TEXT | NO | If canvas is well-scoped |
+| name | TEXT | YES | User-chosen e.g. "Triple Combo", "Resistivity Study" |
+| canvas_json | TEXT | YES | Full serialized Canvas object (Panel/Track/Curve config) |
+| scope | TEXT | YES | project / global — see D-139 |
+| template_only | BOOLEAN | YES | If true: layout only, no curve data references |
+| thumbnail_b64 | TEXT | NO | Small PNG preview for template picker |
+| created_by | TEXT | YES | FK -> users |
+| created_at | TIMESTAMP | YES | |
+| updated_at | TIMESTAMP | YES | |
+| last_viewport_json | TEXT | NO | Saves scroll position and zoom per canvas |
+
+---
+
+#### `workflow_instances` (D-132)
+A saved workflow graph — nodes, connections, configuration.
+
+| Field | Type | Req | Notes |
+|---|---|---|---|
+| workflow_id | TEXT | YES | UUID |
+| project_id | TEXT | YES | FK -> projects |
+| name | TEXT | YES | e.g. "Formation Eval — Run 1" |
+| workflow_json | TEXT | YES | Full graph: nodes, edges, port bindings |
+| scope | TEXT | YES | project / global |
+| template_only | BOOLEAN | YES | If true: no well bindings, reusable template |
+| last_run_at | TIMESTAMP | NO | |
+| last_run_by | TEXT | NO | FK -> users |
+| created_by | TEXT | YES | FK -> users |
+| created_at | TIMESTAMP | YES | |
+| status | TEXT | YES | draft / ready / running / complete / error |
+
+---
+
+#### `workflow_executions` (D-133)
+Audit trail for every workflow run. Immutable after creation.
+
+| Field | Type | Req | Notes |
+|---|---|---|---|
+| execution_id | TEXT | YES | UUID |
+| workflow_id | TEXT | YES | FK -> workflow_instances |
+| started_at | TIMESTAMP | YES | |
+| completed_at | TIMESTAMP | NO | Null if still running |
+| run_by | TEXT | YES | FK -> users |
+| scope_json | TEXT | YES | Which wells/datasets were included |
+| result_json | TEXT | YES | Per-well results: curves created, errors, warnings |
+| status | TEXT | YES | running / complete / partial / failed |
+| triggered_by | TEXT | YES | user / agent / scheduled |
+
+---
 | Field | Type | Req | Notes |
 |---|---|---|---|
 | survey_id | TEXT | YES | UUID |
@@ -407,12 +578,15 @@ Used by loading engine during ANALYZED state to auto-propose identities.
 | Field | Type | Req | Notes |
 |---|---|---|---|
 | survey_id | TEXT | YES | FK -> deviation_surveys |
-| md | REAL | YES | Meters |
+| md | REAL | YES | In project unit system |
+| md_original | REAL | YES | As loaded from file |
 | inclination | REAL | YES | Degrees |
 | azimuth | REAL | YES | Degrees true north |
-| tvd | REAL | YES | Computed, meters |
+| tvd | REAL | YES | Computed, in project unit system |
+| tvd_original | REAL | YES | As loaded from file |
 | northing | REAL | YES | Project coordinate system |
 | easting | REAL | YES | Project coordinate system |
+| unit_original | TEXT | YES | 'ft' or 'm' |
 
 ---
 
@@ -422,10 +596,10 @@ Used by loading engine during ANALYZED state to auto-propose identities.
 | top_id | TEXT | YES | UUID |
 | well_id | TEXT | YES | FK -> wells |
 | formation_name | TEXT | YES | |
-| top_depth_md | REAL | YES | Meters |
-| top_depth_tvd | REAL | NO | |
-| base_depth_md | REAL | NO | |
-| base_depth_tvd | REAL | NO | |
+| top_depth_md | REAL | YES | In project unit system |
+| top_depth_tvd | REAL | NO | In project unit system |
+| base_depth_md | REAL | NO | In project unit system |
+| base_depth_tvd | REAL | NO | In project unit system |
 | group_name | TEXT | NO | |
 | age | TEXT | NO | |
 | lithology | TEXT | NO | |
@@ -520,11 +694,14 @@ projects
             │       └── deviation_survey_data
             ├── datasets
             │       └── curves
-            │               └── curve_data
+            │               ├── curve_data
+            │               └── depth_gaps
             ├── formation_tops
             └── audit_log
 
 aliases (project-level lookup table)
+null_value_registry (project-level, with builtin entries)
+curve_type_ranges (global reference table)
 project_sessions (tracks who has what open and when)
 workflows (project-level)
     └── workflow_runs (well-level)
@@ -537,7 +714,7 @@ workflows (project-level)
 | D-009 | Six core objects: Project, Well, Dataset, Curve, Formation Top, Workflow |
 | D-010 | Datasets sit between Wells and Curves — curves never attach directly to wells |
 | D-011 | Curve versioning uses parent_curve_id chain — full provenance traceable |
-| D-012 | Curve data: (curve_id, depth, value, quality_flag) — four columns only |
+| D-012 | Curve data: (curve_id, depth, depth_original, value, value_original, unit_original, quality_flag) |
 | D-013 | Quality flags: 0=good 1=suspect 2=bad 3=missing 4=interpolated |
 | D-014 | Deviation surveys have is_primary flag — one active per well |
 | D-015 | Audit log is append-only — nothing ever updated or deleted |
@@ -548,6 +725,43 @@ workflows (project-level)
 | D-088 | Users table with four roles: admin/interpreter/reviewer/viewer |
 | D-089 | project_sessions table with 60-second heartbeat |
 | D-090 | Authentication: OS username for simple deployments, SSO for enterprise |
+| D-094 | All data converted to project unit system on load — once, at load time |
+| D-095 | Original values preserved: depth_original, value_original, unit_original on curve_data |
+| D-096 | User can change project unit system after creation — triggers full reconversion |
+| D-097 | Unit system change requires explicit confirmation with impact summary |
+| D-098 | All display, computation, and export uses project unit_system — no runtime conversion |
+| D-099 | Null resolution is a five-step pipeline: header null → common null → range check → flat line → gap detection |
+| D-100 | null_value_registry table stores all known nulls — builtin, file-declared, user-defined |
+| D-101 | curve_type_ranges table stores physically realistic ranges per curve type |
+| D-102 | Common nulls differing from declared null flagged in ANALYZED state — user decides, never silent |
+| D-103 | Physically impossible values flagged as suspect (quality_flag=1), never silently deleted |
+| D-104 | Flat line detection: N consecutive identical values flagged as suspect. Default N=10, configurable. |
+| D-105 | Depth gaps stored in depth_gaps table — no phantom null rows inserted into curve_data |
+| D-106 | Every file gets a null summary card in ANALYZED state with one-click accept-all |
+| D-107 | PWLS (Practical Well Log Standard) is the authoritative source for aliases table builtin entries. Synced from OSDU/GeoSoft PWLS JSON on GitHub. 45,000+ entries. |
+| D-108 | ClastOS maintains internal field naming for developer clarity. An OSDU export mapper translates to WKS field names at export time. No internal renaming. |
+| D-109 | OSDU ingestion export (full WKS-compliant JSON payloads) is a Phase 3 enterprise feature. |
+| D-110 | Flexible multi-panel workspace. Multiple panels per view, freely resizable. Panels linked to master depth axis by default. Unlink is explicit opt-in. |
+| D-111 | Track addition by drag from project browser. No dialogs. Drop curve onto canvas = new track appears instantly. |
+| D-112 | Panel split by dragging track to panel edge — VS Code pattern. Dragging last track out of a panel removes the panel automatically. |
+| D-113 | Track widths snap to grid units of 60px. Default widths: narrow=120px (2 units), normal=180px (3 units), wide=240px (4 units). |
+| D-114 | Panels linked to master depth by default. Depth unlinking is explicit opt-in via chain icon on panel header. |
+| D-115 | Curve display defaults use two-source architecture: PWLS JSON (property_id, quantity_type, base_unit) synced from GitHub + ClastOS curve_display_defaults table (color, scale, overlay_group). PWLS provides the mapping. ClastOS provides the display decisions. |
+| D-116 | Resistivity display default scale: 0.2 – 2000 ohm.m logarithmic. Covers conductive shales to tight carbonates. Physical range remains 0.01 – 100,000 per D-101. |
+| D-117 | Multi-curve track palettes: curves of same overlay_group use family palette slots. Curves of different types use their respective primary colors. |
+| D-118 | Resistivity depth sequence palette: deep=red, medium=orange, shallow=yellow, micro=lime, rxo=green. Communicates invasion profile visually. |
+| D-119 | Track color assignment rules: primary color for first curve, family palette for same-group additions, primary color for cross-group additions, cycle with 60% opacity when palette exhausted. |
+| D-120 | Display default scales locked per curve type. Key reversals: NPHI reversed (0.45 to -0.15), DT reversed (140 to 40). Resistivity 0.2–2000 log. |
+| D-121 | Auto-layout panel order: gamma_ray, density_neutron, resistivity, sonic, caliper+sp, unassigned. RHOB+NPHI share one panel with dual overlapping scales — non-negotiable. |
+| D-122 | Innovation space explicitly defined: agents may innovate in layout construction, visual encoding, responsive density, and color themes. Document and flag innovations for review. |
+| D-123 | The log display is named "Well Canvas" throughout all code, UI, and documentation. Never "Log Display" or "Log View". |
+| D-124 | Well Canvases are persistent documents in canvas_documents table. All views stay mounted using display:none — never unmounted. Canvas survives view switching and app restart. |
+| D-125 | Canvas document model: Canvas → Panels → DepthTrack + Tracks → CurveOnTrack[]. Full display config stored per curve instance. |
+| D-126 | Unlimited curves per track. Color from D-119 palette system. Track header shows all curves stacked with live values. |
+| D-127 | Properties Panel: 320px right sidebar, slides in on curve click, real-time updates, no Apply button. Shows Identity, Display, Scale, Data Quality, Actions. |
+| D-128 | Depth Minimap: 8px strip on depth track right edge. Click=jump, drag=scroll. Eliminates blind scrolling. |
+| D-129 | Multi-cursor interval measurement: Shift+click locks first crosshair. Second follows cursor. Shows Δ depth between them. |
+| D-130 | Inline scale editing: single-click scale number = editable input. Double-click = auto-scale to visible data. No dialogs. |
 
 ---
 
@@ -567,10 +781,13 @@ RECEIVED -> ANALYZED -> CONFIRMED -> COMMITTED -> INDEXED
 bottom. Files shown as cards with real-time progress. Background: file copied to
 Vault, checksum computed, format detected by content not extension.
 
-**ANALYZED** — One card per file. Everything found shown: well name, curves, depth
-range, sample rate, null value. Aliases table consulted to auto-propose standard
-mnemonics for non-standard curve names. Every ambiguity is an attention item with
-plain-English explanation + proposed fix + user choice. Duplicate detection here.
+**ANALYZED** — One card per file. Everything shown: well name, curves, depth range,
+sample rate, null value. Aliases table consulted to auto-propose standard mnemonics.
+**Null resolution pipeline runs on every curve** — header null check, common null
+detection, range check, flat line detection, gap detection. Every file gets a null
+summary card showing all null decisions with one-click accept-all (D-106).
+Every ambiguity is an attention item with plain-English explanation + proposed fix
++ user choice. Duplicate detection here.
 AI proposes column identities for unknown ASCII/CSV with confidence level.
 
 **CONFIRMED** — Plain English summary of every action about to happen and not happen.
@@ -656,7 +873,7 @@ Maximum panels: six simultaneously.
 |---|---|
 | Curve | Standard — one or more curves vs linear or log scale |
 | Fill | Area fills: neutron-density crossover, pay flag, lithology, zones |
-| Depth | Singular per panel, always leftmost, cannot be deleted or moved |
+| Depth | Primary depth track is fixed leftmost and non-deletable; additional depth tracks can be added as needed |
 | Image | Borehole images, core photos, bitmap data at depth |
 | Data | Discrete data: core points, fluid samples, DST, perforations |
 | Annotation | Freeform drawing and text — all saved with timestamp and user |
@@ -677,9 +894,11 @@ Right-click -> configuration panel (slides in, stays attached, not a dialog).
 | Image | Continuous image strip — zooms with depth axis |
 
 Layer stacking default: image -> fill -> curve -> uncertainty -> annotation.
+Shading header order is fixed by first-application order and does not change when curves are reordered.
 
 ### 5.8 The Depth Axis
 - Singular and shared — all tracks in panel share one axis
+- Depth track range comes from the min/max depth of plotted curves (not project metadata)
 - Zoom: scroll wheel, smooth, centered on cursor
 - Scroll: drag, arrow keys, Page Up/Down, Home/End, minimap click
 - Multi-panel sync: toggle in panel header
@@ -700,13 +919,13 @@ Layer stacking default: image -> fill -> curve -> uncertainty -> annotation.
 |---|---|
 | Scroll wheel | Zoom in/out centered on cursor |
 | Click + drag (canvas) | Scroll |
-| Click + drag (track header) | Reorder track |
+| Ctrl/Cmd + drag (track header) | Reorder track |
 | Click + drag (track divider) | Resize track |
 | Click + drag (panel divider) | Resize panel |
 | Click (depth track) | Set depth marker |
 | Double-click (track header) | Open configuration |
 | Right-click (track header) | Context menu |
-| Right-click (canvas) | Annotation menu |
+| Right-click (canvas) | Context menu: add track, add depth track, crosshair, zoom |
 | Drag from well panel | Add curve as new track |
 | Drag track off panel | Remove track |
 
@@ -715,12 +934,12 @@ Layer stacking default: image -> fill -> curve -> uncertainty -> annotation.
 | Key | Effect |
 |---|---|
 | Space | Toggle zoom / scroll mode |
-| Arrow Up/Down | Scroll increment |
+| Arrow Up/Down | Reorder selected curve within track; otherwise scroll increment |
 | Page Up/Down | Scroll one panel height |
 | Home / End | Top / bottom of well |
 | + / - | Zoom in / out |
 | Ctrl+Z | Undo display change |
-| Ctrl+S | Save as template |
+| Ctrl+S | (Disabled) — save via canvas or tab right-click menu |
 | Ctrl+E | Export view |
 | / or Cmd+K | Command palette |
 | F | Toggle formation tops |
@@ -736,6 +955,8 @@ Layer stacking default: image -> fill -> curve -> uncertainty -> annotation.
 | One-finger drag | Scroll |
 | Long press | Right-click equivalent |
 | Double tap | Open track configuration |
+
+Canvas saves are manual only: right-click the canvas or the canvas tab name to save.
 
 ### 5.11 Display Templates
 Stores: tracks, curves, scales, fills, colors, widths, layout.
@@ -761,7 +982,7 @@ Default: print-ready — well name, scale, headers, date, interpreter name
 | D-031 | Global toolbar: four items only — no growth |
 | D-032 | Maximum six panels simultaneously |
 | D-033 | Six track types: Curve, Fill, Depth, Image, Data, Annotation |
-| D-034 | Depth track: singular, leftmost, cannot be deleted or moved |
+| D-034 | Primary depth track is fixed leftmost and non-deletable; additional depth tracks can be added and reordered |
 | D-035 | Track header shows live reading at cursor depth always |
 | D-036 | Primary curve-add method is drag from well panel |
 | D-037 | Depth axis singular and shared per panel |
@@ -961,7 +1182,7 @@ Shell 3 — Work Shell         the five petrophysics work surfaces
 | View | Shortcut | Purpose |
 |---|---|---|
 | Project Home | Cmd+1 | Well grid, project stats, recent activity, active users (Phase 2) |
-| Log Display | Cmd+2 | Primary work surface — 80% of user time |
+| Well Canvas | Cmd+2 | Primary work surface — 80% of user time |
 | Analysis Workspace | Cmd+3 | Crossplots, histograms, well correlation, statistics |
 | Workflow Builder | Cmd+4 | Node-based computation graph editor |
 | Settings | Cmd+5 | Project, preferences, AI config, plugins, users, data management |
@@ -1086,10 +1307,82 @@ Flagged — decisions deferred to Phase 3:
 | 8 | Notebook Layer | Interpretation and reasoning in one place |
 | 9 | Project Snapshot Archiving | Enterprise — regulatory and litigation compliance |
 | 10 | ClastOS Server | Enterprise — true concurrent multi-user access |
+| 11 | OSDU Export | Enterprise — WKS-compliant JSON payloads for OSDU ingestion |
 
 ---
 
-## Part 10: Open Questions
+## Part 10: OSDU Alignment
+
+### 10.1 What OSDU Is
+The Open Subsurface Data Universe (OSDU) is an industry-standard data platform
+that defines a common set of APIs and Well-Known Schemas (WKS) for subsurface
+data management. It is not software — it is a standard that software can speak.
+
+ClastOS aligns with OSDU at three levels with increasing depth over phases.
+
+### 10.2 Level 1 — PWLS (Active Now — D-107)
+The Practical Well Log Standard (PWLS) is an OSDU-maintained registry of
+45,000+ logging tool channel entries — every service company mnemonic ever
+used, mapped to a standard property hierarchy.
+
+**What ClastOS does:**
+- Aliases table builtin entries sourced entirely from PWLS JSON
+- PWLS synced from github.com/OSdu/PWLS on every app update
+- Every curve mnemonic in every LAS or DLIS file maps against PWLS on load
+- PWLS property ID and tool class stored on each alias entry for traceability
+
+**Result:** The loading engine auto-identifies virtually any curve mnemonic
+from any service company without manual curation.
+
+### 10.3 Level 2 — Field Mapping (Export Time — D-108)
+OSDU WKS field names differ from ClastOS internal names. ClastOS maintains
+its own cleaner internal naming for developer clarity.
+
+An OSDU export mapper translates at export time:
+
+| ClastOS | OSDU WKS | Notes |
+|---|---|---|
+| well_name | FacilityName | |
+| uwi | FacilityID | |
+| depth_from | TopMeasuredDepth | |
+| depth_to | BottomMeasuredDepth | |
+| sample_rate | SamplingInterval | |
+| curve_name | Mnemonic | |
+| unit | CurveUnit | |
+| dataset_name | Name | |
+
+No internal renaming. Translation happens only at export.
+
+### 10.4 Level 3 — OSDU Ingestion Export (Phase 3 Enterprise — D-109)
+Full OSDU compliance requires WKS-formatted JSON payloads with ACL,
+legal tags, and data partition IDs — infrastructure that only exists
+in enterprise OSDU deployments (AWS, Azure, GCP).
+
+**Phase 3 enterprise feature:** "Export to OSDU" action that:
+1. Takes a ClastOS project or selection of wells
+2. Translates all data to WKS-compliant JSON
+3. Applies user-provided ACL, legal tags, and partition ID
+4. Posts to a user-specified OSDU endpoint
+5. Reports success/failure per record with full audit log entry
+
+**Enterprise objection response:**
+"Does ClastOS work with OSDU?"
+→ "Yes. We use PWLS for curve standardization from day one.
+   Our OSDU Export feature generates WKS-compliant payloads
+   ready for ingestion into your OSDU instance."
+
+### 10.5 OSDU Alignment Summary
+
+| Area | Action | Phase |
+|---|---|---|
+| PWLS curve registry | Aliases table seeded from PWLS | Phase 1 — now |
+| Field name mapping | OSDU export mapper | Phase 2 |
+| Full WKS ingestion | OSDU Export enterprise feature | Phase 3 |
+| OSDU read connector | Pull data from OSDU into ClastOS | Future |
+
+---
+
+## Part 11: Open Questions
 
 | # | Question | Status |
 |---|---|---|
@@ -1101,7 +1394,7 @@ Flagged — decisions deferred to Phase 3:
 
 ---
 
-## Part 11: Security Philosophy
+## Part 12: Security Philosophy
 
 The software never executes anything it did not explicitly build.
 
@@ -1117,7 +1410,7 @@ The software never executes anything it did not explicitly build.
 
 ---
 
-## Part 12: Glossary
+## Part 13: Glossary
 
 | Term | Definition |
 |---|---|
@@ -1141,7 +1434,7 @@ The software never executes anything it did not explicitly build.
 | Panel | One well's log section within a display |
 | Track | Vertical column within a panel. Atomic UI unit. |
 | Layer | One visual entity within a track |
-| Depth track | Singular, leftmost, shows depth and formation tops |
+| Depth track | Primary depth track is leftmost and fixed; additional depth tracks are optional depth references |
 | Uncertainty layer | P10/P90 envelope — first-class layer type |
 | Display template | Saved configuration as shareable JSON |
 | Formation alignment | Aligning panels by geology not absolute depth |
@@ -1154,7 +1447,11 @@ The software never executes anything it did not explicitly build.
 | JetBrains Mono | Data typeface — all numerical and code display |
 | Skeleton screen | Loading state showing content shape before data arrives |
 | Density mode | Default / Compact / Expanded — affects chrome only |
-| Aliases table | Maps non-standard curve names to standard mnemonics |
+| Aliases table | Maps non-standard curve names to standard mnemonics — seeded from PWLS |
+| OSDU | Open Subsurface Data Universe — industry standard data platform and schema set |
+| PWLS | Practical Well Log Standard — 45,000+ curve mnemonic registry maintained by OSDU/GeoSoft |
+| WKS | Well-Known Schema — OSDU's JSON schema format for subsurface data types |
+| OSDU Export | Phase 3 enterprise feature — generates WKS-compliant JSON for OSDU ingestion |
 | Plugin contract | Read-only vault, API-only writes, isolated process |
 | Reasoning badge | Hover badge showing agent evidence for a proposal |
 | project.lock | File indicating project is open — contains user, machine, heartbeat |
@@ -1166,6 +1463,838 @@ The software never executes anything it did not explicitly build.
 
 ---
 
-**Version 0.8 — ClastOS. 93 decisions locked.*
-*Next session: First code — application shell and project initialization*
-*Next session: Project name decision + GitHub setup + first commit structure*
+*Version 1.0 — OSDU Alignment Complete. 109 decisions locked.*
+*Next: TASK-004 DuckDB schema — assign to Antigravity*
+
+---
+
+## Part 14: Curve Display System (Phase 2)
+
+### 14.1 Philosophy
+
+Every curve rendered in ClastOS carries visual meaning through color, scale, and position. The display system is designed around three principles:
+
+**Familiarity** — Petrophysicists have muscle memory for curve colors. GR is green. Resistivity is red/orange. Density is gold. We match industry convention where it exists and define our own where it does not.
+
+**Harmony** — Multiple curves on the same track must be immediately distinguishable without being visually aggressive. Colors are chosen from curated family palettes that work together on a dark background.
+
+**Intelligence** — The system assigns colors and scales automatically based on PWLS property mapping. The user never needs to configure a new well from scratch.
+
+---
+
+### 14.2 Primary Curve Colors
+
+One primary color per curve family. Used when a single curve of that type is on a track.
+
+| Family | Primary Color | Hex | Rationale |
+|---|---|---|---|
+| Gamma Ray | Emerald | `#10B981` | Industry convention — GR is green |
+| Computed GR | Dark Emerald | `#059669` | Variant of GR family |
+| Bulk Density | Amber | `#F59E0B` | Warm, high contrast, distinct from GR |
+| Neutron Porosity | Blue | `#3B82F6` | Cold/porous connotation, classic |
+| Deep Resistivity | Red | `#EF4444` | High contrast, danger = high res |
+| Medium Resistivity | Orange | `#F97316` | Warm red — depth sequence |
+| Shallow Resistivity | Yellow | `#EAB308` | Lightest in depth sequence |
+| Sonic DT | Violet | `#8B5CF6` | Acoustic — distinct from all others |
+| Sonic DTS | Lavender | `#A78BFA` | Shear variant of sonic family |
+| Caliper | Slate | `#94A3B8` | Geometric, neutral |
+| Spontaneous Potential | Cyan | `#06B6D4` | Electrical — cool and distinct |
+| Photoelectric | Pink | `#EC4899` | Unique — nothing else is pink |
+| Temperature | Rose | `#F43F5E` | Heat connotation |
+| Bit Size | Dark Slate | `#64748B` | Companion to caliper |
+| Unknown | Grey | `#6B7280` | Neutral — no assumption |
+
+---
+
+### 14.3 Multi-Curve Track Palettes (D-117)
+
+When multiple curves share the same track, colors are assigned from a family palette. Palettes are ordered — the first curve gets slot 1, second gets slot 2, etc.
+
+**Rule: curves of the same overlay_group on the same track use their family palette. Curves of different types use their respective primary colors.**
+
+#### Gamma Ray Family Palette
+```
+Slot 1: #10B981  (emerald)
+Slot 2: #34D399  (lighter emerald)
+Slot 3: #6EE7B7  (mint)
+Slot 4: #A7F3D0  (pale mint)
+Slot 5: #D1FAE5  (near white mint — last resort)
+```
+Used for: GR, CGR, SGR, HSGR, THORIUM, URANIUM, POTASSIUM
+
+#### Density Family Palette
+```
+Slot 1: #F59E0B  (amber)
+Slot 2: #FBBF24  (bright amber)
+Slot 3: #FCD34D  (light gold)
+```
+Used for: RHOB, RHOZ, DEN, ZDEN, BDCF
+
+#### Neutron Family Palette
+```
+Slot 1: #3B82F6  (blue)
+Slot 2: #60A5FA  (light blue)
+Slot 3: #93C5FD  (sky blue)
+```
+Used for: NPHI, TNPH, NEU, PHIN, CNCF
+
+#### Resistivity Depth Sequence Palette (D-118)
+Resistivity curves use a deliberate depth sequence — deep curves are red (hot = tight formation), shallow curves are cooler colors. This is semi-industry-standard and immediately communicates invasion profile.
+```
+Deep:    #EF4444  (red)
+Medium:  #F97316  (orange)
+Shallow: #EAB308  (yellow)
+Micro:   #84CC16  (lime)
+Rxo:     #22C55E  (green — flushed zone)
+```
+Used for: RDEP/ILD/LLD → RMED/ILM/LLS → RSHA/SFL → MSFL/RXOZ
+
+#### Sonic Family Palette
+```
+Slot 1: #8B5CF6  (violet — compressional DT)
+Slot 2: #A78BFA  (lavender — shear DTS)
+Slot 3: #C4B5FD  (light violet)
+```
+Used for: DT, AC, DTC, DTCO, DTS, DTSM
+
+---
+
+### 14.4 Track Color Assignment Rules (D-119)
+
+When a curve is added to a track:
+
+1. Look up curve's `pwls_property_id` → `overlay_group`
+2. If track is empty: assign primary color for that overlay_group
+3. If track already has curves:
+   - If existing curves share the same overlay_group: assign next slot in family palette
+   - If existing curves are different types: assign primary color of the new curve's type
+4. If all palette slots are exhausted: cycle back to slot 1 with 60% opacity
+5. User can always override color manually — override is stored per track, not per curve type
+
+---
+
+### 14.5 Display Default Scales (D-116, D-120)
+
+| Curve Type | Scale Min | Scale Max | Type | Reversed | Notes |
+|---|---|---|---|---|---|
+| Gamma Ray | 0 | 150 | linear | no | GAPI |
+| Bulk Density | 1.95 | 2.95 | linear | no | G/CC |
+| Neutron Porosity | 0.45 | -0.15 | linear | **yes** | V/V — reversed by convention |
+| Deep Resistivity | 0.2 | 2000 | **log** | no | OHMM (D-116) |
+| Medium Resistivity | 0.2 | 2000 | **log** | no | OHMM |
+| Shallow Resistivity | 0.2 | 2000 | **log** | no | OHMM |
+| Sonic DT | 140 | 40 | linear | **yes** | US/F — fast=right convention |
+| Sonic DTS | 240 | 40 | linear | **yes** | US/F |
+| Caliper | 6 | 16 | linear | no | IN |
+| SP | -100 | 50 | linear | no | MV |
+| PE | 0 | 10 | linear | no | B/E |
+| Temperature | 0 | 200 | linear | no | DEGC |
+
+---
+
+### 14.6 Overlay Groups and Auto-Layout (D-121)
+
+When a well is opened, ClastOS auto-creates panels by grouping curves into overlay_groups. Panel creation order:
+
+```
+Panel 1: gamma_ray
+Panel 2: density_neutron (RHOB and NPHI on same panel — the classic overlay)
+Panel 3: resistivity  
+Panel 4: sonic
+Panel 5: caliper + sp (combined — small tracks)
+Panel 6+: any unassigned curves
+```
+
+The density+neutron overlay on the same panel is the most important automatic decision in the display system. It is the standard log presentation taught in every petrophysics course. ClastOS must get this right automatically.
+
+RHOB and NPHI share a panel but each has their own scale. The visual crossover between RHOB and NPHI is how lithology is read. This is not two tracks — it is one panel with two overlapping scales.
+
+---
+
+### 14.7 Innovation Space (D-122)
+
+ClastOS display agents and developers are explicitly encouraged to innovate in these areas:
+
+**Layout construction**: The panel grid is a starting point, not a prison. Agents may propose non-standard layouts — stacked panels, mini-tracks, overview strips — when they serve a clear user need. Document the innovation in a comment and flag it for review.
+
+**Visual encoding**: Beyond line color, agents may use line weight (thin for reference curves, thick for primary), line style (solid/dashed/dotted for curve confidence), fill (shaded area between two curves for pay zone indication), and background color (track background tint for lithology indication).
+
+**Responsive density**: At low zoom (many depths visible), curves may be rendered as area fills rather than lines. At high zoom (few depths visible), sample points may be shown as dots. The rendering mode adapts to information density.
+
+**Color themes**: The dark theme is primary. A light theme (for PDF export and field tablets in sunlight) is planned for Phase 3. All color assignments must work in both themes — define both dark and light variants for every palette slot.
+
+
+---
+
+## Part 15: Well Canvas Architecture (Phase 2)
+
+### 15.1 Name
+
+The log display is called "Well Canvas" throughout all code, UI, and documentation. Never "Log Display", never "Log View", never "Viewer". The name reflects that this is an infinite creative workspace, not a passive display. Decision D-123.
+
+### 15.2 Persistence Model (D-124)
+
+Well Canvases are persistent documents stored in the `canvas_documents` table in DuckDB. A canvas survives:
+- View switching (all views stay mounted, use display:none not unmount)
+- App restart (loaded from DB on project open)
+- Accidental clicks (no destructive actions without confirmation)
+
+When a project is opened, all its canvases are loaded from DB into the canvasStore. The last active canvas is restored with its exact viewport position.
+
+### 15.3 Canvas Document Model (D-125)
+
+A Canvas is a named document containing:
+- One or more Panels (depth-aligned columns)
+- Each Panel has a DepthTrack + one or more Tracks
+- Each Track holds one or more CurveOnTrack instances
+- Each CurveOnTrack has full display configuration (color, scale, line width, opacity, visible)
+- Each Panel has its own viewport (depthFrom, depthTo)
+- Panels are linked to master viewport by default (D-114)
+
+This model supports unlimited curves per track, unlimited tracks per panel, and unlimited panels per canvas.
+
+### 15.4 Multi-Curve Tracks (D-126)
+
+There is no limit on curves per track. Color assignment follows D-119. The track header shows all curves stacked vertically with their live values. Clicking any curve row in the header selects that curve and opens the Properties Panel.
+
+### 15.5 Properties Panel (D-127)
+
+Clicking any curve on the canvas opens a 320px Properties Panel that slides in from the right. The canvas does not shrink. The panel shows: Identity, Display (color/linewidth/opacity), Scale (min/max/type/reversed), Data Quality, and Actions. All changes apply in real-time with no Apply button. This is the fastest curve configuration interface in the industry.
+
+### 15.6 Depth Minimap (D-128)
+
+An 8px strip on the right edge of the depth track shows a minimap of the full well. The current viewport is shown as a highlighted region. Click = jump. Drag region = scroll. This eliminates blind scrolling through thousands of meters.
+
+### 15.7 Multi-Cursor Depth Measurement (D-129)
+
+Shift+click locks the first crosshair. The second crosshair follows the cursor. The depth interval between them is shown as "Δ 23.4 m". This makes zone thickness measurement instantaneous.
+
+### 15.8 Inline Scale Editing (D-130)
+
+Single-click on a scale number in the track header makes it editable inline. No dialogs, no property sheets. The canvas redraws on Enter. Double-click auto-scales to data range in current viewport.
+
+---
+
+## Part 16: Object Scope Model (D-139)
+
+### 16.1 The Three Levels
+
+Every object in ClastOS exists at one of three levels. Level determines visibility and sharing behaviour.
+
+```
+Level 0 — ClastOS Global
+  Visible across all projects on this installation.
+  Shared by all users on this machine.
+  Examples: builtin workflow templates, curve display defaults,
+            PWLS aliases, global canvas templates, saved ML models.
+
+Level 1 — Project
+  Visible only within a specific project.
+  Shared by all users with access to that project.
+  Examples: wells, datasets, curves, formation tops,
+            project canvas documents, project workflow instances,
+            project-specific aliases.
+
+Level 2 — Well
+  Visible only within a specific well.
+  Examples: per-well canvas documents, per-well interpretation notes.
+```
+
+### 16.2 Scope Assignment Rule (D-140)
+
+When saving any reusable object (canvas template, workflow template, ML model), the user is presented with a single binary choice:
+
+```
+Save scope:
+  ○ This project only   — visible in [Project Name] only
+  ● All ClastOS projects — available in every future project
+```
+
+One choice. No concept of "libraries", "shared folders", or "workspaces" exposed to the user. The implementation uses the scope field on canvas_documents and workflow_instances tables.
+
+### 16.3 Promotion and Demotion (D-141)
+
+Any project-scoped object can be promoted to global at any time:
+- Right-click a canvas template → "Make available to all projects"
+- Right-click a workflow → "Promote to global template"
+
+Any global object can be demoted to a project copy:
+- Right-click a global template → "Copy to this project"
+- Creates a new project-scoped copy. Original global is unaffected.
+
+### 16.4 Built-in vs User Objects
+
+Built-in objects (shipped with ClastOS) are always global and read-only. They cannot be deleted, only hidden. Users can create copies and modify them.
+
+| Object Type | Built-in | User-Created |
+|---|---|---|
+| Workflow templates | Yes (8 standard workflows) | Yes |
+| Canvas templates | Yes (Triple Combo, Quad Combo, Resistivity Study) | Yes |
+| Node definitions | Yes (all nodes) | Phase 3 — plugin nodes |
+| PWLS aliases | Yes (45,000+ entries) | Yes (additions) |
+| Curve display defaults | Yes | Yes (overrides) |
+
+---
+
+## Part 17: Workflow Engine (D-131 to D-138)
+
+### 17.1 Philosophy
+
+The Workflow Engine is a typed computation graph. Data flows through nodes connected by typed edges. Every node declares what curves it needs and what curves it produces. The engine scans all wells before execution and identifies exactly which datasets can participate.
+
+This makes ClastOS the first petrophysics tool where the software knows which wells it can work on before being asked. A petrophysicist with 200 wells does not configure each one — they build one workflow, the engine finds compatible wells, they confirm, it runs.
+
+### 17.2 The Floating Workflow Window (D-142)
+
+The Workflow Builder lives in a detachable floating window, not in a tab.
+
+**Behaviour:**
+- Opens via Cmd+W or toolbar icon or command palette
+- Default position: right half of screen, full height
+- Detachable: drag title bar to undock. Drag to screen edge to re-dock.
+- On dual-monitor setups: can float on screen 2 while Well Canvas stays on screen 1
+- Closing the window does not stop a running workflow — execution continues in background
+- Running workflows show a subtle pulsing indicator on the toolbar icon
+
+**Why not a tab (D-142 rationale):** The workflow feeds the canvas. They need to be visible simultaneously. A tab forces a context switch at exactly the moment the user wants to see workflow results appear in the canvas. The floating window eliminates this friction — run the workflow, watch curves appear live in the canvas behind it.
+
+### 17.3 Rendering Architecture (D-143)
+
+The Workflow Builder uses a hybrid rendering approach:
+
+**React Flow** — handles the graph layer:
+- Node positioning and drag-and-drop
+- Connection routing between ports
+- Canvas pan and zoom
+- Node selection, multi-select, delete
+- Mini-map of the full workflow graph
+
+**Pixi.js** — renders inside each node:
+- Live micro-preview of input/output curves (thumbnail ~120×60px)
+- Updates in real-time as data flows through
+- Shows the transformation: left port = input curve, right port = output curve
+- Uses the same rendering code as Well Canvas (shared CurveTrack renderer)
+- For nodes with no data yet: shows a placeholder waveform in muted color
+
+**Why this is innovative:** No petrophysics workflow tool shows live data previews inside nodes. KNIME shows table row counts. n8n shows item counts. ClastOS shows actual curve shapes. A petrophysicist can see the Vshale transformation happening inside the node before committing to a run.
+
+### 17.4 Typed Port System (D-144)
+
+Every node port has a declared type drawn from PWLS quantity_types:
+
+```
+Port Type           Accepts
+─────────────────────────────────────────────────
+curve:gamma_ray     GR, CGR, SGR, HSGR
+curve:bulk_density  RHOB, RHOZ, DEN, ZDEN
+curve:neutron_porosity  NPHI, NEU, TNPH, PHIN
+curve:deep_resistivity  RDEP, ILD, LLD, RT
+curve:resistivity   any resistivity curve
+curve:compressional_dt  DT, AC, DTCO, DTC
+curve:shear_dt      DTS, DTSM
+curve:vshale        any Vshale curve (computed or loaded)
+curve:porosity      any porosity curve
+curve:saturation    any saturation curve
+curve:any           any curve regardless of type
+formation_tops      a formation tops table
+scalar:Rw           water resistivity value
+scalar:a            Archie cementation factor
+scalar:m            Archie cementation exponent
+scalar:n            Archie saturation exponent
+model               a trained ML model artifact
+well_set            a collection of wells
+```
+
+**Connection rules:**
+- curve:gamma_ray connects to curve:gamma_ray ✓
+- curve:gamma_ray connects to curve:any ✓
+- curve:gamma_ray connects to curve:bulk_density ✗ — type mismatch, shown as red connection
+- scalar connects to scalar only ✓
+- model connects to model port only ✓
+
+Mismatched connections are shown in red with an error tooltip. They cannot be executed.
+
+### 17.5 Node Taxonomy (D-145)
+
+#### Source Nodes
+```
+Well Selector       → outputs: well_set
+                      UI: searchable well list with checkboxes
+Dataset Filter      → inputs: well_set → outputs: filtered well_set
+                      UI: filter by dataset_type, date range, curve presence
+Curve Picker        → inputs: well_set + port_type → outputs: curve
+                      UI: shows which wells have matching curves
+Scalar Input        → outputs: scalar
+                      UI: number input with unit label
+                      Examples: Rw, a, m, n, matrix density
+Formation Tops Loader → outputs: formation_tops
+                      UI: dropdown of loaded tops sets
+```
+
+#### QC Nodes
+```
+Null Handler        → inputs: curve:any → outputs: curve
+                      Operations: flag / interpolate / remove
+Spike Detector      → inputs: curve:any → outputs: curve, quality_flags
+                      Method: median filter, configurable window and threshold
+Range Validator     → inputs: curve:any → outputs: curve, quality_report
+                      Uses curve_type_ranges table from D-101
+Depth Shifter       → inputs: curve:any + reference:curve:any → outputs: shifted_curve
+                      Method: DTW (existing prototype), configurable window
+Depth Gap Detector  → inputs: curve:any → outputs: gap_report
+```
+
+#### Petrophysical Computation Nodes
+```
+Vshale GR Linear    → inputs: curve:gamma_ray, scalar:GR_clean, scalar:GR_shale
+                       outputs: curve:vshale
+
+Vshale Larionov     → inputs: curve:gamma_ray
+                       outputs: curve:vshale
+                       (uses built-in Larionov equation, old/young rock toggle)
+
+Porosity NPHI-NDEN  → inputs: curve:bulk_density, curve:neutron_porosity
+                       outputs: curve:porosity
+                       (standard density-neutron crossplot porosity)
+
+Porosity Sonic      → inputs: curve:compressional_dt, scalar:DT_matrix, scalar:DT_fluid
+                       outputs: curve:porosity
+                       (Wyllie time-average equation)
+
+Archie Sw           → inputs: curve:resistivity, curve:porosity,
+                               scalar:Rw, scalar:a, scalar:m, scalar:n
+                       outputs: curve:saturation
+
+Permeability Timur  → inputs: curve:porosity, curve:saturation
+                       outputs: curve:permeability
+                       (Timur-Coates equation)
+
+Multimineral Solver → inputs: curve:gamma_ray, curve:bulk_density,
+                               curve:neutron_porosity, curve:compressional_dt (optional)
+                       outputs: curve:vshale, curve:vcalcite, curve:vdolomite, curve:porosity
+                       (simultaneous linear solver, configurable mineral endpoints)
+```
+
+#### Machine Learning Nodes
+```
+Feature Builder     → inputs: curve:any[] (multiple)
+                       outputs: feature_matrix
+                       UI: drag curves to feature slots, preview correlation matrix
+
+Model Trainer       → inputs: feature_matrix, target:curve:any
+                       outputs: model
+                       Algorithms: Random Forest, XGBoost, Neural Net (configurable)
+                       UI: hyperparameter panel, training progress bar
+
+Model Applier       → inputs: model, feature_matrix
+                       outputs: curve:predicted
+                       (applies trained model to any compatible well set)
+
+Cross Validator     → inputs: model, feature_matrix
+                       outputs: cv_report
+                       (k-fold cross validation, shows R², RMSE per fold)
+
+Feature Importance  → inputs: model
+                       outputs: importance_report
+                       (bar chart of feature importances inside node)
+```
+
+#### Visualization Nodes (outputs to canvas)
+```
+Canvas Plot         → inputs: curve:any
+                       Side effect: adds curve to active Well Canvas
+                       UI: configure color, scale, track assignment
+
+Crossplot           → inputs: curve:any (x), curve:any (y), color:curve:any (optional)
+                       outputs: crossplot_view in Analysis Workspace
+                       (opens Analysis Workspace Cmd+3 with result)
+
+Histogram           → inputs: curve:any
+                       outputs: histogram_view
+
+Well Correlation    → inputs: well_set, curve_type
+                       outputs: correlation_view
+                       Phase 3 — deferred
+```
+
+#### Output Nodes
+```
+Curve Writer        → inputs: curve:any
+                       Writes new curve to DuckDB following D-006
+                       (versioned, parent_curve_id set, processing_note required)
+                       UI: configure output curve name and dataset assignment
+
+Report Generator    → inputs: any
+                       outputs: PDF/PNG to /exports/
+                       Phase 3
+
+OSDU Exporter       → inputs: well_set
+                       outputs: WKS JSON payloads
+                       Phase 3 enterprise
+```
+
+### 17.6 The Smart Scanner (D-146)
+
+Before any workflow can be executed, the Smart Scanner evaluates compatibility across all wells in scope.
+
+**Process:**
+1. User clicks [Scan Wells] or [Run] — scan runs automatically before execution
+2. For each well → for each dataset: check if all required_input ports can be satisfied
+   using PWLS alias mappings (same mappings used by the display system)
+3. Produces a compatibility matrix:
+
+```
+Well            Dataset         Status      Missing
+──────────────────────────────────────────────────────────
+15/9-19         Raw LAS         FULL ✓      —
+15/9-F4         Processed       PARTIAL ✓   DT (sonic porosity skipped)
+31/2-1          Raw LAS         SKIP ✗      DEN, NEU
+31/2-7          Raw LAS         SKIP ✗      GR
+```
+
+**FULL** — all required inputs present. Will run completely.
+**PARTIAL** — required inputs present, optional inputs missing. Will run with reduced output.
+**SKIP** — one or more required inputs missing. Will not run. Reason shown.
+
+The user can:
+- Proceed with FULL + PARTIAL wells only
+- Expand a SKIP entry to see exactly what is missing and why
+- Override a SKIP manually (advanced — not recommended)
+
+**This is the feature no competitor has.** Techlog requires the user to configure each well manually. ClastOS tells you which wells it can process before you ask.
+
+### 17.7 Predefined Workflow Templates (D-147)
+
+Eight built-in templates ship with ClastOS. All are global scope, read-only, copyable.
+
+```
+1. Basic QC
+   Null Handler → Spike Detector → Range Validator → Curve Writer
+   Minimum viable data cleaning pipeline.
+
+2. Vshale from GR
+   Curve Picker (GR) → Vshale Larionov → Canvas Plot → Curve Writer
+   Simplest interpretation workflow. Single-node result.
+
+3. Total Porosity
+   Curve Picker (DEN) + Curve Picker (NEU) → Porosity NPHI-NDEN → Canvas Plot → Curve Writer
+   Standard density-neutron crossplot porosity.
+
+4. Archie Water Saturation
+   Curve Picker (RT) + Porosity NPHI-NDEN + Scalar (Rw, a, m, n) → Archie Sw → Canvas Plot → Curve Writer
+   Classic deterministic Sw. Requires porosity from template 3 or pre-existing.
+
+5. Formation Evaluation (Standard)
+   Vshale Larionov → Porosity NPHI-NDEN → Archie Sw → Canvas Plot (all) → Curve Writer (all)
+   The full triple-combo interpretation. The most-used workflow in petrophysics.
+   Compatible wells: any dataset with GR + DEN + NEU + RT.
+
+6. Depth Shift (DTW)
+   Curve Picker (reference) + Curve Picker (MWD) → Depth Shifter → Canvas Plot → Curve Writer
+   Wires the existing DTW prototype as a proper workflow node.
+
+7. ML Permeability Prediction
+   Feature Builder (GR, DEN, NEU, DT) → Model Trainer (target: CPERM) → Cross Validator
+   → Model Applier → Canvas Plot → Curve Writer
+   Trains on wells with core permeability, applies to all compatible wells.
+
+8. Full QC + Formation Evaluation
+   Templates 1 + 5 chained. The complete workflow from raw data to interpreted results.
+   Recommended as the default workflow for any new well dataset.
+```
+
+### 17.8 Workflow Execution Model (D-148)
+
+**Execution is always a proposal, never automatic (D-053 reaffirmed).**
+
+1. User initiates run (button or command palette)
+2. Smart Scanner runs (< 2 seconds for most projects)
+3. Execution proposal shown:
+   - Which wells will run (FULL/PARTIAL/SKIP)
+   - Which curves will be created
+   - Estimated run time
+   - Any warnings (e.g. "Rw value of 0.04 seems low for this basin")
+4. User chooses: [Accept] [Modify] [Cancel]
+5. On Accept: execution begins
+   - Each node runs in topological order
+   - Progress shown per node per well
+   - Failures are isolated — one well failing does not stop others
+6. On completion: results summary
+   - Curves created count
+   - Wells processed
+   - Errors and warnings
+   - [Open in Well Canvas] shortcut
+
+**Execution is always logged** in workflow_executions table (D-133).
+Every created curve has parent_curve_id and processing_note set (D-006).
+The audit trail is complete and permanent.
+
+### 17.9 Node Visual Design (D-149)
+
+Each node in the React Flow canvas has a consistent visual structure:
+
+```
+┌─────────────────────────────────────┐
+│ ● Vshale (Larionov)          [⚙] [×]│  ← header: type color dot, name, config, delete
+├─────────────────────────────────────┤
+│  ┌──────────┐    ┌──────────┐       │
+│  │ GR input │    │ Vsh out  │       │  ← Pixi.js micro-preview (120×60px each)
+│  │ [curve]  │    │ [curve]  │       │
+│  └──────────┘    └──────────┘       │
+├─────────────────────────────────────┤
+│  ○ GR          ●────────────  Vsh ○ │  ← ports: left=inputs, right=outputs
+└─────────────────────────────────────┘
+```
+
+**Node header colors by category:**
+- Source nodes: `#1E3A5F` (dark blue)
+- QC nodes: `#3D2B1F` (dark amber)
+- Computation nodes: `#1A3A2A` (dark green)
+- ML nodes: `#2D1B4E` (dark violet)
+- Visualization nodes: `#1A2A3A` (dark teal)
+- Output nodes: `#2A2A2A` (dark grey)
+
+**Port dots:**
+- Unconnected input: hollow circle `○` red `#EF4444`
+- Unconnected output: hollow circle `○` grey `#64748B`
+- Connected: filled circle `●` with curve type color
+- Type mismatch connection: red line with `⚠` icon on hover
+
+**Micro-preview (Pixi.js):**
+- Background: `#0A0E14`
+- Curve: rendered at 1px line width using ClastOS palette colors
+- No data yet: dashed outline rectangle with curve type icon centered
+- Running: animated scan line sweeping left to right
+- Complete: static curve render, no animation
+
+### 17.10 AI Orchestration via Command Palette (D-150)
+
+The command palette (Cmd+K) is the natural language entry point for the workflow engine.
+
+**User intent examples and AI responses:**
+
+```
+"run formation evaluation"
+→ Proposes: Formation Evaluation (Standard) template
+  Scans wells, shows compatibility matrix
+  [Accept] [Modify] [Cancel]
+
+"what wells have GR and resistivity"
+→ Runs scanner with those requirements
+  Shows list: "12 wells match. 3 missing resistivity."
+  No execution — information only
+
+"train a permeability model using wells with core data"
+→ Proposes: ML Permeability Prediction template
+  Finds wells with CPERM or KAIR curves
+  Configures Feature Builder with GR, DEN, NEU, DT
+  [Accept] [Modify] [Cancel]
+
+"depth shift all MWD curves against wireline"
+→ Proposes: Depth Shift (DTW) template
+  Finds well pairs with both MWD and wireline datasets
+  [Accept] [Modify] [Cancel]
+
+"why did the multimineral fail on well 31/2-1"
+→ Reads last execution log for that well
+  "Missing curves: DEN (bulk_density), NEU (neutron_porosity).
+   Dataset 'Raw LAS' contains only GR, DT, CALI."
+  Suggests: "Load a density-neutron dataset for this well
+             to enable multimineral analysis."
+```
+
+**What the AI cannot do without confirmation:**
+- Execute any workflow
+- Write any curve to the database
+- Delete or modify any existing data
+- Send data outside the local machine
+
+**What the AI can do without confirmation:**
+- Scan wells and report compatibility
+- Explain why a workflow failed
+- Suggest which template to use
+- Show what data is present or missing
+
+### 17.11 Revised Phase 2 Build Sequence (D-151)
+
+The original Phase 2 sequence (Bible Part 8) is superseded by this order:
+
+```
+TASK-024  Crossplot (seeds Analysis Workspace — fast win, 1 week)
+TASK-025  Formation tops (table, CSV import, canvas display lines + labels)
+TASK-026  Workflow Engine core
+            — Node registry and typed port system
+            — React Flow graph canvas with floating window
+            — Pixi.js micro-previews inside nodes
+            — Topological execution engine
+            — Smart Scanner
+TASK-027  Built-in computation nodes
+            — QC suite (Null Handler, Spike Detector, Range Validator)
+            — Vshale (GR Linear + Larionov)
+            — Porosity (NPHI-NDEN)
+            — Archie Sw
+TASK-028  Formation Evaluation template
+            — Wires TASK-027 nodes
+            — Smart Scanner execution proposal UI
+            — Result curves appear in Well Canvas live
+TASK-029  Command palette (Cmd+K)
+            — Searches wells, curves, nodes, templates, commands
+            — AI orchestration: natural language → workflow proposal
+TASK-030  AI orchestration layer
+            — Intent parsing for workflow commands
+            — Accept/Reject/Modify proposal UI
+            — Execution logging
+TASK-031  Depth Shift node
+            — DTW prototype wired as proper workflow node
+            — This becomes the Phase 2 demo (D-074)
+TASK-032  DLIS loader
+TASK-033  ML nodes (Feature Builder, Model Trainer, Model Applier)
+```
+
+---
+
+## Part 18: Command Palette (D-152)
+
+### 18.1 Overview
+
+The command palette (Cmd+K) is the universal access point for every function in ClastOS. It replaces menu navigation for power users. It is the entry point for AI orchestration.
+
+Design precedent: Linear (speed), VS Code (depth), Spotlight (simplicity).
+
+### 18.2 Search Scope
+
+Typing in the palette searches across all of these simultaneously:
+
+```
+Commands        New Project, Open Project, Export, Settings...
+Views           Well Canvas, Analysis, Workflow Builder...
+Wells           Searches well names in active project
+Curves          Searches curve names across all wells
+Workflows       Built-in and saved workflow templates
+Nodes           All available workflow nodes by name and type
+Formation Tops  Searches formation names
+Canvas Templates Saved canvas layouts
+```
+
+Results are grouped by type. Top result is executed on Enter.
+
+### 18.3 AI Mode
+
+Typing a natural language phrase (no prefix needed — AI detects intent) routes to the AI orchestration layer:
+
+```
+"run formation eval" → workflow proposal
+"show me wells with gas" → scan + filter
+"what is the average GR in the Brent?" → query
+"why is NPHI flat in 15/9-19?" → diagnostic
+```
+
+The AI response always appears as a proposal card inside the palette before any action is taken. Never silent execution.
+
+### 18.4 Keyboard Shortcuts Within Palette
+
+```
+↑↓         Navigate results
+Enter       Execute selected
+Tab         Preview selected (opens peek panel)
+Escape      Close
+Cmd+Enter   Execute with options (opens config if available)
+@           Filter to wells only
+#           Filter to curves only
+>           Filter to commands only
+~           Filter to workflow nodes only
+```
+
+---
+
+## Part 19: Agent Bar and Reasoning Ghost (D-153)
+
+### 19.1 The Agent Bar
+
+A persistent 40px bar at the bottom of the Well Canvas. Not visible in other views. Contains:
+
+```
+[◆ Agent] [────────────────────────────────] [Model: claude-sonnet ▾] [●]
+```
+
+- `◆ Agent` button: opens the agent input field
+- Text field: natural language input, also shows agent status messages
+- Model selector: which AI backend (Claude, GPT, local Ollama)
+- Status dot: green=ready, amber=thinking, red=error
+
+### 19.2 The Reasoning Ghost (D-154)
+
+When the agent is processing a task that involves the Well Canvas (e.g. running depth shift, identifying a zone), the Reasoning Ghost activates on the canvas.
+
+**Visual design:**
+- A semi-transparent animated overlay appears on the canvas track being analysed
+- Color: `rgba(139, 92, 246, 0.15)` — violet tint, never obscures the data
+- A thin violet scan line sweeps down the depth axis as the agent reads data
+- Depth range being considered is highlighted with a subtle bracket on the depth track
+- Agent's current reasoning step shown as a small floating label:
+  `"Scanning GR for shale baseline... "`
+  `"Identifying pay zone boundaries... "`
+  `"Applying depth correction... "`
+
+**The ghost only appears when the agent is actively reading canvas data.**
+It disappears when the agent proposes a result or completes.
+
+### 19.3 Accept / Reject / Modify (D-155)
+
+Every agent output appears as a proposal card on the canvas:
+
+```
+┌─────────────────────────────────────────┐
+│ ◆ Agent Proposal                        │
+│                                         │
+│ Depth Shift Correction                  │
+│ Well: 15/9-19 / MWD ROBR               │
+│ Shift: +2.3m at 3,450m                 │
+│ Confidence: 0.87                        │
+│ Method: DTW peak alignment              │
+│                                         │
+│ [Accept ✓]  [Modify ✎]  [Reject ✗]    │
+└─────────────────────────────────────────┘
+```
+
+- **Accept**: executes the action, logs to audit with agent_confidence score
+- **Modify**: opens the action parameters for manual adjustment before execution
+- **Reject**: dismisses with no action. Agent asks if it should try a different approach.
+
+The agent never acts without this confirmation step. This is non-negotiable (D-053).
+
+---
+
+## Part 20: Updated Decisions Register (D-131 to D-155)
+
+| # | Decision |
+|---|---|
+| D-123 | "Well Canvas" is the name throughout all code, UI, and documentation. Never "Log Display". |
+| D-124 | Well Canvases are persistent documents in canvas_documents table. Views stay mounted via display:none. |
+| D-125 | Canvas document model: Canvas → Panels → DepthTrack + Tracks → CurveOnTrack[]. **IMPLEMENTED.** |
+| D-126 | Unlimited curves per track. |
+| D-127 | Properties Panel: 320px right sidebar, real-time updates, no Apply button. |
+| D-128 | Depth Minimap: 8px strip, click=jump, drag=scroll. Deferred. |
+| D-129 | Multi-cursor interval measurement: Shift+click locks crosshair, shows Δ depth. Deferred. |
+| D-130 | Inline scale editing: click scale number = editable. Double-click = auto-scale. **IMPLEMENTED.** |
+| D-131 | formation_tops table defined in Part 3. Imports from CSV by column header matching. |
+| D-132 | workflow_instances table: stores graph JSON, scope, template_only flag. |
+| D-133 | workflow_executions table: immutable audit trail for every run. |
+| D-139 | Three-level scope model: ClastOS Global (Level 0) → Project (Level 1) → Well (Level 2). |
+| D-140 | Scope assignment is a single binary choice when saving: "this project" vs "all projects". |
+| D-141 | Any object can be promoted to global or demoted to project copy at any time. |
+| D-142 | Workflow Builder lives in a detachable floating window. Not a tab. Closing does not stop execution. |
+| D-143 | Hybrid rendering: React Flow for graph layout + Pixi.js for live curve micro-previews inside nodes. |
+| D-144 | Typed port system: port types drawn from PWLS quantity_types. Mismatched connections shown in red. |
+| D-145 | Node taxonomy: Source, QC, Computation, ML, Visualization, Output. Full definitions in Part 17. |
+| D-146 | Smart Scanner: evaluates dataset compatibility before execution. Shows FULL/PARTIAL/SKIP per well. |
+| D-147 | Eight built-in workflow templates ship with ClastOS. All global, read-only, copyable. |
+| D-148 | Workflow execution is always a proposal. Accept/Reject/Modify required before any run. Logged in workflow_executions. |
+| D-149 | Node visual design: React Flow layout + Pixi.js micro-preview + typed port dots + category header colors. |
+| D-150 | Command palette (Cmd+K) is the AI orchestration entry point. Natural language → workflow proposal. |
+| D-151 | Revised Phase 2 build sequence: Crossplot → Formation Tops → Workflow Engine → Nodes → Formation Eval → Command Palette → AI → Depth Shift → DLIS → ML. |
+| D-152 | Command palette searches: commands, views, wells, curves, workflows, nodes, tops, templates simultaneously. |
+| D-153 | Agent Bar: persistent 40px bar at bottom of Well Canvas. Model selector, status indicator. |
+| D-154 | Reasoning Ghost: semi-transparent violet overlay on canvas while agent reads data. Scan line animation. Disappears on proposal. |
+| D-155 | Every agent output is a proposal card with Accept/Reject/Modify. Agent never acts without confirmation. |
+

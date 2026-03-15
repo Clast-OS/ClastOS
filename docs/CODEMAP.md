@@ -97,12 +97,13 @@
 - **backend/tests/test_crossplot.py**: test_single_well_returns_all_points_no_limit, test_multi_well_points_tagged_with_well_id, test_curve_resolved_by_exact_name, test_curve_resolved_by_alias, test_curve_resolved_by_pwls_property_name, test_ambiguous_returns_candidates_not_error, test_null_quality_points_excluded, test_color_curve_joined_at_matching_depths, test_mineral_lines_for_density_neutron_only, test_depth_range_filter, test_curve_expression_filter_single_condition, test_curve_expression_filter_compound_and, test_formation_filter_no_tops_passes_all, test_formation_filter_with_tops_filters_correctly, test_cluster_filter, test_linear_trendline_returns_r2_and_equation, test_polynomial_degree2, test_power_law_fit, test_pickett_only_for_rt_phi_axes, test_ml_trendline_random_forest_with_cv, test_ml_trendline_saves_workflow_instance, test_gaussian_process_returns_confidence_interval, test_custom_equation_safe_eval, test_trendline_applied_to_filtered_points_only
 - **backend/tests/test_project_creation.py**: test_project_creation_folders, test_project_record_inserted, test_project_lock_content
 
-## File Index
 - **backend/**: __init__.py, conftest.py, main.py
 - **backend/api/**: __init__.py, auth.py, canvases.py, crossplot.py, curves.py, loading.py, projects.py, vault.py
 - **backend/database/**: __init__.py, audit.py, auth_service.py, color_engine.py, connection.py, project_service.py, pwls_sync.py, schema.py
 - **backend/loaders/**: __init__.py, las_parser.py
 - **backend/petrophysics/**: __init__.py
+- **backend/petrophysics/crossplot_templates/**: __init__.py, neutron_density_generic.py
+- **backend/petrophysics/equations/**: __init__.py, linear.py, polynomial.py, power_law.py, exponential.py, logarithmic.py, pickett.py
 - **backend/tests/**: test_auth.py, test_canvases_api.py, test_crossplot.py, test_curves_api.py, test_display_defaults.py, test_las_parser.py, test_loading_pipeline.py, test_project_creation.py, test_schema.py, test_vault.py
 - **backend/vault/**: vault.py
 - **src/main/**: main.ts, preload.ts
@@ -110,6 +111,8 @@
 - **src/renderer/canvas/**: CanvasEngine.ts, CanvasTabBar.tsx, CrossplotEngine.ts, CurveTrack.ts, CurveValueTooltip.tsx, DepthTrack.ts, Minimap.tsx, PropertiesPanel.tsx, curvePresets.ts, dragPayload.ts, layoutTemplates.ts, models.ts, types.ts, viewportUtils.test.ts, viewportUtils.ts
 - **src/renderer/components/**: EPSGDropdown.tsx, MainLayout.tsx, NewProjectPanel.tsx, ProjectBrowser.tsx, ProjectsHomeSetup.tsx, SidePanel.tsx, StatusBar.tsx, Toolbar.tsx
 - **src/renderer/components/loading/**: AnalyzedState.tsx, CommittedState.tsx, ConfirmedState.tsx, IndexedState.tsx, LoadingPanel.tsx, ReceivedState.tsx
+- **src/renderer/features/workflow/**: types.ts, registry.ts
+- **src/renderer/features/workflow/nodes/**: source/well_loader.ts, qc/null_scanner.ts, petrophysics/equation_node.ts, ml/trendline_ml.ts, visualization/crossplot_node.ts, output/export_node.ts
 - **src/renderer/lib/**: backendClient.ts, utils.ts
 - **src/renderer/stores/**: analysisStore.ts, appStore.ts, authStore.ts, canvasStore.ts, loadingStore.ts, projectStore.ts
 - **src/renderer/types/**: crossplot.ts

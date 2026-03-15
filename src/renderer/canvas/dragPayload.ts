@@ -1,0 +1,23 @@
+export const CURVE_DRAG_MIME = 'application/x-clastos-curve';
+export const WELL_DRAG_MIME = 'application/x-clastos-well';
+export const DATASET_DRAG_MIME = 'application/x-clastos-dataset';
+
+export interface CurveDragPayload {
+    curveId: string;
+    curveName: string;
+    unit: string;
+    wellId: string;
+    wellName: string;
+}
+
+export interface WellDragPayload {
+    wellId: string;
+    wellName: string;
+}
+
+export interface DatasetDragPayload {
+    datasetId: string;
+    datasetName: string;
+    wellId: string;
+    wellName: string;
+}
