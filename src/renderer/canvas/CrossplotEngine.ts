@@ -110,12 +110,6 @@ export class CrossplotEngine {
         if (resetViewport) {
             this.hasAutoFit = false;
         }
-        if (!this.hasAutoFit && this.points.length > 0) {
-            this.fitToData(this.points);
-            this.hasAutoFit = true;
-        } else if (!this.viewport) {
-            this.resetViewport();
-        }
         this.render();
     }
 
@@ -132,8 +126,8 @@ export class CrossplotEngine {
         const yMin = Math.min(...ys);
         const yMax = Math.max(...ys);
 
-        const xPad = (xMax - xMin) * 0.10 || 0.1;
-        const yPad = (yMax - yMin) * 0.10 || 0.1;
+        const xPad = (xMax - xMin) * 0.10;
+        const yPad = (yMax - yMin) * 0.10;
 
         this.viewport = {
             xMin: xMin - xPad,
@@ -275,8 +269,7 @@ export class CrossplotEngine {
     }
 
     private handleDoubleClick(): void {
-        this.resetViewport();
-        this.render();
+        this.resetFit();
     }
 
     private zoom(factor: number, centerX: number, centerY: number): void {
@@ -312,9 +305,23 @@ export class CrossplotEngine {
     }
 
     private render(): void {
-        if (!this.data || !this.config || !this.viewport) {
+        if (!this.data || !this.config) {
             return;
         }
+
+        if (!this.hasAutoFit && this.points.length > 0) {
+            this.fitToData(this.points);
+            this.hasAutoFit = true;
+        }
+
+        if (!this.viewport) {
+            this.resetViewport();
+        }
+
+        if (!this.viewport) {
+            return;
+        }
+
         this.ensureTexture();
         if (this.points.length) {
             const depths = this.points.map((item) => item.depth);
