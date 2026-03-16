@@ -1,11 +1,10 @@
 Last agent: Antigravity
 Completed:
-  - Fixed Engine initialization: Canvas container now renders persistently, ensuring `CrossplotEngine` initializes on mount.
-  - Resolved Infinite Render Loop: Optimized `PlotCanvas` component structure and store subscriptions to prevent redundant updates.
-  - Fixed Axis display: Fields show curve names (e.g., "NEU") while using UUIDs internally for API calls.
-  - Fixed Canvas rendering: Scatter plot re-renders correctly after data loads by using stable Map instances and reactive effects.
-  - Initialized backendPort: Fixed silent fetch failures by ensuring `backendPort` is resolved in `App.tsx` upon startup.
-  - Unified drag-and-drop: Dropping wells or curves updates UI and fetches data immediately.
+  - Implemented Viewport Auto-fit: Engine now automatically calculates data extents and fits the view with 10% padding on first render and axis changes.
+  - Added Manual Viewport Reset: Users can double-click the canvas to re-fit the view to the current data.
+  - Improved Pan Feedback: Added `grab`/`grabbing` cursor states during panning and `crosshair` for selection tools.
+  - Fixed Viewport Snapping: Engine-level `setData` now honors `resetViewport` flag to prevent unwanted snaps during regular updates.
+  - Fixed PlotCanvas logic: Correctly unmounted overlays to prevent interaction blocking while maintaining persistence for the engine container.
 Next:
   - Implement full backend integration for `DisplayPanel` (point size, opacity, color ramp).
   - Wire `ReferenceLinesPanel` to the mineral lines registry.

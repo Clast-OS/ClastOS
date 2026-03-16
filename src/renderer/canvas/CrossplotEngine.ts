@@ -39,6 +39,7 @@ export class CrossplotEngine {
     private app: PIXI.Application;
     private container: HTMLDivElement;
     private options: CrossplotEngineOptions;
+    private hasAutoFit = false;
     private circleTexture: PIXI.Texture;
     private circleRadius: number;
     private axisGraphics: PIXI.Graphics;
@@ -106,10 +107,47 @@ export class CrossplotEngine {
         this.data = data;
         this.config = config;
         this.points = data.points;
-        if (resetViewport || !this.viewport) {
+        if (resetViewport) {
+            this.hasAutoFit = false;
+        }
+        if (!this.hasAutoFit && this.points.length > 0) {
+            this.fitToData(this.points);
+            this.hasAutoFit = true;
+        } else if (!this.viewport) {
             this.resetViewport();
         }
         this.render();
+    }
+
+    public fitToData(points: CrossplotPoint[]): void {
+        if (!points.length) return;
+
+        const xs = points.map(p => p.x).filter(v => isFinite(v));
+        const ys = points.map(p => p.y).filter(v => isFinite(v));
+
+        if (!xs.length || !ys.length) return;
+
+        const xMin = Math.min(...xs);
+        const xMax = Math.max(...xs);
+        const yMin = Math.min(...ys);
+        const yMax = Math.max(...ys);
+
+        const xPad = (xMax - xMin) * 0.10 || 0.1;
+        const yPad = (yMax - yMin) * 0.10 || 0.1;
+
+        this.viewport = {
+            xMin: xMin - xPad,
+            xMax: xMax + xPad,
+            yMin: yMin - yPad,
+            yMax: yMax + yPad,
+        };
+    }
+
+    public resetFit(): void {
+        if (this.points.length > 0) {
+            this.fitToData(this.points);
+            this.render();
+        }
     }
 
     public resize(): void {

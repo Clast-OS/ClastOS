@@ -30,6 +30,11 @@ export default function PlotCanvas() {
   const [contextMenu, setContextMenu] = useState<{ x: number, y: number } | null>(null);
   const [activeTool, setActiveTool] = useState<'pan' | 'box' | 'facies'>('pan');
   const [dragOver, setDragOver] = useState(false);
+  const [isPanning, setIsPanning] = useState(false);
+
+  const cursorClass = activeTool === 'pan'
+    ? (isPanning ? 'cursor-grabbing' : 'cursor-grab')
+    : 'cursor-crosshair';
 
   useEffect(() => {
     const handleClickOutside = () => {
@@ -273,14 +278,17 @@ export default function PlotCanvas() {
         </div>
       </div>
 
-      {/* Pixi Canvas Mount Point — ALWAYS rendered */}
       <div 
         ref={canvasRef} 
-        className={`w-full h-full relative transition-all ${dragOver ? 'ring-2 ring-inset ring-blue-500' : ''}`}
+        className={`w-full h-full relative transition-all ${cursorClass} ${dragOver ? 'ring-2 ring-inset ring-blue-500' : ''}`}
         onContextMenu={handleContextMenu}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
+        onMouseDown={() => activeTool === 'pan' && setIsPanning(true)}
+        onMouseUp={() => setIsPanning(false)}
+        onMouseLeave={() => setIsPanning(false)}
+        onDoubleClick={() => engineRef.current?.resetFit()}
       >
         {/* Empty State / Loading Overlay */}
         {(showEmptyState || loading) && (
