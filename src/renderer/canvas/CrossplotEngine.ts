@@ -189,6 +189,7 @@ export class CrossplotEngine {
 
     private setupInteraction(): void {
         const view = this.app.view as HTMLCanvasElement;
+        view.style.cursor = 'grab';
         view.addEventListener('mousemove', (event) => this.handlePointerMove(event));
         view.addEventListener('mouseleave', () => this.handlePointerLeave());
         view.addEventListener('mousedown', (event) => this.handlePointerDown(event));
@@ -201,6 +202,7 @@ export class CrossplotEngine {
         if (!this.viewport) {
             return;
         }
+        const view = this.app.view as HTMLCanvasElement;
         const rect = this.container.getBoundingClientRect();
         const x = event.clientX - rect.left;
         const y = event.clientY - rect.top;
@@ -209,12 +211,15 @@ export class CrossplotEngine {
             this.isSelecting = true;
             this.selectionStart = { x, y };
             this.selectionRect.clear();
+            view.style.cursor = 'crosshair';
         } else {
             this.isPanning = true;
+            view.style.cursor = 'grabbing';
         }
     }
 
     private handlePointerUp(event: MouseEvent): void {
+        const view = this.app.view as HTMLCanvasElement;
         if (this.isSelecting && this.selectionStart) {
             const rect = this.container.getBoundingClientRect();
             const x = event.clientX - rect.left;
@@ -225,6 +230,7 @@ export class CrossplotEngine {
         this.isSelecting = false;
         this.isPanning = false;
         this.lastPointer = null;
+        view.style.cursor = 'grab';
     }
 
     private handlePointerMove(event: MouseEvent): void {
@@ -253,6 +259,11 @@ export class CrossplotEngine {
 
     private handlePointerLeave(): void {
         this.hoverIndex = null;
+        this.isPanning = false;
+        this.isSelecting = false;
+        this.lastPointer = null;
+        const view = this.app.view as HTMLCanvasElement;
+        view.style.cursor = 'grab';
         this.options.onHoverOut?.();
     }
 

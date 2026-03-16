@@ -232,13 +232,6 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
         },
         fetchData: async (chartId) => {
             const chart = get().charts.find(c => c.chartId === chartId);
-            
-            console.log('[crossplot] fetchData called', { 
-                chartId, 
-                xCurve: chart?.xCurve, 
-                yCurve: chart?.yCurve, 
-                datasets: chart?.datasets?.length 
-            });
 
             if (!chart || !chart.xCurve || !chart.yCurve) return;
             if (chart.datasets.length === 0) return;
@@ -267,8 +260,6 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
                 `?well_ids=${wellIds}` +
                 `&x_curve=${encodeURIComponent(chart.xCurve.curveId)}` +
                 `&y_curve=${encodeURIComponent(chart.yCurve.curveId)}`;
-            
-            console.log('[crossplot] fetching:', url);
 
             if (chart.colorCurve) {
                 // url += `&color_curve=${encodeURIComponent(chart.colorCurve.curveId)}`;
@@ -276,11 +267,9 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
 
             try {
                 const res = await fetch(url);
-                console.log('[crossplot] response status:', res.status);
 
                 if (!res.ok) {
-                    const errorText = await res.text();
-                    console.error('[crossplot] API error:', res.status, errorText);
+                    await res.text();
                     set(state => ({
                         crossplotLoading: { ...state.crossplotLoading, [chartId]: false },
                         crossplotError: { ...state.crossplotError, [chartId]: `API Error: ${res.status}` }
@@ -289,11 +278,6 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
                 }
 
                 const data = await res.json();
-                console.log('[crossplot] data received:',
-                    data?.points?.length ?? 'no points field',
-                    'total_points:', data?.total_points,
-                    'wells:', data?.wells?.length
-                );
 
                 // Keep mineral lines if possible
                 if (chart.xCurve && chart.yCurve) {
@@ -313,10 +297,7 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
                     crossplotData: new Map(state.crossplotData).set(chartId, data),
                     crossplotLoading: { ...state.crossplotLoading, [chartId]: false }
                 }));
-
-                console.log('[crossplot] store updated');
             } catch (e) {
-                console.error('[crossplot] fetch threw:', e);
                 set(state => ({
                     crossplotLoading: { ...state.crossplotLoading, [chartId]: false },
                     crossplotError: { ...state.crossplotError, [chartId]: e instanceof Error ? e.message : 'Fetch failed' }
