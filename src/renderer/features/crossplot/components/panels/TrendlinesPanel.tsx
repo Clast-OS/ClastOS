@@ -6,7 +6,7 @@
 
 import { Plus, Edit2, ChevronDown, X } from 'lucide-react';
 import { PanelSection } from './PanelSection';
-import { useAnalysisStore } from '../../../../stores/analysisStore';
+import { useCrossplotStore } from '../../crossplotStore';
 import { useState } from 'react';
 import { fetchBackendJson } from '../../../../lib/backendClient';
 import type { CrossplotTrendline } from '../../../../types/crossplot';
@@ -25,7 +25,7 @@ const TRENDLINE_COLORS: Record<string, string> = {
 };
 
 export function TrendlinesPanel() {
-  const { activeChartId, charts, addTrendline, updateTrendline, removeTrendline } = useAnalysisStore();
+  const { activeChartId, charts, addTrendline, removeTrendline, updateTrendline } = useCrossplotStore();
   const [showOptions, setShowOptions] = useState(false);
   const [trendlineBusy, setTrendlineBusy] = useState<string | null>(null);
 

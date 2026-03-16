@@ -7,7 +7,7 @@
 
 import { Bookmark, Plus, Edit2, X } from 'lucide-react';
 import { PanelSection } from './PanelSection';
-import { useAnalysisStore } from '../../../../stores/analysisStore';
+import { useCrossplotStore } from '../../crossplotStore';
 import type { CrossplotFilter } from '../../../../types/crossplot';
 
 const buildFilterLabel = (filter: CrossplotFilter): string => {
@@ -34,7 +34,7 @@ const buildFilterLabel = (filter: CrossplotFilter): string => {
 };
 
 export function FiltersPanel() {
-  const { activeChartId, charts, addFilter, removeFilter, updateFilter, crossplotData } = useAnalysisStore();
+  const { activeChartId, charts, addFilter, removeFilter, updateFilter, crossplotData } = useCrossplotStore();
   const chart = charts.find((c) => c.chartId === activeChartId);
   const activeData = activeChartId ? crossplotData.get(activeChartId) : null;
   if (!chart || !activeChartId) return null;

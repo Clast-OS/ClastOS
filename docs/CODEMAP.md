@@ -67,7 +67,7 @@
 - workflow_runs — schema.py:475
 
 ## Frontend Stores
-- **analysisStore** (AnalysisState): trendlines, points, total_points, activeChartId, charts, crossplotData
+- **useCrossplotStore** (CrossplotState): trendlines, points, total_points, activeChartId, charts, crossplotData
 - **appStore** (AppState): currentView, cursorDepth, selectedDepths, selectedWellId, selectionSource, selectionColor, activeThemeId, activeTheme
 - **authStore** (AuthState): isLoading, error
 - **loadingStore** (LoadingStore): fileLoadStatus
@@ -110,13 +110,13 @@
 - **src/renderer/canvas/**: CanvasEngine.ts, CanvasTabBar.tsx, CrossplotEngine.ts, CurveTrack.ts, CurveValueTooltip.tsx, DepthTrack.ts, Minimap.tsx, PropertiesPanel.tsx, curvePresets.ts, dragPayload.ts, layoutTemplates.ts, models.ts, types.ts, viewportUtils.test.ts, viewportUtils.ts
 - **src/renderer/components/**: EPSGDropdown.tsx, MainLayout.tsx, NewProjectPanel.tsx, ProjectBrowser.tsx, ProjectsHomeSetup.tsx, SidePanel.tsx, StatusBar.tsx, Toolbar.tsx
 - **src/renderer/components/loading/**: AnalyzedState.tsx, CommittedState.tsx, ConfirmedState.tsx, IndexedState.tsx, LoadingPanel.tsx, ReceivedState.tsx
-- **src/renderer/features/crossplot/components/**: AgentBar.tsx, BottomBar.tsx, CrossplotArea.tsx, CurveSearchSelect.tsx, PlotCanvas.tsx, RightPanel.tsx, SelectionInsight.tsx, TabBar.tsx, ThemeSwitcher.tsx
+- **src/renderer/features/crossplot/**: AgentBar.tsx, BottomBar.tsx, CrossplotArea.tsx, CurveSearchSelect.tsx, PlotCanvas.tsx, RightPanel.tsx, SelectionInsight.tsx, TabBar.tsx, ThemeSwitcher.tsx, crossplotStore.ts
 - **src/renderer/features/crossplot/components/panels/**: AxesPanel.tsx, DatasetPanel.tsx, DisplayPanel.tsx, FiltersPanel.tsx, ReferenceLinesPanel.tsx, TrendlinesPanel.tsx, PanelSection.tsx
 - **src/renderer/features/crossplot/themes/**: dark.ts, deuteranopia.ts, north_sea.ts
 - **src/renderer/features/workflow/**: types.ts, registry.ts
 - **src/renderer/features/workflow/nodes/**: source/well_loader.ts, qc/null_scanner.ts, petrophysics/equation_node.ts, ml/trendline_ml.ts, visualization/crossplot_node.ts, output/export_node.ts
 - **src/renderer/lib/**: backendClient.ts, utils.ts
-- **src/renderer/stores/**: analysisStore.ts, appStore.ts, authStore.ts, canvasStore.ts, loadingStore.ts, projectStore.ts
+- **src/renderer/stores/**: appStore.ts, authStore.ts, canvasStore.ts, loadingStore.ts, projectStore.ts
 - **src/renderer/types/**: crossplot.ts
 - **src/renderer/views/**: AnalysisView.test.tsx, AnalysisView.tsx, ProjectHome.tsx, SettingsView.tsx, WelcomeScreen.tsx, WellCanvasView.tsx, WorkflowView.tsx
 

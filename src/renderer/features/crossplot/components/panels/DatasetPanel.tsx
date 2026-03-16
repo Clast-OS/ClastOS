@@ -7,28 +7,37 @@
 
 import { Eye, X, Plus, Database } from 'lucide-react';
 import { PanelSection } from './PanelSection';
-import { useAnalysisStore } from '../../../../stores/analysisStore';
+import { useCrossplotStore } from '../../crossplotStore';
 import { useProjectStore } from '../../../../stores/projectStore';
 
+const WELL_COLORS = [
+  '#10B981', '#3B82F6', '#F59E0B', '#EF4444',
+  '#8B5CF6', '#06B6D4', '#EC4899', '#84CC16'
+];
+
 export function DatasetPanel() {
-  const { activeChartId, charts, removeDataset, toggleDatasetVisibility, updateChart, addDataset } = useAnalysisStore();
+  const { activeChartId, charts, removeDataset, toggleDatasetVisibility, updateChart, addDataset } = useCrossplotStore();
   const { wells } = useProjectStore();
   
   const chart = charts.find((c) => c.chartId === activeChartId);
   if (!chart || !activeChartId) return null;
 
   const currentWellIds = new Set(chart.datasets.map(d => d.wellId));
+  const activeDatasets = chart.datasets;
   const availableWells = wells.filter(w => !currentWellIds.has(w.well_id));
 
-  const handleAddWell = (well: any) => {
+  const handleAddWell = (well: { well_id: string, well_name: string }) => {
+    const color = WELL_COLORS[activeDatasets.length % WELL_COLORS.length];
     addDataset(activeChartId, {
       wellId: well.well_id,
       wellName: well.well_name,
       datasetId: null,
-      datasetName: 'All Datasets',
-      color: '', // Let store pick
+      datasetName: 'All datasets',
+      color,
       visible: true
     });
+    // Immediately trigger data fetch
+    useCrossplotStore.getState().fetchData(activeChartId);
   };
 
   return (
@@ -37,10 +46,10 @@ export function DatasetPanel() {
         {/* Active Datasets */}
         <div className="space-y-1.5">
           <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1 px-1">Active in Chart</div>
-          {chart.datasets.map(dataset => (
+          {activeDatasets.map(dataset => (
             <div key={dataset.wellId} className={`flex items-center gap-2 text-xs bg-[#1A1D27] p-1.5 rounded border border-slate-800 group transition-opacity ${dataset.visible ? 'opacity-100' : 'opacity-50'}`}>
               <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: dataset.color }}></div>
-              <span className="truncate flex-1 text-slate-300">{dataset.wellName} {dataset.datasetName && dataset.datasetName !== 'All Datasets' ? `/ ${dataset.datasetName}` : ''}</span>
+              <span className="truncate flex-1 text-slate-300">{dataset.wellName} {dataset.datasetName && dataset.datasetName !== 'All datasets' ? `/ ${dataset.datasetName}` : ''}</span>
               <button 
                 className="opacity-0 group-hover:opacity-100 p-1 hover:text-white text-slate-400 cursor-pointer transition-opacity"
                 onClick={() => toggleDatasetVisibility(activeChartId, dataset.wellId)}
@@ -58,13 +67,37 @@ export function DatasetPanel() {
             </div>
           ))}
           
-          {chart.datasets.length === 0 && (
-            <div className="text-xs text-slate-500 italic px-1 py-1">No wells loaded.</div>
+          {activeDatasets.length === 0 && (
+            <div>
+              {wells.length === 0 ? (
+                <p className="text-xs text-slate-500 italic px-1 py-1">
+                  No project open. Open a project first.
+                </p>
+              ) : (
+                <div className="space-y-1">
+                  <p className="text-[10px] text-slate-500 mb-2 px-1">
+                    Click a well to add it to this crossplot:
+                  </p>
+                  <div className="max-h-40 overflow-y-auto custom-scrollbar space-y-1 pr-1">
+                    {wells.map(well => (
+                      <button
+                        key={well.well_id}
+                        onClick={() => handleAddWell(well)}
+                        className="w-full text-left px-2 py-1.5 text-xs rounded hover:bg-slate-800 text-slate-300 hover:text-white flex items-center gap-2 transition-colors border border-transparent hover:border-slate-700"
+                      >
+                        <span className="shrink-0 w-2 h-2 rounded-full bg-emerald-500" />
+                        <span className="truncate">{well.well_name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
 
-        {/* Available Project Wells */}
-        {availableWells.length > 0 && (
+        {/* Available Project Wells (shown when not empty too, for convenience) */}
+        {activeDatasets.length > 0 && availableWells.length > 0 && (
           <div className="space-y-1.5 pt-2 border-t border-slate-800/50">
             <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1 px-1 flex items-center gap-1">
               <Database className="w-3 h-3" /> From Project

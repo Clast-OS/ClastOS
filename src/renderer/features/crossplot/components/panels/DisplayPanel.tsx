@@ -5,10 +5,10 @@
  */
 
 import { PanelSection } from './PanelSection';
-import { useAnalysisStore } from '../../../../stores/analysisStore';
+import { useCrossplotStore } from '../../crossplotStore';
 
 export function DisplayPanel() {
-  const { activeChartId, charts, updateChart } = useAnalysisStore();
+  const { activeChartId, charts, updateChart } = useCrossplotStore();
   const chart = charts.find((c) => c.chartId === activeChartId);
   if (!chart || !activeChartId) return null;
 

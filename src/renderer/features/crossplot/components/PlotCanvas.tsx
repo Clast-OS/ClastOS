@@ -7,14 +7,14 @@
 
 import { MousePointer2, SquareDashed, PenTool, Database, Copy, Download, Share2, ChevronDown } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
-import { useAnalysisStore } from '../../../stores/analysisStore';
+import { useCrossplotStore } from '../crossplotStore';
 import { CrossplotEngine } from '../../../canvas/CrossplotEngine';
 
 export default function PlotCanvas() {
-  const { activeChartId, charts, crossplotData, updateChart } = useAnalysisStore();
+  const { activeChartId, charts, crossplotData, updateChart } = useCrossplotStore();
   const chart = charts.find((c: any) => c.chartId === activeChartId);
   const data = activeChartId ? crossplotData.get(activeChartId) : null;
-  const loading = useAnalysisStore((s: any) => s.crossplotLoading)[activeChartId || ''] || false;
+  const loading = useCrossplotStore((s: any) => s.crossplotLoading)[activeChartId || ''] || false;
   
   const canvasRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<CrossplotEngine | null>(null);

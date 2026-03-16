@@ -3,12 +3,12 @@ import WellCanvasView from './WellCanvasView';
 import CrossplotArea from '../features/crossplot/components/CrossplotArea';
 import AgentBar from '../features/crossplot/components/AgentBar';
 import SelectionInsight from '../features/crossplot/components/SelectionInsight';
-import { useAnalysisStore } from '../stores/analysisStore';
+import { useCrossplotStore } from '../features/crossplot/crossplotStore';
 
 const AnalysisView: React.FC = () => {
     const [layout, setLayout] = useState<'standalone' | 'split' | 'overlay' | 'floating'>('split');
     const [hasSelection, setHasSelection] = useState(true);
-    const { charts, activeChartId, setActiveChart } = useAnalysisStore();
+    const { charts, activeChartId, setActiveChart } = useCrossplotStore();
 
     useEffect(() => {
         if (!activeChartId && charts[0]) {

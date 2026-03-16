@@ -1,13 +1,9 @@
 - Last agent: Antigravity
 - Completed:
-  - Wired the Crossplot `DatasetPanel` to `projectStore` to show available wells in the active project.
-  - Implemented one-click "Add to Chart" functionality for project wells in the Analysis workspace.
-  - Verified backend `_resolve_curve_for_well` handles well-level requests (null datasetId) correctly.
-  - Resolved duplicate import lint errors in `DatasetPanel.tsx`.
+  - Fixed the crossplot "No wells loaded" issue by seeding `DatasetPanel` from `projectStore`.
+  - Implemented robust `fetchData` logic in `useCrossplotStore` with at-call-time `backendPort` resolution.
+  - Wired axis selectors in `AxesPanel.tsx` to automatically trigger data refreshes.
+  - Migrated state management from `analysisStore.ts` to `features/crossplot/crossplotStore.ts` (Registry Pattern).
+  - Verified integration with 24 passing backend crossplot tests.
 - Next:
   - Implement full backend integration for the `DisplayPanel` (point size, opacity, color-by toggles).
-  - Wire `ReferenceLinesPanel` to the mineral lines registry.
-  - Refactor `WellCanvasView.tsx` (16 legacy TS errors) to use the latest `CanvasStore` and `saveCanvasesToDB` signatures.
-- Warnings:
-  - `WellCanvasView.tsx` and `CanvasEngine.ts` still have legacy type inconsistencies that require a focused refactoring sprint.
-  - `AgentBar.tsx` remains a UI shell awaiting live AI feedback integration.

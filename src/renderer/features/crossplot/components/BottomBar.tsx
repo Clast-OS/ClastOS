@@ -6,11 +6,11 @@
  */
 
 import { Settings, Maximize2, ChevronDown } from 'lucide-react';
-import { useAnalysisStore } from '../../../stores/analysisStore';
+import { useCrossplotStore } from '../crossplotStore';
 import ThemeSwitcher from './ThemeSwitcher';
 
 export default function BottomBar({ setRightPanelOpen, rightPanelOpen }: any) {
-  const { activeChartId, charts, crossplotData } = useAnalysisStore();
+  const { activeChartId, charts, crossplotData } = useCrossplotStore();
   const chart = charts.find((c) => c.chartId === activeChartId);
   const data = activeChartId ? crossplotData.get(activeChartId) : null;
   const totalPoints = data?.total_points || 0;

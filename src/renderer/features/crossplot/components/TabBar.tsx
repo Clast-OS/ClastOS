@@ -6,10 +6,10 @@
  */
 
 import { X, Plus, LayoutPanelLeft, Layers, PictureInPicture2, Maximize } from 'lucide-react';
-import { useAnalysisStore } from '../../../stores/analysisStore';
+import { useCrossplotStore } from '../crossplotStore';
 
 export default function TabBar({ layout, setLayout }: { layout?: string, setLayout?: (l: string) => void }) {
-  const { charts, activeChartId, setActiveChart, removeChart, addChart } = useAnalysisStore();
+  const { charts, activeChartId, setActiveChart, removeChart, addChart } = useCrossplotStore();
 
   return (
     <div className="h-9 bg-[#1A1D27] flex items-center border-b border-slate-800 select-none shrink-0">

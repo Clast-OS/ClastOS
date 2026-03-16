@@ -6,7 +6,7 @@
 
 import { Lock, ChevronDown } from 'lucide-react';
 import { PanelSection } from './PanelSection';
-import { useAnalysisStore } from '../../../../stores/analysisStore';
+import { useCrossplotStore } from '../../crossplotStore';
 import { CurveSearchSelect, type ResolveCurveMatch } from '../CurveSearchSelect';
 
 const axisDefaults = (axis: 'x' | 'y', quantityType?: string | null) => {
@@ -23,7 +23,7 @@ const axisDefaults = (axis: 'x' | 'y', quantityType?: string | null) => {
 };
 
 export function AxesPanel() {
-  const { activeChartId, charts, crossplotData, updateChart } = useAnalysisStore();
+  const { activeChartId, charts, crossplotData, updateChart } = useCrossplotStore();
   const chart = charts.find((c) => c.chartId === activeChartId);
   const data = activeChartId ? crossplotData.get(activeChartId) : null;
   if (!chart || !activeChartId) return null;
@@ -34,10 +34,12 @@ export function AxesPanel() {
           ...(axis === 'x' ? { xCurve: match.curve_id, xLog: defaults.log, xReversed: defaults.reversed } : {}),
           ...(axis === 'y' ? { yCurve: match.curve_id, yLog: defaults.log, yReversed: defaults.reversed } : {}),
       });
+      useCrossplotStore.getState().fetchData(activeChartId);
   };
 
   const handleColorCurveSelect = (match: ResolveCurveMatch) => {
       updateChart(activeChartId, { colorCurve: match.curve_id, colorBy: 'curve' });
+      useCrossplotStore.getState().fetchData(activeChartId);
   };
 
   return (
