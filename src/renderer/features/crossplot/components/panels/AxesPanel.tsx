@@ -30,15 +30,17 @@ export function AxesPanel() {
 
   const resolveCurveSelect = (axis: 'x' | 'y') => (match: ResolveCurveMatch) => {
       const defaults = axisDefaults(axis, match.quantity_type);
+      const axisConfig = { curveId: match.curve_id, curveName: match.curve_name };
       updateChart(activeChartId, {
-          ...(axis === 'x' ? { xCurve: match.curve_id, xLog: defaults.log, xReversed: defaults.reversed } : {}),
-          ...(axis === 'y' ? { yCurve: match.curve_id, yLog: defaults.log, yReversed: defaults.reversed } : {}),
+          ...(axis === 'x' ? { xCurve: axisConfig, xLog: defaults.log, xReversed: defaults.reversed } : {}),
+          ...(axis === 'y' ? { yCurve: axisConfig, yLog: defaults.log, yReversed: defaults.reversed } : {}),
       });
       useCrossplotStore.getState().fetchData(activeChartId);
   };
 
   const handleColorCurveSelect = (match: ResolveCurveMatch) => {
-      updateChart(activeChartId, { colorCurve: match.curve_id, colorBy: 'curve' });
+      const axisConfig = { curveId: match.curve_id, curveName: match.curve_name };
+      updateChart(activeChartId, { colorCurve: axisConfig, colorBy: 'curve' });
       useCrossplotStore.getState().fetchData(activeChartId);
   };
 
@@ -54,7 +56,7 @@ export function AxesPanel() {
           </div>
           <CurveSearchSelect
               wellIds={chart.datasets.map((item) => item.wellId)}
-              valueLabel={data?.wells[0]?.x_curve?.curve_name || chart.xCurve || ''}
+              valueLabel={data?.wells[0]?.x_curve?.curve_name || chart.xCurve?.curveName || ''}
               placeholder="Search curve or alias..."
               onSelect={resolveCurveSelect('x')}
           />
@@ -78,7 +80,7 @@ export function AxesPanel() {
           </div>
           <CurveSearchSelect
               wellIds={chart.datasets.map((item) => item.wellId)}
-              valueLabel={data?.wells[0]?.y_curve?.curve_name || chart.yCurve || ''}
+              valueLabel={data?.wells[0]?.y_curve?.curve_name || chart.yCurve?.curveName || ''}
               placeholder="Search curve or alias..."
               onSelect={resolveCurveSelect('y')}
           />
@@ -124,7 +126,7 @@ export function AxesPanel() {
               <div className="space-y-1.5 mt-2">
                  <CurveSearchSelect
                      wellIds={chart.datasets.map((item) => item.wellId)}
-                     valueLabel={data?.wells[0]?.color_curve?.curve_name || ''}
+                     valueLabel={data?.wells[0]?.color_curve?.curve_name || chart.colorCurve?.curveName || ''}
                      placeholder="Search color curve..."
                      onSelect={handleColorCurveSelect}
                  />

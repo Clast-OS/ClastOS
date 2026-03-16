@@ -119,6 +119,7 @@ export default function App() {
                 }
 
                 setBackendStatus('Backend connected');
+                void useAppStore.getState().refreshBackendPort();
 
                 try {
                     setIsLoading(true);

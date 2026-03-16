@@ -20,14 +20,14 @@ export default function BottomBar({ setRightPanelOpen, rightPanelOpen }: any) {
       <div className="flex items-center gap-2">
         <span className="text-xs text-slate-500 font-medium">X:</span>
         <button className="flex items-center gap-1 text-xs bg-[#0F1117] border border-slate-700 hover:border-slate-500 px-2 py-1 rounded text-slate-300 transition-colors cursor-pointer">
-          {chart?.xCurve || 'Select'} <ChevronDown className="w-3 h-3 opacity-50" />
+          {chart?.xCurve?.curveName || 'Select'} <ChevronDown className="w-3 h-3 opacity-50" />
         </button>
       </div>
       
       <div className="flex items-center gap-2">
         <span className="text-xs text-slate-500 font-medium">Y:</span>
         <button className="flex items-center gap-1 text-xs bg-[#0F1117] border border-slate-700 hover:border-slate-500 px-2 py-1 rounded text-slate-300 transition-colors cursor-pointer">
-          {chart?.yCurve || 'Select'} <ChevronDown className="w-3 h-3 opacity-50" />
+          {chart?.yCurve?.curveName || 'Select'} <ChevronDown className="w-3 h-3 opacity-50" />
         </button>
       </div>
 

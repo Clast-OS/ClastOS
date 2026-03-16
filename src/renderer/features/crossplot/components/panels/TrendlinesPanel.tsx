@@ -9,7 +9,7 @@ import { PanelSection } from './PanelSection';
 import { useCrossplotStore } from '../../crossplotStore';
 import { useState } from 'react';
 import { fetchBackendJson } from '../../../../lib/backendClient';
-import type { CrossplotTrendline } from '../../../../types/crossplot';
+import type { CrossplotTrendline } from '../../types';
 
 const TRENDLINE_COLORS: Record<string, string> = {
     linear: '#FBBF24',
@@ -44,8 +44,8 @@ export function TrendlinesPanel() {
           const payload = isML
               ? {
                   well_ids: chart.datasets.map((item) => item.wellId),
-                  x_curve_id: chart.xCurve,
-                  y_curve_id: chart.yCurve,
+                  x_curve_id: chart.xCurve.curveId,
+                  y_curve_id: chart.yCurve.curveId,
                   filters: chart.filters,
                   apply_to: applyTo,
                   algorithm: kind,
@@ -56,8 +56,8 @@ export function TrendlinesPanel() {
               }
               : {
                   well_ids: chart.datasets.map((item) => item.wellId),
-                  x_curve_id: chart.xCurve,
-                  y_curve_id: chart.yCurve,
+                  x_curve_id: chart.xCurve.curveId,
+                  y_curve_id: chart.yCurve.curveId,
                   trendline_type: kind === 'polynomial2' ? 'polynomial' : kind === 'polynomial3' ? 'polynomial' : kind,
                   degree: kind === 'polynomial2' ? 2 : kind === 'polynomial3' ? 3 : undefined,
                   filters: chart.filters,

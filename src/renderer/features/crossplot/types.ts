@@ -105,13 +105,18 @@ export interface CrossplotDataset {
     visible: boolean;
 }
 
+export interface CrossplotAxisConfig {
+    curveId: string;
+    curveName: string;
+}
+
 export interface CrossplotConfig {
     chartId: string;
     name: string;
     datasets: CrossplotDataset[];
-    xCurve: string | null;
-    yCurve: string | null;
-    colorCurve: string | null;
+    xCurve: CrossplotAxisConfig | null;
+    yCurve: CrossplotAxisConfig | null;
+    colorCurve: CrossplotAxisConfig | null;
     xLog: boolean;
     yLog: boolean;
     xReversed: boolean;

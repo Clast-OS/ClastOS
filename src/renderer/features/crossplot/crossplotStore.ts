@@ -232,6 +232,14 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
         },
         fetchData: async (chartId) => {
             const chart = get().charts.find(c => c.chartId === chartId);
+            
+            console.log('[crossplot] fetchData called', { 
+                chartId, 
+                xCurve: chart?.xCurve, 
+                yCurve: chart?.yCurve, 
+                datasets: chart?.datasets?.length 
+            });
+
             if (!chart || !chart.xCurve || !chart.yCurve) return;
             if (chart.datasets.length === 0) return;
 
@@ -257,42 +265,58 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
 
             const url = `http://127.0.0.1:${port}/crossplot/data` +
                 `?well_ids=${wellIds}` +
-                `&x_curve=${encodeURIComponent(chart.xCurve)}` +
-                `&y_curve=${encodeURIComponent(chart.yCurve)}`;
+                `&x_curve=${encodeURIComponent(chart.xCurve.curveId)}` +
+                `&y_curve=${encodeURIComponent(chart.yCurve.curveId)}`;
             
+            console.log('[crossplot] fetching:', url);
+
             if (chart.colorCurve) {
-                // url += `&color_curve=${encodeURIComponent(chart.colorCurve)}`;
-                // Wait, I should follow the exact pattern provided by user, but let's be thorough if needed.
-                // The user's snippet didn't include colorCurve in the URL, but my previous one did.
-                // I'll stick to the user's snippet but add colorCurve if I find it's used.
+                // url += `&color_curve=${encodeURIComponent(chart.colorCurve.curveId)}`;
             }
 
             try {
                 const res = await fetch(url);
+                console.log('[crossplot] response status:', res.status);
+
+                if (!res.ok) {
+                    const errorText = await res.text();
+                    console.error('[crossplot] API error:', res.status, errorText);
+                    set(state => ({
+                        crossplotLoading: { ...state.crossplotLoading, [chartId]: false },
+                        crossplotError: { ...state.crossplotError, [chartId]: `API Error: ${res.status}` }
+                    }));
+                    return;
+                }
+
                 const data = await res.json();
-                
+                console.log('[crossplot] data received:',
+                    data?.points?.length ?? 'no points field',
+                    'total_points:', data?.total_points,
+                    'wells:', data?.wells?.length
+                );
+
                 // Keep mineral lines if possible
                 if (chart.xCurve && chart.yCurve) {
-                    const mineralUrl = `http://127.0.0.1:${port}/crossplot/mineral-lines?x_curve=${encodeURIComponent(chart.xCurve)}&y_curve=${encodeURIComponent(chart.yCurve)}`;
+                    const mineralUrl = `http://127.0.0.1:${port}/crossplot/mineral-lines?x_curve=${encodeURIComponent(chart.xCurve.curveId)}&y_curve=${encodeURIComponent(chart.yCurve.curveId)}`;
                     try {
                         const mRes = await fetch(mineralUrl);
-                        const mData = await mRes.json();
-                        data.mineral_lines = mData.lines;
+                        if (mRes.ok) {
+                            const mData = await mRes.json();
+                            data.mineral_lines = mData.lines;
+                        }
                     } catch (me) {
                         console.warn('Mineral lines fetch failed', me);
                     }
                 }
 
-                set(state => {
-                    const nextMap = new Map(state.crossplotData);
-                    nextMap.set(chartId, data);
-                    return {
-                        crossplotData: nextMap,
-                        crossplotLoading: { ...state.crossplotLoading, [chartId]: false }
-                    };
-                });
+                set(state => ({
+                    crossplotData: new Map(state.crossplotData).set(chartId, data),
+                    crossplotLoading: { ...state.crossplotLoading, [chartId]: false }
+                }));
+
+                console.log('[crossplot] store updated');
             } catch (e) {
-                console.error('Crossplot fetch failed:', e);
+                console.error('[crossplot] fetch threw:', e);
                 set(state => ({
                     crossplotLoading: { ...state.crossplotLoading, [chartId]: false },
                     crossplotError: { ...state.crossplotError, [chartId]: e instanceof Error ? e.message : 'Fetch failed' }

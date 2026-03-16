@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import type { CrossplotConfig, CrossplotData, CrossplotPoint, CrossplotTrendline, MineralLine } from '../types/crossplot';
+import type { CrossplotConfig, CrossplotData, CrossplotPoint, CrossplotTrendline, MineralLine } from '../features/crossplot/types';
 
 interface CrossplotEngineOptions {
     onHover?: (point: CrossplotPoint, screen: { x: number; y: number }) => void;

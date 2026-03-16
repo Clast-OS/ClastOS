@@ -8,7 +8,7 @@
 import { Bookmark, Plus, Edit2, X } from 'lucide-react';
 import { PanelSection } from './PanelSection';
 import { useCrossplotStore } from '../../crossplotStore';
-import type { CrossplotFilter } from '../../../../types/crossplot';
+import type { CrossplotFilter } from '../../types';
 
 const buildFilterLabel = (filter: CrossplotFilter): string => {
     if (filter.type === 'depth_range' && filter.depthFrom !== undefined && filter.depthTo !== undefined) {

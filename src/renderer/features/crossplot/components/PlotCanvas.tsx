@@ -9,12 +9,14 @@ import { MousePointer2, SquareDashed, PenTool, Database, Copy, Download, Share2,
 import React, { useEffect, useRef, useState } from 'react';
 import { useCrossplotStore } from '../crossplotStore';
 import { CrossplotEngine } from '../../../canvas/CrossplotEngine';
+import { useAppStore } from '../../../stores/appStore';
 import { CURVE_DRAG_MIME, DATASET_DRAG_MIME, WELL_DRAG_MIME, type CurveDragPayload, type DatasetDragPayload, type WellDragPayload } from '../../../canvas/dragPayload';
 
 export default function PlotCanvas() {
   const { activeChartId, charts, crossplotData, updateChart } = useCrossplotStore();
+  const { activeTheme } = useAppStore();
+  
   const chart = charts.find((c: any) => c.chartId === activeChartId);
-  const data = activeChartId ? crossplotData.get(activeChartId) : null;
   const loading = useCrossplotStore((s: any) => s.crossplotLoading)[activeChartId || ''] || false;
   
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -50,22 +52,28 @@ export default function PlotCanvas() {
   };
 
   useEffect(() => {
-    if (!canvasRef.current || !chart || !data) return;
-    
-    // Initialize engine once
-    if (!engineRef.current) {
-      engineRef.current = new CrossplotEngine(canvasRef.current, {
-        onSelectionChange: (_count: number) => {
-          // Wiring dummy selection output
-        }
-      });
-    }
+    if (!canvasRef.current || engineRef.current) return;
 
-    // Set data
-    if (data.points.length > 0) {
-      engineRef.current.setData(data, chart);
-    }
-  }, [chart, data]);
+    engineRef.current = new CrossplotEngine(canvasRef.current, {
+      onSelectionChange: (_count: number) => {
+        // Wiring dummy selection output
+      }
+    });
+
+    return () => {
+      engineRef.current?.destroy();
+      engineRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!engineRef.current || !activeChartId || !chart) return;
+    
+    const data = crossplotData.get(activeChartId);
+    if (!data || !data.points?.length) return;
+
+    engineRef.current.setData(data, chart);
+  }, [activeChartId, crossplotData, activeTheme, chart]);
 
   // Clean up on unmount
   useEffect(() => {
@@ -144,10 +152,12 @@ export default function PlotCanvas() {
         });
       }
 
+      const axisConfig = { curveId: payload.curveId, curveName: payload.curveName };
+
       if (!chart.xCurve) {
-        updateChart(activeChartId, { xCurve: payload.curveName });
+        updateChart(activeChartId, { xCurve: axisConfig });
       } else if (!chart.yCurve) {
-        updateChart(activeChartId, { yCurve: payload.curveName });
+        updateChart(activeChartId, { yCurve: axisConfig });
       } else {
         // Already have X and Y
         console.log('X and Y already set. Ignoring drop.');
@@ -156,40 +166,11 @@ export default function PlotCanvas() {
     }
   };
 
+  const data = activeChartId ? crossplotData.get(activeChartId) : null;
   const noWells = !chart || chart.datasets.length === 0;
   const noAxes = chart && chart.datasets.length > 0 && (!chart.xCurve || !chart.yCurve);
-
-  if (noWells || noAxes) {
-    return (
-      <div 
-        className={`flex-1 flex flex-col items-center justify-center p-8 relative transition-all ${dragOver ? 'bg-slate-900/50' : ''}`}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-      >
-        {dragOver && (
-          <div className="absolute inset-0 border-2 border-dashed border-blue-500 z-10 pointer-events-none" />
-        )}
-        <div className="max-w-md w-full flex flex-col items-center pointer-events-none text-center">
-          {noWells ? (
-            <>
-              <Database className="w-12 h-12 text-slate-700 mb-6" />
-              <h2 className="text-xl font-medium text-slate-300 mb-2">Drop a well to begin</h2>
-              <div className="w-full h-px bg-slate-800 mb-8"></div>
-              <p className="text-sm text-slate-500 mb-4">Please assign wells from the Project Browser or use the Data panel to start your analysis.</p>
-            </>
-          ) : (
-            <>
-              <PlusCircle className="w-12 h-12 text-purple-500/50 mb-6" />
-              <h2 className="text-xl font-medium text-slate-300 mb-2">Select X and Y axes to view the crossplot</h2>
-              <div className="w-full h-px bg-slate-800 mb-4"></div>
-              <p className="text-sm text-slate-400">Use the search boxes above to choose curves</p>
-            </>
-          )}
-        </div>
-      </div>
-    );
-  }
+  const noPoints = chart && chart.datasets.length > 0 && chart.xCurve && chart.yCurve && (!data || data.points.length === 0);
+  const showEmptyState = noWells || noAxes || noPoints;
 
   return (
     <div className="flex-1 flex flex-col relative overflow-hidden bg-[#0F1117]">
@@ -262,8 +243,8 @@ export default function PlotCanvas() {
           {['well', 'depth', 'quality', 'curve'].map(mode => (
             <button 
               key={mode}
-              onClick={() => updateChart(chart.chartId, { colorBy: mode as any })}
-              className={`px-2 py-1 text-xs capitalize rounded font-medium transition-colors cursor-pointer ${chart.colorBy === mode ? 'bg-slate-800 text-slate-200' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}
+              onClick={() => chart && updateChart(chart.chartId, { colorBy: mode as any })}
+              className={`px-2 py-1 text-xs capitalize rounded font-medium transition-colors cursor-pointer ${chart?.colorBy === mode ? 'bg-slate-800 text-slate-200' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}
             >
               {mode}
             </button>
@@ -272,7 +253,7 @@ export default function PlotCanvas() {
         </div>
       </div>
 
-      {/* Pixi Canvas Mount Point */}
+      {/* Pixi Canvas Mount Point — ALWAYS rendered */}
       <div 
         ref={canvasRef} 
         className={`w-full h-full relative transition-all ${dragOver ? 'ring-2 ring-inset ring-blue-500' : ''}`}
@@ -281,9 +262,41 @@ export default function PlotCanvas() {
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
-        {loading && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#0F1117]/50 backdrop-blur-sm z-10">
-            <div className="text-slate-400 text-sm font-medium animate-pulse">Loading Crossplot...</div>
+        {/* Empty State / Loading Overlay */}
+        {(showEmptyState || loading) && (
+          <div className="absolute inset-0 flex items-center justify-center bg-[#0F1117] z-10 p-8">
+             {loading ? (
+               <div className="text-slate-400 text-sm font-medium animate-pulse">Loading Crossplot...</div>
+             ) : (
+                <div className="max-w-md w-full flex flex-col items-center pointer-events-none text-center">
+                  {noWells ? (
+                    <>
+                      <Database className="w-12 h-12 text-slate-700 mb-6" />
+                      <h2 className="text-xl font-medium text-slate-300 mb-2">Drop a well to begin</h2>
+                      <div className="w-full h-px bg-slate-800 mb-8"></div>
+                      <p className="text-sm text-slate-500 mb-4">Please assign wells from the Project Browser or use the Data panel to start your analysis.</p>
+                    </>
+                  ) : noAxes ? (
+                    <>
+                      <PlusCircle className="w-12 h-12 text-purple-500/50 mb-6" />
+                      <h2 className="text-xl font-medium text-slate-300 mb-2">Select X and Y axes to view the crossplot</h2>
+                      <div className="w-full h-px bg-slate-800 mb-4"></div>
+                      <p className="text-sm text-slate-400">Use the search boxes above to choose curves</p>
+                    </>
+                  ) : (
+                    <>
+                      <Database className="w-12 h-12 text-slate-700 mb-6" />
+                      <h2 className="text-xl font-medium text-slate-300 mb-2">No data matching filters</h2>
+                      <div className="w-full h-px bg-slate-800 mb-4"></div>
+                      <p className="text-sm text-slate-500">The current depth range or curve filters returned no valid points.</p>
+                    </>
+                  )}
+                </div>
+             )}
+
+             {dragOver && (
+               <div className="absolute inset-0 border-2 border-dashed border-blue-500 z-20 pointer-events-none" />
+             )}
           </div>
         )}
       </div>
