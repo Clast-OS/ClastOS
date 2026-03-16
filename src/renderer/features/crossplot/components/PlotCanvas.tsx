@@ -1,11 +1,14 @@
 /**
- * PlotCanvas — Pixi.js crossplot canvas with overlay states.
- * All mouse interaction (pan, zoom, hover, select) is handled
- * by CrossplotEngine's native DOM listeners. React only handles
- * drag-and-drop for wells/curves and renders overlay UI.
+ * PlotCanvas — Pixi.js crossplot canvas with overlay UI.
+ * Mouse interaction (pan, zoom, hover, select) handled by
+ * CrossplotEngine native DOM listeners. React handles D&D
+ * and renders overlay toolbar / color switcher / empty states.
  */
 
-import { Database, PlusCircle } from 'lucide-react';
+import {
+  MousePointer2, SquareDashed, PenTool,
+  Database, PlusCircle, ChevronDown,
+} from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useCrossplotStore } from '../crossplotStore';
 import { CrossplotEngine } from '../../../canvas/CrossplotEngine';
@@ -31,21 +34,18 @@ export default function PlotCanvas() {
   const prevX = useRef<string | null>(null);
   const prevY = useRef<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [activeTool, setActiveTool] = useState<
+    'pan' | 'box' | 'facies'
+  >('pan');
 
   // ── Engine lifecycle (once) ──────────────────────────
   useEffect(() => {
     if (!canvasRef.current || engineRef.current) return;
-
     engineRef.current = new CrossplotEngine(canvasRef.current, {
       onSelectionChange: (_count: number) => {
         /* future: selection insight */
       },
     });
-
-    // Set grab cursor on the canvas element directly
-    const canvas = canvasRef.current.querySelector('canvas');
-    if (canvas) canvas.style.cursor = 'grab';
-
     return () => {
       engineRef.current?.destroy();
       engineRef.current = null;
@@ -55,39 +55,26 @@ export default function PlotCanvas() {
   // ── Push data to engine when store changes ───────────
   useEffect(() => {
     if (!engineRef.current || !activeChartId || !chart) return;
-
     const data = crossplotData.get(activeChartId);
     if (!data || !data.points?.length) return;
-
     const xChanged = chart.xCurve?.curveId !== prevX.current;
     const yChanged = chart.yCurve?.curveId !== prevY.current;
     const shouldReset = xChanged || yChanged;
-
     prevX.current = chart.xCurve?.curveId || null;
     prevY.current = chart.yCurve?.curveId || null;
-
     engineRef.current.setData(data, chart, shouldReset);
   }, [activeChartId, crossplotData, activeTheme, chart]);
 
-  // ── Drag-and-drop handlers ───────────────────────────
+  // ── Drag-and-drop ────────────────────────────────────
   const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragOver(true);
+    e.preventDefault(); e.stopPropagation(); setDragOver(true);
   };
-
   const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragOver(false);
+    e.preventDefault(); e.stopPropagation(); setDragOver(false);
   };
-
   const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragOver(false);
+    e.preventDefault(); e.stopPropagation(); setDragOver(false);
     if (!activeChartId || !chart) return;
-
     const wellRaw = e.dataTransfer.getData(WELL_DRAG_MIME);
     if (wellRaw) {
       const p: WellDragPayload = JSON.parse(wellRaw);
@@ -98,7 +85,6 @@ export default function PlotCanvas() {
       });
       return;
     }
-
     const dsRaw = e.dataTransfer.getData(DATASET_DRAG_MIME);
     if (dsRaw) {
       const p: DatasetDragPayload = JSON.parse(dsRaw);
@@ -109,7 +95,6 @@ export default function PlotCanvas() {
       });
       return;
     }
-
     const cRaw = e.dataTransfer.getData(CURVE_DRAG_MIME);
     if (cRaw) {
       const p: CurveDragPayload = JSON.parse(cRaw);
@@ -127,7 +112,8 @@ export default function PlotCanvas() {
   };
 
   // ── Empty-state flags ────────────────────────────────
-  const data = activeChartId ? crossplotData.get(activeChartId) : null;
+  const data = activeChartId
+    ? crossplotData.get(activeChartId) : null;
   const noWells = !chart || chart.datasets.length === 0;
   const noAxes = chart && chart.datasets.length > 0 &&
     (!chart.xCurve || !chart.yCurve);
@@ -136,9 +122,70 @@ export default function PlotCanvas() {
   const showEmpty = noWells || noAxes || noPoints;
 
   return (
-    <div className="flex-1 flex flex-col relative overflow-hidden bg-[#0F1117]">
+    <div className="flex-1 flex flex-col relative overflow-hidden
+                    bg-[#0F1117]">
 
-      {/* Canvas — ALWAYS in DOM, engine attaches to this */}
+      {/* Top-left toolbar */}
+      <div className="absolute top-4 left-4 z-20 flex items-center
+                      gap-1 bg-[#13161E] border border-slate-800
+                      rounded-md p-1 shadow-lg">
+        {([
+          ['pan',    MousePointer2, 'Pan (Hand)'],
+          ['box',    SquareDashed,  'Box Select'],
+          ['facies', PenTool,       'Facies Picker'],
+        ] as const).map(([id, Icon, title]) => (
+          <button
+            key={id}
+            title={title}
+            onClick={() => setActiveTool(id as any)}
+            className={`p-1.5 rounded transition-colors
+              cursor-pointer ${
+                activeTool === id
+                  ? id === 'facies'
+                    ? 'bg-purple-500/20 text-purple-400'
+                    : 'bg-slate-800 text-slate-200'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+              }`}
+          >
+            <Icon className="w-4 h-4" />
+          </button>
+        ))}
+      </div>
+
+      {/* Top-right COLOR BY */}
+      <div className="absolute top-4 right-4 z-20 bg-[#13161E]
+                      border border-slate-800 rounded-md p-1
+                      shadow-lg flex flex-col">
+        <div className="text-[10px] text-slate-500 font-semibold
+                        px-2 pt-1 pb-0.5 tracking-wider">
+          COLOR BY:
+        </div>
+        <div className="flex items-center gap-0.5 px-1 pb-1">
+          {['well','depth','quality','curve'].map(mode => (
+            <button
+              key={mode}
+              onClick={() => chart && updateChart(
+                chart.chartId, { colorBy: mode as any })}
+              className={`px-2 py-1 text-xs capitalize rounded
+                font-medium transition-colors cursor-pointer ${
+                  chart?.colorBy === mode
+                    ? 'bg-slate-800 text-slate-200'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                }`}
+            >
+              {mode}
+            </button>
+          ))}
+          <button className="px-2 py-1 text-xs text-slate-400
+            hover:text-slate-200 hover:bg-slate-800 rounded
+            transition-colors cursor-pointer flex items-center
+            gap-1">
+            Attr <ChevronDown className="w-3 h-3" />
+          </button>
+        </div>
+      </div>
+
+      {/* Canvas — ALWAYS in DOM */}
       <div
         ref={canvasRef}
         className={`w-full h-full ${dragOver
@@ -150,18 +197,22 @@ export default function PlotCanvas() {
 
       {/* Empty-state / loading overlay */}
       {(showEmpty || loading) && (
-        <div className="absolute inset-0 flex items-center justify-center
-                        bg-[#0F1117] z-10 pointer-events-none">
+        <div className="absolute inset-0 flex items-center
+                        justify-center bg-[#0F1117] z-10
+                        pointer-events-none">
           {loading ? (
             <div className="text-slate-400 text-sm animate-pulse">
               Loading Crossplot…
             </div>
           ) : (
-            <div className="max-w-md flex flex-col items-center text-center">
+            <div className="max-w-md flex flex-col items-center
+                            text-center">
               {noWells ? (
                 <>
-                  <Database className="w-12 h-12 text-slate-700 mb-6" />
-                  <h2 className="text-xl font-medium text-slate-300 mb-2">
+                  <Database className="w-12 h-12 text-slate-700
+                                       mb-6" />
+                  <h2 className="text-xl font-medium text-slate-300
+                                 mb-2">
                     Drop a well to begin
                   </h2>
                   <p className="text-sm text-slate-500">
@@ -170,8 +221,10 @@ export default function PlotCanvas() {
                 </>
               ) : noAxes ? (
                 <>
-                  <PlusCircle className="w-12 h-12 text-purple-500/50 mb-6" />
-                  <h2 className="text-xl font-medium text-slate-300 mb-2">
+                  <PlusCircle className="w-12 h-12
+                    text-purple-500/50 mb-6" />
+                  <h2 className="text-xl font-medium text-slate-300
+                                 mb-2">
                     Select X and Y axes
                   </h2>
                   <p className="text-sm text-slate-400">
@@ -180,8 +233,10 @@ export default function PlotCanvas() {
                 </>
               ) : (
                 <>
-                  <Database className="w-12 h-12 text-slate-700 mb-6" />
-                  <h2 className="text-xl font-medium text-slate-300 mb-2">
+                  <Database className="w-12 h-12 text-slate-700
+                                       mb-6" />
+                  <h2 className="text-xl font-medium text-slate-300
+                                 mb-2">
                     No data matching filters
                   </h2>
                 </>
