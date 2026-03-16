@@ -46,7 +46,6 @@ export class CrossplotEngine {
     private mineralGraphics: PIXI.Graphics;
     private trendlineGraphics: PIXI.Graphics;
     private selectionGraphics: PIXI.Graphics;
-    private tooltipTarget: CrossplotPoint | null = null;
     private wellContainers = new Map<string, PIXI.ParticleContainer>();
     private spritePool = new Map<string, PIXI.Sprite[]>();
     private data: CrossplotData | null = null;
@@ -220,7 +219,6 @@ export class CrossplotEngine {
 
     private handlePointerLeave(): void {
         this.hoverIndex = null;
-        this.tooltipTarget = null;
         this.options.onHoverOut?.();
     }
 
@@ -671,7 +669,6 @@ export class CrossplotEngine {
         if (nearestIndex === null) {
             if (this.hoverIndex !== null) {
                 this.hoverIndex = null;
-                this.tooltipTarget = null;
                 this.options.onHoverOut?.();
             }
             return;
@@ -681,7 +678,6 @@ export class CrossplotEngine {
             this.hoverIndex = nearestIndex;
             const point = this.points[nearestIndex];
             const screen = this.pointPositions[nearestIndex];
-            this.tooltipTarget = point;
             this.options.onHover?.(point, screen);
         }
     }

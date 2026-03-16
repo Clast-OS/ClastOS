@@ -1,14 +1,13 @@
 - Last agent: Antigravity
 - Completed:
-  - Scaffolded registry pattern for crossplot templates and equations to meet the 80 lines constraint limit.
-  - Extracted generic neutron-density template to `backend/petrophysics/crossplot_templates/`.
-  - Extracted classical trendline equations (linear, polynomial, power_law, exponential, logarithmic, pickett) to individual files in `backend/petrophysics/equations/`.
-  - Refactored `backend/api/crossplot.py` to auto-discover equations using the `get_equation` registry pattern.
-  - Resolved `crossplot.py` tests failure to ensure no regression was introduced.
-  - Setup frontend workflow node registry in `src/renderer/features/workflow/registry.ts` and created dummy nodes for each category.
-  - Updated `WorkflowView.tsx` to automatically register the dummy workflow nodes using `import.meta.glob()`.
+  - Wired the Crossplot `DatasetPanel` to `projectStore` to show available wells in the active project.
+  - Implemented one-click "Add to Chart" functionality for project wells in the Analysis workspace.
+  - Verified backend `_resolve_curve_for_well` handles well-level requests (null datasetId) correctly.
+  - Resolved duplicate import lint errors in `DatasetPanel.tsx`.
 - Next:
-  - Populate actual workflow node definitions as they're required in the petrophysics logic.
-  - Further decompose `backend/api/crossplot.py` or other files that might still be larger than 80 lines.
+  - Implement full backend integration for the `DisplayPanel` (point size, opacity, color-by toggles).
+  - Wire `ReferenceLinesPanel` to the mineral lines registry.
+  - Refactor `WellCanvasView.tsx` (16 legacy TS errors) to use the latest `CanvasStore` and `saveCanvasesToDB` signatures.
 - Warnings:
-  - The equation registry is strictly expecting a `compute` and `evaluate` method. Future trendlines need to abide by the module format created in `backend/petrophysics/equations/`.
+  - `WellCanvasView.tsx` and `CanvasEngine.ts` still have legacy type inconsistencies that require a focused refactoring sprint.
+  - `AgentBar.tsx` remains a UI shell awaiting live AI feedback integration.

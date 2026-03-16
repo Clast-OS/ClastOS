@@ -46,6 +46,14 @@ const createDefaultChart = (name: string): CrossplotConfig => ({
     filters: [],
     trendlines: [],
     pointSize: 3,
+    showXHist: true,
+    showYHist: true,
+    hasY2: false,
+    showCoreData: false,
+    pointShape: 'Circle',
+    filteredOpacity: 15,
+    pointBorder: 'None',
+    borderColor: 'Auto',
 });
 
 interface AnalysisState {

@@ -25,6 +25,10 @@
 | 014 | March 2026 | Curve display system — color palettes, multi-curve tracks, overlay groups, innovation space | D-117 to D-122 |
 | 015 | March 2026 | Well Canvas rebuild — persistence, multi-curve, properties panel, minimap, tabs | D-123 to D-130 |
 | 016 | March 2026 | Workflow Engine — typed ports, smart scanner, node taxonomy, floating window, React Flow + Pixi hybrid | D-131 to D-155 |
+| 017 | March 2026 | Crossplot expert review — GPU architecture, depth matching fix, lasso-to-log, eigenellipse, bad hole filter | D-156 to D-172 |
+| 018 | March 2026 | Crossplot GPU rendering spec — Arrow IPC, FBO picking, 7-pass pipeline, SPLOM, rock physics plots, SLAs | D-173 to D-182 |
+| 019 | March 2026 | Semantic color system, well similarity search, T-SNE fingerprinting, well groups | D-183 to D-187 |
+| 020 | March 2026 | Dual Y-axis, core overlay, point appearance, color themes, linked views, UX designer integration | D-188 to D-191 |
 
 ---
 
@@ -2297,4 +2301,221 @@ The agent never acts without this confirmation step. This is non-negotiable (D-0
 | D-153 | Agent Bar: persistent 40px bar at bottom of Well Canvas. Model selector, status indicator. |
 | D-154 | Reasoning Ghost: semi-transparent violet overlay on canvas while agent reads data. Scan line animation. Disappears on proposal. |
 | D-155 | Every agent output is a proposal card with Accept/Reject/Modify. Agent never acts without confirmation. |
+
+
+---
+
+## Part 21: Crossplot Engine (Sessions 016–020)
+
+### 21.1 Architecture Philosophy
+
+The crossplot is a standalone analytical instrument. It does not require the Well Canvas to be open or visible. It operates in three modes:
+
+**Mode 1 — Standalone (default):** Crossplot fills the full Analysis Workspace. No Well Canvas required. This is the primary use case.
+
+**Mode 2 — Docked Split (user opt-in):** User explicitly activates "Link to Canvas." Split layout with draggable divider. Linked views become available.
+
+**Mode 3 — Floating Window:** User clicks ↗ in bottom bar. Independent OS-level window. Can live on second monitor.
+
+The linked views connection is an opt-in enhancement, never assumed or automatic.
+
+### 21.2 Rendering Architecture (D-173 to D-177)
+
+GPU-only rendering. No downsampling. No point limit. Every data point uploaded to GPU.
+
+- **D-173:** Apache Arrow IPC for data transfer. Python backend serializes curve arrays as Arrow buffers. Zero-copy to WebGL. Eliminates JSON overhead for datasets > 100k points.
+- **D-174:** GPU picking via off-screen ID framebuffer (FBO). Each point renders its index as a color to an off-screen buffer. Hover/click reads that pixel. Exact hit detection at < 16ms regardless of point count.
+- **D-175:** Well color lookup via GPU texture. 256-entry RGBA texture. aWellId uint32 indexes into texture. Color change = uniform update, no buffer re-upload.
+- **D-176:** Seven-pass rendering pipeline: (0) ID buffer, (1) formation bands, (2) reference lines, (3) data points, (4) selection highlight, (5) axes/labels, (6) UI overlays. Order is mandatory.
+- **D-177:** Dynamic density compensation. Point opacity = clamp(log(zoom+1)/log(max_zoom+1), 0.05, 1.0). Replaces all hardcoded alpha values for scatter points.
+
+### 21.3 Performance SLAs (D-182)
+
+**D-182:** These are hard requirements, not targets. CI tests must verify on reference hardware:
+
+| Operation | Requirement |
+|---|---|
+| Initial render (5M points) | < 2 seconds |
+| Axis/parameter change | < 16ms (one frame) |
+| Filter application | < 100ms |
+| Hover response | < 16ms |
+| Lasso/facies picker | < 50ms |
+| Color mode switch | < 16ms |
+| Well addition | < 500ms |
+
+### 21.4 Plot Types (D-178 to D-180)
+
+- **D-178:** SPLOM (Scatter Plot Matrix) is a first-class plot type. N×N grid of all pairwise crossplots. Synchronized selection across all cells.
+- **D-179:** Porosity-Permeability plot is a first-class plot type with FZI (Flow Zone Indicator) lines and facies-specific trends.
+- **D-180:** Vp/Vs vs Acoustic Impedance and λρ vs μρ (Goodway) are first-class rock physics plot types. Templates in registry.
+
+All crossplot templates follow the registry pattern — one file per template, auto-discovered.
+
+### 21.5 Multi-Well Color System (D-181, D-183)
+
+- **D-181:** Per-point formation and facies stored as GPU buffer attributes (aFormation uint16, aFacie uint8). Color by formation/facies = shader uniform change, no buffer re-upload.
+- **D-183:** Crossplot color is a semantic classification, not well identity. Color modes: well, formation, fluid_class, rock_type, cluster, attribute. A classification maps (well_id, depth) → class_id → color. Saved at project or global scope. T-SNE used as dimensionality reduction before clustering, not as a coloring method itself.
+
+### 21.6 Depth Matching (D-157)
+
+**D-157:** Crossplot depth matching uses nearest-neighbor within configurable tolerance (default 0.01m). Exact depth inner join discarded — scientifically incorrect for curves with mismatched sampling rates (e.g. RHOB at 0.1524m vs NPHI at 0.15m).
+
+### 21.7 Filter System (D-167, D-168)
+
+- **D-167:** Filter opacity is user-configurable per filter and globally. Options: hide completely (0%) OR dim at N% (default 15%, range 0–50%).
+- **D-168:** Filter presets saved at project or global scope. Export/import as JSON for team sharing.
+
+Filter types: depth_range, curve_expression, formation_zone, cluster, well, bad_hole.
+
+Bad hole filter (new built-in type): uses CALI minus BitSize threshold, auto-detects caliper curve via PWLS, default threshold 2 inches.
+
+### 21.8 Trendlines (D-171)
+
+**D-171:** Trendline export has two modes:
+1. Save equation as reusable preset — applicable to any well via Workflow Engine
+2. Save as synthetic curve written to specific well (curve_type=synthetic, parent_curve_id set)
+
+Saturation Height Function is a petrophysical trendline type supporting: J-function, Brooks-Corey, Lambda parameterizations. All parameters user-editable with live canvas update. Available only when axes are appropriate (porosity + saturation or height).
+
+### 21.9 Dual Y-Axis (D-188)
+
+**D-188:** All crossplot types support a second Y axis (Y2) on the right side of the canvas. Y1 and Y2 are independent curve assignments with independent scales. Primary use case: saturation height modeling (X=porosity, Y1=Sw, Y2=height above FWL). Grid lines follow Y1. Y2 tick marks on right edge only.
+
+### 21.10 Lasso → Facies Picker Rename (D-190 adjacent)
+
+The freehand polygon selection tool is called "Facies Picker" throughout all UI and documentation. Never "lasso" or "lasso mode." The name communicates the purpose (picking facies) not the gesture.
+
+### 21.11 Core Data Overlay (D-189)
+
+**D-189:** Core data overlay in crossplot activated via explicit toggle in Datasets panel. Core curve values resolved via PWLS same as log curves. Core points rendered as diamonds (not circles), slightly larger (5px vs 3px). Depth tolerance user-configurable, default ±0.5m, shown inline next to toggle. Core points participate in all filter and classification systems equally with log points.
+
+---
+
+## Part 22: Well Similarity Search (Session 020)
+
+### 22.1 Architecture
+
+Well Similarity Search is a first-class Analysis sub-view. Operates at well level — each well represented by a fingerprint vector of crossplot statistics. T-SNE embeds wells in 2D by fingerprint similarity. Reference well anchors the search space.
+
+- **D-184:** Well Similarity Search sub-view. Well-level operation, not point-level. Each well = fingerprint vector. T-SNE embeds wells in 2D.
+- **D-185:** Crossplot fingerprints = statistical descriptors: mean, std, correlation, skew, cloud separation from reference line, eigenellipse elongation and orientation angle. Computed per well per formation interval.
+- **D-186:** Built-in anomaly fingerprints ship with ClastOS: gas_effect, bad_hole, tight_carbonate, fractured_zone, washed_out_shale. User can define custom fingerprints by selecting a reference well + interval as template.
+- **D-187:** Well groups are named subsets of wells with a shared classification. Saved at project scope. Used by: Smart Scanner (workflow targeting), crossplot color modes, correlation panels, and export filters.
+
+### 22.2 Applications
+
+**Pattern transfer:** User selects a key well with a known signature (e.g. gas effect in cored well). System computes fingerprints for all wells in the project and ranks them by similarity. User gets a ranked list with similarity scores and can create a well group from the top matches.
+
+**Anomaly search:** User selects a built-in anomaly fingerprint (bad_hole, gas_effect, etc.). System identifies all wells matching that anomaly signature. Supports editing — find all bad hole wells before running formation evaluation.
+
+---
+
+## Part 23: UI Customization (Session 020)
+
+### 23.1 Point Appearance Controls (D-190)
+
+**D-190:** Point appearance (shape, size, opacity, border) is user-configurable in the crossplot Display panel.
+
+Defaults: circle, 3px, 60% opacity, no border.
+Core data default: diamond (overrides circle when Overlay Core Data enabled, but user can override).
+Filtered points opacity: configurable 0–50%, default 15%. 0% = hide completely.
+
+Point shape options: Circle, Diamond, Square, Triangle, Cross, X mark.
+
+### 23.2 Canvas Color Themes (D-191)
+
+**D-191:** Canvas color themes. A theme is a named palette mapping curve types, classifications, and UI elements to hex colors. Theme applies simultaneously to Well Canvas log tracks and all crossplots.
+
+Built-in themes:
+- **Dark (default):** Background #0F1117, classic petrophysics palette
+- **Dark High Contrast:** Higher saturation, for projectors and presentations
+- **Dark Deuteranopia:** Color-blind safe, replaces red/green with blue/orange
+- **Dark Tritanopia:** Color-blind safe, blue-yellow safe palette
+- **North Sea conventions:** Statoil/Equinor standard color scheme
+- **Gulf of Mexico conventions:** Common GOM service company palette
+- **Print/Light:** White background for PDF export (Phase 3)
+- **Custom:** User-created, saved at project or global scope (D-140)
+
+agentPurple (#8B5CF6) is locked across all themes. Never changes.
+
+Theme scope follows D-140: save to this project OR save to all projects.
+
+---
+
+## Part 24: Linked Views Architecture (Session 020)
+
+### 24.1 Shared Selection State (D-165 extended)
+
+A shared selection state exists in appStore:
+
+```typescript
+selectedDepths: number[]
+selectedWellId: string | null
+selectionSource: 'crossplot' | 'canvas' | 'agent' | null
+selectionColor: string  // from active theme
+```
+
+All views subscribe. Selection in any view propagates to all views.
+
+**Crossplot → Well Canvas:** Selecting points on crossplot sets selectedDepths. Well Canvas draws a semi-transparent horizontal band (25% opacity) across ALL tracks at that depth range. Band color matches theme.selection. Band renders behind curve lines — never obscures data.
+
+**Well Canvas → Crossplot:** Selecting a depth range on Well Canvas dims crossplot points outside that range (filtered points opacity applies).
+
+Phase 3 delivers full bidirectional linking. The data model is locked now.
+
+### 24.2 Selection Insight Panel
+
+When selectedDepths is non-empty and selectionSource = 'crossplot', a Selection Insight panel appears anchored to the bottom-right corner of the crossplot canvas:
+
+- Point count and depth range
+- Statistics per axis curve (avg, range, unit)
+- Agent classification line (conditional — only when agent is active)
+- Actions: Name as rock type / Go to depth / Export
+- Quick action: Run formation evaluation on selection
+
+Agent classification box: background #1A0E2E, border #8B5CF6.
+Run formation evaluation button: background #059669 (green), full width.
+
+---
+
+## Part 25: Updated Decisions Register (D-156 to D-191)
+
+| # | Decision |
+|---|---|
+| D-156 | Resizable panel layout with persistence in electron-store. Built-in presets: Single Display, Dual Display, Compact, Review Mode. |
+| D-157 | Crossplot depth matching: nearest-neighbor within configurable tolerance (default 0.01m). Exact inner join is scientifically incorrect for mismatched sampling rates. |
+| D-158 | Multi-well color: attribute-based. Per-well color limited to 8 wells. Above 8: force attribute coloring with warning. |
+| D-159 | GPU density heatmap mode. Auto-activates above 100k points or explicit toggle. Shader-based aggregation, not CPU downsampling. |
+| D-160 | Lasso-to-log (Facies Picker) workflow. Freehand polygon selection on crossplot emits selected depths to Well Canvas. Can write binary flag curve. |
+| D-161 | Eigenellipse overlay. Covariance ellipses (1σ, 2σ) per cluster/filter group. |
+| D-162 | Bad hole filter built-in type. CALI minus BitSize threshold. Auto-detects caliper via PWLS. Default 2 inches. |
+| D-163 | Core vs log crossplot. Core points rendered as diamonds, larger size. Resolves via PWLS same as log. |
+| D-164 | Parametric reference lines in chart templates. type: linear / parametric / mixing. |
+| D-165 | Linked views architecture. selectedDepths[] and selectedWellId in appStore. Phase 3 full implementation, data model locked now. |
+| D-166 | Rock typing as first-class output curve. Integer curve (curve_type=interpreted). Methods: manual lasso, KMeans, DBSCAN, GMM, supervised. |
+| D-167 | Filter opacity configurable per filter and globally. 0% = hide. 1–50% = dim. Default 15%. |
+| D-168 | Filter presets saved at project or global scope. Export/import as JSON. |
+| D-169 | Pickett Plot is a dedicated Analysis sub-view with full physics controls (Rw, a, m, n editable). |
+| D-170 | Pickett saturation exponent n always user-editable. Default=2. a and m also exposed. |
+| D-171 | Trendline export: (1) save equation as reusable preset, (2) save as synthetic curve to specific well. |
+| D-172 | No limit on wells per crossplot. Above 50 wells: auto-warn, force attribute-based coloring. |
+| D-173 | Apache Arrow IPC for crossplot data transfer. Zero-copy Python → WebGL. |
+| D-174 | GPU picking via off-screen ID FBO. Exact hit detection < 16ms regardless of point count. |
+| D-175 | Well colors via 256-entry GPU texture. Color change = uniform update, no buffer re-upload. |
+| D-176 | Seven-pass rendering pipeline. Order is mandatory: ID buffer, formation bands, reference lines, data points, selection highlight, axes, UI overlays. |
+| D-177 | Dynamic density compensation: opacity = clamp(log(zoom+1)/log(max_zoom+1), 0.05, 1.0). |
+| D-178 | SPLOM (Scatter Plot Matrix) is a first-class plot type. Synchronized selection across all cells. |
+| D-179 | Porosity-Permeability plot is a first-class plot type with FZI lines. |
+| D-180 | Vp/Vs vs AI and λρ vs μρ (Goodway) are first-class rock physics plot types. |
+| D-181 | Formation and facies stored as GPU buffer attributes per point. Color change = shader uniform only. |
+| D-182 | Performance SLAs are hard requirements. Verified by CI tests on reference hardware. |
+| D-183 | Color is semantic classification, not well identity. Modes: well, formation, fluid_class, rock_type, cluster, attribute. T-SNE used for dimensionality reduction before clustering. |
+| D-184 | Well Similarity Search sub-view. Well-level T-SNE embedding by crossplot fingerprint. |
+| D-185 | Crossplot fingerprints: mean, std, correlation, skew, cloud separation, eigenellipse metrics. Per well per formation interval. |
+| D-186 | Built-in anomaly fingerprints: gas_effect, bad_hole, tight_carbonate, fractured_zone, washed_out_shale. User can define custom. |
+| D-187 | Well groups: named subsets of wells with shared classification. Used by Smart Scanner, crossplot color, correlation panels, export filters. |
+| D-188 | Dual Y-axis on all crossplot types. Primary use case: saturation height modeling. Saturation Height Function trendline type (J-function, Brooks-Corey, Lambda). |
+| D-189 | Core data overlay: explicit toggle, diamonds rendering, ±0.5m depth tolerance, participates in all filters and classifications. |
+| D-190 | Point appearance user-configurable: shape (circle/diamond/square/triangle/cross/x), size, opacity, border. Filtered points opacity 0–50%, default 15%. |
+| D-191 | Canvas color themes. Built-in: Dark, Dark High Contrast, Deuteranopia, Tritanopia, North Sea, Gulf of Mexico, Print/Light (Phase 3). agentPurple #8B5CF6 locked across all themes. |
 

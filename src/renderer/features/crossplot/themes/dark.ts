@@ -1,0 +1,27 @@
+import { CanvasTheme } from '../types';
+
+export const theme: CanvasTheme = {
+    id: 'dark',
+    name: 'ClastOS Dark',
+    background: '#0F1117',
+    gridLines: '#1E2530',
+    wellPalette: ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'],
+    gammaRay: '#10B981',
+    bulkDensity: '#F59E0B',
+    neutronPorosity: '#3B82F6',
+    deepResistivity: '#EF4444',
+    mediumResistivity: '#F97316',
+    shallowResistivity: '#EAB308',
+    sonic: '#06B6D4',
+    caliper: '#A855F7',
+    fluidOil: '#10B981',
+    fluidGas: '#EF4444',
+    fluidWater: '#3B82F6',
+    fluidTransition: '#F59E0B',
+    sandstone: '#F59E0B',
+    limestone: '#94A3B8',
+    dolomite: '#06B6D4',
+    selection: '#2563EB',
+    depthBand: '#1E293B',
+    agentPurple: '#8B5CF6',
+};

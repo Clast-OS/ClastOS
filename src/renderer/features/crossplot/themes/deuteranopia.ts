@@ -1,0 +1,27 @@
+import { CanvasTheme } from '../types';
+
+export const theme: CanvasTheme = {
+    id: 'deuteranopia',
+    name: 'Deuteranopia Safe',
+    background: '#0F1117',
+    gridLines: '#1E2530',
+    wellPalette: ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#999999'],
+    gammaRay: '#E69F00',
+    bulkDensity: '#F0E442',
+    neutronPorosity: '#56B4E9',
+    deepResistivity: '#D55E00',
+    mediumResistivity: '#E69F00',
+    shallowResistivity: '#F0E442',
+    sonic: '#009E73',
+    caliper: '#CC79A7',
+    fluidOil: '#009E73',
+    fluidGas: '#D55E00',
+    fluidWater: '#56B4E9',
+    fluidTransition: '#F0E442',
+    sandstone: '#E69F00',
+    limestone: '#94A3B8',
+    dolomite: '#56B4E9',
+    selection: '#0072B2',
+    depthBand: '#1E293B',
+    agentPurple: '#8B5CF6',
+};

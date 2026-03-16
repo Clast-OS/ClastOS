@@ -123,4 +123,12 @@ export interface CrossplotConfig {
     filters: CrossplotFilter[];
     trendlines: CrossplotTrendline[];
     pointSize: number;
+    showXHist: boolean;
+    showYHist: boolean;
+    hasY2: boolean;
+    showCoreData: boolean;
+    pointShape: string;
+    filteredOpacity: number;
+    pointBorder: string;
+    borderColor: string;
 }

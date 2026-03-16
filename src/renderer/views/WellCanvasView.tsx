@@ -26,6 +26,7 @@ import { BackendRequestError, fetchBackendJson } from '../lib/backendClient';
 import { findNearestDepth, valueToPixel } from '../canvas/viewportUtils';
 import { useCanvasStore } from '../stores/canvasStore';
 import { useProjectStore } from '../stores/projectStore';
+import { useAppStore } from '../stores/appStore';
 
 interface CurveMetadata {
     curve_id: string;
@@ -137,6 +138,8 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         saveCanvasesToDB,
         toggleCrosshair,
     } = useCanvasStore();
+
+    const { selectedDepths, selectionColor } = useAppStore();
 
     const activeCanvas = useMemo(
         () => canvases.find((canvas) => canvas.canvasId === activeCanvasId) ?? null,
@@ -738,6 +741,10 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
     useEffect(() => {
         engineRef.current?.setRenderingEnabled(isVisible);
     }, [isVisible]);
+
+    useEffect(() => {
+        engineRef.current?.setSelectedDepths(selectedDepths || [], selectionColor);
+    }, [selectedDepths, selectionColor]);
 
     useEffect(() => {
         if (!activeCanvasId || !activeCanvas || cursorDepth === null) {

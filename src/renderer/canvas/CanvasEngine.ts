@@ -40,6 +40,9 @@ export class CanvasEngine {
     private renderingEnabled = true;
     private crosshairEnabled = true;
     private selectedTrackId: string | null = null;
+    private selectionGraphics: PIXI.Graphics;
+    private selectedDepths: number[] = [];
+    private selectionColor = 0x8B5CF6; // Agent purple
 
     constructor(container: HTMLDivElement, options: CanvasEngineOptions = {}) {
         this.container = container;
@@ -57,6 +60,9 @@ export class CanvasEngine {
 
         this.depthTrack = new DepthTrack();
         this.app.stage.addChild(this.depthTrack.container);
+
+        this.selectionGraphics = new PIXI.Graphics();
+        this.app.stage.addChild(this.selectionGraphics);
 
         this.crosshair = new PIXI.Graphics();
         this.app.stage.addChild(this.crosshair);
@@ -232,6 +238,14 @@ export class CanvasEngine {
         } else {
             this.setDirty();
         }
+    }
+
+    public setSelectedDepths(depths: number[], colorHex?: string) {
+        this.selectedDepths = depths;
+        if (colorHex) {
+            this.selectionColor = parseInt(colorHex.replace('#', ''), 16);
+        }
+        this.setDirty();
     }
 
     private setupTicker() {
@@ -440,6 +454,8 @@ export class CanvasEngine {
             this.fullDepthRange?.depthTo,
         );
 
+        this.selectionGraphics.clear();
+
         this.flattenedTracks.forEach((track) => {
             const curveTrack = this.curveTracks.get(track.trackId);
             if (!curveTrack || !this.canvasDocument) {
@@ -466,6 +482,17 @@ export class CanvasEngine {
                 this.cursorDepth,
                 track.trackId === this.selectedTrackId,
             );
+
+            // Draw selection bands for this track
+            this.selectionGraphics.beginFill(this.selectionColor, 0.15);
+            this.selectedDepths.forEach((depth) => {
+                if (depth >= viewport.depthFrom && depth <= viewport.depthTo) {
+                    const y = HEADER_HEIGHT + (depth - viewport.depthFrom) * viewport.pixelsPerUnit;
+                    const bandHeight = Math.max(1 * viewport.pixelsPerUnit, 2); // default 1m band
+                    this.selectionGraphics.drawRect(track.x, y - bandHeight / 2, track.width, bandHeight);
+                }
+            });
+            this.selectionGraphics.endFill();
         });
     }
 }

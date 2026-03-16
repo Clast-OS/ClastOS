@@ -1,0 +1,184 @@
+/* 
+ * Agent Analysis:
+ * - Designer state: Used hardcoded points, synthetic scatterplot, `canvasRef` sizing.
+ * - Integration: Renders `CrossplotEngine` via a ref div. Reads `data` and `chart` config from `analysisStore`.
+ * - Event flow: Sizing handled by `ResizeObserver` inside `CrossplotEngine`. Hook triggers `.setData()`.
+ */
+
+import { MousePointer2, SquareDashed, PenTool, Database, Copy, Download, Share2, ChevronDown } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useAnalysisStore } from '../../../stores/analysisStore';
+import { CrossplotEngine } from '../../../canvas/CrossplotEngine';
+
+export default function PlotCanvas() {
+  const { activeChartId, charts, crossplotData, updateChart } = useAnalysisStore();
+  const chart = charts.find((c: any) => c.chartId === activeChartId);
+  const data = activeChartId ? crossplotData.get(activeChartId) : null;
+  const loading = useAnalysisStore((s: any) => s.crossplotLoading)[activeChartId || ''] || false;
+  
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const engineRef = useRef<CrossplotEngine | null>(null);
+
+  const [contextMenu, setContextMenu] = useState<{ x: number, y: number } | null>(null);
+  const [activeTool, setActiveTool] = useState<'pan' | 'box' | 'facies'>('pan');
+
+  useEffect(() => {
+    const handleClickOutside = () => {
+      if (contextMenu) setContextMenu(null);
+    };
+    document.addEventListener('click', handleClickOutside);
+    return () => document.removeEventListener('click', handleClickOutside);
+  }, [contextMenu]);
+
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (canvasRef.current) {
+      const rect = canvasRef.current.getBoundingClientRect();
+      setContextMenu({
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+      });
+    }
+  };
+
+  const handleToolChange = (tool: 'pan' | 'box' | 'facies') => {
+    setActiveTool(tool);
+    setContextMenu(null);
+    // In actual implementation, signal tool change to the Engine or Store
+  };
+
+  useEffect(() => {
+    if (!canvasRef.current || !chart || !data) return;
+    
+    // Initialize engine once
+    if (!engineRef.current) {
+      engineRef.current = new CrossplotEngine(canvasRef.current, {
+        onSelectionChange: (_count: number) => {
+          // Wiring dummy selection output
+        }
+      });
+    }
+
+    // Set data
+    if (data.points.length > 0) {
+      engineRef.current.setData(data, chart);
+    }
+  }, [chart, data]);
+
+  // Clean up on unmount
+  useEffect(() => {
+    return () => {
+      if (engineRef.current) {
+        engineRef.current.destroy();
+        engineRef.current = null;
+      }
+    };
+  }, []);
+
+  const isEmpty = !chart || chart.datasets.length === 0 || !chart.xCurve || !chart.yCurve;
+
+  if (isEmpty) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center p-8 relative">
+        <div className="max-w-md w-full flex flex-col items-center">
+          <Database className="w-12 h-12 text-slate-700 mb-6" />
+          <h2 className="text-xl font-medium text-slate-300 mb-2">Drop a well to begin</h2>
+          <div className="w-full h-px bg-slate-800 mb-8"></div>
+          <p className="text-sm text-slate-500 mb-4">Please assign wells and select X and Y axes on the Data panel or toolbar to view the crossplot.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 flex flex-col relative overflow-hidden bg-[#0F1117]">
+      {/* Context Menu */}
+      {contextMenu && (
+        <div 
+          className="absolute z-50 w-48 bg-[#1A1D27] border border-slate-700 rounded-md shadow-2xl py-1"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+        >
+          <button 
+            className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs transition-colors cursor-pointer ${activeTool === 'pan' ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}
+            onClick={() => handleToolChange('pan')}
+          >
+            <MousePointer2 className="w-3.5 h-3.5" /> Pan (Hand)
+          </button>
+          <button 
+            className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs transition-colors cursor-pointer ${activeTool === 'box' ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}
+            onClick={() => handleToolChange('box')}
+          >
+            <SquareDashed className="w-3.5 h-3.5" /> Box Select
+          </button>
+          <button 
+            className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs transition-colors cursor-pointer ${activeTool === 'facies' ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}
+            onClick={() => handleToolChange('facies')}
+          >
+            <PenTool className="w-3.5 h-3.5" /> Facies Picker
+          </button>
+          <div className="h-px bg-slate-700 my-1"></div>
+          <button className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer">
+            <Copy className="w-3.5 h-3.5" /> Copy Image
+          </button>
+          <button className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer">
+            <Download className="w-3.5 h-3.5" /> Export Data (CSV)
+          </button>
+          <button className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer">
+            <Share2 className="w-3.5 h-3.5" /> Share Plot
+          </button>
+        </div>
+      )}
+
+      {/* Top Toolbar */}
+      <div className="absolute top-4 left-4 z-20 flex items-center gap-1 bg-[#13161E] border border-slate-800 rounded-md p-1 shadow-lg">
+        <button 
+          className={`p-1.5 rounded transition-colors cursor-pointer ${activeTool === 'pan' ? 'bg-slate-800 text-slate-200' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}
+          title="Pan (Hand)"
+          onClick={() => handleToolChange('pan')}
+        >
+          <MousePointer2 className="w-4 h-4" />
+        </button>
+        <button 
+          className={`p-1.5 rounded transition-colors cursor-pointer ${activeTool === 'box' ? 'bg-slate-800 text-slate-200' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}
+          title="Box Select"
+          onClick={() => handleToolChange('box')}
+        >
+          <SquareDashed className="w-4 h-4" />
+        </button>
+        <button 
+          className={`p-1.5 rounded transition-colors cursor-pointer ${activeTool === 'facies' ? 'bg-purple-500/20 text-purple-400' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}
+          title="Facies Picker"
+          onClick={() => handleToolChange('facies')}
+        >
+          <PenTool className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Color Mode Switcher */}
+      <div className="absolute top-4 right-4 z-20 bg-[#13161E] border border-slate-800 rounded-md p-1 shadow-lg flex flex-col">
+        <div className="text-[10px] text-slate-500 font-semibold px-2 pt-1 pb-0.5 tracking-wider">COLOR BY:</div>
+        <div className="flex items-center gap-0.5 px-1 pb-1">
+          {['well', 'depth', 'quality', 'curve'].map(mode => (
+            <button 
+              key={mode}
+              onClick={() => updateChart(chart.chartId, { colorBy: mode as any })}
+              className={`px-2 py-1 text-xs capitalize rounded font-medium transition-colors cursor-pointer ${chart.colorBy === mode ? 'bg-slate-800 text-slate-200' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}
+            >
+              {mode}
+            </button>
+          ))}
+          <button className="px-2 py-1 text-xs text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded transition-colors cursor-pointer flex items-center gap-1">Attr <ChevronDown className="w-3 h-3" /></button>
+        </div>
+      </div>
+
+      {/* Pixi Canvas Mount Point */}
+      <div ref={canvasRef} className="w-full h-full relative" onContextMenu={handleContextMenu}>
+        {loading && (
+          <div className="absolute inset-0 flex items-center justify-center bg-[#0F1117]/50 backdrop-blur-sm z-10">
+            <div className="text-slate-400 text-sm font-medium animate-pulse">Loading Crossplot...</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
