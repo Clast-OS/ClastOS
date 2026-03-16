@@ -54,7 +54,7 @@ export function AxesPanel() {
           </div>
           <CurveSearchSelect
               wellIds={chart.datasets.map((item) => item.wellId)}
-              valueLabel={data?.wells[0]?.x_curve?.curve_name || ''}
+              valueLabel={data?.wells[0]?.x_curve?.curve_name || chart.xCurve || ''}
               placeholder="Search curve or alias..."
               onSelect={resolveCurveSelect('x')}
           />
@@ -78,7 +78,7 @@ export function AxesPanel() {
           </div>
           <CurveSearchSelect
               wellIds={chart.datasets.map((item) => item.wellId)}
-              valueLabel={data?.wells[0]?.y_curve?.curve_name || ''}
+              valueLabel={data?.wells[0]?.y_curve?.curve_name || chart.yCurve || ''}
               placeholder="Search curve or alias..."
               onSelect={resolveCurveSelect('y')}
           />

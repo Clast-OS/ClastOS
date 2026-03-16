@@ -1,9 +1,9 @@
 - Last agent: Antigravity
 - Completed:
-  - Fixed the crossplot "No wells loaded" issue by seeding `DatasetPanel` from `projectStore`.
-  - Implemented robust `fetchData` logic in `useCrossplotStore` with at-call-time `backendPort` resolution.
-  - Wired axis selectors in `AxesPanel.tsx` to automatically trigger data refreshes.
-  - Migrated state management from `analysisStore.ts` to `features/crossplot/crossplotStore.ts` (Registry Pattern).
-  - Verified integration with 24 passing backend crossplot tests.
+  - Fixed crossplot empty state messaging (differentiates between "No Well" and "No Axes").
+  - Fixed Drag-and-Drop from Project Browser to Crossplot (Well, Dataset, and Curve support with visual feedback).
+  - Robust `fetchData` logic with at-call-time `backendPort` resolution.
+  - State migration to `features/crossplot/crossplotStore.ts`.
 - Next:
   - Implement full backend integration for the `DisplayPanel` (point size, opacity, color-by toggles).
+  - Refactor `WellCanvasView.tsx` (16 legacy TS errors) — blocked by the magnitude of debt.

@@ -5,10 +5,11 @@
  * - Event flow: Sizing handled by `ResizeObserver` inside `CrossplotEngine`. Hook triggers `.setData()`.
  */
 
-import { MousePointer2, SquareDashed, PenTool, Database, Copy, Download, Share2, ChevronDown } from 'lucide-react';
+import { MousePointer2, SquareDashed, PenTool, Database, Copy, Download, Share2, ChevronDown, PlusCircle } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useCrossplotStore } from '../crossplotStore';
 import { CrossplotEngine } from '../../../canvas/CrossplotEngine';
+import { CURVE_DRAG_MIME, DATASET_DRAG_MIME, WELL_DRAG_MIME, type CurveDragPayload, type DatasetDragPayload, type WellDragPayload } from '../../../canvas/dragPayload';
 
 export default function PlotCanvas() {
   const { activeChartId, charts, crossplotData, updateChart } = useCrossplotStore();
@@ -21,6 +22,7 @@ export default function PlotCanvas() {
 
   const [contextMenu, setContextMenu] = useState<{ x: number, y: number } | null>(null);
   const [activeTool, setActiveTool] = useState<'pan' | 'box' | 'facies'>('pan');
+  const [dragOver, setDragOver] = useState(false);
 
   useEffect(() => {
     const handleClickOutside = () => {
@@ -75,16 +77,115 @@ export default function PlotCanvas() {
     };
   }, []);
 
-  const isEmpty = !chart || chart.datasets.length === 0 || !chart.xCurve || !chart.yCurve;
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOver(true);
+  };
 
-  if (isEmpty) {
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOver(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOver(false);
+
+    if (!activeChartId || !chart) return;
+
+    // 1. Handle Wells
+    const wellData = e.dataTransfer.getData(WELL_DRAG_MIME);
+    if (wellData) {
+      const payload: WellDragPayload = JSON.parse(wellData);
+      useCrossplotStore.getState().addDataset(activeChartId, {
+        wellId: payload.wellId,
+        wellName: payload.wellName,
+        datasetId: null,
+        datasetName: 'All datasets',
+        color: '', // Store will pick from palette
+        visible: true
+      });
+      return;
+    }
+
+    // 2. Handle Datasets
+    const datasetData = e.dataTransfer.getData(DATASET_DRAG_MIME);
+    if (datasetData) {
+      const payload: DatasetDragPayload = JSON.parse(datasetData);
+      useCrossplotStore.getState().addDataset(activeChartId, {
+        wellId: payload.wellId,
+        wellName: payload.wellName,
+        datasetId: payload.datasetId,
+        datasetName: payload.datasetName,
+        color: '', 
+        visible: true
+      });
+      return;
+    }
+
+    // 3. Handle Curves
+    const curveData = e.dataTransfer.getData(CURVE_DRAG_MIME);
+    if (curveData) {
+      const payload: CurveDragPayload = JSON.parse(curveData);
+      
+      // Ensure the well is in the chart automatically if a curve is dropped
+      const wellExists = chart.datasets.some(d => d.wellId === payload.wellId);
+      if (!wellExists) {
+        useCrossplotStore.getState().addDataset(activeChartId, {
+          wellId: payload.wellId,
+          wellName: payload.wellName,
+          datasetId: null,
+          datasetName: 'All datasets',
+          color: '',
+          visible: true
+        });
+      }
+
+      if (!chart.xCurve) {
+        updateChart(activeChartId, { xCurve: payload.curveName });
+      } else if (!chart.yCurve) {
+        updateChart(activeChartId, { yCurve: payload.curveName });
+      } else {
+        // Already have X and Y
+        console.log('X and Y already set. Ignoring drop.');
+      }
+      return;
+    }
+  };
+
+  const noWells = !chart || chart.datasets.length === 0;
+  const noAxes = chart && chart.datasets.length > 0 && (!chart.xCurve || !chart.yCurve);
+
+  if (noWells || noAxes) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-8 relative">
-        <div className="max-w-md w-full flex flex-col items-center">
-          <Database className="w-12 h-12 text-slate-700 mb-6" />
-          <h2 className="text-xl font-medium text-slate-300 mb-2">Drop a well to begin</h2>
-          <div className="w-full h-px bg-slate-800 mb-8"></div>
-          <p className="text-sm text-slate-500 mb-4">Please assign wells and select X and Y axes on the Data panel or toolbar to view the crossplot.</p>
+      <div 
+        className={`flex-1 flex flex-col items-center justify-center p-8 relative transition-all ${dragOver ? 'bg-slate-900/50' : ''}`}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        {dragOver && (
+          <div className="absolute inset-0 border-2 border-dashed border-blue-500 z-10 pointer-events-none" />
+        )}
+        <div className="max-w-md w-full flex flex-col items-center pointer-events-none text-center">
+          {noWells ? (
+            <>
+              <Database className="w-12 h-12 text-slate-700 mb-6" />
+              <h2 className="text-xl font-medium text-slate-300 mb-2">Drop a well to begin</h2>
+              <div className="w-full h-px bg-slate-800 mb-8"></div>
+              <p className="text-sm text-slate-500 mb-4">Please assign wells from the Project Browser or use the Data panel to start your analysis.</p>
+            </>
+          ) : (
+            <>
+              <PlusCircle className="w-12 h-12 text-purple-500/50 mb-6" />
+              <h2 className="text-xl font-medium text-slate-300 mb-2">Select X and Y axes to view the crossplot</h2>
+              <div className="w-full h-px bg-slate-800 mb-4"></div>
+              <p className="text-sm text-slate-400">Use the search boxes above to choose curves</p>
+            </>
+          )}
         </div>
       </div>
     );
@@ -172,7 +273,14 @@ export default function PlotCanvas() {
       </div>
 
       {/* Pixi Canvas Mount Point */}
-      <div ref={canvasRef} className="w-full h-full relative" onContextMenu={handleContextMenu}>
+      <div 
+        ref={canvasRef} 
+        className={`w-full h-full relative transition-all ${dragOver ? 'ring-2 ring-inset ring-blue-500' : ''}`}
+        onContextMenu={handleContextMenu}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
         {loading && (
           <div className="absolute inset-0 flex items-center justify-center bg-[#0F1117]/50 backdrop-blur-sm z-10">
             <div className="text-slate-400 text-sm font-medium animate-pulse">Loading Crossplot...</div>
