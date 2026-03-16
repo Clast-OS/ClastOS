@@ -21,6 +21,11 @@ export default function PlotCanvas() {
   
   const canvasRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<CrossplotEngine | null>(null);
+  const [hoveredPoint, setHoveredPoint] = useState<any | null>(null);
+  const [tooltipPos, setTooltipPos] = useState<{ x: number, y: number } | null>(null);
+  
+  const prevX = useRef<string | null>(null);
+  const prevY = useRef<string | null>(null);
 
   const [contextMenu, setContextMenu] = useState<{ x: number, y: number } | null>(null);
   const [activeTool, setActiveTool] = useState<'pan' | 'box' | 'facies'>('pan');
@@ -57,6 +62,14 @@ export default function PlotCanvas() {
     engineRef.current = new CrossplotEngine(canvasRef.current, {
       onSelectionChange: (_count: number) => {
         // Wiring dummy selection output
+      },
+      onHover: (point, screen) => {
+        setHoveredPoint(point);
+        setTooltipPos(screen);
+      },
+      onHoverOut: () => {
+        setHoveredPoint(null);
+        setTooltipPos(null);
       }
     });
 
@@ -72,7 +85,14 @@ export default function PlotCanvas() {
     const data = crossplotData.get(activeChartId);
     if (!data || !data.points?.length) return;
 
-    engineRef.current.setData(data, chart);
+    const xChanged = chart.xCurve?.curveId !== prevX.current;
+    const yChanged = chart.yCurve?.curveId !== prevY.current;
+    const shouldReset = xChanged || yChanged;
+
+    prevX.current = chart.xCurve?.curveId || null;
+    prevY.current = chart.yCurve?.curveId || null;
+
+    engineRef.current.setData(data, chart, shouldReset);
   }, [activeChartId, crossplotData, activeTheme, chart]);
 
   // Clean up on unmount
@@ -264,11 +284,11 @@ export default function PlotCanvas() {
       >
         {/* Empty State / Loading Overlay */}
         {(showEmptyState || loading) && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#0F1117] z-10 p-8">
+          <div className="absolute inset-0 flex items-center justify-center bg-[#0F1117] z-10 p-8 pointer-events-none">
              {loading ? (
                <div className="text-slate-400 text-sm font-medium animate-pulse">Loading Crossplot...</div>
              ) : (
-                <div className="max-w-md w-full flex flex-col items-center pointer-events-none text-center">
+                <div className="max-w-md w-full flex flex-col items-center text-center">
                   {noWells ? (
                     <>
                       <Database className="w-12 h-12 text-slate-700 mb-6" />
@@ -297,6 +317,33 @@ export default function PlotCanvas() {
              {dragOver && (
                <div className="absolute inset-0 border-2 border-dashed border-blue-500 z-20 pointer-events-none" />
              )}
+          </div>
+        )}
+
+        {/* Tooltip */}
+        {hoveredPoint && tooltipPos && (
+          <div 
+            className="absolute z-50 bg-[#1A1D27] border border-slate-700 rounded p-2 text-[10px] text-slate-300 shadow-2xl pointer-events-none"
+            style={{ 
+              left: tooltipPos.x + 12, 
+              top: tooltipPos.y - 40,
+              transform: 'translateY(-50%)' 
+            }}
+          >
+            <div className="font-semibold text-slate-100 mb-1">{hoveredPoint.well_id}</div>
+            <div className="flex flex-col gap-0.5 font-mono">
+              <div className="flex justify-between gap-4">
+                <span>{chart?.xCurve?.curveName || 'X'}:</span>
+                <span className="text-blue-400">{hoveredPoint.x.toFixed(3)}</span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span>{chart?.yCurve?.curveName || 'Y'}:</span>
+                <span className="text-orange-400">{hoveredPoint.y.toFixed(3)}</span>
+              </div>
+              <div className="mt-1 pt-1 border-t border-slate-800 text-slate-500">
+                Depth: {hoveredPoint.depth.toFixed(2)}
+              </div>
+            </div>
           </div>
         )}
       </div>

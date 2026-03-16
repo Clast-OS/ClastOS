@@ -102,11 +102,13 @@ export class CrossplotEngine {
         this.app.destroy(true, { children: true });
     }
 
-    public setData(data: CrossplotData, config: CrossplotConfig): void {
+    public setData(data: CrossplotData, config: CrossplotConfig, resetViewport = false): void {
         this.data = data;
         this.config = config;
         this.points = data.points;
-        this.resetViewport();
+        if (resetViewport || !this.viewport) {
+            this.resetViewport();
+        }
         this.render();
     }
 
