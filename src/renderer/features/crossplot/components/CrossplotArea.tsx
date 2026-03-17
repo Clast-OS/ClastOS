@@ -27,7 +27,7 @@ export default function CrossplotArea({ layout, setLayout }: any) {
     }
   }, [hasSelection]);
 
-  let containerClasses = "flex flex-col bg-[#0F1117] transition-all duration-300 ease-in-out ";
+  let containerClasses = "flex flex-col h-full bg-[#0F1117] transition-all duration-300 ease-in-out ";
   if (layout === 'standalone') {
     containerClasses += "w-full";
   } else if (layout === 'split') {
@@ -44,8 +44,8 @@ export default function CrossplotArea({ layout, setLayout }: any) {
         <div className={`absolute left-0 top-1/4 bottom-1/4 w-0.5 bg-purple-500 z-50 transition-all duration-300 ${pulse ? 'shadow-[0_0_12px_rgba(139,92,246,1)] scale-y-110' : 'shadow-[0_0_8px_rgba(139,92,246,0.5)] scale-y-100'}`}></div>
       )}
       <TabBar layout={layout} setLayout={setLayout} />
-      <div className="flex-1 flex flex-row overflow-hidden">
-        <div className="flex-1 flex flex-col relative min-w-0">
+      <div className="flex-1 flex flex-row overflow-hidden min-h-0">
+        <div className="flex-1 flex flex-col relative min-w-0 h-full">
           <PlotCanvas />
           <BottomBar setRightPanelOpen={setRightPanelOpen} rightPanelOpen={rightPanelOpen} />
         </div>

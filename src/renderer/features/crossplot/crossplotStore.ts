@@ -48,6 +48,7 @@ const createDefaultChart = (name: string): CrossplotConfig => ({
     pointSize: 3,
     showXHist: true,
     showYHist: true,
+    showMineralLines: true,
     hasY2: false,
     showCoreData: false,
     pointShape: 'Circle',

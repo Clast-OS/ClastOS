@@ -27,10 +27,10 @@ const TEXT_COLOR = 0xCBD5E1;
 const BACKGROUND_COLOR = 0x0F1117;
 
 const MARGINS = {
-    left: 64,
-    right: 24,
-    top: 24,
-    bottom: 48,
+    left: 90,
+    right: 40,
+    top: 40,
+    bottom: 100,
 };
 
 const CELL_SIZE = 50;
@@ -47,6 +47,8 @@ export class CrossplotEngine {
     private mineralGraphics: PIXI.Graphics;
     private trendlineGraphics: PIXI.Graphics;
     private selectionGraphics: PIXI.Graphics;
+    private plotContainer: PIXI.Container;
+    private plotMask: PIXI.Graphics;
     private wellContainers = new Map<string, PIXI.ParticleContainer>();
     private spritePool = new Map<string, PIXI.Sprite[]>();
     private data: CrossplotData | null = null;
@@ -77,6 +79,10 @@ export class CrossplotEngine {
         });
         container.appendChild(this.app.view as HTMLCanvasElement);
 
+        this.plotContainer = new PIXI.Container();
+        this.plotMask = new PIXI.Graphics();
+        this.plotContainer.mask = this.plotMask;
+
         this.axisGraphics = new PIXI.Graphics();
         this.gridGraphics = new PIXI.Graphics();
         this.mineralGraphics = new PIXI.Graphics();
@@ -88,13 +94,21 @@ export class CrossplotEngine {
         this.circleRadius = 3;
         this.circleTexture = this.createCircleTexture(this.circleRadius);
 
-        this.app.stage.addChild(this.gridGraphics);
+        // Grid and points go inside the masked container
+        this.plotContainer.addChild(this.gridGraphics);
+        this.plotContainer.addChild(this.mineralGraphics);
+        this.plotContainer.addChild(this.trendlineGraphics);
+        this.plotContainer.addChild(this.selectionGraphics);
+        
+        // Add containers to stage
+        this.app.stage.addChild(this.plotContainer);
+        this.app.stage.addChild(this.plotMask); // Mask must be on stage
+        
+        // Axes and Selection Rect (marquee) should be ABOVE the mask/points
         this.app.stage.addChild(this.axisGraphics);
-        this.app.stage.addChild(this.mineralGraphics);
-        this.app.stage.addChild(this.trendlineGraphics);
-        this.app.stage.addChild(this.selectionGraphics);
         this.app.stage.addChild(this.selectionRect);
 
+        this.updateMask();
         this.setupInteraction();
         this.setupResizeObserver();
     }
@@ -144,10 +158,42 @@ export class CrossplotEngine {
         }
     }
 
+    public getHistograms(bins: number = 50): { x: number[]; y: number[] } {
+        if (!this.viewport || !this.points.length) {
+            return { x: [], y: [] };
+        }
+        const xBins = new Array(bins).fill(0);
+        const yBins = new Array(bins).fill(0);
+        const { xMin, xMax, yMin, yMax } = this.viewport;
+
+        this.points.forEach(p => {
+            if (p.x >= xMin && p.x <= xMax && p.y >= yMin && p.y <= yMax) {
+                const xIdx = Math.floor(((p.x - xMin) / (xMax - xMin)) * bins);
+                const yIdx = Math.floor(((p.y - yMin) / (yMax - yMin)) * bins);
+                if (xIdx >= 0 && xIdx < bins) xBins[xIdx]++;
+                if (yIdx >= 0 && yIdx < bins) yBins[yIdx]++;
+            }
+        });
+        return { x: xBins, y: yBins };
+    }
+
     public resize(): void {
         this.app.renderer.resize(this.container.clientWidth, this.container.clientHeight);
         this.plotBounds = this.calculatePlotBounds();
+        this.updateMask();
         this.render();
+    }
+
+    private updateMask(): void {
+        this.plotMask.clear();
+        this.plotMask.beginFill(0xFFFFFF);
+        this.plotMask.drawRect(
+            this.plotBounds.x,
+            this.plotBounds.y,
+            this.plotBounds.width,
+            this.plotBounds.height
+        );
+        this.plotMask.endFill();
     }
 
     private calculatePlotBounds(): PlotBounds {
@@ -342,7 +388,11 @@ export class CrossplotEngine {
         }
         this.drawAxes();
         this.drawPoints();
-        this.drawMineralLines(this.data.mineral_lines || []);
+        if (this.config.showMineralLines) {
+            this.drawMineralLines(this.data.mineral_lines || []);
+        } else {
+            this.mineralGraphics.clear();
+        }
         this.drawTrendlines(this.config.trendlines || []);
         this.buildSpatialIndex();
     }
@@ -379,11 +429,19 @@ export class CrossplotEngine {
             const px = this.xToPixel(tick);
             this.gridGraphics.moveTo(px, y);
             this.gridGraphics.lineTo(px, y + height);
+            
+            // Visual tick stubs
+            this.axisGraphics.moveTo(px, y + height);
+            this.axisGraphics.lineTo(px, y + height + 6);
         });
         yTicks.forEach((tick) => {
             const py = this.yToPixel(tick);
             this.gridGraphics.moveTo(x, py);
             this.gridGraphics.lineTo(x + width, py);
+            
+            // Visual tick stubs
+            this.axisGraphics.moveTo(x, py);
+            this.axisGraphics.lineTo(x - 6, py);
         });
 
         const labels = this.axisGraphics.children.filter((child) => child instanceof PIXI.Text) as PIXI.Text[];
@@ -563,7 +621,8 @@ export class CrossplotEngine {
         if (!this.config || !this.data) {
             return { tint: 0x94A3B8, alpha: 1 };
         }
-        let alpha = point.passes_filters ? 1 : 0.1;
+        const filteredAlpha = (this.config.filteredOpacity ?? 10) / 100;
+        let alpha = point.passes_filters ? 1 : filteredAlpha;
         let color = wellColor;
 
         if (filterColor) {
@@ -579,7 +638,7 @@ export class CrossplotEngine {
             const t = max === min ? 0 : (point.c - min) / (max - min);
             color = this.interpolateColor('#3B82F6', '#EF4444', Math.min(Math.max(t, 0), 1));
             if (point.c < min || point.c > max) {
-                alpha = 0.1;
+                alpha = filteredAlpha;
             }
         } else if (this.config.colorBy === 'quality') {
             color = point.passes_filters ? '#10B981' : '#F59E0B';
@@ -622,7 +681,7 @@ export class CrossplotEngine {
                 scale: false,
             });
             this.wellContainers.set(wellId, container);
-            this.app.stage.addChildAt(container, 0);
+            this.plotContainer.addChild(container);
         }
         return container;
     }

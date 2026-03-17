@@ -130,6 +130,7 @@ export interface CrossplotConfig {
     pointSize: number;
     showXHist: boolean;
     showYHist: boolean;
+    showMineralLines: boolean;
     hasY2: boolean;
     showCoreData: boolean;
     pointShape: string;

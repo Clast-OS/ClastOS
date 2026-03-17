@@ -1,21 +1,18 @@
 Last agent: Antigravity
 Completed:
-  - Cross-referenced DesignerUX/src/components/ with current implementation.
-  - Added wells legend overlay (below COLOR BY, shows well names with colored dots).
-  - Added Y-axis label (rotated, reads curveName from store).
-  - Added X-axis label (centered bottom, reads curveName from store).
-  - Added right-click context menu (Pan/Box/Facies/Copy/Export/Share/Settings).
-  - Capitalized COLOR BY modes to match designer spec (Well/Depth/Formation/Fluid/Cluster).
-  - Fixed crossplot mouse interaction: all pan/zoom/select via engine native DOM listeners.
-  - Added cursor management (grab/grabbing/crosshair) inside CrossplotEngine.
-  - Added viewport auto-fit (fitToData with 10% padding) and double-click to reset.
-  - Removed debug console.log from crossplotStore.ts.
+  - Fixed X-axis visibility by increasing engine margins (bottom: 64) and refactoring `PlotCanvas.tsx` layout.
+  - Implemented SVG-based histograms (Top/Right) in `PlotCanvas.tsx`, updating in real-time on pan/zoom.
+  - Added "Selection Insight" floating panel for box-select statistics.
+  - Wired all Display Panel settings (Point size, Opacity, Histograms toggle) to the engine.
+  - Added `showMineralLines` to `CrossplotConfig` and wired the "Mineral lines" toggle in `ReferenceLinesPanel.tsx`.
+  - Added axis labels with units (auto-detection for common curves like DEN, NEU).
+  - Fixed lint errors and restored drag-and-drop logic in `PlotCanvas.tsx`.
+
 Next:
-  - Implement histograms (X top, Y right) in CrossplotEngine or as SVG overlays.
-  - Wire RightPanel Display section (point size, opacity) to CrossplotEngine config.
-  - Wire RightPanel Reference Lines section toggles to show/hide mineral lines.
-  - Add Selection Insight popup when box-select captures points.
-  - Fix legacy type errors in WellCanvasView.tsx (16 errors).
+  - Implement "Fluid lines" and "Porosity contours" (Phase 2).
+  - Add more sophisticated "Facies Picker" logic and "Selection Insight" editing.
+  - Refine context menu actions (Copy/Export/Share).
+
 Warnings:
-  - WellCanvasView.tsx has 16 pre-existing type errors.
-  - Histograms are not yet implemented — they were SVG in the designer but would need engine-level support for real data.
+  - Margins in `CrossplotEngine.ts` are now larger (L:80, R:40, T:40, B:64) to support labels.
+  - `PlotCanvas.tsx` uses `absolute inset-0` for the canvas to avoid flex-clipping issues.

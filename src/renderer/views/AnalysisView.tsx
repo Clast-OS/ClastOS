@@ -26,9 +26,9 @@ const AnalysisView: React.FC = () => {
 
     return (
         <div className="flex-1 h-full flex flex-col bg-[#0F1117] text-slate-300 font-sans overflow-hidden relative">
-            <div className="flex-1 flex flex-row overflow-hidden relative">
+            <div className="flex-1 flex flex-row overflow-hidden relative min-h-0">
                 {layout !== 'standalone' && <WellCanvasView />}
-                <div className="flex-1 min-w-[300px] h-full relative z-10">
+                <div className="flex-1 min-w-[300px] h-full relative z-10 min-h-0">
                     <CrossplotArea 
                        layout={layout} 
                        setLayout={setLayout} 

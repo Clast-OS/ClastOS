@@ -67,7 +67,7 @@
 - workflow_runs — schema.py:475
 
 ## Frontend Stores
-- **useCrossplotStore** (CrossplotState): trendlines, points, total_points, activeChartId, charts, crossplotData
+- **useCrossplotStore** (CrossplotState): charts (showXHist, showYHist, showMineralLines, pointSize, filteredOpacity), activeChartId, crossplotData, crossplotLoading
 - **appStore** (AppState): currentView, cursorDepth, selectedDepths, selectedWellId, selectionSource, selectionColor, activeThemeId, activeTheme
 - **authStore** (AuthState): isLoading, error
 - **loadingStore** (LoadingStore): fileLoadStatus
@@ -75,7 +75,7 @@
 
 ## Canvas Classes
 - **DepthTrack**: container, render
-- **CrossplotEngine**: destroy, setData, resize
+- **CrossplotEngine**: destroy, setData, resize, getHistograms, fitToData, resetFit
 - **CurveTrack**: container, setTrack, hitTest, render
 - **CanvasEngine**: setCanvas, setDirty, getTrackAtX, getDropTargetAtX, destroy, getView, setRenderingEnabled, setCrosshairEnabled
 
