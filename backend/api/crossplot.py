@@ -785,14 +785,17 @@ def get_crossplot_mineral_lines(
             conn = _get_connection()
             x_name = x_curve
             y_name = y_curve
-            if _is_uuid(x_curve):
-                resolved = _resolve_curve_name(conn, x_curve)
-                if resolved:
-                    x_name = resolved
-            if _is_uuid(y_curve):
-                resolved = _resolve_curve_name(conn, y_curve)
-                if resolved:
-                    y_name = resolved
+            x_id = x_curve if _is_uuid(x_curve) else None
+            y_id = y_curve if _is_uuid(y_curve) else None
+
+            if x_id:
+                x_resolved = _resolve_curve_name(conn, x_id)
+                if x_resolved:
+                    x_name = x_resolved
+            if y_id:
+                y_resolved = _resolve_curve_name(conn, y_id)
+                if y_resolved:
+                    y_name = y_resolved
 
             x_type = _curve_quantity_type(conn, x_name)
             y_type = _curve_quantity_type(conn, y_name)
@@ -800,7 +803,39 @@ def get_crossplot_mineral_lines(
                 return {"lines": []}
 
             from petrophysics import crossplot_templates
-            return crossplot_templates.get_for_axes(x_type, y_type)
+            result = crossplot_templates.get_for_axes(x_type, y_type)
+            lines = result.get("lines", [])
+
+            # [FIX] Mineral line scaling mismatch (fractional vs PU)
+            # If the data suggests 0-100 scale (Porosity Units) but template is 0-1, scale it.
+            x_mult = 1.0
+            y_mult = 1.0
+
+            if _is_porosity(x_type):
+                # Check max value in DB for this curve name or ID
+                q = "SELECT MAX(max_value) FROM curves WHERE " + ("curve_id = ?" if x_id else "curve_name = ?")
+                row = conn.execute(q, [x_id or x_name]).fetchone()
+                if row and row[0] is not None and row[0] > 1.0:
+                    x_mult = 100.0
+
+            if _is_porosity(y_type):
+                q = "SELECT MAX(max_value) FROM curves WHERE " + ("curve_id = ?" if y_id else "curve_name = ?")
+                row = conn.execute(q, [y_id or y_name]).fetchone()
+                if row and row[0] is not None and row[0] > 1.0:
+                    y_mult = 100.0
+
+            if x_mult != 1.0 or y_mult != 1.0:
+                scaled_lines = []
+                for line in lines:
+                    new_line = dict(line)
+                    new_line["points"] = [
+                        {"x": p["x"] * x_mult, "y": p["y"] * y_mult}
+                        for p in line["points"]
+                    ]
+                    scaled_lines.append(new_line)
+                return {"lines": scaled_lines}
+
+            return {"lines": lines}
     except HTTPException:
         raise
     except Exception as exc:

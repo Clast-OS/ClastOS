@@ -14,7 +14,7 @@
 - PUT /canvases/{canvas_id} — backend/api/canvases.py:204
 - DELETE /canvases/{canvas_id} — backend/api/canvases.py:243
 - GET /crossplot/data — backend/api/crossplot.py:624
-- GET /crossplot/mineral-lines — backend/api/crossplot.py:796
+- GET /crossplot/mineral-lines — backend/api/crossplot.py:778
 - POST /crossplot/resolve-curve — backend/api/crossplot.py:845
 - POST /crossplot/trendline/classical — backend/api/crossplot.py:882
 - POST /crossplot/trendline/ml — backend/api/crossplot.py:1050
@@ -75,7 +75,7 @@
 
 ## Canvas Classes
 - **DepthTrack**: container, render
-- **CrossplotEngine**: destroy, setData, resize, getHistograms, fitToData, resetFit
+- **CrossplotEngine**: destroy, setData, resize, getHistograms, fitToData, resetFit, updateMask
 - **CurveTrack**: container, setTrack, hitTest, render
 - **CanvasEngine**: setCanvas, setDirty, getTrackAtX, getDropTargetAtX, destroy, getView, setRenderingEnabled, setCrosshairEnabled
 
