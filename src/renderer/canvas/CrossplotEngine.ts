@@ -76,6 +76,7 @@ export class CrossplotEngine {
     private brushRadius = 30;
     private polygonVertices: { x: number; y: number }[] = [];
     private selectedDepths: Set<number> = new Set();
+    private boundKeyDown = (e: KeyboardEvent) => this.handleKeyDown(e);
 
     constructor(container: HTMLDivElement, options: CrossplotEngineOptions = {}) {
         this.container = container;
@@ -144,7 +145,8 @@ export class CrossplotEngine {
     }
 
     public destroy(): void {
-        this.app.destroy(true, { children: true });
+        window.removeEventListener('keydown', this.boundKeyDown);
+        this.app.destroy(true, { children: true, texture: true, baseTexture: true });
     }
 
     public setData(data: CrossplotData, config: CrossplotConfig, resetViewport = false): void {
@@ -218,6 +220,11 @@ export class CrossplotEngine {
         this.activeTool = tool;
         const view = this.app.view as HTMLCanvasElement;
         
+        // Clear active selecting state when switching tools
+        this.polygonVertices = [];
+        this.isSelecting = false;
+        this.selectionRect.clear();
+
         switch (tool) {
             case 'pan': view.style.cursor = 'grab'; break;
             case 'box': 
@@ -315,6 +322,9 @@ export class CrossplotEngine {
         view.addEventListener('mouseup', (event) => this.handlePointerUp(event));
         view.addEventListener('wheel', (event) => this.handleWheel(event));
         view.addEventListener('dblclick', () => this.handleDoubleClick());
+        
+        // Keydown for closing/canceling selections
+        window.addEventListener('keydown', this.boundKeyDown);
     }
 
     private handlePointerDown(event: MouseEvent): void {
@@ -340,8 +350,18 @@ export class CrossplotEngine {
             this.applyBrushSelection({ x, y });
             this.drawBrushCursor({ x, y });
         } else if (this.activeTool === 'polygon') {
-            // Check for double click or close to start is handled by double-click event or special logic
-            // For now, just add a vertex
+            // Check for proximity to first vertex to close
+            if (this.polygonVertices.length >= 3) {
+                const start = this.polygonVertices[0];
+                const dist = Math.hypot(x - start.x, y - start.y);
+                if (dist < 15) { // 15px proximity
+                    this.applyPolygonSelection(this.polygonVertices);
+                    this.polygonVertices = [];
+                    this.isSelecting = false;
+                    this.selectionRect.clear();
+                    return;
+                }
+            }
             this.polygonVertices.push({ x, y });
             this.drawPolygonPreview();
         } else if (this.activeTool === 'lasso') {
@@ -431,7 +451,31 @@ export class CrossplotEngine {
     }
 
     private handleDoubleClick(): void {
+        // Double click strictly for zoom reset now to avoid conflict
         this.resetFit();
+    }
+
+    private handleKeyDown(event: KeyboardEvent): void {
+        if (this.activeTool === 'polygon' && this.polygonVertices.length > 0) {
+            if (event.key === 'Enter') {
+                if (this.polygonVertices.length >= 3) {
+                    this.applyPolygonSelection(this.polygonVertices);
+                }
+                this.polygonVertices = [];
+                this.isSelecting = false;
+                this.selectionRect.clear();
+            } else if (event.key === 'Escape') {
+                this.polygonVertices = [];
+                this.isSelecting = false;
+                this.selectionRect.clear();
+            }
+        } else if (this.activeTool === 'lasso' && this.isSelecting) {
+            if (event.key === 'Escape') {
+                this.isSelecting = false;
+                this.polygonVertices = [];
+                this.selectionRect.clear();
+            }
+        }
     }
 
     private zoom(factor: number, centerX: number, centerY: number): void {
