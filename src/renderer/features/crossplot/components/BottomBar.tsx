@@ -5,14 +5,20 @@
  * - Point counts and axes labels extracted dynamically from `analysisStore`.
  */
 
-import { Settings, Maximize2, ChevronDown } from 'lucide-react';
+import { Maximize2, ChevronDown, PanelLeft, PanelRight, Filter, Eye, ArrowLeft, ArrowRight, ArrowUp, ArrowDown } from 'lucide-react';
 import { useCrossplotStore } from '../crossplotStore';
 import ThemeSwitcher from './ThemeSwitcher';
 
-export default function BottomBar({ setRightPanelOpen, rightPanelOpen }: any) {
-  const { activeChartId, charts, crossplotData } = useCrossplotStore();
+export default function BottomBar({ 
+  setLeftPanelOpen, 
+  leftPanelOpen, 
+  setRightPanelOpen, 
+  rightPanelOpen 
+}: any) {
+  const { activeChartId, charts, crossplotData, distributionStats } = useCrossplotStore();
   const chart = charts.find((c) => c.chartId === activeChartId);
   const data = activeChartId ? crossplotData.get(activeChartId) : null;
+  const stats = activeChartId ? distributionStats.get(activeChartId) : null;
   const totalPoints = data?.total_points || 0;
 
   return (
@@ -42,18 +48,55 @@ export default function BottomBar({ setRightPanelOpen, rightPanelOpen }: any) {
 
       <div className="ml-auto flex items-center gap-4">
         {activeChartId && (
-          <span className="text-xs font-mono text-slate-400">{totalPoints.toLocaleString()} pts</span>
+          <div className="flex items-center gap-3">
+            {/* Main Stats */}
+            <div className="flex items-center gap-2 px-2 py-0.5 bg-[#0F1117] border border-slate-700 rounded text-[10px] font-mono">
+              <div className="flex items-center gap-1 text-emerald-400" title="Visible Points">
+                <Eye className="w-3 h-3" />
+                <span>{(stats?.visible ?? totalPoints).toLocaleString()}</span>
+              </div>
+              <div className="w-px h-2.5 bg-slate-800"></div>
+              <div className="flex items-center gap-1 text-slate-400" title="Filtered Points">
+                <Filter className="w-3 h-3" />
+                <span>{(stats?.filtered ?? 0).toLocaleString()}</span>
+              </div>
+              <div className="w-px h-2.5 bg-slate-800"></div>
+              <div className="text-slate-500" title="Total Points">
+                Total: {totalPoints.toLocaleString()}
+              </div>
+            </div>
+
+            {/* Directional Hints */}
+            {stats && (stats.outLeft > 0 || stats.outRight > 0 || stats.outTop > 0 || stats.outBottom > 0) && (
+              <div className="flex items-center gap-1.5 px-1.5 py-0.5 bg-purple-900/20 border border-purple-500/30 rounded text-[9px] font-bold text-purple-400 animate-pulse">
+                {stats.outLeft > 0 && <div className="flex items-center gap-0.5" title={`${stats.outLeft} points to the left`}><ArrowLeft className="w-2.5 h-2.5" />{stats.outLeft}</div>}
+                {stats.outRight > 0 && <div className="flex items-center gap-0.5" title={`${stats.outRight} points to the right`}><ArrowRight className="w-2.5 h-2.5" />{stats.outRight}</div>}
+                {stats.outTop > 0 && <div className="flex items-center gap-0.5" title={`${stats.outTop} points above`}><ArrowUp className="w-2.5 h-2.5" />{stats.outTop}</div>}
+                {stats.outBottom > 0 && <div className="flex items-center gap-0.5" title={`${stats.outBottom} points below`}><ArrowDown className="w-2.5 h-2.5" />{stats.outBottom}</div>}
+              </div>
+            )}
+          </div>
         )}
         
         <div className="flex items-center gap-1">
           <ThemeSwitcher />
+          
           <button 
-            className={`p-1.5 rounded transition-colors cursor-pointer ${rightPanelOpen ? 'bg-slate-800 text-slate-200' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}
-            onClick={() => setRightPanelOpen(!rightPanelOpen)}
-            title="Toggle Settings Panel"
+            className={`p-1.5 rounded transition-colors cursor-pointer ${leftPanelOpen ? 'bg-purple-900/30 text-purple-400' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}
+            onClick={() => setLeftPanelOpen(!leftPanelOpen)}
+            title="Toggle Left Sidebar"
           >
-            <Settings className="w-4 h-4" />
+            <PanelLeft className="w-4 h-4" />
           </button>
+
+          <button 
+            className={`p-1.5 rounded transition-colors cursor-pointer ${rightPanelOpen ? 'bg-purple-900/30 text-purple-400' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}
+            onClick={() => setRightPanelOpen(!rightPanelOpen)}
+            title="Toggle Right Sidebar"
+          >
+            <PanelRight className="w-4 h-4" />
+          </button>
+
           <button className="p-1.5 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer">
             <Maximize2 className="w-4 h-4" />
           </button>

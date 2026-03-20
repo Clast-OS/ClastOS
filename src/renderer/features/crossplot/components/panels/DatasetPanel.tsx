@@ -9,15 +9,19 @@ import { Eye, X, Plus, Database } from 'lucide-react';
 import { PanelSection } from './PanelSection';
 import { useCrossplotStore } from '../../crossplotStore';
 import { useProjectStore } from '../../../../stores/projectStore';
+import { useState } from 'react';
 
 const WELL_COLORS = [
   '#10B981', '#3B82F6', '#F59E0B', '#EF4444',
-  '#8B5CF6', '#06B6D4', '#EC4899', '#84CC16'
+  '#8B5CF6', '#06B6D4', '#EC4899', '#84CC16',
+  '#F43F5E', '#14B8A6', '#F97316', '#A855F7',
+  '#6366F1', '#D946EF', '#EAB308', '#22C55E'
 ];
 
 export function DatasetPanel() {
   const { activeChartId, charts, removeDataset, toggleDatasetVisibility, updateChart, addDataset } = useCrossplotStore();
   const { wells } = useProjectStore();
+  const [openPaletteWellId, setOpenPaletteWellId] = useState<string | null>(null);
   
   const chart = charts.find((c) => c.chartId === activeChartId);
   if (!chart || !activeChartId) return null;
@@ -47,23 +51,53 @@ export function DatasetPanel() {
         <div className="space-y-1.5">
           <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1 px-1">Active in Chart</div>
           {activeDatasets.map(dataset => (
-            <div key={dataset.wellId} className={`flex items-center gap-2 text-xs bg-[#1A1D27] p-1.5 rounded border border-slate-800 group transition-opacity ${dataset.visible ? 'opacity-100' : 'opacity-50'}`}>
-              <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: dataset.color }}></div>
-              <span className="truncate flex-1 text-slate-300">{dataset.wellName} {dataset.datasetName && dataset.datasetName !== 'All datasets' ? `/ ${dataset.datasetName}` : ''}</span>
-              <button 
-                className="opacity-0 group-hover:opacity-100 p-1 hover:text-white text-slate-400 cursor-pointer transition-opacity"
-                onClick={() => toggleDatasetVisibility(activeChartId, dataset.wellId)}
-                title={dataset.visible ? "Hide Well" : "Show Well"}
-              >
-                <Eye className="w-3 h-3" />
-              </button>
-              <button 
-                className="opacity-0 group-hover:opacity-100 p-1 hover:text-red-400 text-slate-400 cursor-pointer transition-opacity"
-                onClick={() => removeDataset(activeChartId, dataset.wellId)}
-                title="Remove Well"
-              >
-                <X className="w-3 h-3" />
-              </button>
+            <div key={dataset.wellId} className="relative group/well">
+              <div className={`flex items-center gap-2 text-xs bg-[#1A1D27] p-1.5 rounded border border-slate-800 transition-opacity ${dataset.visible ? 'opacity-100' : 'opacity-50'}`}>
+                <button 
+                  className="w-3 h-3 rounded-full shrink-0 cursor-pointer hover:ring-2 hover:ring-white/50 transition-all border border-black/20" 
+                  style={{ backgroundColor: dataset.color }}
+                  onClick={() => setOpenPaletteWellId(openPaletteWellId === dataset.wellId ? null : dataset.wellId)}
+                  title="Change Color"
+                />
+                <span className="truncate flex-1 text-slate-300">{dataset.wellName} {dataset.datasetName && dataset.datasetName !== 'All datasets' ? `/ ${dataset.datasetName}` : ''}</span>
+                <button 
+                  className="opacity-0 group-hover/well:opacity-100 p-1 hover:text-white text-slate-400 cursor-pointer transition-opacity"
+                  onClick={() => toggleDatasetVisibility(activeChartId, dataset.wellId)}
+                  title={dataset.visible ? "Hide Well" : "Show Well"}
+                >
+                  <Eye className="w-3 h-3" />
+                </button>
+                <button 
+                  className="opacity-0 group-hover/well:opacity-100 p-1 hover:text-red-400 text-slate-400 cursor-pointer transition-opacity"
+                  onClick={() => removeDataset(activeChartId, dataset.wellId)}
+                  title="Remove Well"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+
+              {openPaletteWellId === dataset.wellId && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setOpenPaletteWellId(null)} />
+                  <div className="absolute top-full left-0 mt-1 z-50 bg-[#1A1D27] border border-slate-700 rounded-md shadow-xl p-2 w-32 animate-in fade-in zoom-in duration-150">
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {WELL_COLORS.map(color => (
+                        <button
+                          key={color}
+                          className={`w-5 h-5 rounded-sm cursor-pointer hover:scale-110 transition-transform ${dataset.color === color ? 'ring-2 ring-white ring-offset-1 ring-offset-[#1A1D27]' : ''}`}
+                          style={{ backgroundColor: color }}
+                          onClick={() => {
+                            addDataset(activeChartId, { ...dataset, color });
+                            // fetchData is called inside addDataset if it exists, or here:
+                            useCrossplotStore.getState().fetchData(activeChartId);
+                            setOpenPaletteWellId(null);
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           ))}
           

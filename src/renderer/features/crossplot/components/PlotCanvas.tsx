@@ -7,9 +7,9 @@
  */
 
 import {
-  MousePointer2, SquareDashed, PenTool,
+  MousePointer2, SquareDashed, Brush, Hexagon, LassoSelect,
   Database, PlusCircle,
-  Copy, Download, Settings,
+  Copy, Download, Settings, Trash2,
 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useCrossplotStore } from '../crossplotStore';
@@ -28,9 +28,9 @@ const WELL_COLORS = [
 ];
 
 export default function PlotCanvas() {
-  const { activeChartId, charts, crossplotData, updateChart } =
+  const { activeChartId, charts, crossplotData, updateChart, updateDistributionStats, selectionTool, setSelectionTool } =
     useCrossplotStore();
-  const { activeTheme } = useAppStore();
+  const { activeTheme, selectedDepths, selectionSource } = useAppStore();
 
   const chart = charts.find((c: any) => c.chartId === activeChartId);
   const loading = useCrossplotStore(
@@ -42,10 +42,8 @@ export default function PlotCanvas() {
   const prevX = useRef<string | null>(null);
   const prevY = useRef<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
-  const [activeTool, setActiveTool] = useState<'pan' | 'box' | 'facies'>('pan');
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [selectionCount, setSelectionCount] = useState(0);
-  const [histograms, setHistograms] = useState<{ x: number[]; y: number[] }>({ x: [], y: [] });
 
   // Close context menu on outside click
   useEffect(() => {
@@ -59,13 +57,17 @@ export default function PlotCanvas() {
   useEffect(() => {
     if (!canvasRef.current || engineRef.current) return;
     engineRef.current = new CrossplotEngine(canvasRef.current, {
-      onSelectionChange: (count: number) => {
-        setSelectionCount(count);
+      onSelectionChange: (depths: number[]) => {
+        setSelectionCount(depths.length);
+        // Important: Update global selection in appStore if needed
+        const wellIds = chart?.datasets.map(d => d.wellId) || [];
+        if (wellIds.length > 0) {
+          useAppStore.getState().setSelection(depths, wellIds[0], 'crossplot');
+        }
       },
-      onHover: () => {
-        // Update histograms when viewport might have changed (pan/zoom)
-        if (engineRef.current) {
-          setHistograms(engineRef.current.getHistograms());
+      onDistributionChange: (stats) => {
+        if (activeChartId) {
+          updateDistributionStats(activeChartId, stats);
         }
       }
     });
@@ -86,12 +88,24 @@ export default function PlotCanvas() {
     prevX.current = chart.xCurve?.curveId || null;
     prevY.current = chart.yCurve?.curveId || null;
     engineRef.current.setData(data, chart, shouldReset);
-    setHistograms(engineRef.current.getHistograms());
   }, [activeChartId, crossplotData, activeTheme, chart]);
 
-  // ── Tool change handler ──────────────────────────────
-  const handleToolChange = (tool: 'pan' | 'box' | 'facies') => {
-    setActiveTool(tool);
+  useEffect(() => {
+    if (engineRef.current) {
+      engineRef.current.setTool(selectionTool);
+    }
+  }, [selectionTool]);
+
+  // ── Sync global selection to engine ───────────────────
+  useEffect(() => {
+    if (engineRef.current && selectionSource !== 'crossplot') {
+      engineRef.current.renderSelection(selectedDepths);
+      setSelectionCount(selectedDepths.length);
+    }
+  }, [selectedDepths, selectionSource]);
+
+  const handleToolChange = (tool: any) => {
+    setSelectionTool(tool);
     setContextMenu(null);
   };
 
@@ -162,49 +176,19 @@ export default function PlotCanvas() {
         {([
           ['pan', MousePointer2, 'Pan (Hand)'],
           ['box', SquareDashed, 'Box Select'],
-          ['facies', PenTool, 'Facies Picker'],
+          ['brush', Brush, 'Brush Select'],
+          ['polygon', Hexagon, 'Polygon Select'],
+          ['lasso', LassoSelect, 'Lasso Select'],
         ] as const).map(([id, Icon, title]) => (
-          <button key={id} title={title} onClick={() => handleToolChange(id as any)} className={`p-1.5 rounded transition-colors cursor-pointer ${activeTool === id ? 'bg-slate-800 text-slate-200' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}>
+          <button key={id} title={title} onClick={() => handleToolChange(id)} className={`p-1.5 rounded transition-colors cursor-pointer ${selectionTool === id ? 'bg-slate-800 text-slate-200' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}>
             <Icon className="w-4 h-4" />
           </button>
         ))}
       </div>
 
-      {/* ── Top-right COLOR BY ───────────────────────── */}
-      <div className="absolute top-4 right-4 z-20 bg-[#13161E] border border-slate-800 rounded-md p-1 shadow-lg flex flex-col">
-        <div className="text-[10px] text-slate-500 font-semibold px-2 pt-1 pb-0.5 tracking-wider uppercase">Color By:</div>
-        <div className="flex items-center gap-0.5 px-1 pb-1">
-          {['Well', 'Depth', 'Formation', 'Fluid', 'Cluster'].map(mode => (
-            <button key={mode} onClick={() => chart && updateChart(chart.chartId, { colorBy: mode.toLowerCase() as any })} className={`px-2 py-1 text-xs rounded font-medium transition-colors cursor-pointer ${chart?.colorBy === mode.toLowerCase() ? 'bg-slate-800 text-slate-200' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}>{mode}</button>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Histograms Overlays ───────────────────────── */}
-      {hasAxes && !showEmpty && chart.showXHist && (
-        <div className="absolute top-[40px] left-[80px] right-[40px] h-[60px] z-10 pointer-events-none opacity-50">
-          <svg width="100%" height="100%" preserveAspectRatio="none">
-            {histograms.x.map((count, i) => {
-              const h = (count / Math.max(...histograms.x, 1)) * 100;
-              return <rect key={i} x={`${(i / histograms.x.length) * 100}%`} y={`${100 - h}%`} width={`${100 / histograms.x.length}%`} height={`${h}%`} fill="#8B5CF6" stroke="#0F1117" strokeWidth="1" />;
-            })}
-          </svg>
-        </div>
-      )}
-      {hasAxes && !showEmpty && chart.showYHist && (
-        <div className="absolute top-[40px] bottom-[100px] right-[40px] w-[60px] z-10 pointer-events-none opacity-50">
-          <svg width="100%" height="100%" preserveAspectRatio="none">
-            {histograms.y.map((count, i) => {
-              const w = (count / Math.max(...histograms.y, 1)) * 100;
-              return <rect key={i} x="0" y={`${(i / histograms.y.length) * 100}%`} width={`${w}%`} height={`${100 / histograms.y.length}%`} fill="#8B5CF6" stroke="#0F1117" strokeWidth="1" />;
-            })}
-          </svg>
-        </div>
-      )}
-
       {/* ── Wells Legend ─────────────────────────────── */}
       {datasets.length > 0 && !showEmpty && (
-        <div className="absolute top-20 right-4 z-20 bg-[#13161E]/90 backdrop-blur-sm border border-slate-800 rounded-md p-2 shadow-lg min-w-[120px] pointer-events-none">
+        <div className="absolute top-4 right-4 z-20 bg-[#13161E]/90 backdrop-blur-sm border border-slate-800 rounded-md p-2 shadow-lg min-w-[120px] pointer-events-none">
           <div className="text-[10px] text-slate-500 font-semibold tracking-wider mb-1 uppercase">Wells</div>
           {datasets.map((ds: any, i: number) => (
             <div key={ds.wellId} className="flex items-center gap-2 text-xs text-slate-300">
@@ -232,7 +216,7 @@ export default function PlotCanvas() {
       {/* ── Axis Labels ─────────────────────────────── */}
       {hasAxes && !showEmpty && (
         <>
-          <div className="absolute left-10 top-1/2 -translate-y-1/2 -rotate-90 text-[11px] font-bold text-slate-500 tracking-widest pointer-events-none z-30 whitespace-nowrap uppercase">
+          <div className="absolute left-2 top-1/2 -translate-y-1/2 -rotate-90 text-[11px] font-bold text-slate-500 tracking-widest pointer-events-none z-30 whitespace-nowrap uppercase">
             {chart?.yCurve?.curveName} <span className="text-slate-600 font-normal ml-1">({chart?.yCurve?.curveName === 'DEN' ? 'G/CC' : chart?.yCurve?.curveName === 'NEU' ? 'V/V' : 'UNIT'})</span>
           </div>
           <div className="absolute bottom-16 left-1/2 -translate-x-1/2 text-[11px] font-bold text-slate-500 tracking-widest pointer-events-none z-30 whitespace-nowrap uppercase">
@@ -257,11 +241,14 @@ export default function PlotCanvas() {
           {([
             { id: 'pan', Icon: MousePointer2, label: 'Pan (Hand)' },
             { id: 'box', Icon: SquareDashed, label: 'Box Select' },
-            { id: 'facies', Icon: PenTool, label: 'Facies Picker' }
+            { id: 'brush', Icon: Brush, label: 'Brush Select' },
+            { id: 'polygon', Icon: Hexagon, label: 'Polygon Select' },
+            { id: 'lasso', Icon: LassoSelect, label: 'Lasso Select' },
           ] as const).map(({ id, Icon, label }) => (
-            <button key={id} className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs transition-colors cursor-pointer ${activeTool === id ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`} onClick={() => handleToolChange(id as any)}><Icon className="w-3.5 h-3.5" /> {label}</button>
+            <button key={id} className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs transition-colors cursor-pointer ${selectionTool === id ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`} onClick={() => handleToolChange(id)}><Icon className="w-3.5 h-3.5" /> {label}</button>
           ))}
           <div className="h-px bg-slate-700 my-1" />
+          <button className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-[#F87171] hover:bg-red-900/20 transition-colors cursor-pointer" onClick={() => { engineRef.current?.clearSelection(); setContextMenu(null); }}><Trash2 className="w-3.5 h-3.5" /> Clear Selection</button>
           <button className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer"><Copy className="w-3.5 h-3.5" /> Copy Image</button>
           <button className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer"><Download className="w-3.5 h-3.5" /> Export Data</button>
         </div>

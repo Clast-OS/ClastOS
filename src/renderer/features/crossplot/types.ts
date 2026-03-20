@@ -48,7 +48,18 @@ export interface CrossplotData {
     mineral_lines?: MineralLine[];
 }
 
+export interface DistributionStats {
+    visible: number;
+    filtered: number;
+    outLeft: number;
+    outRight: number;
+    outTop: number;
+    outBottom: number;
+}
+
 export type CrossplotColorBy = 'depth' | 'well' | 'curve' | 'quality';
+
+export type CrossplotSelectionTool = 'pan' | 'box' | 'brush' | 'polygon' | 'lasso';
 
 export type CrossplotColorRamp = 'blue_red' | 'viridis' | 'grayscale' | 'diverging';
 
@@ -73,6 +84,7 @@ export interface CrossplotFilter {
     clusterCurveId?: string;
     clusterIds?: number[];
     expressionCurveId?: string;
+    expressionCurveName?: string;
     conditions?: CrossplotFilterCondition[];
     wellIds?: string[];
 }
@@ -135,8 +147,11 @@ export interface CrossplotConfig {
     showCoreData: boolean;
     pointShape: string;
     filteredOpacity: number;
-    pointBorder: string;
-    borderColor: string;
+    pointBorderWidth: number;
+    pointBorderColor: string;
+    gridColor: string;
+    gridWidth: number;
+    gridType: 'solid' | 'dashed' | 'dotted' | 'none';
 }
 
 export interface CanvasTheme {

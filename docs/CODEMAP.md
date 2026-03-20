@@ -75,7 +75,7 @@
 
 ## Canvas Classes
 - **DepthTrack**: container, render
-- **CrossplotEngine**: destroy, setData, resize, getHistograms, fitToData, resetFit, updateMask
+- **CrossplotEngine**: destroy, setData, resize, getHistograms, fitToData, resetFit, updateMask, setTool, renderSelection, clearSelection
 - **CurveTrack**: container, setTrack, hitTest, render
 - **CanvasEngine**: setCanvas, setDirty, getTrackAtX, getDropTargetAtX, destroy, getView, setRenderingEnabled, setCrosshairEnabled
 

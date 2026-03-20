@@ -5,10 +5,11 @@
  * - Action mapping: Added real filter iteration.
  */
 
-import { Bookmark, Plus, Edit2, X } from 'lucide-react';
+import { Bookmark, Plus, X, ChevronDown } from 'lucide-react';
 import { PanelSection } from './PanelSection';
 import { useCrossplotStore } from '../../crossplotStore';
 import type { CrossplotFilter } from '../../types';
+import { CurveSearchSelect } from '../CurveSearchSelect';
 
 const buildFilterLabel = (filter: CrossplotFilter): string => {
     if (filter.type === 'depth_range' && filter.depthFrom !== undefined && filter.depthTo !== undefined) {
@@ -18,17 +19,25 @@ const buildFilterLabel = (filter: CrossplotFilter): string => {
         return `Formation: ${(filter.formationNames || []).join(', ') || 'Select formation'}`;
     }
     if (filter.type === 'cluster') {
-        return `Cluster ${filter.clusterIds?.join(', ') || ''}`.trim();
+        const curveTag = filter.expressionCurveName || 'Cluster';
+        return `${curveTag} ${filter.clusterIds?.join(', ') || ''}`.trim();
     }
     if (filter.type === 'well') {
         return `Well filter (${filter.wellIds?.length || 0})`;
     }
     if (filter.type === 'curve_expression') {
+        const curveName = filter.expressionCurveName || 'Curve';
         const conditions = filter.conditions || [];
-        const formatted = conditions
-            .map((cond) => `${cond.operator} ${cond.value}${cond.value2 ? ` and ${cond.value2}` : ''}`)
+        if (conditions.length === 0) return curveName;
+        
+        return conditions
+            .map((cond) => {
+                if (cond.operator === 'between') {
+                    return `${cond.value} < ${curveName} < ${cond.value2}`;
+                }
+                return `${curveName} ${cond.operator} ${cond.value}`;
+            })
             .join(' ');
-        return `${filter.label || 'Curve expression'} ${formatted}`.trim();
     }
     return filter.label || 'Filter';
 };
@@ -57,18 +66,13 @@ export function FiltersPanel() {
           base.depthTo = activeData?.points[activeData?.points.length - 1]?.depth ?? 0;
       }
       if (type === 'curve_expression') {
+          base.expressionCurveId = undefined;
+          base.expressionCurveName = 'Select curve...';
           base.conditions = [{ operator: '<', value: 50, logic: 'AND' }];
+          base.label = 'Curve expression';
+      } else {
+          base.label = buildFilterLabel(base);
       }
-      if (type === 'formation') {
-          base.formationNames = [];
-      }
-      if (type === 'cluster') {
-          base.clusterIds = [];
-      }
-      if (type === 'well') {
-          base.wellIds = chart.datasets.map((item) => item.wellId);
-      }
-      base.label = buildFilterLabel(base);
       addFilter(activeChartId, base);
   };
 
@@ -89,14 +93,88 @@ export function FiltersPanel() {
         </div>
         
         {chart.filters.map(filter => (
-          <div key={filter.filterId} className={`flex items-center gap-2 text-xs group ${filter.enabled ? '' : 'opacity-50'}`}>
-            <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: filter.color || '#10B981', border: filter.enabled ? 'none' : '1px solid #64748b' }}></div>
-            <button onClick={() => updateFilter(activeChartId, filter.filterId, { logic: filter.logic === 'AND' ? 'OR' : 'AND' })} className="px-2 py-1 text-[10px] bg-[#1E2530] rounded-[6px] text-[#94A3B8] cursor-pointer hover:bg-slate-700">{filter.logic}</button>
-            <span className={`flex-1 text-slate-300 truncate ${filter.enabled ? '' : 'line-through text-slate-500'}`}>
-              {buildFilterLabel(filter)}
-            </span>
-            <button onClick={() => updateFilter(activeChartId, filter.filterId, { enabled: !filter.enabled })} className="opacity-0 group-hover:opacity-100 p-1 hover:text-white text-slate-400 cursor-pointer" title="Toggle"><Edit2 className="w-3 h-3" /></button>
-            <button onClick={() => removeFilter(activeChartId, filter.filterId)} className="opacity-0 group-hover:opacity-100 p-1 hover:text-red-400 text-slate-400 cursor-pointer" title="Remove"><X className="w-3 h-3" /></button>
+          <div key={filter.filterId} className="space-y-2 mb-3 last:mb-0">
+            <div className={`flex items-center gap-2 text-xs group ${filter.enabled ? '' : 'opacity-50'}`}>
+              <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: filter.color || '#10B981', border: filter.enabled ? 'none' : '1px solid #64748b' }}></div>
+              <button 
+                onClick={() => updateFilter(activeChartId, filter.filterId, { logic: filter.logic === 'AND' ? 'OR' : 'AND' })} 
+                className="px-2 py-0.5 text-[10px] bg-[#1E2530] rounded-sm text-[#94A3B8] cursor-pointer hover:bg-slate-700 font-bold"
+              >
+                {filter.logic}
+              </button>
+              <span className={`flex-1 text-slate-300 truncate font-medium ${filter.enabled ? '' : 'line-through text-slate-500'}`}>
+                {buildFilterLabel(filter)}
+              </span>
+              <button 
+                onClick={() => updateFilter(activeChartId, filter.filterId, { enabled: !filter.enabled })} 
+                className={`p-1 hover:text-white cursor-pointer transition-colors ${filter.enabled ? 'text-slate-400' : 'text-purple-400 opacity-100'}`}
+                title={filter.enabled ? "Disable" : "Enable"}
+              >
+                <ChevronDown className={`w-3 h-3 transition-transform ${filter.enabled ? '' : '-rotate-90'}`} />
+              </button>
+              <button onClick={() => removeFilter(activeChartId, filter.filterId)} className="opacity-0 group-hover:opacity-100 p-1 hover:text-red-400 text-slate-400 cursor-pointer transition-colors" title="Remove"><X className="w-3 h-3" /></button>
+            </div>
+
+            {filter.enabled && filter.type === 'curve_expression' && (
+              <div className="pl-6 space-y-2 border-l border-slate-800 ml-0.5 mt-1 pb-1">
+                <CurveSearchSelect 
+                    wellIds={chart.datasets.map(d => d.wellId)}
+                    valueLabel={filter.expressionCurveName}
+                    placeholder="Search curve..."
+                    onSelect={(match) => {
+                        updateFilter(activeChartId, filter.filterId, {
+                            expressionCurveId: match.curve_id,
+                            expressionCurveName: match.curve_name
+                        });
+                    }}
+                />
+                {filter.conditions && filter.conditions.map((cond, idx) => (
+                    <div key={idx} className="flex items-center gap-1.5 animate-in fade-in slide-in-from-left-1 duration-200">
+                      <select 
+                        value={cond.operator} 
+                        onChange={(e) => {
+                            const newConds = [...(filter.conditions || [])];
+                            newConds[idx] = { ...cond, operator: e.target.value as any };
+                            updateFilter(activeChartId, filter.filterId, { conditions: newConds });
+                        }}
+                        className="bg-[#0F1117] border border-slate-800 text-[10px] text-slate-400 rounded px-1.5 py-1 outline-none focus:border-purple-500/50"
+                      >
+                        <option value="<">{'<'}</option>
+                        <option value=">">{'>'}</option>
+                        <option value="=">{'='}</option>
+                        <option value="<=">{'<='}</option>
+                        <option value=">=">{'>='}</option>
+                        <option value="between">between</option>
+                      </select>
+                      <input 
+                        type="number" 
+                        value={cond.value}
+                        onChange={(e) => {
+                            const newConds = [...(filter.conditions || [])];
+                            newConds[idx] = { ...cond, value: parseFloat(e.target.value) || 0 };
+                            updateFilter(activeChartId, filter.filterId, { conditions: newConds });
+                        }}
+                        className="w-16 bg-[#0F1117] border border-slate-800 text-[10px] text-slate-300 rounded px-2 py-1 outline-none focus:border-purple-500/50 font-mono"
+                      />
+                      {cond.operator === 'between' && (
+                        <>
+                          <span className="text-[10px] text-slate-500">and</span>
+                          <input 
+                            type="number" 
+                            value={cond.value2 ?? 100}
+                            onChange={(e) => {
+                                const newConds = [...(filter.conditions || [])];
+                                newConds[idx] = { ...cond, value2: parseFloat(e.target.value) || 0 };
+                                updateFilter(activeChartId, filter.filterId, { conditions: newConds });
+                            }}
+                            className="w-16 bg-[#0F1117] border border-slate-800 text-[10px] text-slate-300 rounded px-2 py-1 outline-none focus:border-purple-500/50 font-mono"
+                          />
+                        </>
+                      )}
+                    </div>
+                ))}
+              </div>
+            )}
           </div>
         ))}
 

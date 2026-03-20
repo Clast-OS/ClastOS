@@ -1,10 +1,11 @@
 import * as PIXI from 'pixi.js';
-import type { CrossplotConfig, CrossplotData, CrossplotPoint, CrossplotTrendline, MineralLine } from '../features/crossplot/types';
+import type { CrossplotConfig, CrossplotData, CrossplotPoint, CrossplotTrendline, MineralLine, DistributionStats, CrossplotSelectionTool } from '../features/crossplot/types';
 
 interface CrossplotEngineOptions {
     onHover?: (point: CrossplotPoint, screen: { x: number; y: number }) => void;
     onHoverOut?: () => void;
-    onSelectionChange?: (count: number) => void;
+    onSelectionChange?: (depths: number[]) => void;
+    onDistributionChange?: (stats: DistributionStats) => void;
 }
 
 interface PlotBounds {
@@ -21,15 +22,14 @@ interface ViewportRange {
     yMax: number;
 }
 
-const GRID_COLOR = 0x1E2530;
 const AXIS_COLOR = 0x94A3B8;
 const TEXT_COLOR = 0xCBD5E1;
 const BACKGROUND_COLOR = 0x0F1117;
 
 const MARGINS = {
     left: 90,
-    right: 40,
-    top: 40,
+    right: 100,
+    top: 100,
     bottom: 100,
 };
 
@@ -40,14 +40,22 @@ export class CrossplotEngine {
     private container: HTMLDivElement;
     private options: CrossplotEngineOptions;
     private hasAutoFit = false;
-    private circleTexture: PIXI.Texture;
-    private circleRadius: number;
+    private pointTexture: PIXI.Texture;
+    private currentPointSize: number;
+    private currentPointShape: string = 'Circle';
+    private currentPointBorderWidth: number = 0;
+    private currentPointBorderColor: string = '#000000';
     private axisGraphics: PIXI.Graphics;
     private gridGraphics: PIXI.Graphics;
     private mineralGraphics: PIXI.Graphics;
     private trendlineGraphics: PIXI.Graphics;
+    private histXGraphics: PIXI.Graphics;
+    private histYGraphics: PIXI.Graphics;
     private selectionGraphics: PIXI.Graphics;
+    private selectionRect: PIXI.Graphics;
     private plotContainer: PIXI.Container;
+    private pointsContainer: PIXI.Container;
+    private overlayContainer: PIXI.Container;
     private plotMask: PIXI.Graphics;
     private wellContainers = new Map<string, PIXI.ParticleContainer>();
     private spritePool = new Map<string, PIXI.Sprite[]>();
@@ -61,10 +69,13 @@ export class CrossplotEngine {
     private points: CrossplotPoint[] = [];
     private depthRange: { min: number; max: number } | null = null;
     private selectionStart: { x: number; y: number } | null = null;
-    private selectionRect: PIXI.Graphics;
     private isPanning = false;
     private isSelecting = false;
     private lastPointer: { x: number; y: number } | null = null;
+    private activeTool: CrossplotSelectionTool = 'pan';
+    private brushRadius = 30;
+    private polygonVertices: { x: number; y: number }[] = [];
+    private selectedDepths: Set<number> = new Set();
 
     constructor(container: HTMLDivElement, options: CrossplotEngineOptions = {}) {
         this.container = container;
@@ -87,25 +98,44 @@ export class CrossplotEngine {
         this.gridGraphics = new PIXI.Graphics();
         this.mineralGraphics = new PIXI.Graphics();
         this.trendlineGraphics = new PIXI.Graphics();
+        this.histXGraphics = new PIXI.Graphics();
+        this.histYGraphics = new PIXI.Graphics();
         this.selectionGraphics = new PIXI.Graphics();
         this.selectionRect = new PIXI.Graphics();
 
         this.plotBounds = this.calculatePlotBounds();
-        this.circleRadius = 3;
-        this.circleTexture = this.createCircleTexture(this.circleRadius);
+        this.currentPointSize = 3;
+        this.currentPointShape = 'Circle';
+        this.currentPointBorderWidth = 0;
+        this.currentPointBorderColor = '#000000';
+        this.pointTexture = this.createShapeTexture(
+            this.currentPointShape, 
+            this.currentPointSize,
+            this.currentPointBorderWidth,
+            this.currentPointBorderColor
+        );
+
+        this.pointsContainer = new PIXI.Container();
+        this.overlayContainer = new PIXI.Container();
 
         // Grid and points go inside the masked container
         this.plotContainer.addChild(this.gridGraphics);
         this.plotContainer.addChild(this.mineralGraphics);
-        this.plotContainer.addChild(this.trendlineGraphics);
-        this.plotContainer.addChild(this.selectionGraphics);
+        this.plotContainer.addChild(this.pointsContainer);
+        this.plotContainer.addChild(this.overlayContainer);
+        
+        // Overlay container holds things that must BE ON TOP of points
+        this.overlayContainer.addChild(this.trendlineGraphics);
+        this.overlayContainer.addChild(this.selectionGraphics);
         
         // Add containers to stage
         this.app.stage.addChild(this.plotContainer);
         this.app.stage.addChild(this.plotMask); // Mask must be on stage
         
-        // Axes and Selection Rect (marquee) should be ABOVE the mask/points
+        // Axes, Histograms and Selection Rect (marquee) should be ABOVE the mask/points
         this.app.stage.addChild(this.axisGraphics);
+        this.app.stage.addChild(this.histXGraphics);
+        this.app.stage.addChild(this.histYGraphics);
         this.app.stage.addChild(this.selectionRect);
 
         this.updateMask();
@@ -184,6 +214,19 @@ export class CrossplotEngine {
         this.render();
     }
 
+    public setTool(tool: CrossplotSelectionTool): void {
+        this.activeTool = tool;
+        const view = this.app.view as HTMLCanvasElement;
+        
+        switch (tool) {
+            case 'pan': view.style.cursor = 'grab'; break;
+            case 'box': 
+            case 'polygon': 
+            case 'lasso': view.style.cursor = 'crosshair'; break;
+            case 'brush': view.style.cursor = 'none'; break;
+        }
+    }
+
     private updateMask(): void {
         this.plotMask.clear();
         this.plotMask.beginFill(0xFFFFFF);
@@ -218,10 +261,40 @@ export class CrossplotEngine {
         this.viewport = { xMin, xMax, yMin, yMax };
     }
 
-    private createCircleTexture(radius: number): PIXI.Texture {
+    private createShapeTexture(shape: string, size: number, borderWidth: number, borderColor: string): PIXI.Texture {
         const g = new PIXI.Graphics();
-        g.beginFill(0xFFFFFF);
-        g.drawCircle(0, 0, radius);
+        const tintColor = this.hexToTint(borderColor);
+        
+        if (borderWidth > 0) {
+            g.lineStyle(borderWidth, tintColor, 1);
+        }
+        
+        g.beginFill(0xFFFFFF); // Fill is white to allow tinting
+        
+        const s = shape.toLowerCase();
+        if (s === 'square') {
+            g.drawRect(-size, -size, size * 2, size * 2);
+        } else if (s === 'diamond') {
+            g.drawPolygon([-size, 0, 0, -size, size, 0, 0, size]);
+        } else if (s === 'triangle') {
+            g.drawPolygon([0, -size, -size, size, size, size]);
+        } else if (s === 'cross') {
+            g.lineStyle(2, 0xFFFFFF); // Special case for line-based shapes
+            g.moveTo(-size, 0);
+            g.lineTo(size, 0);
+            g.moveTo(0, -size);
+            g.lineTo(0, size);
+        } else if (s === 'x mark') {
+            g.lineStyle(2, 0xFFFFFF);
+            g.moveTo(-size, -size);
+            g.lineTo(size, size);
+            g.moveTo(size, -size);
+            g.lineTo(-size, size);
+        } else {
+            // Default: Circle
+            g.drawCircle(0, 0, size);
+        }
+        
         g.endFill();
         return this.app.renderer.generateTexture(g);
     }
@@ -245,38 +318,59 @@ export class CrossplotEngine {
     }
 
     private handlePointerDown(event: MouseEvent): void {
-        if (!this.viewport) {
-            return;
-        }
         const view = this.app.view as HTMLCanvasElement;
         const rect = this.container.getBoundingClientRect();
         const x = event.clientX - rect.left;
         const y = event.clientY - rect.top;
         this.lastPointer = { x, y };
-        if (event.shiftKey) {
-            this.isSelecting = true;
-            this.selectionStart = { x, y };
-            this.selectionRect.clear();
-            view.style.cursor = 'crosshair';
-        } else {
+
+        if (this.activeTool === 'pan' && !event.shiftKey) {
             this.isPanning = true;
             view.style.cursor = 'grabbing';
+            return;
+        }
+
+        // Selection starts
+        this.isSelecting = true;
+        
+        if (this.activeTool === 'box' || (this.activeTool === 'pan' && event.shiftKey)) {
+            this.selectionStart = { x, y };
+            this.selectionRect.clear();
+        } else if (this.activeTool === 'brush') {
+            this.applyBrushSelection({ x, y });
+            this.drawBrushCursor({ x, y });
+        } else if (this.activeTool === 'polygon') {
+            // Check for double click or close to start is handled by double-click event or special logic
+            // For now, just add a vertex
+            this.polygonVertices.push({ x, y });
+            this.drawPolygonPreview();
+        } else if (this.activeTool === 'lasso') {
+            this.polygonVertices = [{ x, y }];
+            this.selectionRect.clear();
         }
     }
 
     private handlePointerUp(event: MouseEvent): void {
-        const view = this.app.view as HTMLCanvasElement;
-        if (this.isSelecting && this.selectionStart) {
-            const rect = this.container.getBoundingClientRect();
-            const x = event.clientX - rect.left;
-            const y = event.clientY - rect.top;
-            this.applySelection(this.selectionStart, { x, y });
-            this.selectionRect.clear();
+        const rect = this.container.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+
+        if (this.isSelecting) {
+            if ((this.activeTool === 'box' || this.activeTool === 'pan') && this.selectionStart) {
+                this.applyBoxSelection(this.selectionStart, { x, y });
+                this.selectionRect.clear();
+            } else if (this.activeTool === 'lasso') {
+                this.applyPolygonSelection(this.polygonVertices);
+                this.selectionRect.clear();
+                this.polygonVertices = [];
+            }
+            // Polygon tool doesn't end on mouseUp; it ends on double-click or enter
         }
+
         this.isSelecting = false;
         this.isPanning = false;
         this.lastPointer = null;
-        view.style.cursor = 'grab';
+        this.setTool(this.activeTool);
     }
 
     private handlePointerMove(event: MouseEvent): void {
@@ -287,8 +381,16 @@ export class CrossplotEngine {
         const x = event.clientX - rect.left;
         const y = event.clientY - rect.top;
 
-        if (this.isSelecting && this.selectionStart) {
-            this.drawSelectionRect(this.selectionStart, { x, y });
+        if (this.isSelecting) {
+            if ((this.activeTool === 'box' || this.activeTool === 'pan') && this.selectionStart) {
+                this.drawSelectionRect(this.selectionStart, { x, y });
+            } else if (this.activeTool === 'brush') {
+                this.applyBrushSelection({ x, y });
+                this.drawBrushCursor({ x, y });
+            } else if (this.activeTool === 'lasso') {
+                this.polygonVertices.push({ x, y });
+                this.drawLassoPreview();
+            }
             return;
         }
 
@@ -301,6 +403,9 @@ export class CrossplotEngine {
         }
 
         this.handleHover({ x, y });
+        if (this.activeTool === 'brush') {
+            this.drawBrushCursor({ x, y });
+        }
     }
 
     private handlePointerLeave(): void {
@@ -330,34 +435,87 @@ export class CrossplotEngine {
     }
 
     private zoom(factor: number, centerX: number, centerY: number): void {
-        if (!this.viewport) {
+        if (!this.viewport || !this.config) {
             return;
         }
-        const xCenter = this.pixelToX(centerX);
-        const yCenter = this.pixelToY(centerY);
-        const xRange = (this.viewport.xMax - this.viewport.xMin) * factor;
-        const yRange = (this.viewport.yMax - this.viewport.yMin) * factor;
-        this.viewport = {
-            xMin: xCenter - xRange / 2,
-            xMax: xCenter + xRange / 2,
-            yMin: yCenter - yRange / 2,
-            yMax: yCenter + yRange / 2,
-        };
+
+        const x0 = this.pixelToX(centerX);
+        const y0 = this.pixelToY(centerY);
+
+        // Zoom X
+        if (this.config.xLog) {
+            const minLog = Math.log10(Math.max(this.viewport.xMin, 1e-6));
+            const maxLog = Math.log10(Math.max(this.viewport.xMax, 1e-6));
+            const centerLog = Math.log10(Math.max(x0, 1e-6));
+            const newRange = (maxLog - minLog) * factor;
+            const ratio = (centerLog - minLog) / (maxLog - minLog || 1);
+            this.viewport.xMin = Math.pow(10, centerLog - ratio * newRange);
+            this.viewport.xMax = Math.pow(10, centerLog + (1 - ratio) * newRange);
+        } else {
+            const newRange = (this.viewport.xMax - this.viewport.xMin) * factor;
+            const ratio = (x0 - this.viewport.xMin) / (this.viewport.xMax - this.viewport.xMin || 1);
+            this.viewport.xMin = x0 - ratio * newRange;
+            this.viewport.xMax = x0 + (1 - ratio) * newRange;
+        }
+
+        // Zoom Y
+        if (this.config.yLog) {
+            const minLog = Math.log10(Math.max(this.viewport.yMin, 1e-6));
+            const maxLog = Math.log10(Math.max(this.viewport.yMax, 1e-6));
+            const centerLog = Math.log10(Math.max(y0, 1e-6));
+            const newRange = (maxLog - minLog) * factor;
+            const ratio = (centerLog - minLog) / (maxLog - minLog || 1);
+            this.viewport.yMin = Math.pow(10, centerLog - ratio * newRange);
+            this.viewport.yMax = Math.pow(10, centerLog + (1 - ratio) * newRange);
+        } else {
+            const newRange = (this.viewport.yMax - this.viewport.yMin) * factor;
+            const ratio = (y0 - this.viewport.yMin) / (this.viewport.yMax - this.viewport.yMin || 1);
+            this.viewport.yMin = y0 - ratio * newRange;
+            this.viewport.yMax = y0 + (1 - ratio) * newRange;
+        }
+
         this.render();
     }
 
     private pan(dx: number, dy: number): void {
-        if (!this.viewport) {
+        if (!this.viewport || !this.config) {
             return;
         }
-        const xDelta = (dx / this.plotBounds.width) * (this.viewport.xMax - this.viewport.xMin);
-        const yDelta = (dy / this.plotBounds.height) * (this.viewport.yMax - this.viewport.yMin);
-        this.viewport = {
-            xMin: this.viewport.xMin - xDelta,
-            xMax: this.viewport.xMax - xDelta,
-            yMin: this.viewport.yMin + yDelta,
-            yMax: this.viewport.yMax + yDelta,
-        };
+
+        // X shift
+        const xDist = this.config.xLog
+            ? (Math.log10(Math.max(this.viewport.xMax, 1e-6)) - Math.log10(Math.max(this.viewport.xMin, 1e-6)))
+            : (this.viewport.xMax - this.viewport.xMin);
+        const xShift = (dx / this.plotBounds.width) * xDist;
+        const xDir = this.config.xReversed ? 1 : -1;
+
+        if (this.config.xLog) {
+            const minLog = Math.log10(Math.max(this.viewport.xMin, 1e-6));
+            const maxLog = Math.log10(Math.max(this.viewport.xMax, 1e-6));
+            this.viewport.xMin = Math.pow(10, minLog + xShift * xDir);
+            this.viewport.xMax = Math.pow(10, maxLog + xShift * xDir);
+        } else {
+            this.viewport.xMin += xShift * xDir;
+            this.viewport.xMax += xShift * xDir;
+        }
+
+        // Y shift
+        const yDist = this.config.yLog
+            ? (Math.log10(Math.max(this.viewport.yMax, 1e-6)) - Math.log10(Math.max(this.viewport.yMin, 1e-6)))
+            : (this.viewport.yMax - this.viewport.yMin);
+        const yShift = (dy / this.plotBounds.height) * yDist;
+        const yDir = this.config.yReversed ? -1 : 1;
+
+        if (this.config.yLog) {
+            const minLog = Math.log10(Math.max(this.viewport.yMin, 1e-6));
+            const maxLog = Math.log10(Math.max(this.viewport.yMax, 1e-6));
+            this.viewport.yMin = Math.pow(10, minLog + yShift * yDir);
+            this.viewport.yMax = Math.pow(10, maxLog + yShift * yDir);
+        } else {
+            this.viewport.yMin += yShift * yDir;
+            this.viewport.yMax += yShift * yDir;
+        }
+
         this.render();
     }
 
@@ -387,24 +545,179 @@ export class CrossplotEngine {
             this.depthRange = null;
         }
         this.drawAxes();
+        this.evaluateLocalFilters();
         this.drawPoints();
         if (this.config.showMineralLines) {
             this.drawMineralLines(this.data.mineral_lines || []);
         } else {
             this.mineralGraphics.clear();
         }
+        this.drawHistograms();
         this.drawTrendlines(this.config.trendlines || []);
         this.buildSpatialIndex();
+        this.calculateDistribution();
+        this.renderSelection();
+    }
+
+    private calculateDistribution(): void {
+        if (!this.data || !this.viewport || !this.config || !this.options.onDistributionChange) {
+            return;
+        }
+
+        const stats: DistributionStats = {
+            visible: 0,
+            filtered: 0,
+            outLeft: 0,
+            outRight: 0,
+            outTop: 0,
+            outBottom: 0
+        };
+
+        const { xMin, xMax, yMin, yMax } = this.viewport;
+        const visibleWells = new Set(this.config.datasets.filter(d => d.visible).map(d => d.wellId));
+
+        this.points.forEach(p => {
+            if (!visibleWells.has(p.well_id)) return;
+
+            if (!p.passes_filters) {
+                stats.filtered++;
+                return;
+            }
+
+            const inX = p.x >= xMin && p.x <= xMax;
+            const inY = p.y >= yMin && p.y <= yMax;
+
+            if (inX && inY) {
+                stats.visible++;
+            } else {
+                // Out of bounds - check directions
+                if (p.x < xMin) stats.outLeft++;
+                if (p.x > xMax) stats.outRight++;
+                if (p.y < yMin) stats.outTop++;
+                if (p.y > yMax) stats.outBottom++;
+            }
+        });
+
+        this.options.onDistributionChange(stats);
+    }
+
+    private drawHistograms(): void {
+        this.histXGraphics.clear();
+        this.histYGraphics.clear();
+
+        if (!this.viewport || !this.config || !this.points.length) {
+            return;
+        }
+
+        const bins = 50;
+        const { xMin, xMax, yMin, yMax } = this.viewport;
+
+        // Group bin counts by well_id
+        const wellCountsX = new Map<string, number[]>();
+        const wellCountsY = new Map<string, number[]>();
+        const visibleWellIds = new Set(this.config.datasets.filter(d => d.visible).map(d => d.wellId));
+        const wellColorMap = new Map(this.config.datasets.map(d => [d.wellId, d.color]));
+
+        this.points.forEach(p => {
+            if (!visibleWellIds.has(p.well_id)) return;
+            if (!p.passes_filters) return;
+            if (p.x >= xMin && p.x <= xMax && p.y >= yMin && p.y <= yMax) {
+                const xIdx = Math.floor(((p.x - xMin) / (xMax - xMin)) * bins);
+                const yIdx = Math.floor(((p.y - yMin) / (yMax - yMin)) * bins);
+                
+                if (xIdx >= 0 && xIdx < bins) {
+                    if (!wellCountsX.has(p.well_id)) wellCountsX.set(p.well_id, new Array(bins).fill(0));
+                    wellCountsX.get(p.well_id)![xIdx]++;
+                }
+                if (yIdx >= 0 && yIdx < bins) {
+                    if (!wellCountsY.has(p.well_id)) wellCountsY.set(p.well_id, new Array(bins).fill(0));
+                    wellCountsY.get(p.well_id)![yIdx]++;
+                }
+            }
+        });
+
+        // Combined totals for scaling (or max per well depends on design, let's use max of total for stable axis)
+        const totalX = new Array(bins).fill(0);
+        const totalY = new Array(bins).fill(0);
+        wellCountsX.forEach(counts => counts.forEach((c, i) => totalX[i] += c));
+        wellCountsY.forEach(counts => counts.forEach((c, i) => totalY[i] += c));
+
+        const maxCountX = Math.max(...totalX, 1);
+        const maxCountY = Math.max(...totalY, 1);
+
+        const hexToNumber = (hex: string) => parseInt(hex.replace('#', ''), 16);
+
+        // Draw Top Histogram (X)
+        if (this.config.showXHist) {
+            const histHeight = 60;
+            const barWidth = this.plotBounds.width / bins;
+            const yBase = MARGINS.top - 4;
+
+            wellCountsX.forEach((counts, wellId) => {
+                const colorHex = wellColorMap.get(wellId) || '#8B5CF6';
+                const colorNum = hexToNumber(colorHex);
+                this.histXGraphics.beginFill(colorNum, 0.4);
+                this.histXGraphics.lineStyle(1, colorNum, 0.6);
+
+                counts.forEach((count, i) => {
+                    if (count === 0) return;
+                    const h = (count / maxCountX) * histHeight; // Use global max for consistent scaling
+                    const x = this.config?.xReversed 
+                        ? this.plotBounds.x + this.plotBounds.width - (i + 1) * barWidth
+                        : this.plotBounds.x + i * barWidth;
+                    
+                    this.histXGraphics.drawRect(x, yBase - h, barWidth - 1, h);
+                });
+                this.histXGraphics.endFill();
+            });
+        }
+
+        // Draw Right Histogram (Y)
+        if (this.config.showYHist) {
+            const histWidth = 60;
+            const barHeight = this.plotBounds.height / bins;
+            const xBase = this.plotBounds.x + this.plotBounds.width + 4;
+
+            wellCountsY.forEach((counts, wellId) => {
+                const colorHex = wellColorMap.get(wellId) || '#8B5CF6';
+                const colorNum = hexToNumber(colorHex);
+                this.histYGraphics.beginFill(colorNum, 0.4);
+                this.histYGraphics.lineStyle(1, colorNum, 0.6);
+
+                counts.forEach((count, i) => {
+                    if (count === 0) return;
+                    const w = (count / maxCountY) * histWidth;
+                    const y = this.config?.yReversed
+                        ? this.plotBounds.y + i * barHeight
+                        : this.plotBounds.y + this.plotBounds.height - (i + 1) * barHeight;
+
+                    this.histYGraphics.drawRect(xBase, y, w, barHeight - 1);
+                });
+                this.histYGraphics.endFill();
+            });
+        }
     }
 
     private ensureTexture(): void {
         if (!this.config) {
             return;
         }
-        const radius = Math.max(2, Math.min(8, this.config.pointSize));
-        if (radius !== this.circleRadius) {
-            this.circleRadius = radius;
-            this.circleTexture = this.createCircleTexture(radius);
+        const size = Math.max(2, Math.min(10, this.config.pointSize));
+        const shape = this.config.pointShape || 'Circle';
+        const borderWidth = this.config.pointBorderWidth ?? 0;
+        const borderColor = this.config.pointBorderColor ?? '#000000';
+
+        if (
+            size !== this.currentPointSize || 
+            shape !== this.currentPointShape ||
+            borderWidth !== this.currentPointBorderWidth ||
+            borderColor !== this.currentPointBorderColor
+        ) {
+            this.currentPointSize = size;
+            this.currentPointShape = shape;
+            this.currentPointBorderWidth = borderWidth;
+            this.currentPointBorderColor = borderColor;
+            this.pointTexture = this.createShapeTexture(shape, size, borderWidth, borderColor);
             this.spritePool.clear();
             this.wellContainers.forEach((container) => container.removeChildren());
         }
@@ -424,25 +737,46 @@ export class CrossplotEngine {
         const xTicks = this.getTicks(this.viewport.xMin, this.viewport.xMax, this.config.xLog);
         const yTicks = this.getTicks(this.viewport.yMin, this.viewport.yMax, this.config.yLog);
 
-        this.gridGraphics.lineStyle({ width: 1, color: GRID_COLOR, alpha: 0.3 });
-        xTicks.forEach((tick) => {
-            const px = this.xToPixel(tick);
-            this.gridGraphics.moveTo(px, y);
-            this.gridGraphics.lineTo(px, y + height);
+        const gridColor = this.hexToTint(this.config.gridColor || '#334155');
+        const gridOpacity = 0.3;
+        const gridWidth = this.config.gridWidth || 1;
+        const gridType = this.config.gridType || 'solid';
+
+        if (gridType !== 'none') {
+            this.gridGraphics.lineStyle({ width: gridWidth, color: gridColor, alpha: gridOpacity });
             
-            // Visual tick stubs
-            this.axisGraphics.moveTo(px, y + height);
-            this.axisGraphics.lineTo(px, y + height + 6);
-        });
-        yTicks.forEach((tick) => {
-            const py = this.yToPixel(tick);
-            this.gridGraphics.moveTo(x, py);
-            this.gridGraphics.lineTo(x + width, py);
-            
-            // Visual tick stubs
-            this.axisGraphics.moveTo(x, py);
-            this.axisGraphics.lineTo(x - 6, py);
-        });
+            xTicks.forEach((tick) => {
+                const px = this.xToPixel(tick);
+                if (gridType === 'solid') {
+                    this.gridGraphics.moveTo(px, y);
+                    this.gridGraphics.lineTo(px, y + height);
+                } else {
+                    const dash = gridType === 'dashed' ? 10 : 2;
+                    const gap = gridType === 'dashed' ? 5 : 2;
+                    this.drawDashedLine(this.gridGraphics, px, y, px, y + height, dash, gap);
+                }
+                
+                // Visual tick stubs
+                this.axisGraphics.moveTo(px, y + height);
+                this.axisGraphics.lineTo(px, y + height + 6);
+            });
+
+            yTicks.forEach((tick) => {
+                const py = this.yToPixel(tick);
+                if (gridType === 'solid') {
+                    this.gridGraphics.moveTo(x, py);
+                    this.gridGraphics.lineTo(x + width, py);
+                } else {
+                    const dash = gridType === 'dashed' ? 10 : 2;
+                    const gap = gridType === 'dashed' ? 5 : 2;
+                    this.drawDashedLine(this.gridGraphics, x, py, x + width, py, dash, gap);
+                }
+                
+                // Visual tick stubs
+                this.axisGraphics.moveTo(x, py);
+                this.axisGraphics.lineTo(x - 6, py);
+            });
+        }
 
         const labels = this.axisGraphics.children.filter((child) => child instanceof PIXI.Text) as PIXI.Text[];
         labels.forEach((label) => label.destroy());
@@ -530,20 +864,32 @@ export class CrossplotEngine {
         if (!this.viewport || !this.config) {
             return 0;
         }
+        const { xMin, xMax } = this.viewport;
         const ratio = (pixel - this.plotBounds.x) / this.plotBounds.width;
         const adjusted = this.config.xReversed ? 1 - ratio : ratio;
-        const value = this.viewport.xMin + adjusted * (this.viewport.xMax - this.viewport.xMin);
-        return value;
+
+        if (this.config.xLog) {
+            const minLog = Math.log10(Math.max(xMin, 1e-6));
+            const maxLog = Math.log10(Math.max(xMax, 1e-6));
+            return Math.pow(10, minLog + adjusted * (maxLog - minLog));
+        }
+        return xMin + adjusted * (xMax - xMin);
     }
 
     private pixelToY(pixel: number): number {
         if (!this.viewport || !this.config) {
             return 0;
         }
+        const { yMin, yMax } = this.viewport;
         const ratio = (pixel - this.plotBounds.y) / this.plotBounds.height;
         const adjusted = this.config.yReversed ? ratio : 1 - ratio;
-        const value = this.viewport.yMin + adjusted * (this.viewport.yMax - this.viewport.yMin);
-        return value;
+
+        if (this.config.yLog) {
+            const minLog = Math.log10(Math.max(yMin, 1e-6));
+            const maxLog = Math.log10(Math.max(yMax, 1e-6));
+            return Math.pow(10, minLog + adjusted * (maxLog - minLog));
+        }
+        return yMin + adjusted * (yMax - yMin);
     }
 
     private drawPoints(): void {
@@ -557,7 +903,7 @@ export class CrossplotEngine {
             }
         });
 
-        const wellColorMap = new Map(this.data.wells.map((well) => [well.well_id, well.color_assigned]));
+        const wellColorMap = new Map(this.config.datasets.map((ds) => [ds.wellId, ds.color]));
         const visibleWellIds = new Set(this.config.datasets.filter((item) => item.visible).map((item) => item.wellId));
 
         const pointsByWell = new Map<string, CrossplotPoint[]>();
@@ -581,7 +927,7 @@ export class CrossplotEngine {
 
             points.forEach((point, index) => {
                 if (index >= sprites.length) {
-                    const sprite = new PIXI.Sprite(this.circleTexture);
+                    const sprite = new PIXI.Sprite(this.pointTexture);
                     sprite.anchor.set(0.5);
                     container.addChild(sprite);
                     sprites.push(sprite);
@@ -589,6 +935,7 @@ export class CrossplotEngine {
                 }
 
                 const sprite = sprites[index];
+                sprite.texture = this.pointTexture; // Ensure correct texture if it changed
                 sprite.x = this.xToPixel(point.x);
                 sprite.y = this.yToPixel(point.y);
 
@@ -603,6 +950,80 @@ export class CrossplotEngine {
             for (let i = points.length; i < sprites.length; i += 1) {
                 sprites[i].visible = false;
             }
+        });
+    }
+
+    private evaluateLocalFilters(): void {
+        if (!this.config || !this.points.length) return;
+
+        const filters = this.config.filters.filter(f => f.enabled);
+        if (filters.length === 0) {
+            this.points.forEach(p => p.passes_filters = true);
+            return;
+        }
+
+        const xCurveId = this.config.xCurve?.curveId;
+        const yCurveId = this.config.yCurve?.curveId;
+        const cCurveId = this.config.colorCurve?.curveId;
+
+        this.points.forEach(point => {
+            let passes = true;
+
+            for (const filter of filters) {
+                if (filter.type === 'curve_expression') {
+                    const filterCurveId = filter.expressionCurveId;
+                    
+                    // Check if we can evaluate this locally
+                    let val: number | null = null;
+                    if (filterCurveId === xCurveId) val = point.x;
+                    else if (filterCurveId === yCurveId) val = point.y;
+                    else if (filterCurveId === cCurveId) val = point.c;
+
+                    if (val !== null) {
+                        const conditions = filter.conditions || [];
+                        let filterMatched = true;
+                        
+                        // Evaluate conditions (default to AND between conditions in one filter)
+                        for (const cond of conditions) {
+                            const { operator, value, value2 } = cond;
+                            let condPass = false;
+                            
+                            if (operator === '<') condPass = val < value;
+                            else if (operator === '>') condPass = val > value;
+                            else if (operator === '=') condPass = Math.abs(val - value) < 1e-6;
+                            else if (operator === '<=') condPass = val <= value;
+                            else if (operator === '>=') condPass = val >= value;
+                            else if (operator === 'between' && value2 !== undefined) {
+                                condPass = val >= value && val <= value2;
+                            }
+
+                            if (!condPass) {
+                                filterMatched = false;
+                                break;
+                            }
+                        }
+
+                        if (!filterMatched) {
+                            passes = false;
+                            break;
+                        }
+                    } else {
+                        // Not a local curve, rely on backend baked-in match
+                        if (!point.matched_filters.includes(filter.filterId)) {
+                            passes = false;
+                            break;
+                        }
+                    }
+                } else {
+                    // Not a curve expression filter, rely on backend baked-in match
+                    if (!point.matched_filters.includes(filter.filterId)) {
+                        passes = false;
+                        break;
+                    }
+                }
+            }
+
+            point.passes_filters = passes;
         });
     }
 
@@ -681,7 +1102,7 @@ export class CrossplotEngine {
                 scale: false,
             });
             this.wellContainers.set(wellId, container);
-            this.plotContainer.addChild(container);
+            this.pointsContainer.addChild(container);
         }
         return container;
     }
@@ -809,26 +1230,132 @@ export class CrossplotEngine {
         this.selectionRect.drawRect(left, top, width, height);
     }
 
-    private applySelection(start: { x: number; y: number }, end: { x: number; y: number }): void {
+    private applyBoxSelection(start: { x: number; y: number }, end: { x: number; y: number }): void {
         const left = Math.min(start.x, end.x);
         const top = Math.min(start.y, end.y);
         const right = Math.max(start.x, end.x);
         const bottom = Math.max(start.y, end.y);
 
-        const selectedIndices: number[] = [];
-        this.pointPositions.forEach((point, index) => {
-            if (point.x >= left && point.x <= right && point.y >= top && point.y <= bottom) {
-                selectedIndices.push(index);
+        const selectedDepths: number[] = [];
+        this.pointPositions.forEach((pos, index) => {
+            if (pos.x >= left && pos.x <= right && pos.y >= top && pos.y <= bottom) {
+                selectedDepths.push(this.points[index].depth);
             }
         });
 
-        this.selectionGraphics.clear();
-        this.selectionGraphics.lineStyle({ width: 1, color: 0xFFFFFF, alpha: 0.9 });
-        selectedIndices.forEach((index) => {
-            const point = this.pointPositions[index];
-            this.selectionGraphics.drawCircle(point.x, point.y, this.circleRadius + 2);
+        this.renderSelection(selectedDepths);
+    }
+
+    private applyBrushSelection(pos: { x: number; y: number }): void {
+        const selectedDepths: number[] = [];
+        this.pointPositions.forEach((pPos, index) => {
+            const dist = Math.hypot(pPos.x - pos.x, pPos.y - pos.y);
+            if (dist <= this.brushRadius) {
+                selectedDepths.push(this.points[index].depth);
+            }
         });
 
-        this.options.onSelectionChange?.(selectedIndices.length);
+        if (selectedDepths.length > 0) {
+            selectedDepths.forEach(d => this.selectedDepths.add(d));
+            this.renderSelection(); // Use the internal Set
+            this.options.onSelectionChange?.(Array.from(this.selectedDepths));
+        }
+    }
+
+    private applyPolygonSelection(vertices: { x: number; y: number }[]): void {
+        if (vertices.length < 3) return;
+
+        const newDepths: number[] = [];
+        this.pointPositions.forEach((pos, index) => {
+            if (this.isPointInPolygon(pos, vertices)) {
+                newDepths.push(this.points[index].depth);
+            }
+        });
+
+        if (newDepths.length > 0) {
+            newDepths.forEach(d => this.selectedDepths.add(d));
+            this.renderSelection();
+            this.options.onSelectionChange?.(Array.from(this.selectedDepths));
+        }
+    }
+
+    private isPointInPolygon(point: { x: number; y: number }, vs: { x: number; y: number }[]): boolean {
+        let inside = false;
+        for (let i = 0, j = vs.length - 1; i < vs.length; j = i++) {
+            const xi = vs[i].x, yi = vs[i].y;
+            const xj = vs[j].x, yj = vs[j].y;
+            const intersect = ((yi > point.y) !== (yj > point.y))
+                && (point.x < (xj - xi) * (point.y - yi) / (yj - yi) + xi);
+            if (intersect) inside = !inside;
+        }
+        return inside;
+    }
+
+    public renderSelection(depths?: number[]): void {
+        if (depths) {
+            this.selectedDepths = new Set(depths);
+        }
+        
+        this.selectionGraphics.clear();
+        if (this.selectedDepths.size === 0) {
+            if (depths) this.options.onSelectionChange?.([]);
+            return;
+        }
+
+        this.selectionGraphics.lineStyle({ width: 1, color: 0xFFFFFF, alpha: 0.9 });
+        
+        this.points.forEach((p, index) => {
+            if (this.selectedDepths.has(p.depth)) {
+                const pos = this.pointPositions[index];
+                if (pos) {
+                    this.selectionGraphics.drawCircle(pos.x, pos.y, this.currentPointSize + 2);
+                }
+            }
+        });
+
+        if (depths) {
+            this.options.onSelectionChange?.(Array.from(this.selectedDepths));
+        }
+    }
+
+    public clearSelection(): void {
+        this.selectedDepths.clear();
+        this.renderSelection();
+        this.options.onSelectionChange?.([]);
+    }
+
+    private drawPolygonPreview(): void {
+        this.selectionRect.clear();
+        if (this.polygonVertices.length < 2) return;
+        this.selectionRect.lineStyle({ width: 1, color: 0xFFFFFF, alpha: 0.8 });
+        this.selectionRect.moveTo(this.polygonVertices[0].x, this.polygonVertices[0].y);
+        for (let i = 1; i < this.polygonVertices.length; i++) {
+            this.selectionRect.lineTo(this.polygonVertices[i].x, this.polygonVertices[i].y);
+        }
+    }
+
+    private drawLassoPreview(): void {
+        this.drawPolygonPreview();
+    }
+
+    private drawBrushCursor(pos: { x: number; y: number }): void {
+        this.selectionRect.clear();
+        this.selectionRect.lineStyle({ width: 1, color: 0xFFFFFF, alpha: 0.5 });
+        this.selectionRect.drawCircle(pos.x, pos.y, this.brushRadius);
+    }
+
+    private drawDashedLine(g: PIXI.Graphics, x1: number, y1: number, x2: number, y2: number, dash: number, gap: number) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.sqrt(dx * dx + dy * dy);
+        const normalX = dx / len;
+        const normalY = dy / len;
+        let progress = 0;
+        while (progress < len) {
+            const d = Math.min(dash, len - progress);
+            g.moveTo(x1 + progress * normalX, y1 + progress * normalY);
+            g.lineTo(x1 + (progress + d) * normalX, y1 + (progress + d) * normalY);
+            progress += dash + gap;
+        }
     }
 }

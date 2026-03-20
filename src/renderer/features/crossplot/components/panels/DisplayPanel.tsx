@@ -63,23 +63,79 @@ export function DisplayPanel() {
         </div>
 
         <div className="flex items-center justify-between text-xs">
-          <span className="text-slate-400">Border</span>
-          <select value={chart.pointBorder} onChange={(e) => updateChart(activeChartId, { pointBorder: e.target.value })} className="bg-[#0F1117] border border-slate-700 text-xs text-slate-200 rounded px-2 py-1 outline-none w-24">
-            <option>None</option>
-            <option>Thin</option>
-            <option>Thick</option>
-          </select>
+          <span className="text-slate-400">Border width</span>
+          <div className="flex items-center gap-2">
+            <input 
+              type="range" 
+              min="0" 
+              max="5" 
+              step="1"
+              value={chart.pointBorderWidth} 
+              onChange={(e) => updateChart(activeChartId, { pointBorderWidth: parseInt(e.target.value) })} 
+              className="w-24 accent-purple-500 cursor-pointer" 
+            />
+            <span className="font-mono text-slate-500 w-8 text-right">{chart.pointBorderWidth}px</span>
+          </div>
         </div>
 
         <div className="flex items-center justify-between text-xs">
           <span className="text-slate-400">Border color</span>
           <div className="flex items-center gap-2">
-            <select value={chart.borderColor} onChange={(e) => updateChart(activeChartId, { borderColor: e.target.value })} className="bg-[#0F1117] border border-slate-700 text-xs text-slate-200 rounded px-2 py-1 outline-none w-20">
-              <option>Auto</option>
-              <option>Custom</option>
-            </select>
-            <div className={`w-4 h-4 rounded-sm border border-slate-600 ${chart.borderColor === 'Custom' ? 'bg-purple-500' : 'bg-slate-300'}`}></div>
+            <input 
+              type="color" 
+              value={chart.pointBorderColor} 
+              onChange={(e) => updateChart(activeChartId, { pointBorderColor: e.target.value })}
+              className="w-6 h-6 p-0 border-0 bg-transparent cursor-pointer"
+            />
+            <span className="font-mono text-[10px] text-slate-500 uppercase">{chart.pointBorderColor}</span>
           </div>
+        </div>
+
+        <div className="h-px bg-slate-800 my-2"></div>
+
+        <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1 px-1">Grid Settings</div>
+
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-slate-400">Grid color</span>
+          <div className="flex items-center gap-2">
+            <input 
+              type="color" 
+              value={chart.gridColor} 
+              onChange={(e) => updateChart(activeChartId, { gridColor: e.target.value })}
+              className="w-6 h-6 p-0 border-0 bg-transparent cursor-pointer"
+            />
+            <span className="font-mono text-[10px] text-slate-500 uppercase">{chart.gridColor}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-slate-400">Grid thickness</span>
+          <div className="flex items-center gap-2">
+            <input 
+              type="range" 
+              min="1" 
+              max="5" 
+              step="1"
+              value={chart.gridWidth} 
+              onChange={(e) => updateChart(activeChartId, { gridWidth: parseInt(e.target.value) })} 
+              className="w-24 accent-purple-500 cursor-pointer" 
+            />
+            <span className="font-mono text-slate-500 w-8 text-right">{chart.gridWidth}px</span>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-slate-400">Grid type</span>
+          <select 
+            value={chart.gridType} 
+            onChange={(e) => updateChart(activeChartId, { gridType: e.target.value as any })} 
+            className="bg-[#0F1117] border border-slate-700 text-xs text-slate-200 rounded px-2 py-1 outline-none w-24"
+          >
+            <option value="solid">Solid</option>
+            <option value="dashed">Dashed</option>
+            <option value="dotted">Dotted</option>
+            <option value="none">None</option>
+          </select>
         </div>
       </div>
     </PanelSection>

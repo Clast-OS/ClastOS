@@ -7,6 +7,8 @@ import type {
     CrossplotDataset,
     CrossplotFilter,
     CrossplotTrendline,
+    DistributionStats,
+    CrossplotSelectionTool,
 } from './types';
 
 const WELL_PALETTE = [
@@ -53,8 +55,11 @@ const createDefaultChart = (name: string): CrossplotConfig => ({
     showCoreData: false,
     pointShape: 'Circle',
     filteredOpacity: 15,
-    pointBorder: 'None',
-    borderColor: 'Auto',
+    pointBorderWidth: 0,
+    pointBorderColor: '#000000',
+    gridColor: '#334155',
+    gridWidth: 1,
+    gridType: 'solid',
 });
 
 interface CrossplotState {
@@ -63,6 +68,8 @@ interface CrossplotState {
     crossplotData: Map<string, CrossplotData>;
     crossplotLoading: Record<string, boolean>;
     crossplotError: Record<string, string | null>;
+    distributionStats: Map<string, DistributionStats>;
+    selectionTool: CrossplotSelectionTool;
     addChart: (config: Omit<CrossplotConfig, 'chartId'>) => string;
     removeChart: (chartId: string) => void;
     setActiveChart: (chartId: string) => void;
@@ -76,7 +83,9 @@ interface CrossplotState {
     addTrendline: (chartId: string, trendline: CrossplotTrendline) => void;
     updateTrendline: (chartId: string, trendlineId: string, updates: Partial<CrossplotTrendline>) => void;
     removeTrendline: (chartId: string, trendlineId: string) => void;
-    fetchData: (chartId: string) => Promise<void>;
+    updateDistributionStats: (chartId: string, stats: DistributionStats) => void;
+    setSelectionTool: (tool: CrossplotSelectionTool) => void;
+    fetchData: (chartId: string, options?: { silent?: boolean }) => Promise<void>;
 }
 
 export const useCrossplotStore = create<CrossplotState>((set, get) => {
@@ -92,6 +101,8 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
         crossplotData: new Map(),
         crossplotLoading: {},
         crossplotError: {},
+        distributionStats: new Map(),
+        selectionTool: 'pan',
         addChart: (config) => {
             const chart = { ...config, chartId: createChartId() };
             set((state) => ({ charts: [...state.charts, chart] }));
@@ -101,6 +112,7 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
             set((state) => ({
                 charts: state.charts.filter((chart) => chart.chartId !== chartId),
                 crossplotData: new Map(Array.from(state.crossplotData).filter(([key]) => key !== chartId)),
+                distributionStats: new Map(Array.from(state.distributionStats).filter(([key]) => key !== chartId)),
             }));
         },
         setActiveChart: (chartId) => set({ activeChartId: chartId }),
@@ -115,6 +127,12 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
                 void debouncedFetch(chartId);
             }
         },
+        updateDistributionStats: (chartId, stats) => {
+            set((state) => ({
+                distributionStats: new Map(state.distributionStats).set(chartId, stats),
+            }));
+        },
+        setSelectionTool: (tool: CrossplotSelectionTool) => set({ selectionTool: tool }),
         addDataset: (chartId, dataset) => {
             set((state) => {
                 const charts = state.charts.map((chart) => {
@@ -187,7 +205,7 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
                         : chart,
                 ),
             }));
-            void get().fetchData(chartId);
+            void get().fetchData(chartId, { silent: true });
         },
         removeFilter: (chartId, filterId) => {
             set((state) => ({
@@ -197,7 +215,7 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
                         : chart,
                 ),
             }));
-            void get().fetchData(chartId);
+            void get().fetchData(chartId, { silent: true });
         },
         addTrendline: (chartId, trendline) => {
             set((state) => ({
@@ -231,7 +249,7 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
                 ),
             }));
         },
-        fetchData: async (chartId) => {
+        fetchData: async (chartId, options = {}) => {
             const chart = get().charts.find(c => c.chartId === chartId);
 
             if (!chart || !chart.xCurve || !chart.yCurve) return;
@@ -240,10 +258,12 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
             const port = useAppStore.getState().backendPort;
             if (!port) return;
 
-            set(state => ({
-                crossplotLoading: { ...state.crossplotLoading, [chartId]: true },
-                crossplotError: { ...state.crossplotError, [chartId]: null }
-            }));
+            if (!options.silent) {
+                set(state => ({
+                    crossplotLoading: { ...state.crossplotLoading, [chartId]: true },
+                    crossplotError: { ...state.crossplotError, [chartId]: null }
+                }));
+            }
 
             const wellIds = chart.datasets
                 .filter(d => d.visible)
@@ -257,13 +277,17 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
                 return;
             }
 
-            const url = `http://127.0.0.1:${port}/crossplot/data` +
+            const activeFilters = chart.filters.filter(f => f.enabled);
+            const filtersJson = JSON.stringify(activeFilters);
+
+            let url = `http://127.0.0.1:${port}/crossplot/data` +
                 `?well_ids=${wellIds}` +
                 `&x_curve=${encodeURIComponent(chart.xCurve.curveId)}` +
-                `&y_curve=${encodeURIComponent(chart.yCurve.curveId)}`;
+                `&y_curve=${encodeURIComponent(chart.yCurve.curveId)}` +
+                `&filters=${encodeURIComponent(filtersJson)}`;
 
             if (chart.colorCurve) {
-                // url += `&color_curve=${encodeURIComponent(chart.colorCurve.curveId)}`;
+                url += `&color_curve=${encodeURIComponent(chart.colorCurve.curveId)}`;
             }
 
             try {
