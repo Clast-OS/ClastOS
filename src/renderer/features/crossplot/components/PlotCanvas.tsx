@@ -69,6 +69,9 @@ export default function PlotCanvas() {
         if (activeChartId) {
           updateDistributionStats(activeChartId, stats);
         }
+      },
+      onToolChange: (tool) => {
+        setSelectionTool(tool);
       }
     });
     return () => {

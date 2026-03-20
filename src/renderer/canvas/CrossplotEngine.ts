@@ -6,6 +6,7 @@ interface CrossplotEngineOptions {
     onHoverOut?: () => void;
     onSelectionChange?: (depths: number[]) => void;
     onDistributionChange?: (stats: DistributionStats) => void;
+    onToolChange?: (tool: CrossplotSelectionTool) => void;
 }
 
 interface PlotBounds {
@@ -217,13 +218,16 @@ export class CrossplotEngine {
     }
 
     public setTool(tool: CrossplotSelectionTool): void {
+        const isChanging = this.activeTool !== tool;
         this.activeTool = tool;
         const view = this.app.view as HTMLCanvasElement;
         
-        // Clear active selecting state when switching tools
-        this.polygonVertices = [];
-        this.isSelecting = false;
-        this.selectionRect.clear();
+        // Clear active selecting state when CHANGING tools
+        if (isChanging) {
+            this.polygonVertices = [];
+            this.isSelecting = false;
+            this.selectionRect.clear();
+        }
 
         switch (tool) {
             case 'pan': view.style.cursor = 'grab'; break;
@@ -425,6 +429,8 @@ export class CrossplotEngine {
         this.handleHover({ x, y });
         if (this.activeTool === 'brush') {
             this.drawBrushCursor({ x, y });
+        } else if (this.activeTool === 'polygon' && this.polygonVertices.length > 0) {
+            this.drawPolygonPreview({ x, y });
         }
     }
 
@@ -456,6 +462,21 @@ export class CrossplotEngine {
     }
 
     private handleKeyDown(event: KeyboardEvent): void {
+        if (event.key === 'Escape') {
+            // Global Escape: Clear selection and reset to pan
+            this.selectedDepths.clear();
+            this.renderSelection();
+            this.options.onSelectionChange?.([]);
+            
+            this.setTool('pan');
+            this.options.onToolChange?.('pan');
+            
+            this.polygonVertices = [];
+            this.isSelecting = false;
+            this.selectionRect.clear();
+            return;
+        }
+
         if (this.activeTool === 'polygon' && this.polygonVertices.length > 0) {
             if (event.key === 'Enter') {
                 if (this.polygonVertices.length >= 3) {
@@ -464,17 +485,9 @@ export class CrossplotEngine {
                 this.polygonVertices = [];
                 this.isSelecting = false;
                 this.selectionRect.clear();
-            } else if (event.key === 'Escape') {
-                this.polygonVertices = [];
-                this.isSelecting = false;
-                this.selectionRect.clear();
             }
         } else if (this.activeTool === 'lasso' && this.isSelecting) {
-            if (event.key === 'Escape') {
-                this.isSelecting = false;
-                this.polygonVertices = [];
-                this.selectionRect.clear();
-            }
+            // Lasso Enter is not applicable usually, but we could close it if wanted
         }
     }
 
@@ -1368,13 +1381,28 @@ export class CrossplotEngine {
         this.options.onSelectionChange?.([]);
     }
 
-    private drawPolygonPreview(): void {
+    private drawPolygonPreview(cursor?: { x: number; y: number }): void {
         this.selectionRect.clear();
-        if (this.polygonVertices.length < 2) return;
+        if (this.polygonVertices.length === 0) return;
+        
         this.selectionRect.lineStyle({ width: 1, color: 0xFFFFFF, alpha: 0.8 });
+        
+        // Highlight start vertex if it's a candidate for closing
+        if (this.polygonVertices.length >= 3) {
+            const start = this.polygonVertices[0];
+            this.selectionRect.beginFill(0xFF0000, 0.3);
+            this.selectionRect.drawCircle(start.x, start.y, 8);
+            this.selectionRect.endFill();
+        }
+
         this.selectionRect.moveTo(this.polygonVertices[0].x, this.polygonVertices[0].y);
         for (let i = 1; i < this.polygonVertices.length; i++) {
             this.selectionRect.lineTo(this.polygonVertices[i].x, this.polygonVertices[i].y);
+        }
+
+        if (cursor) {
+            this.selectionRect.lineStyle({ width: 1, color: 0xFFFFFF, alpha: 0.5 });
+            this.selectionRect.lineTo(cursor.x, cursor.y);
         }
     }
 
