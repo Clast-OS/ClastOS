@@ -15,10 +15,9 @@
 - **UI Synchronization:**
     - Verified `TrendlinesPanel` and `PlotCanvas` correctly handle the new string-based selection format.
 - **Constitution Compliance:** Added missing `typecheck` script to `package.json`.
-- **Functional Axis Dropdowns:**
-    - Added `/crossplot/available-curves` backend endpoint for mnemonic discovery across wells.
-    - Implemented `CurveDropdown.tsx` component with dynamic fetching and loading states.
-    - Fully integrated X, Y, and Color (Well/Depth/etc) selection into the `BottomBar.tsx` for real-time plot updates.
+- **BottomBar Cleanup:** Removed redundant X, Y, and Color selection UI from the BottomBar as per user feedback ("duplicate functionality").
+    - [x] Removed redundant X, Y, and Color selection from `BottomBar.tsx`
+    - [x] Deleted unused `CurveDropdown.tsx` and backend discovery endpoint
 
 ## Next Steps
 - **Crosshair Synchronization:** Implement crosshair (depth line) sync between `WellCanvasView` and `PlotCanvas` so that hovering a point in the crossplot highlights the same depth in the well view (and vice versa).

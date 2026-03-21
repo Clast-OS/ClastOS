@@ -849,29 +849,6 @@ def get_crossplot_mineral_lines(
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-@router.get("/crossplot/available-curves")
-def get_available_curves(well_ids: List[str] = Query(...)) -> dict:
-    try:
-        with get_db.locked_connection() as _:
-            conn = _get_connection()
-            if not well_ids:
-                return {"curves": []}
-            
-            placeholders = ','.join(['?'] * len(well_ids))
-            sql = f"""
-                SELECT DISTINCT curve_name
-                FROM curves
-                WHERE well_id IN ({placeholders})
-                AND is_active = TRUE
-                AND point_count > 0
-                ORDER BY curve_name ASC
-            """
-            rows = conn.execute(sql, well_ids).fetchall()
-            return {"curves": [row[0] for row in rows]}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-
-
 @router.post("/crossplot/resolve-curve")
 def resolve_curve(request: ResolveCurveRequest) -> dict:
     try:

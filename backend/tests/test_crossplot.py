@@ -710,21 +710,3 @@ def test_resolve_curve_empty_term(seeded_crossplot_project):
     curve_names = [m["curve_name"] for m in payload["matches"]]
     assert "NEU" in curve_names
     assert "DEN" in curve_names
-
-
-def test_available_curves_returns_unique_mnemonics(seeded_crossplot_project):
-    client = TestClient(app)
-    data = seeded_crossplot_project
-    well_ids = [data['well_id'], data['well2_id']]
-    # FastAPI handles multiple params with same name for lists
-    response = client.get(
-        "/crossplot/available-curves",
-        params={"well_ids": well_ids},
-    )
-    assert response.status_code == 200
-    curves = response.json()["curves"]
-    assert "NEU" in curves
-    assert "DEN" in curves
-    assert "GR" in curves
-    # Check uniqueness and sorting
-    assert curves == sorted(list(set(curves)))
