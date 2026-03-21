@@ -4,7 +4,7 @@ import type { CrossplotConfig, CrossplotData, CrossplotPoint, CrossplotTrendline
 interface CrossplotEngineOptions {
     onHover?: (point: CrossplotPoint, screen: { x: number; y: number }) => void;
     onHoverOut?: () => void;
-    onSelectionChange?: (depths: number[]) => void;
+    onSelectionChange?: (ids: string[]) => void;
     onDistributionChange?: (stats: DistributionStats) => void;
     onToolChange?: (tool: CrossplotSelectionTool) => void;
 }
@@ -58,6 +58,7 @@ export class CrossplotEngine {
     private pointsContainer: PIXI.Container;
     private overlayContainer: PIXI.Container;
     private plotMask: PIXI.Graphics;
+    private trendlineMask: PIXI.Graphics;
     private wellContainers = new Map<string, PIXI.ParticleContainer>();
     private spritePool = new Map<string, PIXI.Sprite[]>();
     private data: CrossplotData | null = null;
@@ -73,10 +74,13 @@ export class CrossplotEngine {
     private isPanning = false;
     private isSelecting = false;
     private lastPointer: { x: number; y: number } | null = null;
+    private selectionHexColor: number = 0xFFFF00;
+    private selectionColorStr: string = '#FFFF00';
+    private selectionAction: 'add' | 'remove' = 'add';
     private activeTool: CrossplotSelectionTool = 'pan';
     private brushRadius = 30;
     private polygonVertices: { x: number; y: number }[] = [];
-    private selectedDepths: Set<number> = new Set();
+    private selectedDepths: Set<string> = new Set(); // Stores "wellId|depth"
     private boundKeyDown = (e: KeyboardEvent) => this.handleKeyDown(e);
 
     constructor(container: HTMLDivElement, options: CrossplotEngineOptions = {}) {
@@ -126,13 +130,19 @@ export class CrossplotEngine {
         this.plotContainer.addChild(this.pointsContainer);
         this.plotContainer.addChild(this.overlayContainer);
         
-        // Overlay container holds things that must BE ON TOP of points
-        this.overlayContainer.addChild(this.trendlineGraphics);
+        // Overlay container holds selection highlights on top of points
         this.overlayContainer.addChild(this.selectionGraphics);
         
         // Add containers to stage
         this.app.stage.addChild(this.plotContainer);
         this.app.stage.addChild(this.plotMask); // Mask must be on stage
+
+        // Trendlines sit ABOVE all data points (including ParticleContainers).
+        // They live on the top-level stage and get their own plot-area clipping mask.
+        this.trendlineMask = new PIXI.Graphics();
+        this.trendlineGraphics.mask = this.trendlineMask;
+        this.app.stage.addChild(this.trendlineMask);
+        this.app.stage.addChild(this.trendlineGraphics);
         
         // Axes, Histograms and Selection Rect (marquee) should be ABOVE the mask/points
         this.app.stage.addChild(this.axisGraphics);
@@ -158,6 +168,22 @@ export class CrossplotEngine {
             this.hasAutoFit = false;
         }
         this.render();
+    }
+
+    /** Immediately re-draws points with a fresh config (e.g. after group deletion). No data re-fetch needed. */
+    public refreshPoints(config: CrossplotConfig): void {
+        this.config = config;
+        this.drawPoints();
+    }
+
+    /**
+     * Clears the engine's internal live-painting selection buffer.
+     * Unlike renderSelection([]), this does NOT fire onSelectionChange,
+     * so it won't corrupt selectionSource in the app store.
+     */
+    public clearPaintingBuffer(): void {
+        this.selectedDepths.clear();
+        this.drawPoints();
     }
 
     public fitToData(points: CrossplotPoint[]): void {
@@ -238,6 +264,25 @@ export class CrossplotEngine {
         }
     }
 
+    public setSelectionColor(color: string): void {
+        this.selectionColorStr = color;
+        this.selectionHexColor = parseInt(color.replace('#', '0x'), 16);
+        this.drawPoints(); // Refresh point colors
+        this.renderSelection();
+        if (this.activeTool === 'brush' && this.lastPointer) {
+            this.drawBrushCursor(this.lastPointer);
+        }
+    }
+
+    public setSelectionAction(action: 'add' | 'remove'): void {
+        this.selectionAction = action;
+        this.renderSelection();
+        // Visual feedback for eraser mode
+        if (this.activeTool === 'brush' && this.lastPointer) {
+            this.drawBrushCursor(this.lastPointer);
+        }
+    }
+
     private updateMask(): void {
         this.plotMask.clear();
         this.plotMask.beginFill(0xFFFFFF);
@@ -248,6 +293,18 @@ export class CrossplotEngine {
             this.plotBounds.height
         );
         this.plotMask.endFill();
+        // Keep trendline clip mask in sync with plot area
+        if (this.trendlineMask) {
+            this.trendlineMask.clear();
+            this.trendlineMask.beginFill(0xFFFFFF);
+            this.trendlineMask.drawRect(
+                this.plotBounds.x,
+                this.plotBounds.y,
+                this.plotBounds.width,
+                this.plotBounds.height
+            );
+            this.trendlineMask.endFill();
+        }
     }
 
     private calculatePlotBounds(): PlotBounds {
@@ -393,7 +450,6 @@ export class CrossplotEngine {
 
         this.isSelecting = false;
         this.isPanning = false;
-        this.lastPointer = null;
         this.setTool(this.activeTool);
     }
 
@@ -405,6 +461,17 @@ export class CrossplotEngine {
         const x = event.clientX - rect.left;
         const y = event.clientY - rect.top;
 
+        // Check panning FIRST — isPanning must win even if isSelecting got stuck
+        if (this.isPanning && this.lastPointer) {
+            const dx = x - this.lastPointer.x;
+            const dy = y - this.lastPointer.y;
+            this.pan(dx, dy);
+            this.lastPointer = { x, y };
+            return;
+        }
+
+        this.lastPointer = { x, y };
+
         if (this.isSelecting) {
             if ((this.activeTool === 'box' || this.activeTool === 'pan') && this.selectionStart) {
                 this.drawSelectionRect(this.selectionStart, { x, y });
@@ -415,14 +482,6 @@ export class CrossplotEngine {
                 this.polygonVertices.push({ x, y });
                 this.drawLassoPreview();
             }
-            return;
-        }
-
-        if (this.isPanning && this.lastPointer) {
-            const dx = x - this.lastPointer.x;
-            const dy = y - this.lastPointer.y;
-            this.pan(dx, dy);
-            this.lastPointer = { x, y };
             return;
         }
 
@@ -452,12 +511,37 @@ export class CrossplotEngine {
         const rect = this.container.getBoundingClientRect();
         const x = event.clientX - rect.left;
         const y = event.clientY - rect.top;
+        if (event.shiftKey && this.activeTool === 'brush') {
+            // Combine deltas because some browsers/platforms swap X and Y when Shift is held
+            const wheelDelta = event.deltaY || event.deltaX;
+            if (Math.abs(wheelDelta) > 0) {
+                const delta = wheelDelta > 0 ? -2 : 2;
+                this.brushRadius = Math.max(5, Math.min(300, this.brushRadius + delta));
+                
+                this.lastPointer = this.lastPointer || { x, y };
+                this.drawBrushCursor(this.lastPointer);
+            }
+            
+            event.stopPropagation();
+            return;
+        }
+
         const factor = event.deltaY > 0 ? 1.15 : 0.87;
         this.zoom(factor, x, y);
     }
 
     private handleDoubleClick(): void {
-        // Double click strictly for zoom reset now to avoid conflict
+        if (this.activeTool === 'polygon' && this.polygonVertices.length >= 3) {
+            this.applyPolygonSelection(this.polygonVertices);
+            this.polygonVertices = [];
+            this.selectionRect.clear();
+            return;
+        } else if (this.activeTool === 'polygon' && this.polygonVertices.length > 0) {
+            // If polygon tool is active but less than 3 vertices, clear the partial polygon
+            this.polygonVertices = [];
+            this.selectionRect.clear();
+            return;
+        }
         this.resetFit();
     }
 
@@ -474,6 +558,7 @@ export class CrossplotEngine {
             this.polygonVertices = [];
             this.isSelecting = false;
             this.selectionRect.clear();
+            this.brushRadius = 30; // Reset brush size
             return;
         }
 
@@ -486,8 +571,20 @@ export class CrossplotEngine {
                 this.isSelecting = false;
                 this.selectionRect.clear();
             }
-        } else if (this.activeTool === 'lasso' && this.isSelecting) {
-            // Lasso Enter is not applicable usually, but we could close it if wanted
+        } else if (this.activeTool === 'brush') {
+            const key = event.key;
+            if (key === '+' || key === '=' || key === '-' || key === '_') {
+                const delta = (key === '+' || key === '=') ? 2 : -2;
+                this.brushRadius = Math.max(5, Math.min(300, this.brushRadius + delta));
+                
+                // Fallback to center if no last pointer
+                const pointer = this.lastPointer || { 
+                    x: this.plotBounds.x + this.plotBounds.width/2, 
+                    y: this.plotBounds.y + this.plotBounds.height/2 
+                };
+                this.drawBrushCursor(pointer);
+                event.preventDefault();
+            }
         }
     }
 
@@ -963,6 +1060,14 @@ export class CrossplotEngine {
         const wellColorMap = new Map(this.config.datasets.map((ds) => [ds.wellId, ds.color]));
         const visibleWellIds = new Set(this.config.datasets.filter((item) => item.visible).map((item) => item.wellId));
 
+        const groupColorMap = new Map<string, string>();
+        (this.config.groups || []).forEach(group => {
+            if (!group.visible) return;
+            group.depths.forEach(id => {
+                groupColorMap.set(id, group.color);
+            });
+        });
+
         const pointsByWell = new Map<string, CrossplotPoint[]>();
         this.points.forEach((point) => {
             if (!pointsByWell.has(point.well_id)) {
@@ -977,6 +1082,10 @@ export class CrossplotEngine {
             }
         });
 
+        this.pointPositions = new Array(this.points.length);
+        const pointToIndex = new Map<CrossplotPoint, number>();
+        this.points.forEach((p, i) => pointToIndex.set(p, i));
+        
         pointsByWell.forEach((points, wellId) => {
             const container = this.getContainer(wellId);
             container.visible = visibleWellIds.has(wellId);
@@ -993,12 +1102,35 @@ export class CrossplotEngine {
 
                 const sprite = sprites[index];
                 sprite.texture = this.pointTexture; // Ensure correct texture if it changed
-                sprite.x = this.xToPixel(point.x);
-                sprite.y = this.yToPixel(point.y);
+                const px = this.xToPixel(point.x);
+                const py = this.yToPixel(point.y);
+                sprite.x = px;
+                sprite.y = py;
 
+                // Find global index of this point to store position for selection tools
+                const globalIndex = pointToIndex.get(point);
+                if (globalIndex !== undefined) {
+                    this.pointPositions[globalIndex] = { x: px, y: py };
+                }
+
+                const pointId = `${point.well_id}|${point.depth}`;
                 const wellColor = wellColorMap.get(wellId) || '#94A3B8';
                 const filterColor = this.getFilterColor(point, filterColorMap);
-                const { tint, alpha } = this.resolvePointAppearance(point, wellColor, filterColor);
+                const baseGroupColor = groupColorMap.get(pointId);
+                
+                // Real-time grouping override
+                let finalGroupColor = baseGroupColor || null;
+                if (this.selectedDepths.has(pointId)) {
+                    finalGroupColor = this.selectionColorStr;
+                } else if (baseGroupColor) {
+                    const baseTint = parseInt(baseGroupColor.replace('#', '0x'), 16);
+                    if (baseTint === this.selectionHexColor) {
+                        // If it's the active category color but not in selection (erased), revert
+                        finalGroupColor = null;
+                    }
+                }
+
+                const { tint, alpha } = this.resolvePointAppearance(point, wellColor, filterColor, finalGroupColor);
                 sprite.tint = tint;
                 sprite.alpha = alpha;
                 sprite.visible = true;
@@ -1095,7 +1227,7 @@ export class CrossplotEngine {
         return color;
     }
 
-    private resolvePointAppearance(point: CrossplotPoint, wellColor: string, filterColor: string | null) {
+    private resolvePointAppearance(point: CrossplotPoint, wellColor: string, filterColor: string | null, groupColor: string | null) {
         if (!this.config || !this.data) {
             return { tint: 0x94A3B8, alpha: 1 };
         }
@@ -1103,7 +1235,9 @@ export class CrossplotEngine {
         let alpha = point.passes_filters ? 1 : filteredAlpha;
         let color = wellColor;
 
-        if (filterColor) {
+        if (groupColor) {
+            color = groupColor;
+        } else if (filterColor) {
             color = filterColor;
         } else if (this.config.colorBy === 'depth') {
             const min = this.depthRange?.min ?? point.depth;
@@ -1293,27 +1427,40 @@ export class CrossplotEngine {
         const right = Math.max(start.x, end.x);
         const bottom = Math.max(start.y, end.y);
 
-        const selectedDepths: number[] = [];
+        const selectedIds: string[] = [];
         this.pointPositions.forEach((pos, index) => {
             if (pos.x >= left && pos.x <= right && pos.y >= top && pos.y <= bottom) {
-                selectedDepths.push(this.points[index].depth);
+                const p = this.points[index];
+                selectedIds.push(`${p.well_id}|${p.depth}`);
             }
         });
 
-        this.renderSelection(selectedDepths);
+        if (this.selectionAction === 'remove') {
+            selectedIds.forEach(id => this.selectedDepths.delete(id));
+        } else {
+            selectedIds.forEach(id => this.selectedDepths.add(id));
+        }
+        
+        this.renderSelection();
+        this.options.onSelectionChange?.(Array.from(this.selectedDepths));
     }
 
     private applyBrushSelection(pos: { x: number; y: number }): void {
-        const selectedDepths: number[] = [];
+        const selectedIds: string[] = [];
         this.pointPositions.forEach((pPos, index) => {
             const dist = Math.hypot(pPos.x - pos.x, pPos.y - pos.y);
             if (dist <= this.brushRadius) {
-                selectedDepths.push(this.points[index].depth);
+                const p = this.points[index];
+                selectedIds.push(`${p.well_id}|${p.depth}`);
             }
         });
 
-        if (selectedDepths.length > 0) {
-            selectedDepths.forEach(d => this.selectedDepths.add(d));
+        if (selectedIds.length > 0) {
+            if (this.selectionAction === 'remove') {
+                selectedIds.forEach(id => this.selectedDepths.delete(id));
+            } else {
+                selectedIds.forEach(id => this.selectedDepths.add(id));
+            }
             this.renderSelection(); // Use the internal Set
             this.options.onSelectionChange?.(Array.from(this.selectedDepths));
         }
@@ -1322,15 +1469,20 @@ export class CrossplotEngine {
     private applyPolygonSelection(vertices: { x: number; y: number }[]): void {
         if (vertices.length < 3) return;
 
-        const newDepths: number[] = [];
+        const selectedIds: string[] = [];
         this.pointPositions.forEach((pos, index) => {
             if (this.isPointInPolygon(pos, vertices)) {
-                newDepths.push(this.points[index].depth);
+                const p = this.points[index];
+                selectedIds.push(`${p.well_id}|${p.depth}`);
             }
         });
 
-        if (newDepths.length > 0) {
-            newDepths.forEach(d => this.selectedDepths.add(d));
+        if (selectedIds.length > 0) {
+            if (this.selectionAction === 'remove') {
+                selectedIds.forEach(id => this.selectedDepths.delete(id));
+            } else {
+                selectedIds.forEach(id => this.selectedDepths.add(id));
+            }
             this.renderSelection();
             this.options.onSelectionChange?.(Array.from(this.selectedDepths));
         }
@@ -1348,31 +1500,38 @@ export class CrossplotEngine {
         return inside;
     }
 
-    public renderSelection(depths?: number[]): void {
-        if (depths) {
-            this.selectedDepths = new Set(depths);
+    public renderSelection(ids?: string[]): void {
+        if (ids) {
+            this.selectedDepths = new Set(ids);
         }
         
+        // Refresh point colors to reflect selection changes in real-time
+        this.drawPoints();
+
         this.selectionGraphics.clear();
         if (this.selectedDepths.size === 0) {
-            if (depths) this.options.onSelectionChange?.([]);
+            if (ids) this.options.onSelectionChange?.([]);
             return;
         }
 
-        this.selectionGraphics.lineStyle({ width: 1, color: 0xFFFFFF, alpha: 0.9 });
+        const currentColor = this.selectionAction === 'remove' ? 0xFF3333 : this.selectionHexColor;
+        this.selectionGraphics.lineStyle({ width: 2.0, color: currentColor, alpha: 1.0 });
         
         this.points.forEach((p, index) => {
-            if (this.selectedDepths.has(p.depth)) {
+            const pointId = `${p.well_id}|${p.depth}`;
+            if (this.selectedDepths.has(pointId)) {
                 const pos = this.pointPositions[index];
                 if (pos) {
-                    this.selectionGraphics.drawCircle(pos.x, pos.y, this.currentPointSize + 2);
+                    this.selectionGraphics.drawCircle(pos.x, pos.y, this.currentPointSize + 0.5);
                 }
             }
         });
 
-        if (depths) {
+        if (ids) {
             this.options.onSelectionChange?.(Array.from(this.selectedDepths));
         }
+
+        this.app.render(); // Ensure real-time update
     }
 
     public clearSelection(): void {
@@ -1412,8 +1571,10 @@ export class CrossplotEngine {
 
     private drawBrushCursor(pos: { x: number; y: number }): void {
         this.selectionRect.clear();
-        this.selectionRect.lineStyle({ width: 1, color: 0xFFFFFF, alpha: 0.5 });
+        const cursorColor = this.selectionAction === 'remove' ? 0xFF3333 : this.selectionHexColor;
+        this.selectionRect.lineStyle({ width: 2, color: cursorColor, alpha: 0.8 }); // Red for eraser
         this.selectionRect.drawCircle(pos.x, pos.y, this.brushRadius);
+        this.app.render(); // Force refresh
     }
 
     private drawDashedLine(g: PIXI.Graphics, x1: number, y1: number, x2: number, y2: number, dash: number, gap: number) {

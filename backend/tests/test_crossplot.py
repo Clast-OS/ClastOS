@@ -505,8 +505,8 @@ def test_linear_trendline_returns_r2_and_equation(seeded_crossplot_project):
         "/crossplot/trendline/classical",
         json={
             "well_ids": [data["well_id"]],
-            "x_curve_id": data["curve_ids"]["NEU"],
-            "y_curve_id": data["curve_ids"]["DEN"],
+            "x_curve": data["curve_ids"]["NEU"],
+            "y_curve": data["curve_ids"]["DEN"],
             "trendline_type": "linear",
         },
     )
@@ -522,8 +522,8 @@ def test_polynomial_degree2(seeded_crossplot_project):
         "/crossplot/trendline/classical",
         json={
             "well_ids": [data["well_id"]],
-            "x_curve_id": data["curve_ids"]["NEU"],
-            "y_curve_id": data["curve_ids"]["DEN"],
+            "x_curve": data["curve_ids"]["NEU"],
+            "y_curve": data["curve_ids"]["DEN"],
             "trendline_type": "polynomial",
             "degree": 2,
         },
@@ -539,8 +539,8 @@ def test_power_law_fit(seeded_crossplot_project):
         "/crossplot/trendline/classical",
         json={
             "well_ids": [data["well_id"]],
-            "x_curve_id": data["curve_ids"]["NEU"],
-            "y_curve_id": data["curve_ids"]["DEN"],
+            "x_curve": data["curve_ids"]["NEU"],
+            "y_curve": data["curve_ids"]["DEN"],
             "trendline_type": "power_law",
         },
     )
@@ -555,8 +555,8 @@ def test_pickett_only_for_rt_phi_axes(seeded_crossplot_project):
         "/crossplot/trendline/classical",
         json={
             "well_ids": [data["well_id"]],
-            "x_curve_id": data["curve_ids"]["NEU"],
-            "y_curve_id": data["curve_ids"]["RDEP"],
+            "x_curve": data["curve_ids"]["NEU"],
+            "y_curve": data["curve_ids"]["RDEP"],
             "trendline_type": "pickett",
         },
     )
@@ -566,8 +566,8 @@ def test_pickett_only_for_rt_phi_axes(seeded_crossplot_project):
         "/crossplot/trendline/classical",
         json={
             "well_ids": [data["well_id"]],
-            "x_curve_id": data["curve_ids"]["GR"],
-            "y_curve_id": data["curve_ids"]["DEN"],
+            "x_curve": data["curve_ids"]["GR"],
+            "y_curve": data["curve_ids"]["DEN"],
             "trendline_type": "pickett",
         },
     )
@@ -581,8 +581,8 @@ def test_ml_trendline_random_forest_with_cv(seeded_crossplot_project):
         "/crossplot/trendline/ml",
         json={
             "well_ids": [data["well_id"]],
-            "x_curve_id": data["curve_ids"]["NEU"],
-            "y_curve_id": data["curve_ids"]["DEN"],
+            "x_curve": data["curve_ids"]["NEU"],
+            "y_curve": data["curve_ids"]["DEN"],
             "filters": [],
             "apply_to": "all",
             "algorithm": "random_forest",
@@ -603,8 +603,8 @@ def test_ml_trendline_saves_workflow_instance(seeded_crossplot_project):
         "/crossplot/trendline/ml",
         json={
             "well_ids": [data["well_id"]],
-            "x_curve_id": data["curve_ids"]["NEU"],
-            "y_curve_id": data["curve_ids"]["DEN"],
+            "x_curve": data["curve_ids"]["NEU"],
+            "y_curve": data["curve_ids"]["DEN"],
             "filters": [],
             "apply_to": "all",
             "algorithm": "random_forest",
@@ -633,8 +633,8 @@ def test_gaussian_process_returns_confidence_interval(seeded_crossplot_project):
         "/crossplot/trendline/ml",
         json={
             "well_ids": [data["well_id"]],
-            "x_curve_id": data["curve_ids"]["NEU"],
-            "y_curve_id": data["curve_ids"]["DEN"],
+            "x_curve": data["curve_ids"]["NEU"],
+            "y_curve": data["curve_ids"]["DEN"],
             "filters": [],
             "apply_to": "all",
             "algorithm": "gaussian_process",
@@ -656,8 +656,8 @@ def test_custom_equation_safe_eval(seeded_crossplot_project):
         "/crossplot/trendline/classical",
         json={
             "well_ids": [data["well_id"]],
-            "x_curve_id": data["curve_ids"]["NEU"],
-            "y_curve_id": data["curve_ids"]["DEN"],
+            "x_curve": data["curve_ids"]["NEU"],
+            "y_curve": data["curve_ids"]["DEN"],
             "trendline_type": "custom",
             "equation": "2.0 * x + 1.0",
         },
@@ -682,8 +682,8 @@ def test_trendline_applied_to_filtered_points_only(seeded_crossplot_project):
         "/crossplot/trendline/classical",
         json={
             "well_ids": [data["well_id"]],
-            "x_curve_id": data["curve_ids"]["NEU"],
-            "y_curve_id": data["curve_ids"]["DEN"],
+            "x_curve": data["curve_ids"]["NEU"],
+            "y_curve": data["curve_ids"]["DEN"],
             "trendline_type": "linear",
             "filters": filters,
             "apply_to": "filtered",
@@ -691,3 +691,40 @@ def test_trendline_applied_to_filtered_points_only(seeded_crossplot_project):
     )
     payload = response.json()
     assert payload["n_points"] < 4
+
+
+def test_resolve_curve_empty_term(seeded_crossplot_project):
+    client = TestClient(app)
+    data = seeded_crossplot_project
+    response = client.post(
+        "/crossplot/resolve-curve",
+        json={"well_ids": [data["well_id"]], "term": ""},
+    )
+    payload = response.json()
+    assert response.status_code == 200
+    assert len(payload["matches"]) > 0
+    # Should return "Suggested Types" with well_id="all"
+    assert payload["matches"][0]["well_name"] == "Suggested Types"
+    assert payload["matches"][0]["well_id"] == "all"
+    # NEU and DEN are standard mnemonics in the seed, so they should be present
+    curve_names = [m["curve_name"] for m in payload["matches"]]
+    assert "NEU" in curve_names
+    assert "DEN" in curve_names
+
+
+def test_available_curves_returns_unique_mnemonics(seeded_crossplot_project):
+    client = TestClient(app)
+    data = seeded_crossplot_project
+    well_ids = [data['well_id'], data['well2_id']]
+    # FastAPI handles multiple params with same name for lists
+    response = client.get(
+        "/crossplot/available-curves",
+        params={"well_ids": well_ids},
+    )
+    assert response.status_code == 200
+    curves = response.json()["curves"]
+    assert "NEU" in curves
+    assert "DEN" in curves
+    assert "GR" in curves
+    # Check uniqueness and sorting
+    assert curves == sorted(list(set(curves)))

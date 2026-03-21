@@ -61,6 +61,14 @@ export type CrossplotColorBy = 'depth' | 'well' | 'curve' | 'quality';
 
 export type CrossplotSelectionTool = 'pan' | 'box' | 'brush' | 'polygon' | 'lasso';
 
+export interface CrossplotGroup {
+    groupId: string;
+    name: string;
+    depths: string[]; // Stores "wellId|depth" strings for multi-well uniqueness
+    color: string;
+    visible: boolean;
+}
+
 export type CrossplotColorRamp = 'blue_red' | 'viridis' | 'grayscale' | 'diverging';
 
 export interface CrossplotFilterCondition {
@@ -95,7 +103,7 @@ export interface CrossplotTrendline {
     type: string;
     algorithm?: string;
     degree?: number;
-    applyTo: 'all' | 'filtered';
+    applyTo: 'all' | 'filtered' | 'selection' | string; // string is groupId
     visible: boolean;
     color: string;
     r2?: number;
@@ -138,6 +146,7 @@ export interface CrossplotConfig {
     colorMin: number | null;
     colorMax: number | null;
     filters: CrossplotFilter[];
+    groups: CrossplotGroup[];
     trendlines: CrossplotTrendline[];
     pointSize: number;
     showXHist: boolean;

@@ -91,12 +91,12 @@ def test_rhoz_also_maps_to_bulk_density(conn):
     assert defaults["color_hex"] == "#F59E0B"
 
 
-def test_nphi_is_reversed(conn):
+def test_nphi_is_forward(conn):
     defaults = get_display_defaults(conn["conn"], "NPHI")
     assert defaults["quantity_type"] == "neutron_porosity"
-    assert defaults["scale_reversed"] is True
-    assert defaults["scale_min"] == pytest.approx(0.45)
-    assert defaults["scale_max"] == pytest.approx(-0.15)
+    assert defaults["scale_reversed"] is False
+    assert defaults["scale_min"] == pytest.approx(-0.15)
+    assert defaults["scale_max"] == pytest.approx(0.45)
 
 
 def test_rdep_is_log_scale(conn):

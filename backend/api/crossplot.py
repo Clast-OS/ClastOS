@@ -39,22 +39,24 @@ class ResolveCurveRequest(BaseModel):
 
 class TrendlineClassicalRequest(BaseModel):
     well_ids: list[str]
-    x_curve_id: str
-    y_curve_id: str
+    x_curve: str
+    y_curve: str
     trendline_type: str
     degree: Optional[int] = None
     filters: list[dict] = Field(default_factory=list)
     apply_to: str = 'all'
+    depths: Optional[list[str]] = None
     confidence_interval: float = 0.0
     equation: Optional[str] = None
 
 
 class TrendlineMLRequest(BaseModel):
     well_ids: list[str]
-    x_curve_id: str
-    y_curve_id: str
+    x_curve: str
+    y_curve: str
     filters: list[dict] = Field(default_factory=list)
     apply_to: str = 'all'
+    depths: Optional[list[str]] = None
     algorithm: str
     hyperparameters: dict = Field(default_factory=dict)
     cross_validate: bool = True
@@ -212,6 +214,11 @@ def _resolve_term_matches(
     term: str,
     dataset_ids: list[str],
 ) -> list[CurveMatch]:
+    if not term:
+        # Return all active curves for this well - ordered by point_count DESC in _query_curve_matches
+        # Limit to 50 results to keep the initial dropdown manageable
+        return _query_curve_matches(conn, well_id, dataset_ids, "1=1", [], "all_curves")[:50]
+
     if _is_uuid(term):
         return _query_curve_matches(conn, well_id, dataset_ids, "c.curve_id = ?", [term], "curve_id")
 
@@ -842,12 +849,87 @@ def get_crossplot_mineral_lines(
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
+@router.get("/crossplot/available-curves")
+def get_available_curves(well_ids: List[str] = Query(...)) -> dict:
+    try:
+        with get_db.locked_connection() as _:
+            conn = _get_connection()
+            if not well_ids:
+                return {"curves": []}
+            
+            placeholders = ','.join(['?'] * len(well_ids))
+            sql = f"""
+                SELECT DISTINCT curve_name
+                FROM curves
+                WHERE well_id IN ({placeholders})
+                AND is_active = TRUE
+                AND point_count > 0
+                ORDER BY curve_name ASC
+            """
+            rows = conn.execute(sql, well_ids).fetchall()
+            return {"curves": [row[0] for row in rows]}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
 @router.post("/crossplot/resolve-curve")
 def resolve_curve(request: ResolveCurveRequest) -> dict:
     try:
         with get_db.locked_connection() as _:
             conn = _get_connection()
             matches: list[dict] = []
+
+            if not request.term:
+                # Optimized Auto-Suggest: Return unique aliases/properties across all requested wells
+                if not request.well_ids:
+                    return {"matches": []}
+                
+                placeholders = ','.join(['?'] * len(request.well_ids))
+                sql = f"""
+                    SELECT DISTINCT
+                        COALESCE(pp.property_name, a.standard_mnemonic) as display_name,
+                        COALESCE(a.standard_mnemonic, c.curve_name) as curve_name,
+                        SUM(c.point_count) as total_points,
+                        MAX(COALESCE(a.quantity_type, pp.quantity_type)) as q_type,
+                        MAX(c.unit) as rep_unit
+                    FROM curves c
+                    JOIN datasets d ON d.dataset_id = c.dataset_id
+                    LEFT JOIN aliases a ON (
+                        UPPER(c.curve_name) = UPPER(a.standard_mnemonic)
+                        OR UPPER(c.curve_name) = UPPER(a.original_name)
+                        OR UPPER(c.curve_name) = UPPER(a.mnemonic)
+                        OR UPPER(COALESCE(c.curve_name_original, '')) = UPPER(a.standard_mnemonic)
+                        OR UPPER(COALESCE(c.curve_name_original, '')) = UPPER(a.original_name)
+                        OR UPPER(COALESCE(c.curve_name_original, '')) = UPPER(a.mnemonic)
+                    )
+                    LEFT JOIN pwls_properties pp ON pp.property_id = a.pwls_property_id
+                    WHERE c.well_id IN ({placeholders})
+                    AND c.is_active = TRUE
+                    AND d.is_active = TRUE
+                    AND (a.standard_mnemonic IS NOT NULL OR pp.property_name IS NOT NULL)
+                    GROUP BY 1, 2
+                    ORDER BY total_points DESC
+                    LIMIT 20
+                """
+                rows = conn.execute(sql, request.well_ids).fetchall()
+                for row in rows:
+                    display_name = row[0]
+                    curve_name = row[1]
+                    matches.append({
+                        "well_id": "all",
+                        "well_name": "Suggested Types",
+                        "curve_id": curve_name,  # Use mnemonic as ID for global resolution
+                        "curve_name": curve_name,
+                        "curve_name_original": None,
+                        "unit": row[4] or "",
+                        "point_count": int(row[2]),
+                        "resolved_via": "alias",
+                        "pwls_property": display_name,
+                        "quantity_type": row[3],
+                        "display_name": display_name,
+                    })
+                return {"matches": matches}
+
             for well_id in request.well_ids:
                 well_name_row = conn.execute(
                     "SELECT well_name FROM wells WHERE well_id = ?",
@@ -888,10 +970,29 @@ def trendline_classical(request: TrendlineClassicalRequest) -> dict:
             all_x: list[float] = []
             all_y: list[float] = []
 
+            # Optimization: Parse depths outside the loop
+            well_depth_map: dict[str, set[float]] = {}
+            if request.depths is not None:
+                for item in request.depths:
+                    parts = item.split('|')
+                    if len(parts) == 2:
+                        w_id, d_val = parts[0], float(parts[1])
+                        if w_id not in well_depth_map:
+                            well_depth_map[w_id] = set()
+                        well_depth_map[w_id].add(round(d_val, 4))
+
             for well_id in request.well_ids:
+                # Resolve curves for this specific well
+                x_match, _ = _resolve_curve_for_well(conn, well_id, request.x_curve, [])
+                y_match, _ = _resolve_curve_for_well(conn, well_id, request.y_curve, [])
+                
+                if not x_match or not y_match:
+                    # In a multi-well plot, some wells might not have the requested curves
+                    continue
+
                 sql, params, filter_meta = _build_crossplot_query(
-                    request.x_curve_id,
-                    request.y_curve_id,
+                    x_match.curve_id,
+                    y_match.curve_id,
                     None,
                     request.filters,
                     None,
@@ -902,11 +1003,23 @@ def trendline_classical(request: TrendlineClassicalRequest) -> dict:
                 rows = conn.execute(sql, params).fetchall()
                 if not rows:
                     continue
+
                 data = np.array(rows, dtype=object)
                 x_arr = data[:, 1].astype(float)
                 y_arr = data[:, 2].astype(float)
 
-                if request.apply_to == 'filtered' and request.filters:
+                if request.depths is not None:
+                    # Strict filtering: if depths are provided, only include matches
+                    target_depths = well_depth_map.get(well_id, set())
+                    if target_depths:
+                        mask = np.array([round(float(d), 4) in target_depths for d in data[:, 0]])
+                        x_arr = x_arr[mask]
+                        y_arr = y_arr[mask]
+                    else:
+                        # This well has no selected points for the requested group/selection
+                        x_arr = np.array([], dtype=float)
+                        y_arr = np.array([], dtype=float)
+                elif request.apply_to == 'filtered' and request.filters:
                     pass_columns: dict[str, np.ndarray] = {}
                     if len(data[0]) > 4:
                         for meta in filter_meta:
@@ -941,13 +1054,16 @@ def trendline_classical(request: TrendlineClassicalRequest) -> dict:
                 equation_str = request.equation
             else:
                 if trendline_type == 'pickett':
-                    x_name = _resolve_curve_name(conn, request.x_curve_id)
-                    y_name = _resolve_curve_name(conn, request.y_curve_id)
-                    if not x_name or not y_name:
-                        raise HTTPException(status_code=400, detail="Curve names not found")
-                    x_type = _curve_quantity_type(conn, x_name)
-                    y_type = _curve_quantity_type(conn, y_name)
-                    if not _is_porosity(x_type) or not _is_resistivity(y_type):
+                    # Pickett plot only makes sense for resistivity vs porosity
+                    # We use the quantity type from the last resolved well matches
+                    # (assumes consistency across wells for the same property/name)
+                    x_qt = x_match.quantity_type if x_match else None
+                    y_qt = y_match.quantity_type if y_match else None
+                    
+                    if not x_qt or not y_qt:
+                        raise HTTPException(status_code=400, detail="Curve quantity types not found")
+                        
+                    if not _is_porosity(x_qt) or not _is_resistivity(y_qt):
                         raise HTTPException(status_code=400, detail="Pickett plot requires porosity vs resistivity")
 
                 from petrophysics.equations import get_equation
@@ -1028,10 +1144,27 @@ def trendline_ml(request: TrendlineMLRequest) -> dict:
             all_x: list[float] = []
             all_y: list[float] = []
 
+            well_depth_map: dict[str, set[float]] = {}
+            if request.depths is not None:
+                for item in request.depths:
+                    parts = item.split('|')
+                    if len(parts) == 2:
+                        w_id, d_val = parts[0], float(parts[1])
+                        if w_id not in well_depth_map:
+                            well_depth_map[w_id] = set()
+                        well_depth_map[w_id].add(round(d_val, 4))
+
             for well_id in request.well_ids:
+                # Resolve curves for this specific well
+                x_match, _ = _resolve_curve_for_well(conn, well_id, request.x_curve, [])
+                y_match, _ = _resolve_curve_for_well(conn, well_id, request.y_curve, [])
+                
+                if not x_match or not y_match:
+                    continue
+
                 sql, params, filter_meta = _build_crossplot_query(
-                    request.x_curve_id,
-                    request.y_curve_id,
+                    x_match.curve_id,
+                    y_match.curve_id,
                     None,
                     request.filters,
                     None,
@@ -1046,7 +1179,18 @@ def trendline_ml(request: TrendlineMLRequest) -> dict:
                 x_arr = data[:, 1].astype(float)
                 y_arr = data[:, 2].astype(float)
 
-                if request.apply_to == 'filtered' and request.filters:
+                if request.depths is not None:
+                    # Strict filtering: if depths are provided, only include matches
+                    target_depths = well_depth_map.get(well_id, set())
+                    if target_depths:
+                        mask = np.array([round(float(d), 4) in target_depths for d in data[:, 0]])
+                        x_arr = x_arr[mask]
+                        y_arr = y_arr[mask]
+                    else:
+                        # This well has no selected points for the requested group/selection
+                        x_arr = np.array([], dtype=float)
+                        y_arr = np.array([], dtype=float)
+                elif request.apply_to == 'filtered' and request.filters:
                     pass_columns: dict[str, np.ndarray] = {}
                     if len(data[0]) > 4:
                         for meta in filter_meta:
@@ -1155,7 +1299,7 @@ def trendline_ml(request: TrendlineMLRequest) -> dict:
                         {
                             "node_id": "n1",
                             "node_type": "feature_builder",
-                            "config": {"input_curves": [request.x_curve_id]},
+                            "config": {"input_curves": [request.x_curve]},
                             "position": {"x": 100, "y": 200},
                         },
                         {
@@ -1164,7 +1308,7 @@ def trendline_ml(request: TrendlineMLRequest) -> dict:
                             "config": {
                                 "algorithm": algorithm,
                                 "hyperparameters": hyperparams,
-                                "target_curve_id": request.y_curve_id,
+                                "target_curve_id": request.y_curve,
                                 "model_bytes_key": model_path,
                             },
                             "position": {"x": 400, "y": 200},
@@ -1184,7 +1328,7 @@ def trendline_ml(request: TrendlineMLRequest) -> dict:
                     [
                         workflow_instance_id,
                         active_project.get('project_id'),
-                        f"ML Trendline: {request.x_curve_id} vs {request.y_curve_id}",
+                        f"ML Trendline: {request.x_curve} vs {request.y_curve}",
                         json.dumps(workflow_json),
                         'project',
                         False,

@@ -9,7 +9,7 @@ interface AppState {
     cursorDepth: number | null;
     activeThemeId: string;
     activeTheme: CanvasTheme;
-    selectedDepths: number[];
+    selectedDepths: string[]; // Stores "wellId|depth"
     selectedWellId: string | null;
     selectionSource: 'crossplot' | 'canvas' | 'agent' | null;
     selectionColor: string;
@@ -17,7 +17,7 @@ interface AppState {
     setCursorDepth: (depth: number | null) => void;
     refreshBackendPort: () => Promise<number>;
     setTheme: (themeId: string) => void;
-    setSelection: (depths: number[], wellId: string | null, source: 'crossplot' | 'canvas' | 'agent' | null) => void;
+    setSelection: (ids: string[], wellId: string | null, source: 'crossplot' | 'canvas' | 'agent' | null) => void;
     clearSelection: () => void;
 }
 

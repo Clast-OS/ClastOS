@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { Search } from 'lucide-react';
 import { fetchBackendJson } from '../../../lib/backendClient';
 
@@ -28,14 +28,34 @@ export const CurveSearchSelect: React.FC<CurveSearchSelectProps> = ({ wellIds, v
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<ResolveCurveMatch[]>([]);
     const [loading, setLoading] = useState(false);
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    // Click outside to close
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+                setOpen(false);
+            }
+        };
+        if (open) {
+            document.addEventListener('mousedown', handleClickOutside);
+        }
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, [open]);
 
     useEffect(() => {
-        if (!open || query.trim().length === 0 || wellIds.length === 0) {
+        if (!open || wellIds.length === 0) {
             setResults([]);
             return;
         }
         let active = true;
         setLoading(true);
+        
+        // Instant fetch for empty query, 200ms debounce for typing
+        const delay = query.trim().length === 0 ? 50 : 200;
+        
         const timeout = window.setTimeout(async () => {
             try {
                 const response = await fetchBackendJson<{ matches: ResolveCurveMatch[] }>(
@@ -52,7 +72,7 @@ export const CurveSearchSelect: React.FC<CurveSearchSelectProps> = ({ wellIds, v
             } finally {
                 if (active) setLoading(false);
             }
-        }, 200);
+        }, delay);
 
         return () => {
             active = false;
@@ -69,7 +89,7 @@ export const CurveSearchSelect: React.FC<CurveSearchSelectProps> = ({ wellIds, v
     }, [results]);
 
     return (
-        <div className="relative">
+        <div className="relative" ref={containerRef}>
             <div className="flex items-center gap-2 bg-[#0D1117] border border-[#2D3748] rounded-[6px] px-3 py-2 cursor-pointer" onClick={() => { setOpen(true); setQuery(''); }}>
                 <Search size={14} className="text-[#64748B]" />
                 <input
@@ -91,7 +111,7 @@ export const CurveSearchSelect: React.FC<CurveSearchSelectProps> = ({ wellIds, v
                             <div className="px-3 py-1 text-[10px] uppercase tracking-widest text-[#64748B] font-inter bg-[#161B22]">{wellName}</div>
                             {matches.map((match) => (
                                 <button
-                                    key={match.curve_id}
+                                    key={match.curve_id + match.well_id}
                                     onClick={() => {
                                         onSelect(match);
                                         setOpen(false);
@@ -100,9 +120,10 @@ export const CurveSearchSelect: React.FC<CurveSearchSelectProps> = ({ wellIds, v
                                 >
                                     <div>
                                         <div className="text-[12px] text-[#E5E7EB] font-jetbrains">{match.curve_name}</div>
-                                        <div className="text-[10px] text-[#64748B] font-inter">{match.display_name} - {match.unit}</div>
                                     </div>
-                                    <div className="text-[10px] text-[#94A3B8] font-jetbrains border border-slate-700 rounded px-1">{match.resolved_via}</div>
+                                    <div className="text-[10px] text-[#94A3B8] font-jetbrains border border-slate-700 rounded px-2 whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]">
+                                        {match.display_name.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')} {match.unit ? `(${match.unit})` : ''}
+                                    </div>
                                 </button>
                             ))}
                         </div>

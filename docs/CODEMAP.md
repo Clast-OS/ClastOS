@@ -15,7 +15,8 @@
 - DELETE /canvases/{canvas_id} — backend/api/canvases.py:243
 - GET /crossplot/data — backend/api/crossplot.py:624
 - GET /crossplot/mineral-lines — backend/api/crossplot.py:778
-- POST /crossplot/resolve-curve — backend/api/crossplot.py:845
+- GET /crossplot/available-curves — backend/api/crossplot.py:853
+- POST /crossplot/resolve-curve — backend/api/crossplot.py:876
 - POST /crossplot/trendline/classical — backend/api/crossplot.py:882
 - POST /crossplot/trendline/ml — backend/api/crossplot.py:1050
 - POST /store — backend/api/vault.py:15
@@ -68,7 +69,7 @@
 
 ## Frontend Stores
 - **useCrossplotStore** (CrossplotState): charts (showXHist, showYHist, showMineralLines, pointSize, filteredOpacity), activeChartId, crossplotData, crossplotLoading
-- **appStore** (AppState): currentView, cursorDepth, selectedDepths, selectedWellId, selectionSource, selectionColor, activeThemeId, activeTheme
+- **appStore** (AppState): currentView, cursorDepth, selectedDepths (string[]), selectedWellId, selectionSource, selectionColor, activeThemeId, activeTheme
 - **authStore** (AuthState): isLoading, error
 - **loadingStore** (LoadingStore): fileLoadStatus
 - **projectStore** (ProjectState): currentProjectPath, isProjectOpen, isLoading
@@ -110,6 +111,7 @@
 - **src/renderer/canvas/**: CanvasEngine.ts, CanvasTabBar.tsx, CrossplotEngine.ts, CurveTrack.ts, CurveValueTooltip.tsx, DepthTrack.ts, Minimap.tsx, PropertiesPanel.tsx, curvePresets.ts, dragPayload.ts, layoutTemplates.ts, models.ts, types.ts, viewportUtils.test.ts, viewportUtils.ts
 - **src/renderer/components/**: EPSGDropdown.tsx, MainLayout.tsx, NewProjectPanel.tsx, ProjectBrowser.tsx, ProjectsHomeSetup.tsx, SidePanel.tsx, StatusBar.tsx, Toolbar.tsx
 - **src/renderer/components/loading/**: AnalyzedState.tsx, CommittedState.tsx, ConfirmedState.tsx, IndexedState.tsx, LoadingPanel.tsx, ReceivedState.tsx
+- **src/renderer/features/crossplot/components/**: CurveDropdown.tsx
 - **src/renderer/features/crossplot/**: AgentBar.tsx, BottomBar.tsx, CrossplotArea.tsx, CurveSearchSelect.tsx, PlotCanvas.tsx, RightPanel.tsx, SelectionInsight.tsx, TabBar.tsx, ThemeSwitcher.tsx, crossplotStore.ts
 - **src/renderer/features/crossplot/components/panels/**: AxesPanel.tsx, DatasetPanel.tsx, DisplayPanel.tsx, FiltersPanel.tsx, ReferenceLinesPanel.tsx, TrendlinesPanel.tsx, PanelSection.tsx
 - **src/renderer/features/crossplot/themes/**: dark.ts, deuteranopia.ts, north_sea.ts

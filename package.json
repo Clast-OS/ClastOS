@@ -9,7 +9,8 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && concurrently \"vite\" \"wait-on tcp:5173 && ./node_modules/.bin/electron .\"",
-    "build": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && vite build"
+    "build": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && vite build",
+    "typecheck": "tsc --noEmit"
   },
   "repository": {
     "type": "git",

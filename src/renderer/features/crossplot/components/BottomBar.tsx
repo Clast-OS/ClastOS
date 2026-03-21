@@ -8,6 +8,7 @@
 import { Maximize2, ChevronDown, PanelLeft, PanelRight, Filter, Eye, ArrowLeft, ArrowRight, ArrowUp, ArrowDown } from 'lucide-react';
 import { useCrossplotStore } from '../crossplotStore';
 import ThemeSwitcher from './ThemeSwitcher';
+import { CurveDropdown } from './CurveDropdown';
 
 export default function BottomBar({ 
   setLeftPanelOpen, 
@@ -15,35 +16,59 @@ export default function BottomBar({
   setRightPanelOpen, 
   rightPanelOpen 
 }: any) {
-  const { activeChartId, charts, crossplotData, distributionStats } = useCrossplotStore();
+  const { activeChartId, charts, crossplotData, distributionStats, updateChart } = useCrossplotStore();
   const chart = charts.find((c) => c.chartId === activeChartId);
   const data = activeChartId ? crossplotData.get(activeChartId) : null;
   const stats = activeChartId ? distributionStats.get(activeChartId) : null;
   const totalPoints = data?.total_points || 0;
 
+  const handleAxisSelect = (axis: 'x' | 'y') => (curveName: string) => {
+      if (!activeChartId) return;
+      const axisConfig = { curveId: curveName, curveName: curveName };
+      updateChart(activeChartId, {
+          [axis === 'x' ? 'xCurve' : 'yCurve']: axisConfig
+      });
+  };
+
+  const wellIds = chart?.datasets.map(d => d.wellId) || [];
+
   return (
     <div className="h-10 bg-[#1A1D27] border-t border-slate-800 flex items-center px-3 gap-3 shrink-0">
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-slate-500 font-medium">X:</span>
-        <button className="flex items-center gap-1 text-xs bg-[#0F1117] border border-slate-700 hover:border-slate-500 px-2 py-1 rounded text-slate-300 transition-colors cursor-pointer">
-          {chart?.xCurve?.curveName || 'Select'} <ChevronDown className="w-3 h-3 opacity-50" />
-        </button>
+      <div className="flex items-center gap-1">
+        <CurveDropdown 
+          label="X" 
+          wellIds={wellIds} 
+          value={chart?.xCurve?.curveName || ''} 
+          onSelect={handleAxisSelect('x')} 
+        />
       </div>
       
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-slate-500 font-medium">Y:</span>
-        <button className="flex items-center gap-1 text-xs bg-[#0F1117] border border-slate-700 hover:border-slate-500 px-2 py-1 rounded text-slate-300 transition-colors cursor-pointer">
-          {chart?.yCurve?.curveName || 'Select'} <ChevronDown className="w-3 h-3 opacity-50" />
-        </button>
+      <div className="flex items-center gap-1">
+        <CurveDropdown 
+          label="Y" 
+          wellIds={wellIds} 
+          value={chart?.yCurve?.curveName || ''} 
+          onSelect={handleAxisSelect('y')} 
+        />
       </div>
 
       <div className="h-4 w-px bg-slate-700 mx-1"></div>
 
       <div className="flex items-center gap-2">
         <span className="text-xs text-slate-500 font-medium">Color:</span>
-        <button className="flex items-center gap-1 text-xs bg-[#0F1117] border border-slate-700 hover:border-slate-500 px-2 py-1 rounded text-slate-300 transition-colors cursor-pointer">
-          {chart?.colorBy === 'well' ? 'Well' : chart?.colorBy === 'depth' ? 'Depth' : 'Well'} <ChevronDown className="w-3 h-3 opacity-50" />
-        </button>
+        <div className="relative group">
+          <select 
+            className="appearance-none bg-[#0F1117] border border-slate-700 hover:border-slate-500 px-2 py-1 pr-6 rounded text-xs text-slate-300 transition-colors cursor-pointer outline-none h-7"
+            value={chart?.colorBy || 'well'}
+            onChange={(e) => activeChartId && updateChart(activeChartId, { colorBy: e.target.value as any })}
+          >
+            <option value="well">Well</option>
+            <option value="depth">Depth</option>
+            <option value="curve">Curve</option>
+            <option value="quality">Quality</option>
+          </select>
+          <ChevronDown className="w-3 h-3 opacity-50 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+        </div>
       </div>
 
       <div className="ml-auto flex items-center gap-4">

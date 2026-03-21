@@ -7,6 +7,7 @@ import type {
     CrossplotDataset,
     CrossplotFilter,
     CrossplotTrendline,
+    CrossplotGroup,
     DistributionStats,
     CrossplotSelectionTool,
 } from './types';
@@ -46,11 +47,12 @@ const createDefaultChart = (name: string): CrossplotConfig => ({
     colorMin: null,
     colorMax: null,
     filters: [],
+    groups: [],
     trendlines: [],
     pointSize: 3,
     showXHist: true,
     showYHist: true,
-    showMineralLines: true,
+    showMineralLines: false,
     hasY2: false,
     showCoreData: false,
     pointShape: 'Circle',
@@ -70,6 +72,8 @@ interface CrossplotState {
     crossplotError: Record<string, string | null>;
     distributionStats: Map<string, DistributionStats>;
     selectionTool: CrossplotSelectionTool;
+    selectionColor: string;
+    selectionAction: 'add' | 'remove';
     addChart: (config: Omit<CrossplotConfig, 'chartId'>) => string;
     removeChart: (chartId: string) => void;
     setActiveChart: (chartId: string) => void;
@@ -80,11 +84,17 @@ interface CrossplotState {
     addFilter: (chartId: string, filter: CrossplotFilter) => void;
     updateFilter: (chartId: string, filterId: string, updates: Partial<CrossplotFilter>) => void;
     removeFilter: (chartId: string, filterId: string) => void;
+    addGroup: (chartId: string, group: CrossplotGroup) => void;
+    updateGroup: (chartId: string, groupId: string, updates: Partial<CrossplotGroup>) => void;
+    removeGroup: (chartId: string, groupId: string) => void;
     addTrendline: (chartId: string, trendline: CrossplotTrendline) => void;
     updateTrendline: (chartId: string, trendlineId: string, updates: Partial<CrossplotTrendline>) => void;
     removeTrendline: (chartId: string, trendlineId: string) => void;
     updateDistributionStats: (chartId: string, stats: DistributionStats) => void;
     setSelectionTool: (tool: CrossplotSelectionTool) => void;
+    setSelectionColor: (color: string) => void;
+    setSelectionAction: (action: 'add' | 'remove') => void;
+    syncCategoricalGroup: (chartId: string, color: string, depths: number[]) => void;
     fetchData: (chartId: string, options?: { silent?: boolean }) => Promise<void>;
 }
 
@@ -103,21 +113,23 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
         crossplotError: {},
         distributionStats: new Map(),
         selectionTool: 'pan',
-        addChart: (config) => {
+        selectionColor: '#EF4444',
+        selectionAction: 'add',
+        addChart: (config: Omit<CrossplotConfig, 'chartId'>) => {
             const chart = { ...config, chartId: createChartId() };
-            set((state) => ({ charts: [...state.charts, chart] }));
+            set((state: CrossplotState) => ({ charts: [...state.charts, chart] }));
             return chart.chartId;
         },
-        removeChart: (chartId) => {
-            set((state) => ({
+        removeChart: (chartId: string) => {
+            set((state: CrossplotState) => ({
                 charts: state.charts.filter((chart) => chart.chartId !== chartId),
                 crossplotData: new Map(Array.from(state.crossplotData).filter(([key]) => key !== chartId)),
                 distributionStats: new Map(Array.from(state.distributionStats).filter(([key]) => key !== chartId)),
             }));
         },
-        setActiveChart: (chartId) => set({ activeChartId: chartId }),
-        updateChart: (chartId, updates) => {
-            set((state) => ({
+        setActiveChart: (chartId: string) => set({ activeChartId: chartId }),
+        updateChart: (chartId: string, updates: Partial<CrossplotConfig>) => {
+            set((state: CrossplotState) => ({
                 charts: state.charts.map((chart) =>
                     chart.chartId === chartId ? { ...chart, ...updates } : chart,
                 ),
@@ -127,14 +139,16 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
                 void debouncedFetch(chartId);
             }
         },
-        updateDistributionStats: (chartId, stats) => {
-            set((state) => ({
+        updateDistributionStats: (chartId: string, stats: DistributionStats) => {
+            set((state: CrossplotState) => ({
                 distributionStats: new Map(state.distributionStats).set(chartId, stats),
             }));
         },
         setSelectionTool: (tool: CrossplotSelectionTool) => set({ selectionTool: tool }),
-        addDataset: (chartId, dataset) => {
-            set((state) => {
+        setSelectionColor: (color: string) => set({ selectionColor: color }),
+        setSelectionAction: (action: 'add' | 'remove') => set({ selectionAction: action }),
+        addDataset: (chartId: string, dataset: CrossplotDataset) => {
+            set((state: CrossplotState) => {
                 const charts = state.charts.map((chart) => {
                     if (chart.chartId !== chartId) {
                         return chart;
@@ -159,8 +173,8 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
             // According to fix condition: axis triggers should reload data
             void get().fetchData(chartId);
         },
-        removeDataset: (chartId, wellId) => {
-            set((state) => ({
+        removeDataset: (chartId: string, wellId: string) => {
+            set((state: CrossplotState) => ({
                 charts: state.charts.map((chart) =>
                     chart.chartId === chartId
                         ? { ...chart, datasets: chart.datasets.filter((item) => item.wellId !== wellId) }
@@ -169,8 +183,8 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
             }));
             void get().fetchData(chartId);
         },
-        toggleDatasetVisibility: (chartId, wellId) => {
-            set((state) => ({
+        toggleDatasetVisibility: (chartId: string, wellId: string) => {
+            set((state: CrossplotState) => ({
                 charts: state.charts.map((chart) =>
                     chart.chartId === chartId
                         ? {
@@ -184,16 +198,16 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
             }));
             void get().fetchData(chartId);
         },
-        addFilter: (chartId, filter) => {
-            set((state) => ({
+        addFilter: (chartId: string, filter: CrossplotFilter) => {
+            set((state: CrossplotState) => ({
                 charts: state.charts.map((chart) =>
                     chart.chartId === chartId ? { ...chart, filters: [...chart.filters, filter] } : chart,
                 ),
             }));
             void get().fetchData(chartId);
         },
-        updateFilter: (chartId, filterId, updates) => {
-            set((state) => ({
+        updateFilter: (chartId: string, filterId: string, updates: Partial<CrossplotFilter>) => {
+            set((state: CrossplotState) => ({
                 charts: state.charts.map((chart) =>
                     chart.chartId === chartId
                         ? {
@@ -207,8 +221,8 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
             }));
             void get().fetchData(chartId, { silent: true });
         },
-        removeFilter: (chartId, filterId) => {
-            set((state) => ({
+        removeFilter: (chartId: string, filterId: string) => {
+            set((state: CrossplotState) => ({
                 charts: state.charts.map((chart) =>
                     chart.chartId === chartId
                         ? { ...chart, filters: chart.filters.filter((filter) => filter.filterId !== filterId) }
@@ -217,7 +231,54 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
             }));
             void get().fetchData(chartId, { silent: true });
         },
-        addTrendline: (chartId, trendline) => {
+        addGroup: (chartId: string, group: CrossplotGroup) => {
+            set((state: CrossplotState) => ({
+                charts: state.charts.map((chart) =>
+                    chart.chartId === chartId ? { ...chart, groups: [...chart.groups, group] } : chart,
+                ),
+            }));
+        },
+        updateGroup: (chartId: string, groupId: string, updates: Partial<CrossplotGroup>) => {
+            set((state: CrossplotState) => ({
+                charts: state.charts.map((chart) =>
+                    chart.chartId === chartId
+                        ? {
+                            ...chart,
+                            groups: chart.groups.map((group) =>
+                                group.groupId === groupId ? { ...group, ...updates } : group,
+                            ),
+                        }
+                        : chart,
+                ),
+            }));
+        },
+        removeGroup: (chartId: string, groupId: string) => {
+            set((state: CrossplotState) => {
+                const chart = state.charts.find(c => c.chartId === chartId);
+                if (!chart) return state;
+
+                const filteredGroups = chart.groups.filter((g) => g.groupId !== groupId);
+                
+                // Re-index names
+                const finalGroups = filteredGroups
+                    .sort((a, b) => {
+                        const tA = parseInt(a.groupId.split('_')[1] || '0');
+                        const tB = parseInt(b.groupId.split('_')[1] || '0');
+                        return tA - tB;
+                    })
+                    .map((group, index) => ({
+                        ...group,
+                        name: (index + 1).toString()
+                    }));
+
+                return {
+                    charts: state.charts.map((c) =>
+                        c.chartId === chartId ? { ...c, groups: finalGroups } : c
+                    ),
+                };
+            });
+        },
+        addTrendline: (chartId: string, trendline: CrossplotTrendline) => {
             set((state) => ({
                 charts: state.charts.map((chart) =>
                     chart.chartId === chartId
@@ -248,6 +309,59 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
                         : chart,
                 ),
             }));
+        },
+        syncCategoricalGroup: (chartId, color, depths) => {
+            set((state) => {
+                const chart = state.charts.find((c) => c.chartId === chartId);
+                if (!chart) return state;
+
+                const newDepthsSet = new Set(depths);
+                
+                // 1. Mutual Exclusivity: Remove these depths from all OTHER groups
+                // and also Filter out any groups that become empty in the process
+                let updatedGroups = chart.groups.map(group => {
+                    if (group.color === color) return group;
+                    const filteredDepths = group.depths.filter(d => !newDepthsSet.has(d));
+                    return { ...group, depths: filteredDepths };
+                }).filter(g => g.depths.length > 0 || g.color === color);
+
+                // 2. Find or Create the target group
+                let targetGroup = updatedGroups.find(g => g.color === color);
+                if (targetGroup) {
+                    targetGroup.depths = [...depths];
+                    // If target group is empty, remove it
+                    if (targetGroup.depths.length === 0) {
+                        updatedGroups = updatedGroups.filter(g => g.color !== color);
+                    }
+                } else if (depths.length > 0) {
+                    const newGroup: CrossplotGroup = {
+                        groupId: `group_${Date.now()}`,
+                        name: 'TEMP',
+                        color: color,
+                        depths: [...depths],
+                        visible: true
+                    };
+                    updatedGroups.push(newGroup);
+                }
+
+                // 3. Re-index all group names to 1, 2, 3...
+                const finalGroups = updatedGroups
+                    .sort((a, b) => {
+                        const tA = parseInt(a.groupId.split('_')[1] || '0');
+                        const tB = parseInt(b.groupId.split('_')[1] || '0');
+                        return tA - tB;
+                    })
+                    .map((group, index) => ({
+                        ...group,
+                        name: (index + 1).toString()
+                    }));
+                
+                return {
+                    charts: state.charts.map(c => 
+                        c.chartId === chartId ? { ...c, groups: finalGroups } : c
+                    )
+                };
+            });
         },
         fetchData: async (chartId, options = {}) => {
             const chart = get().charts.find(c => c.chartId === chartId);

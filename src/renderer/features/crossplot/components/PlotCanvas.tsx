@@ -8,10 +8,11 @@
 
 import {
   MousePointer2, SquareDashed, Brush, Hexagon, LassoSelect,
-  Database, PlusCircle,
+  Database, PlusCircle, Plus,
   Copy, Download, Settings, Trash2,
 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
+import debounce from 'lodash/debounce';
 import { useCrossplotStore } from '../crossplotStore';
 import { CrossplotEngine } from '../../../canvas/CrossplotEngine';
 import { useAppStore } from '../../../stores/appStore';
@@ -28,8 +29,11 @@ const WELL_COLORS = [
 ];
 
 export default function PlotCanvas() {
-  const { activeChartId, charts, crossplotData, updateChart, updateDistributionStats, selectionTool, setSelectionTool } =
-    useCrossplotStore();
+  const { 
+    activeChartId, charts, crossplotData, updateChart, updateDistributionStats, 
+    selectionTool, setSelectionTool, selectionColor, setSelectionColor,
+    selectionAction, setSelectionAction, syncCategoricalGroup
+  } = useCrossplotStore();
   const { activeTheme, selectedDepths, selectionSource } = useAppStore();
 
   const chart = charts.find((c: any) => c.chartId === activeChartId);
@@ -44,6 +48,8 @@ export default function PlotCanvas() {
   const [dragOver, setDragOver] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [selectionCount, setSelectionCount] = useState(0);
+  const chartRef = useRef(chart);
+  chartRef.current = chart;
 
   // Close context menu on outside click
   useEffect(() => {
@@ -59,8 +65,8 @@ export default function PlotCanvas() {
     engineRef.current = new CrossplotEngine(canvasRef.current, {
       onSelectionChange: (depths: number[]) => {
         setSelectionCount(depths.length);
-        // Important: Update global selection in appStore if needed
-        const wellIds = chart?.datasets.map(d => d.wellId) || [];
+        const currentChart = chartRef.current;
+        const wellIds = currentChart?.datasets.map(d => d.wellId) || [];
         if (wellIds.length > 0) {
           useAppStore.getState().setSelection(depths, wellIds[0], 'crossplot');
         }
@@ -93,11 +99,37 @@ export default function PlotCanvas() {
     engineRef.current.setData(data, chart, shouldReset);
   }, [activeChartId, crossplotData, activeTheme, chart]);
 
+  // ── Immediately refresh point colors when groups change (e.g. deletion) ──
+  useEffect(() => {
+    if (!engineRef.current || !chart) return;
+    // If no groups remain, also flush the engine's internal painting buffer so
+    // points that were colored during the live brush session revert to well colors.
+    // Use clearPaintingBuffer() (not renderSelection([])) to avoid emitting
+    // onSelectionChange which would corrupt selectionSource and break pan.
+    if (chart.groups.length === 0) {
+      engineRef.current.clearPaintingBuffer();
+    }
+    engineRef.current.refreshPoints(chart);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chart?.groups]);
+
   useEffect(() => {
     if (engineRef.current) {
       engineRef.current.setTool(selectionTool);
     }
   }, [selectionTool]);
+
+  useEffect(() => {
+    if (engineRef.current) {
+      engineRef.current.setSelectionColor(selectionColor);
+    }
+  }, [selectionColor]);
+
+  useEffect(() => {
+    if (engineRef.current) {
+      engineRef.current.setSelectionAction(selectionAction);
+    }
+  }, [selectionAction]);
 
   // ── Sync global selection to engine ───────────────────
   useEffect(() => {
@@ -107,12 +139,56 @@ export default function PlotCanvas() {
     }
   }, [selectedDepths, selectionSource]);
 
+  // ── Debounced Sync to persistent groups ───────────────
+  const debouncedSync = useMemo(() => 
+    debounce((depths: number[], color: string, chartId: string) => {
+      useCrossplotStore.getState().syncCategoricalGroup(chartId, color, depths);
+    }, 400),
+    []
+  );
+
+  useEffect(() => {
+    if (selectionSource === 'crossplot' && activeChartId && selectionTool !== 'pan') {
+      debouncedSync(selectedDepths, selectionColor, activeChartId);
+    }
+  }, [selectedDepths, selectionColor, activeChartId, selectionSource, selectionTool, debouncedSync]);
+
   const handleToolChange = (tool: any) => {
+    // Force immediate sync before switching off selection tools
+    if (activeChartId && chart && selectionTool !== 'pan') {
+      const currentDepths = useAppStore.getState().selectedDepths;
+      syncCategoricalGroup(activeChartId, selectionColor, currentDepths);
+    }
     setSelectionTool(tool);
     setContextMenu(null);
   };
 
-  // ── Context menu via transparent overlay ─────────────
+  const handleColorChange = (newColor: string) => {
+    if (!activeChartId || !chart) {
+      setSelectionColor(newColor);
+      return;
+    }
+
+    // 1. Force immediate sync of OLD color before switching
+    const currentDepths = useAppStore.getState().selectedDepths;
+    syncCategoricalGroup(activeChartId, selectionColor, currentDepths);
+
+    // 2. Switch the active color
+    setSelectionColor(newColor);
+
+    // 3. Load existing selection for the NEW color
+    const newGroup = chart.groups.find(g => g.color === newColor);
+    if (newGroup) {
+      useAppStore.getState().setSelection(newGroup.depths, '', 'crossplot');
+      engineRef.current?.renderSelection(newGroup.depths);
+      setSelectionCount(newGroup.depths.length);
+    } else {
+      useAppStore.getState().setSelection([], '', 'crossplot');
+      engineRef.current?.renderSelection([]);
+      setSelectionCount(0);
+    }
+  };
+
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -172,10 +248,16 @@ export default function PlotCanvas() {
   const showEmpty = noWells || noAxes || (!loading && hasAxes && (!data || !data.points?.length));
   const datasets = chart?.datasets || [];
 
+  const [showPalette, setShowPalette] = useState(false);
+
   return (
     <div className="flex-1 h-full min-h-0 relative overflow-hidden bg-[#0F1117]">
-      {/* ── Top-left Toolbar ─────────────────────────── */}
-      <div className="absolute top-4 left-4 z-20 flex items-center gap-1 bg-[#13161E] border border-slate-800 rounded-md p-1 shadow-lg">
+      {/* ── Left-side Vertical Toolbar (flush with sidebar) ─ */}
+      <div 
+        className="absolute top-4 left-0 z-20 flex flex-col gap-1 bg-[#13161E]/80 backdrop-blur-md border border-slate-800 border-l-0 rounded-r-md p-1 shadow-lg transition-all"
+        onMouseEnter={() => setShowPalette(true)}
+        onMouseLeave={() => setShowPalette(false)}
+      >
         {([
           ['pan', MousePointer2, 'Pan (Hand)'],
           ['box', SquareDashed, 'Box Select'],
@@ -187,6 +269,65 @@ export default function PlotCanvas() {
             <Icon className="w-4 h-4" />
           </button>
         ))}
+
+        {/* ── Color Palette (Pop-over) ────────────────── */}
+        {selectionTool !== 'pan' && showPalette && (
+          <>
+            <div className="h-px bg-slate-800 mx-1 my-1" />
+            <div className="flex flex-col gap-2 py-1">
+              {[
+                '#EF4444', // Red
+                '#F97316', // Orange
+                '#FACC15', // Yellow
+                '#22C55E', // Green
+                '#3B82F6', // Blue
+                '#6366F1', // Indigo
+                '#A855F7', // Purple
+                '#EC4899', // Pink
+              ].map(color => (
+                <button
+                  key={color}
+                  onClick={() => handleColorChange(color)}
+                  className={`w-4 h-4 rounded-full mx-auto transition-all hover:scale-110 active:scale-95 ${
+                    selectionColor === color 
+                      ? 'ring-2 ring-white ring-offset-2 ring-offset-[#13161E] scale-110' 
+                      : 'opacity-60 hover:opacity-100'
+                  }`}
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+              
+              <div className="h-px bg-slate-800 mx-1 my-1" />
+              
+              <button
+                title="New Color"
+                className="w-4 h-4 rounded-full mx-auto bg-slate-700/30 border border-slate-700 flex items-center justify-center hover:bg-slate-700 transition-colors relative cursor-pointer"
+              >
+                <Plus className="w-2.5 h-2.5 text-slate-400" />
+                <input 
+                  type="color" 
+                  className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                  value={selectionColor}
+                  onChange={(e) => handleColorChange(e.target.value)}
+                />
+              </button>
+
+              <button
+                title={selectionAction === 'remove' ? "Switch to Add Mode" : "Eraser Mode (Delete points with any tool)"}
+                onClick={() => setSelectionAction(selectionAction === 'remove' ? 'add' : 'remove')}
+                className={`w-4 h-4 rounded-full mx-auto border transition-all cursor-pointer group flex items-center justify-center ${
+                  selectionAction === 'remove'
+                    ? 'bg-red-500 border-red-400 ring-2 ring-red-500/50'
+                    : 'bg-slate-700/30 border-slate-700 hover:bg-red-900/40 hover:border-red-800'
+                }`}
+              >
+                <Trash2 className={`w-2.5 h-2.5 transition-colors ${
+                  selectionAction === 'remove' ? 'text-white' : 'text-slate-500 group-hover:text-red-400'
+                }`} />
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {/* ── Wells Legend ─────────────────────────────── */}

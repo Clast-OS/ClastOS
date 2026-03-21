@@ -9,7 +9,8 @@ import { PanelSection } from './PanelSection';
 import { useCrossplotStore } from '../../crossplotStore';
 import { useState } from 'react';
 import { fetchBackendJson } from '../../../../lib/backendClient';
-import type { CrossplotTrendline } from '../../types';
+import { useAppStore } from '../../../../stores/appStore';
+import type { CrossplotTrendline, CrossplotGroup } from '../../types';
 
 const TRENDLINE_COLORS: Record<string, string> = {
     linear: '#FBBF24',
@@ -25,9 +26,12 @@ const TRENDLINE_COLORS: Record<string, string> = {
 };
 
 export function TrendlinesPanel() {
-  const { activeChartId, charts, addTrendline, removeTrendline, updateTrendline } = useCrossplotStore();
+  const { activeChartId, charts, addTrendline, removeTrendline, updateTrendline, addGroup } = useCrossplotStore();
+  const selectedDepths = useAppStore(state => state.selectedDepths);
   const [showOptions, setShowOptions] = useState(false);
   const [trendlineBusy, setTrendlineBusy] = useState<string | null>(null);
+  const [applyToSelection, setApplyToSelection] = useState<'all' | 'filtered' | 'selection' | string>('all');
+  const [showApplyToOptions, setShowApplyToOptions] = useState(false);
 
   const chart = charts.find((c) => c.chartId === activeChartId);
   if (!chart || !activeChartId) return null;
@@ -39,15 +43,37 @@ export function TrendlinesPanel() {
       setTrendlineBusy(kind);
       setShowOptions(false);
       try {
-          const applyTo = chart.filters.length ? 'filtered' : 'all';
-          const isML = ['random_forest', 'gaussian_process', 'gradient_boosting'].includes(kind);
-          const payload = isML
+          const isMLInside = ['random_forest', 'gaussian_process', 'gradient_boosting'].includes(kind);
+          // use the version from the hook for consistency, still valid in the event handler closure
+          const currentDepths = selectedDepths;
+          let activeDepths: string[] | undefined = undefined;
+          
+          if (applyToSelection === 'selection') {
+              if (currentDepths.length === 0) {
+                  console.warn('No points selected for "Current Selection" trendline');
+                  setTrendlineBusy(null);
+                  return;
+              }
+              activeDepths = currentDepths;
+          } else if (applyToSelection !== 'all' && applyToSelection !== 'filtered') {
+              const group = chart.groups.find(g => g.groupId === applyToSelection);
+              if (group) activeDepths = group.depths;
+          }
+
+          if (!chart.xCurve || !chart.yCurve) {
+              alert("Please select both X and Y curves first.");
+              setTrendlineBusy(null);
+              return;
+          }
+
+          const payload = isMLInside
               ? {
                   well_ids: chart.datasets.map((item) => item.wellId),
-                  x_curve_id: chart.xCurve.curveId,
-                  y_curve_id: chart.yCurve.curveId,
+                  x_curve: chart.xCurve.curveName,
+                  y_curve: chart.yCurve.curveName,
                   filters: chart.filters,
-                  apply_to: applyTo,
+                  apply_to: applyToSelection === 'selection' ? 'selection' : applyToSelection === 'filtered' ? 'filtered' : 'all',
+                  depths: activeDepths,
                   algorithm: kind,
                   hyperparameters: kind === 'random_forest' ? { n_estimators: 50, max_depth: 5 } : {},
                   cross_validate: true,
@@ -56,28 +82,29 @@ export function TrendlinesPanel() {
               }
               : {
                   well_ids: chart.datasets.map((item) => item.wellId),
-                  x_curve_id: chart.xCurve.curveId,
-                  y_curve_id: chart.yCurve.curveId,
+                  x_curve: chart.xCurve.curveName,
+                  y_curve: chart.yCurve.curveName,
                   trendline_type: kind === 'polynomial2' ? 'polynomial' : kind === 'polynomial3' ? 'polynomial' : kind,
                   degree: kind === 'polynomial2' ? 2 : kind === 'polynomial3' ? 3 : undefined,
                   filters: chart.filters,
-                  apply_to: applyTo,
+                  apply_to: applyToSelection === 'selection' ? 'selection' : applyToSelection === 'filtered' ? 'filtered' : 'all',
+                  depths: activeDepths,
                   confidence_interval: kind === 'gaussian_process' ? 0.95 : 0.0,
               };
 
-          const endpoint = isML ? '/crossplot/trendline/ml' : '/crossplot/trendline/classical';
+          const endpoint = isMLInside ? '/crossplot/trendline/ml' : '/crossplot/trendline/classical';
           const response = await fetchBackendJson<any>(endpoint, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(payload),
           });
-
+          
           const trendline: CrossplotTrendline = {
               trendlineId: response.trendline_id,
               label: response.equation_str || kind,
               type: kind,
               degree: response.degree,
-              applyTo: applyTo,
+              applyTo: applyToSelection,
               visible: true,
               color: TRENDLINE_COLORS[kind] || '#FBBF24',
               r2: response.r2,
@@ -90,8 +117,10 @@ export function TrendlinesPanel() {
               workflowInstanceId: response.workflow_instance_id ?? null,
           };
           addTrendline(activeChartId, trendline);
-      } catch (err) {
+      } catch (err: any) {
           console.error(err);
+          // Show message in UI instead of failing silently for the user
+          alert(err?.message || "Failed to add trendline");
       } finally {
           setTrendlineBusy(null);
       }
@@ -149,12 +178,68 @@ export function TrendlinesPanel() {
           )}
         </div>
         
-        <div className="flex items-center gap-2 mt-2">
+        <div className="flex items-center gap-2 mt-2 relative">
           <span className="text-[10px] text-slate-500">Applied to:</span>
-          <button className="flex items-center gap-1 text-[10px] bg-[#0F1117] border border-slate-700 px-1.5 py-0.5 rounded text-slate-300 cursor-pointer">
-            All points <ChevronDown className="w-3 h-3 opacity-50" />
+          <button 
+            onClick={() => setShowApplyToOptions(!showApplyToOptions)}
+            className="flex items-center gap-1 text-[10px] bg-[#0F1117] border border-slate-700 px-1.5 py-0.5 rounded text-slate-300 cursor-pointer">
+            {applyToSelection === 'all' ? 'All points' : 
+             applyToSelection === 'filtered' ? 'Filtered points' : 
+             applyToSelection === 'selection' ? 'Current Selection' : 
+             chart.groups.find(g => g.groupId === applyToSelection)?.name || 'Group'}
+            <ChevronDown className="w-3 h-3 opacity-50" />
           </button>
+          {showApplyToOptions && (
+            <div className="absolute bottom-full mb-1 left-16 w-36 bg-[#1A1D27] border border-slate-700 shadow-xl rounded z-50 p-1 flex flex-col">
+              <button onClick={() => { setApplyToSelection('all'); setShowApplyToOptions(false); }} className="text-left px-2 py-1 text-[10px] text-slate-300 hover:bg-[#252A36] rounded cursor-pointer">All points</button>
+              <button onClick={() => { setApplyToSelection('filtered'); setShowApplyToOptions(false); }} className="text-left px-2 py-1 text-[10px] text-slate-300 hover:bg-[#252A36] rounded cursor-pointer">Filtered points</button>
+              <button onClick={() => { setApplyToSelection('selection'); setShowApplyToOptions(false); }} className="text-left px-2 py-1 text-[10px] text-slate-300 hover:bg-[#252A36] rounded cursor-pointer">Current Selection</button>
+              {chart.groups.map(group => (
+                <button key={group.groupId} onClick={() => { setApplyToSelection(group.groupId); setShowApplyToOptions(false); }} className="text-left px-2 py-1 text-[10px] text-slate-300 hover:bg-[#252A36] rounded cursor-pointer">{group.name}</button>
+              ))}
+            </div>
+          )}
         </div>
+
+        {selectedDepths.length > 0 && (
+          <div className="mt-4 pt-2 border-t border-slate-800">
+            <button 
+              onClick={() => {
+                const depths = selectedDepths;
+                const newGroup: CrossplotGroup = {
+                  groupId: `group_${Date.now()}`,
+                  name: `Cluster ${chart.groups.length + 1}`,
+                  depths: [...depths],
+                  color: useCrossplotStore.getState().selectionColor,
+                  visible: true
+                };
+                addGroup(activeChartId, newGroup);
+                setApplyToSelection(newGroup.groupId);
+              }}
+              className="w-full py-1.5 bg-agent-purple/20 hover:bg-agent-purple/30 border border-agent-purple/30 rounded text-xs text-agent-purple font-medium flex items-center justify-center gap-1 cursor-pointer transition-colors"
+            >
+              <Plus className="w-3 h-3" /> Save Selection as Group
+            </button>
+          </div>
+        )}
+
+        {chart.groups.length > 0 && (
+          <div className="mt-4 space-y-1.5">
+            <div className="px-1 text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Manual Groups</div>
+            {chart.groups.map(group => (
+              <div key={group.groupId} className="flex items-center gap-2 text-xs group py-1">
+                <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: group.color }}></div>
+                <span className="text-slate-300 flex-1 truncate">{group.name} ({group.depths.length} pts)</span>
+                <button 
+                  onClick={() => useCrossplotStore.getState().removeGroup(activeChartId, group.groupId)}
+                  className="opacity-0 group-hover:opacity-100 p-1 hover:text-red-400 text-slate-400 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </PanelSection>
   );

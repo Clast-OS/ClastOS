@@ -10,7 +10,7 @@ DISPLAY_DEFAULTS_SEED = [
     ("spectral_gr_potassium", "Potassium", "#A7F3D0", 0, 5, "linear", False, 2, "gamma_ray", "%", '["#A7F3D0","#D1FAE5"]', "Potassium from spectral GR"),
     ("bulk_density", "Bulk Density", "#F59E0B", 1.95, 2.95, "linear", False, 3, "density_neutron", "G/CC", '["#F59E0B","#FBBF24","#FCD34D"]', "Formation bulk density"),
     ("photoelectric_factor", "Photoelectric", "#EC4899", 0, 10, "linear", False, 2, "density_neutron", "B/E", '["#EC4899","#F472B6","#FBCFE8"]', "Photoelectric absorption factor"),
-    ("neutron_porosity", "Neutron Porosity", "#3B82F6", 0.45, -0.15, "linear", True, 3, "density_neutron", "V/V", '["#3B82F6","#60A5FA","#93C5FD"]', "Neutron porosity — REVERSED scale by convention"),
+    ("neutron_porosity", "Neutron Porosity", "#3B82F6", -0.15, 0.45, "linear", False, 3, "density_neutron", "V/V", '["#3B82F6","#60A5FA","#93C5FD"]', "Neutron porosity — Forward scale"),
     ("deep_resistivity", "Deep Resistivity", "#EF4444", 0.2, 2000, "log", False, 3, "resistivity", "OHMM", '["#EF4444"]', "Deep resistivity — deepest investigation"),
     ("medium_resistivity", "Medium Resistivity", "#F97316", 0.2, 2000, "log", False, 3, "resistivity", "OHMM", '["#F97316"]', "Medium resistivity"),
     ("shallow_resistivity", "Shallow Resistivity", "#EAB308", 0.2, 2000, "log", False, 3, "resistivity", "OHMM", '["#EAB308"]', "Shallow resistivity"),

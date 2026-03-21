@@ -12,13 +12,12 @@ import { CurveSearchSelect, type ResolveCurveMatch } from '../CurveSearchSelect'
 const axisDefaults = (axis: 'x' | 'y', quantityType?: string | null) => {
     const lower = quantityType || '';
     const isResistivity = lower.includes('resistivity');
-    const isNeutron = lower === 'neutron_porosity';
     const isSonic = lower.includes('dt') || lower.includes('sonic');
     const isDensity = lower === 'bulk_density';
 
     return {
         log: isResistivity,
-        reversed: axis === 'x' ? isNeutron || isSonic : isDensity || isSonic,
+        reversed: axis === 'x' ? isSonic : isDensity || isSonic,
     };
 };
 
