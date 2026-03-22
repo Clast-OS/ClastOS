@@ -29,10 +29,10 @@ const AXIS_COLOR = 0x1E2A38;
 const BACKGROUND_COLOR = 0x0F1117;
 
 const MARGINS = {
-    left: 60,
-    right: 70,
-    top: 70,
-    bottom: 50,
+    left: 70,
+    right: 80,
+    top: 80,
+    bottom: 60,
 };
 
 const CELL_SIZE = 50;
