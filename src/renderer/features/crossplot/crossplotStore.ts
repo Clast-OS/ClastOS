@@ -67,6 +67,7 @@ const createDefaultChart = (name: string): CrossplotConfig => ({
     gridWidth: 1,
     gridType: 'solid',
     gridLines: 10,
+    lightMode: false,
 });
 
 interface CrossplotState {

@@ -23,10 +23,6 @@ interface ViewportRange {
     yMax: number;
 }
 
-const TICK_LABEL_COLOR = 0xCBD5E1;
-const TITLE_COLOR = 0xE2E8F0;
-const AXIS_COLOR = 0x1E2A38;
-const BACKGROUND_COLOR = 0x0F1117;
 
 const MARGINS = {
     left: 70,
@@ -90,7 +86,7 @@ export class CrossplotEngine {
         this.app = new PIXI.Application({
             width: container.clientWidth,
             height: container.clientHeight,
-            backgroundColor: BACKGROUND_COLOR,
+            backgroundColor: 0x0F1117, // Initial default until config is loaded
             antialias: true,
             resolution: window.devicePixelRatio || 1,
             autoDensity: true,
@@ -177,11 +173,21 @@ export class CrossplotEngine {
         this.render();
     }
 
-    public setData(data: CrossplotData, config: CrossplotConfig, resetViewport = false): void {
+    private getThemeColors() {
+        const isLight = this.config?.lightMode ?? false;
+        return {
+            background: isLight ? 0xF8FAFC : 0x0F1117,
+            axis: isLight ? 0xCBD5E1 : 0x1E2A38,
+            tickLabel: isLight ? 0x475569 : 0xCBD5E1,
+            title: isLight ? 0x1E293B : 0xE2E8F0,
+        };
+    }
+
+    public setData(data: CrossplotData, config: CrossplotConfig, shouldResetViewport = false): void {
         this.data = data;
         this.config = config;
         this.points = data.points;
-        if (resetViewport) {
+        if (shouldResetViewport) {
             this.hasAutoFit = false;
         }
         // Apply any user-set axis range overrides from config to the viewport
@@ -922,12 +928,17 @@ export class CrossplotEngine {
         if (!this.config || !this.viewport) {
             return;
         }
+        
+        const colors = this.getThemeColors();
+        this.app.renderer.background.color = colors.background;
+
+        // Clear everything
         this.gridGraphics.clear();
         this.axisGraphics.clear();
         this.axisGraphics.removeChildren(); // CRITICAL: Stop text labels from stacking every frame
 
         const { x, y, width, height } = this.plotBounds;
-        this.axisGraphics.lineStyle({ width: 1, color: AXIS_COLOR, alpha: 0.7 });
+        this.axisGraphics.lineStyle({ width: 1, color: colors.axis, alpha: 0.7 });
         this.axisGraphics.drawRect(x, y, width, height);
 
         const gridLines = this.config.gridLines || 10;
@@ -982,7 +993,7 @@ export class CrossplotEngine {
             const label = new PIXI.Text(textStr, {
                 fontFamily: 'JetBrains Mono',
                 fontSize: 10,
-                fill: TICK_LABEL_COLOR,
+                fill: colors.tickLabel,
             });
             label.x = px - label.width / 2;
             label.y = y + height + 4; // Ticks are 2px, so 4px is a nice gap
@@ -996,7 +1007,7 @@ export class CrossplotEngine {
             const label = new PIXI.Text(textStr, {
                 fontFamily: 'JetBrains Mono',
                 fontSize: 10,
-                fill: TICK_LABEL_COLOR,
+                fill: colors.tickLabel,
             });
             label.x = x - label.width - 6; // Ticks are 2px, so 6px is a nice gap
             label.y = py - label.height / 2;
@@ -1010,7 +1021,7 @@ export class CrossplotEngine {
                 fontFamily: 'Inter',
                 fontSize: 11,
                 fontWeight: '600',
-                fill: TITLE_COLOR,
+                fill: colors.title,
                 letterSpacing: 1,
             });
             xTitle.x = x + width / 2 - xTitle.width / 2;
@@ -1025,7 +1036,7 @@ export class CrossplotEngine {
                 fontFamily: 'Inter',
                 fontSize: 11,
                 fontWeight: '600',
-                fill: TITLE_COLOR,
+                fill: colors.title,
                 letterSpacing: 1,
             });
             yTitle.rotation = -Math.PI / 2;

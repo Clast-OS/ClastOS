@@ -73,3 +73,29 @@
 [0] 4:58:43 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/PlotCanvas.tsx
 [0] 5:02:46 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/PlotCanvas.tsx
 [0] 5:06:26 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/PlotCanvas.tsx
+[0] 5:12:10 PM [vite] page reload src/renderer/features/crossplot/types.ts
+[0] 5:12:23 PM [vite] hmr update /src/renderer/index.css, /src/renderer/views/AnalysisView.tsx, /src/renderer/features/crossplot/components/TabBar.tsx, /src/renderer/features/crossplot/components/BottomBar.tsx, /src/renderer/features/crossplot/components/PlotCanvas.tsx, /src/renderer/features/crossplot/components/panels/DisplayPanel.tsx, /src/renderer/features/crossplot/components/panels/TrendlinesPanel.tsx, /src/renderer/features/crossplot/components/panels/DatasetPanel.tsx, /src/renderer/features/crossplot/components/panels/FiltersPanel.tsx, /src/renderer/features/crossplot/components/panels/ReferenceLinesPanel.tsx, /src/renderer/features/crossplot/components/panels/AxesPanel.tsx
+[0] 5:12:39 PM [vite] hmr update /src/renderer/features/crossplot/components/TabBar.tsx, /src/renderer/index.css
+[0] 5:12:41 PM [vite] hmr update /src/renderer/features/crossplot/components/ThemeSwitcher.tsx, /src/renderer/index.css
+[0] 5:12:41 PM [vite] Internal server error: Failed to resolve import "../../crossplotStore" from "src/renderer/features/crossplot/components/ThemeSwitcher.tsx". Does the file exist?
+[0]   Plugin: vite:import-analysis
+[0]   File: /Users/evaristo_ariza/ClastOS/src/renderer/features/crossplot/components/ThemeSwitcher.tsx:2:34
+[0]   17 |  var _s = $RefreshSig$();
+[0]   18 |  import { Moon, Sun } from "lucide-react";
+[0]   19 |  import { useCrossplotStore } from "../../crossplotStore";
+[0]      |                                     ^
+[0]   20 |  export default function ThemeSwitcher() {
+[0]   21 |    _s();
+[0]       at formatError (file:///Users/evaristo_ariza/ClastOS/node_modules/vite/dist/node/chunks/dep-827b23df.js:44066:46)
+[0]       at TransformContext.error (file:///Users/evaristo_ariza/ClastOS/node_modules/vite/dist/node/chunks/dep-827b23df.js:44062:19)
+[0]       at normalizeUrl (file:///Users/evaristo_ariza/ClastOS/node_modules/vite/dist/node/chunks/dep-827b23df.js:41845:33)
+[0]       at processTicksAndRejections (node:internal/process/task_queues:96:5)
+[0]       at async file:///Users/evaristo_ariza/ClastOS/node_modules/vite/dist/node/chunks/dep-827b23df.js:41999:47
+[0]       at async Promise.all (index 4)
+[0]       at async TransformContext.transform (file:///Users/evaristo_ariza/ClastOS/node_modules/vite/dist/node/chunks/dep-827b23df.js:41915:13)
+[0]       at async Object.transform (file:///Users/evaristo_ariza/ClastOS/node_modules/vite/dist/node/chunks/dep-827b23df.js:44356:30)
+[0]       at async loadAndTransform (file:///Users/evaristo_ariza/ClastOS/node_modules/vite/dist/node/chunks/dep-827b23df.js:55088:29)
+[0]       at async viteTransformMiddleware (file:///Users/evaristo_ariza/ClastOS/node_modules/vite/dist/node/chunks/dep-827b23df.js:64699:32)
+[0] 5:13:08 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/BottomBar.tsx
+[0] 5:14:57 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/PlotCanvas.tsx
+[0] 5:15:32 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/PlotCanvas.tsx
