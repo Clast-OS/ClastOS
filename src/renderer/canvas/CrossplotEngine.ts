@@ -29,10 +29,10 @@ const AXIS_COLOR = 0x1E2A38;
 const BACKGROUND_COLOR = 0x0F1117;
 
 const MARGINS = {
-    left: 90,
-    right: 100,
-    top: 100,
-    bottom: 100,
+    left: 60,
+    right: 40,
+    top: 40,
+    bottom: 60,
 };
 
 const CELL_SIZE = 50;
@@ -1000,7 +1000,7 @@ export class CrossplotEngine {
                 letterSpacing: 1,
             });
             xTitle.x = x + width / 2 - xTitle.width / 2;
-            xTitle.y = y + height + MARGINS.bottom - xTitle.height - 8;
+            xTitle.y = y + height + 35;
             this.axisGraphics.addChild(xTitle);
         }
 
@@ -1015,7 +1015,7 @@ export class CrossplotEngine {
                 letterSpacing: 1,
             });
             yTitle.rotation = -Math.PI / 2;
-            yTitle.x = 12;
+            yTitle.x = x - 45;
             yTitle.y = y + height / 2 + yTitle.width / 2;
             this.axisGraphics.addChild(yTitle);
         }
@@ -1043,8 +1043,29 @@ export class CrossplotEngine {
         if (range <= 0) {
             return [min];
         }
-        const step = range / 5;
-        return Array.from({ length: 6 }).map((_, idx) => min + idx * step);
+        
+        // Calculate "nice" tick intervals
+        const maxTicks = 6;
+        const tickSpacing = range / maxTicks;
+        const magnitude = Math.pow(10, Math.floor(Math.log10(tickSpacing)));
+        const residual = tickSpacing / magnitude;
+        let niceStep;
+        if (residual > 5) niceStep = 10 * magnitude;
+        else if (residual > 2) niceStep = 5 * magnitude;
+        else if (residual > 1) niceStep = 2 * magnitude;
+        else niceStep = magnitude;
+
+        const niceMin = Math.ceil(min / niceStep) * niceStep;
+        const niceMax = Math.floor(max / niceStep) * niceStep;
+        
+        const ticks: number[] = [];
+        for (let t = niceMin; t <= niceMax + 1e-9; t += niceStep) {
+            ticks.push(t);
+        }
+        
+        // Ensure at least min/max if the nice step skips too much
+        if (ticks.length === 0) return [min, max];
+        return ticks;
     }
 
     private xToPixel(value: number): number {
