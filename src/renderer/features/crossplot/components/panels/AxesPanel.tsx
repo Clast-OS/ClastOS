@@ -4,7 +4,7 @@
  * - Integration: Wires `appStore/analysisStore` and `CurveSearchSelect`.
  */
 
-import { Lock, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { PanelSection } from './PanelSection';
 import { useCrossplotStore } from '../../crossplotStore';
 import { CurveSearchSelect, type ResolveCurveMatch } from '../CurveSearchSelect';
@@ -61,18 +61,20 @@ export function AxesPanel() {
               placeholder="Search curve or alias..."
               onSelect={resolveCurveSelect('x')}
           />
-          <div className="flex gap-2 text-[10px] text-slate-400">
-            <label className="flex items-center gap-1 cursor-pointer hover:text-slate-300 transition-colors">
-              <input type="checkbox" checked={chart.xLog} onChange={(e) => updateChart(activeChartId, { xLog: e.target.checked })} className="rounded bg-slate-800 border-slate-700 cursor-pointer" /> Log
-            </label>
-            <label className="flex items-center gap-1 cursor-pointer hover:text-slate-300 transition-colors">
-              <input type="checkbox" checked={chart.xReversed} onChange={(e) => updateChart(activeChartId, { xReversed: e.target.checked })} className="rounded bg-slate-800 border-slate-700 cursor-pointer" /> Reverse
-            </label>
-          </div>
-          <div className="flex gap-2 text-[10px] text-slate-400 items-center">
-            <input type="number" step="any" value={chart.xMin ?? ''} onChange={e => updateChart(activeChartId, { xMin: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.x_range?.min)} className="w-16 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono" />
-            <span>to</span>
-            <input type="number" step="any" value={chart.xMax ?? ''} onChange={e => updateChart(activeChartId, { xMax: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.x_range?.max)} className="w-16 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono" />
+          <div className="flex items-center justify-between text-[10px] text-slate-400">
+            <div className="flex gap-2">
+              <label className="flex items-center gap-1 cursor-pointer hover:text-slate-300 transition-colors">
+                <input type="checkbox" checked={chart.xLog} onChange={(e) => updateChart(activeChartId, { xLog: e.target.checked })} className="rounded bg-slate-800 border-slate-700 cursor-pointer" /> Log
+              </label>
+              <label className="flex items-center gap-1 cursor-pointer hover:text-slate-300 transition-colors">
+                <input type="checkbox" checked={chart.xReversed} onChange={(e) => updateChart(activeChartId, { xReversed: e.target.checked })} className="rounded bg-slate-800 border-slate-700 cursor-pointer" /> Reverse
+              </label>
+            </div>
+            <div className="flex gap-1 items-center">
+              <input type="number" step="any" value={chart.xMin ?? ''} onChange={e => updateChart(activeChartId, { xMin: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.x_range?.min)} className="w-14 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono text-center" />
+              <span className="text-slate-600">to</span>
+              <input type="number" step="any" value={chart.xMax ?? ''} onChange={e => updateChart(activeChartId, { xMax: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.x_range?.max)} className="w-14 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono text-center" />
+            </div>
           </div>
         </div>
 
@@ -90,7 +92,7 @@ export function AxesPanel() {
               placeholder="Search curve or alias..."
               onSelect={resolveCurveSelect('y')}
           />
-          <div className="flex gap-2 text-[10px] text-slate-400 items-center justify-between">
+          <div className="flex items-center justify-between text-[10px] text-slate-400">
             <div className="flex gap-2">
               <label className="flex items-center gap-1 cursor-pointer hover:text-slate-300 transition-colors">
                 <input type="checkbox" checked={chart.yLog} onChange={(e) => updateChart(activeChartId, { yLog: e.target.checked })} className="rounded bg-slate-800 border-slate-700 cursor-pointer" /> Log
@@ -99,16 +101,11 @@ export function AxesPanel() {
                 <input type="checkbox" checked={chart.yReversed} onChange={(e) => updateChart(activeChartId, { yReversed: e.target.checked })} className="rounded bg-slate-800 border-slate-700 cursor-pointer" /> Reverse
               </label>
             </div>
-            {chart.hasY2 && (
-               <button className="flex items-center gap-1 text-[10px] text-purple-400 hover:text-purple-300 cursor-pointer">
-                 <Lock className="w-3 h-3" /> Sync Range
-               </button>
-            )}
-          </div>
-          <div className="flex gap-2 text-[10px] text-slate-400 items-center">
-            <input type="number" step="any" value={chart.yMin ?? ''} onChange={e => updateChart(activeChartId, { yMin: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.y_range?.min)} className="w-16 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono" />
-            <span>to</span>
-            <input type="number" step="any" value={chart.yMax ?? ''} onChange={e => updateChart(activeChartId, { yMax: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.y_range?.max)} className="w-16 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono" />
+            <div className="flex gap-1 items-center">
+              <input type="number" step="any" value={chart.yMin ?? ''} onChange={e => updateChart(activeChartId, { yMin: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.y_range?.min)} className="w-14 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono text-center" />
+              <span className="text-slate-600">to</span>
+              <input type="number" step="any" value={chart.yMax ?? ''} onChange={e => updateChart(activeChartId, { yMax: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.y_range?.max)} className="w-14 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono text-center" />
+            </div>
           </div>
         </div>
 
