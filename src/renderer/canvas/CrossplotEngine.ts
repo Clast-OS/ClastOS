@@ -30,9 +30,9 @@ const BACKGROUND_COLOR = 0x0F1117;
 
 const MARGINS = {
     left: 60,
-    right: 40,
-    top: 40,
-    bottom: 60,
+    right: 55,
+    top: 55,
+    bottom: 50,
 };
 
 const CELL_SIZE = 50;
@@ -831,7 +831,7 @@ export class CrossplotEngine {
 
         // Draw Top Histogram (X)
         if (this.config.showXHist) {
-            const histHeight = 60;
+            const histHeight = 45;
             const barWidth = this.plotBounds.width / bins;
             const yBase = MARGINS.top - 4;
 
@@ -856,7 +856,7 @@ export class CrossplotEngine {
 
         // Draw Right Histogram (Y)
         if (this.config.showYHist) {
-            const histWidth = 60;
+            const histWidth = 45;
             const barHeight = this.plotBounds.height / bins;
             const xBase = this.plotBounds.x + this.plotBounds.width + 4;
 
