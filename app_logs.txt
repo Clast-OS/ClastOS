@@ -97,3 +97,4 @@
 [1] [Python API]: INFO:     Application shutdown complete.
 [1] INFO:     Finished server process [13835]
 [1] Python process exited with code null
+[1] wait-on tcp:5173 && ./node_modules/.bin/electron . exited with code 0

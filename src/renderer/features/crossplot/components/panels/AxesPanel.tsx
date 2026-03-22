@@ -21,6 +21,8 @@ const axisDefaults = (axis: 'x' | 'y', quantityType?: string | null) => {
     };
 };
 
+const fmt = (v: number | null | undefined) => v != null ? v.toFixed(2) : '–';
+
 export function AxesPanel() {
   const { activeChartId, charts, crossplotData, updateChart } = useCrossplotStore();
   const chart = charts.find((c) => c.chartId === activeChartId);
@@ -51,7 +53,7 @@ export function AxesPanel() {
         <div className="space-y-1.5 focus-within:ring-1 focus-within:ring-slate-700 p-1.5 -m-1.5 rounded-lg transition-all">
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-slate-300">X-Axis</label>
-            <span className="text-[10px] text-slate-500 font-mono">1</span>
+            <span className="text-[10px] text-slate-500 font-mono">{fmt(data?.x_range?.min)} – {fmt(data?.x_range?.max)}</span>
           </div>
           <CurveSearchSelect
               wellIds={chart.datasets.map((item) => item.wellId)}
@@ -75,7 +77,7 @@ export function AxesPanel() {
         <div className="space-y-1.5 focus-within:ring-1 focus-within:ring-slate-700 p-1.5 -m-1.5 rounded-lg transition-all">
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-slate-300">Y-Axis</label>
-            <span className="text-[10px] text-slate-500 font-mono">1</span>
+            <span className="text-[10px] text-slate-500 font-mono">{fmt(data?.y_range?.min)} – {fmt(data?.y_range?.max)}</span>
           </div>
           <CurveSearchSelect
               wellIds={chart.datasets.map((item) => item.wellId)}
