@@ -13,11 +13,11 @@
 - POST /canvases — backend/api/canvases.py:170
 - PUT /canvases/{canvas_id} — backend/api/canvases.py:204
 - DELETE /canvases/{canvas_id} — backend/api/canvases.py:243
-- GET /crossplot/data — backend/api/crossplot.py:624
-- GET /crossplot/mineral-lines — backend/api/crossplot.py:778
-- POST /crossplot/resolve-curve — backend/api/crossplot.py:853
-- POST /crossplot/trendline/classical — backend/api/crossplot.py:882
-- POST /crossplot/trendline/ml — backend/api/crossplot.py:1050
+- GET /crossplot/data — backend/api/crossplot.py:29
+- GET /crossplot/mineral-lines — backend/api/crossplot.py:40
+- POST /crossplot/resolve-curve — backend/api/crossplot.py:49
+- POST /crossplot/trendline/classical — backend/api/crossplot.py:58
+- POST /crossplot/trendline/ml — backend/api/crossplot.py:69
 - POST /store — backend/api/vault.py:15
 - GET /verify/{file_id} — backend/api/vault.py:39
 - GET /files — backend/api/vault.py:61
@@ -97,12 +97,14 @@
 - **backend/tests/test_project_creation.py**: test_project_creation_folders, test_project_record_inserted, test_project_lock_content
 
 - **backend/**: __init__.py, conftest.py, main.py
-- **backend/api/**: __init__.py, auth.py, canvases.py, crossplot.py, curves.py, loading.py, projects.py, vault.py
+- **backend/api/**: __init__.py, auth.py, canvases.py, crossplot.py, crossplot_models.py, curves.py, loading.py, projects.py, vault.py
 - **backend/database/**: __init__.py, audit.py, auth_service.py, color_engine.py, connection.py, project_service.py, pwls_sync.py, schema.py
 - **backend/loaders/**: __init__.py, las_parser.py
 - **backend/petrophysics/**: __init__.py
 - **backend/petrophysics/crossplot_templates/**: __init__.py, neutron_density_generic.py
 - **backend/petrophysics/equations/**: __init__.py, linear.py, polynomial.py, power_law.py, exponential.py, logarithmic.py, pickett.py
+- **backend/petrophysics/trendlines/**: __init__.py, classical.py, classical_custom.py, classical_exponential.py, classical_linear.py, classical_logarithmic.py, classical_pickett.py, classical_polynomial.py, classical_power_law.py, ml.py, ml_fallback.py, ml_support.py, trendline_metrics.py
+- **backend/services/**: crossplot_classical.py, crossplot_data.py, crossplot_filters_eval.py, crossplot_filters_query.py, crossplot_lookup.py, crossplot_ml.py, crossplot_queries.py, crossplot_resolution.py, crossplot_service.py, crossplot_trendline_data.py, crossplot_types.py, crossplot_utils.py, crossplot_workflow.py
 - **backend/tests/**: test_auth.py, test_canvases_api.py, test_crossplot.py, test_curves_api.py, test_display_defaults.py, test_las_parser.py, test_loading_pipeline.py, test_project_creation.py, test_schema.py, test_vault.py
 - **backend/vault/**: vault.py
 - **docs/**: AUDIT_CROSSPLOT.md, ProductBible.md, CODEMAP.md, HANDOFF.md
@@ -111,9 +113,14 @@
 - **src/renderer/canvas/**: CanvasEngine.ts, CanvasTabBar.tsx, CrossplotEngine.ts, CurveTrack.ts, CurveValueTooltip.tsx, DepthTrack.ts, Minimap.tsx, PropertiesPanel.tsx, curvePresets.ts, dragPayload.ts, layoutTemplates.ts, models.ts, types.ts, viewportUtils.test.ts, viewportUtils.ts
 - **src/renderer/components/**: EPSGDropdown.tsx, MainLayout.tsx, NewProjectPanel.tsx, ProjectBrowser.tsx, ProjectsHomeSetup.tsx, SidePanel.tsx, StatusBar.tsx, Toolbar.tsx
 - **src/renderer/components/loading/**: AnalyzedState.tsx, CommittedState.tsx, ConfirmedState.tsx, IndexedState.tsx, LoadingPanel.tsx, ReceivedState.tsx
-- **src/renderer/features/crossplot/**: AgentBar.tsx, BottomBar.tsx, CrossplotArea.tsx, CurveSearchSelect.tsx, PlotCanvas.tsx, RightPanel.tsx, SelectionInsight.tsx, TabBar.tsx, ThemeSwitcher.tsx, crossplotStore.ts
-- **src/renderer/features/crossplot/components/panels/**: AxesPanel.tsx, DatasetPanel.tsx, DisplayPanel.tsx, FiltersPanel.tsx, ReferenceLinesPanel.tsx, TrendlinesPanel.tsx, PanelSection.tsx
+- **src/renderer/features/crossplot/**: AgentBar.tsx, BottomBar.tsx, CrossplotArea.tsx, CurveSearchResults.tsx, CurveSearchSelect.tsx, CurveSearchSelect.types.ts, RightPanel.tsx, SelectionInsight.tsx, TabBar.tsx, ThemeSwitcher.tsx, crossplotStore.ts, crossplotStore.chartSlice.ts, crossplotStore.datasetSlice.ts, crossplotStore.defaults.ts, crossplotStore.fetchSlice.ts, crossplotStore.fetchUrls.ts, crossplotStore.filterSlice.ts, crossplotStore.groupSlice.ts, crossplotStore.selectionSlice.ts, crossplotStore.trendlineSlice.ts, crossplotStore.types.ts
+- **src/renderer/features/crossplot/components/**: PlotCanvas.tsx, PlotCanvasContextMenu.tsx, PlotCanvasEmptyState.tsx, PlotCanvasLegend.tsx, PlotCanvasToolbar.tsx, plotCanvas.constants.ts, useCurveSearch.ts, usePlotData.ts, usePlotDragDrop.ts, usePlotEngine.ts, usePlotInteractions.ts
+- **src/renderer/features/crossplot/components/panels/**: AxesPanel.tsx, AxisRow.tsx, ColorAxisSection.tsx, DatasetPanel.tsx, DatasetRow.tsx, DisplayPanel.tsx, FilterEditor.tsx, FilterRow.tsx, FiltersPanel.tsx, HistogramToggles.tsx, PanelSection.tsx, PointAppearance.tsx, ReferenceLinesPanel.tsx, TrendlineAdder.tsx, TrendlineGroupList.tsx, TrendlineRow.tsx, TrendlinesPanel.tsx, TrendlinesPanel.types.ts, WellPicker.tsx, axisDefaults.ts, createFilter.ts, datasetColors.ts, filterLabel.ts, useDatasetPanel.ts, useTrendlineAdder.ts
+- **src/renderer/features/crossplot/filters/**: cluster.ts, curveExpression.ts, depthRange.ts, formation.ts, index.ts, well.ts
+- **src/renderer/features/crossplot/templates/**: index.ts, neutronDensityGeneric.ts
 - **src/renderer/features/crossplot/themes/**: dark.ts, deuteranopia.ts, north_sea.ts
+- **src/renderer/features/crossplot/trendlines/**: exponential.ts, gaussianProcess.ts, gradientBoosting.ts, index.ts, linear.ts, logarithmic.ts, polynomial2.ts, powerLaw.ts, randomForest.ts
+- **src/renderer/features/crossplot/types/**: chart.ts, data.ts, filter.ts, index.ts, theme.ts, trendline.ts
 - **src/renderer/features/workflow/**: types.ts, registry.ts
 - **src/renderer/features/workflow/nodes/**: source/well_loader.ts, qc/null_scanner.ts, petrophysics/equation_node.ts, ml/trendline_ml.ts, visualization/crossplot_node.ts, output/export_node.ts
 - **src/renderer/lib/**: backendClient.ts, utils.ts

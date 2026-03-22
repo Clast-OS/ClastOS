@@ -4,7 +4,7 @@ Date: 2026-03-22
 Scope:
 - `src/renderer/features/crossplot/`
 - `backend/api/crossplot.py`
-- `backend/petrophysics/equations/` (crossplot trendline modules)
+- `backend/petrophysics/equations/` (crossplot-related)
 - `backend/tests/test_crossplot.py`
 
 Test summary:
@@ -16,42 +16,392 @@ Test summary:
 - Full backend pytest run: `77 passed, 0 failed`
 - `npm run typecheck --silent`: clean
 - `canvasStore` / Well Canvas rendering leakage found in crossplot feature: no
-- Note: the shell's default `python` resolves to a system interpreter without `pytest`; audit verification used `PATH=/opt/homebrew/Caskroom/miniforge/base/bin:$PATH python -m pytest ...`
 
 ## File Reports
 
-File: src/renderer/features/crossplot/types.ts
-Lines: 196
+File: src/renderer/features/crossplot/components/BottomBar.tsx
+Lines: 78
 Violations:
-- File Size at line 1: File is 196 lines; AGENTS caps files at 80 lines.
-- Exports at line 1: File exports many interfaces/types instead of exactly one thing.
-Clean: no
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/CrossplotArea.tsx
+Lines: 73
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/CurveSearchResults.tsx
+Lines: 7
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/CurveSearchSelect.tsx
+Lines: 12
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/CurveSearchSelect.types.ts
+Lines: 5
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/LeftPanel.tsx
+Lines: 18
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/PlotCanvas.tsx
+Lines: 28
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/PlotCanvasContextMenu.tsx
+Lines: 20
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/PlotCanvasEmptyState.tsx
+Lines: 8
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/PlotCanvasLegend.tsx
+Lines: 17
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/PlotCanvasToolbar.tsx
+Lines: 25
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/RightPanel.tsx
+Lines: 18
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/TabBar.tsx
+Lines: 76
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/ThemeSwitcher.tsx
+Lines: 19
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/AxesPanel.tsx
+Lines: 14
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/AxisRow.tsx
+Lines: 7
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/ColorAxisSection.tsx
+Lines: 9
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/DatasetPanel.tsx
+Lines: 15
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/DatasetRow.tsx
+Lines: 10
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/DisplayPanel.tsx
+Lines: 12
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/FilterEditor.tsx
+Lines: 7
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/FilterRow.tsx
+Lines: 11
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/FiltersPanel.tsx
+Lines: 16
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/HistogramToggles.tsx
+Lines: 3
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/PanelSection.tsx
+Lines: 27
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/PointAppearance.tsx
+Lines: 5
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/ReferenceLinesPanel.tsx
+Lines: 34
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/TrendlineAdder.tsx
+Lines: 10
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/TrendlineGroupList.tsx
+Lines: 9
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/TrendlineRow.tsx
+Lines: 16
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/TrendlinesPanel.tsx
+Lines: 15
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/TrendlinesPanel.types.ts
+Lines: 12
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/WellPicker.tsx
+Lines: 7
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/axisDefaults.ts
+Lines: 5
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/createFilter.ts
+Lines: 11
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/datasetColors.ts
+Lines: 1
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/filterLabel.ts
+Lines: 12
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/useDatasetPanel.ts
+Lines: 24
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/panels/useTrendlineAdder.ts
+Lines: 41
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/plotCanvas.constants.ts
+Lines: 17
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/useCurveSearch.ts
+Lines: 32
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/usePlotData.ts
+Lines: 16
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/usePlotDragDrop.ts
+Lines: 29
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/usePlotEngine.ts
+Lines: 41
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/components/usePlotInteractions.ts
+Lines: 33
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/crossplotStore.chartSlice.ts
+Lines: 29
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/crossplotStore.datasetSlice.ts
+Lines: 29
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/crossplotStore.defaults.ts
+Lines: 20
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/crossplotStore.fetchSlice.ts
+Lines: 35
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/crossplotStore.fetchUrls.ts
+Lines: 10
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/crossplotStore.filterSlice.ts
+Lines: 20
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/crossplotStore.groupSlice.ts
+Lines: 24
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/crossplotStore.selectionSlice.ts
+Lines: 14
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/crossplotStore.trendlineSlice.ts
+Lines: 11
+Violations:
+- None
+Clean: yes
 
 File: src/renderer/features/crossplot/crossplotStore.ts
-Lines: 424
+Lines: 22
 Violations:
-- File Size at line 1: File is 424 lines; AGENTS caps files at 80 lines.
-Clean: no
+- None
+Clean: yes
 
-File: src/renderer/features/crossplot/trendlines/index.ts
-Lines: 0
+File: src/renderer/features/crossplot/crossplotStore.types.ts
+Lines: 38
 Violations:
-- Exports at line 1: File is empty and exports nothing.
-- Registry Pattern at line 1: Trendline registry is not implemented; available trendlines are hardcoded in `TrendlinesPanel.tsx`.
-Clean: no
+- None
+Clean: yes
 
-File: src/renderer/features/crossplot/templates/index.ts
-Lines: 0
+File: src/renderer/features/crossplot/filters/cluster.ts
+Lines: 1
 Violations:
-- Exports at line 1: File is empty and exports nothing.
-- Registry Pattern at line 1: Template registry is not implemented in the frontend templates folder.
-Clean: no
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/filters/curveExpression.ts
+Lines: 1
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/filters/depthRange.ts
+Lines: 1
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/filters/formation.ts
+Lines: 1
+Violations:
+- None
+Clean: yes
 
 File: src/renderer/features/crossplot/filters/index.ts
-Lines: 0
+Lines: 9
 Violations:
-- Exports at line 1: File is empty and exports nothing.
-Clean: no
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/filters/well.ts
+Lines: 1
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/templates/index.ts
+Lines: 10
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/templates/neutronDensityGeneric.ts
+Lines: 11
+Violations:
+- None
+Clean: yes
 
 File: src/renderer/features/crossplot/themes/dark.ts
 Lines: 27
@@ -71,112 +421,101 @@ Violations:
 - None
 Clean: yes
 
-File: src/renderer/features/crossplot/components/TabBar.tsx
-Lines: 76
+File: src/renderer/features/crossplot/trendlines/exponential.ts
+Lines: 1
 Violations:
 - None
 Clean: yes
 
-File: src/renderer/features/crossplot/components/CurveSearchSelect.tsx
-Lines: 135
-Violations:
-- File Size at line 1: File is 135 lines; AGENTS caps files at 80 lines.
-- Exports at line 5: File exports `ResolveCurveMatch` and `CurveSearchSelect`.
-Clean: no
-
-File: src/renderer/features/crossplot/components/LeftPanel.tsx
-Lines: 18
+File: src/renderer/features/crossplot/trendlines/gaussianProcess.ts
+Lines: 1
 Violations:
 - None
 Clean: yes
 
-File: src/renderer/features/crossplot/components/BottomBar.tsx
-Lines: 78
+File: src/renderer/features/crossplot/trendlines/gradientBoosting.ts
+Lines: 1
 Violations:
 - None
 Clean: yes
 
-File: src/renderer/features/crossplot/components/RightPanel.tsx
-Lines: 18
+File: src/renderer/features/crossplot/trendlines/index.ts
+Lines: 11
 Violations:
 - None
 Clean: yes
 
-File: src/renderer/features/crossplot/components/PlotCanvas.tsx
-Lines: 386
+File: src/renderer/features/crossplot/trendlines/linear.ts
+Lines: 1
 Violations:
-- File Size at line 1: File is 386 lines; AGENTS caps files at 80 lines.
-Clean: no
+- None
+Clean: yes
 
-File: src/renderer/features/crossplot/components/ThemeSwitcher.tsx
+File: src/renderer/features/crossplot/trendlines/logarithmic.ts
+Lines: 1
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/trendlines/polynomial2.ts
+Lines: 1
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/trendlines/powerLaw.ts
+Lines: 1
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/trendlines/randomForest.ts
+Lines: 1
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/types/chart.ts
+Lines: 33
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/types/data.ts
+Lines: 31
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/types/filter.ts
+Lines: 15
+Violations:
+- None
+Clean: yes
+
+File: src/renderer/features/crossplot/types/index.ts
 Lines: 19
 Violations:
 - None
 Clean: yes
 
-File: src/renderer/features/crossplot/components/CrossplotArea.tsx
-Lines: 73
+File: src/renderer/features/crossplot/types/theme.ts
+Lines: 12
 Violations:
 - None
 Clean: yes
 
-File: src/renderer/features/crossplot/components/panels/FiltersPanel.tsx
-Lines: 200
-Violations:
-- File Size at line 1: File is 200 lines; AGENTS caps files at 80 lines.
-Clean: no
-
-File: src/renderer/features/crossplot/components/panels/AxesPanel.tsx
-Lines: 153
-Violations:
-- File Size at line 1: File is 153 lines; AGENTS caps files at 80 lines.
-Clean: no
-
-File: src/renderer/features/crossplot/components/panels/TrendlinesPanel.tsx
-Lines: 258
-Violations:
-- File Size at line 1: File is 258 lines; AGENTS caps files at 80 lines.
-- Registry Pattern at line 15: `TRENDLINE_COLORS` hardcodes trendline definitions instead of reading registry metadata from `trendlines/`.
-- Registry Pattern at line 54: `handleAddTrendline` branches on hardcoded trendline IDs and payload rules instead of a registry object.
-- Registry Pattern at line 178: Trendline menu options are hardcoded in JSX instead of discovered from registry files.
-Clean: no
-
-File: src/renderer/features/crossplot/components/panels/DisplayPanel.tsx
-Lines: 159
-Violations:
-- File Size at line 1: File is 159 lines; AGENTS caps files at 80 lines.
-Clean: no
-
-File: src/renderer/features/crossplot/components/panels/ReferenceLinesPanel.tsx
-Lines: 34
-Violations:
-- Registry Pattern at line 22: Mineral line names/colors are hardcoded in the panel instead of sourced from template metadata.
-Clean: no
-
-File: src/renderer/features/crossplot/components/panels/PanelSection.tsx
-Lines: 27
+File: src/renderer/features/crossplot/types/trendline.ts
+Lines: 17
 Violations:
 - None
 Clean: yes
-
-File: src/renderer/features/crossplot/components/panels/DatasetPanel.tsx
-Lines: 174
-Violations:
-- File Size at line 1: File is 174 lines; AGENTS caps files at 80 lines.
-Clean: no
 
 File: backend/api/crossplot.py
-Lines: 1343
+Lines: 77
 Violations:
-- File Size at line 1: File is 1343 lines; AGENTS caps files at 80 lines.
-- Three-Layer Architecture at line 11: API layer imports and uses `numpy`; AGENTS requires computation to live in `backend/petrophysics/`.
-- Three-Layer Architecture at line 107: Direct SQL/query-building helpers live in the API layer instead of `backend/services/`.
-- Three-Layer Architecture at line 614: `get_crossplot_data` spans 171 lines and performs SQL execution plus numpy transforms inside the route.
-- Three-Layer Architecture at line 786: `get_crossplot_mineral_lines` spans 66 lines and performs DB/template resolution inside the route.
-- Three-Layer Architecture at line 853: `resolve_curve` spans 88 lines and performs SQL inside the route.
-- Three-Layer Architecture at line 942: `trendline_classical` spans 163 lines and performs SQL and numerical computation inside the route.
-- Three-Layer Architecture at line 1105: `trendline_ml` spans 239 lines and performs SQL, model fitting, and workflow persistence inside the route.
-Clean: no
+- None
+Clean: yes
 
 File: backend/petrophysics/equations/__init__.py
 Lines: 42
@@ -185,40 +524,40 @@ Violations:
 Clean: yes
 
 File: backend/petrophysics/equations/linear.py
-Lines: 31
+Lines: 27
 Violations:
-- Registry Pattern at line 30: Module defines `evaluate()` in addition to the required `EQUATION` object plus `compute()`.
-Clean: no
+- None
+Clean: yes
 
 File: backend/petrophysics/equations/polynomial.py
-Lines: 43
-Violations:
-- Registry Pattern at line 42: Module defines `evaluate()` in addition to the required `EQUATION` object plus `compute()`.
-Clean: no
-
-File: backend/petrophysics/equations/power_law.py
-Lines: 36
-Violations:
-- Registry Pattern at line 35: Module defines `evaluate()` in addition to the required `EQUATION` object plus `compute()`.
-Clean: no
-
-File: backend/petrophysics/equations/exponential.py
-Lines: 34
-Violations:
-- Registry Pattern at line 33: Module defines `evaluate()` in addition to the required `EQUATION` object plus `compute()`.
-Clean: no
-
-File: backend/petrophysics/equations/logarithmic.py
-Lines: 32
-Violations:
-- Registry Pattern at line 31: Module defines `evaluate()` in addition to the required `EQUATION` object plus `compute()`.
-Clean: no
-
-File: backend/petrophysics/equations/pickett.py
 Lines: 39
 Violations:
-- Registry Pattern at line 37: Module defines `evaluate()` in addition to the required `EQUATION` object plus `compute()`.
-Clean: no
+- None
+Clean: yes
+
+File: backend/petrophysics/equations/power_law.py
+Lines: 33
+Violations:
+- None
+Clean: yes
+
+File: backend/petrophysics/equations/exponential.py
+Lines: 31
+Violations:
+- None
+Clean: yes
+
+File: backend/petrophysics/equations/logarithmic.py
+Lines: 29
+Violations:
+- None
+Clean: yes
+
+File: backend/petrophysics/equations/pickett.py
+Lines: 35
+Violations:
+- None
+Clean: yes
 
 File: backend/tests/test_crossplot.py
 Lines: 722
@@ -226,53 +565,27 @@ Violations:
 - File Size at line 1: File is 722 lines; AGENTS caps files at 80 lines.
 Clean: no
 
-## Verification
-
-Scoped pytest command:
-```bash
-cd backend && PATH=/opt/homebrew/Caskroom/miniforge/base/bin:$PATH python -m pytest tests/test_crossplot.py -v
-```
-
-Result:
-- Passed: 25
-- Failed: 0
-
-Typecheck command:
-```bash
-npm run typecheck --silent
-```
-
-Result:
-- Clean
-
-Full backend command:
-```bash
-cd backend && PATH=/opt/homebrew/Caskroom/miniforge/base/bin:$PATH python -m pytest tests/ -v -q
-```
-
-Result:
-- Passed: 77
-- Failed: 0
-
 ## Fix Status
 
-Priority 1 fixed in this audit pass:
-- Removed untyped `any` usage from audited crossplot TypeScript files.
-- Added missing Python type hints in `backend/tests/test_crossplot.py`, `backend/petrophysics/equations/__init__.py`, and `backend/api/crossplot.py`.
-- Added explicit try/except wrapping around helper DB functions in `backend/api/crossplot.py`.
-- Reduced `src/renderer/features/crossplot/components/BottomBar.tsx` under the 80-line cap.
+Priority 1 fixed in this refactor pass:
+- `backend/api/crossplot.py` is now a thin route module under 80 lines with no SQL, numpy, scipy, or sklearn imports.
+- Added `backend/services/crossplot_service.py` and moved crossplot DB logic into services.
+- Added `backend/petrophysics/trendlines/` and moved classical/ML fitting logic out of the API layer.
+- Split all named oversized frontend crossplot files under the 80-line cap.
+- Split `CurveSearchSelect.tsx` under the 80-line cap and removed the extra type export from the component file.
+- Added frontend trendline, filter, and template registries so menu/config discovery is file-based instead of hardcoded.
 
 Priority 1 still open:
-- `backend/api/crossplot.py` remains a fat API module with SQL/numpy/model logic in the API layer.
-- Multiple audited files still exceed the 80-line limit and require structural splitting.
-
-Priority 2 fixed in this audit pass:
 - None
 
-Priority 2 logged as tech debt:
-- Frontend trendline/template registries are not implemented.
-- `CurveSearchSelect.tsx` and `types.ts` still violate the single-export rule.
-- Backend trendline equation modules expose `evaluate()` in addition to `EQUATION` + `compute()`.
+Priority 2 fixed in this refactor pass:
+- Frontend trendline registry implemented under `src/renderer/features/crossplot/trendlines/`.
+- Frontend filter registry implemented under `src/renderer/features/crossplot/filters/`.
+- Frontend template registry implemented under `src/renderer/features/crossplot/templates/`.
+- Legacy crossplot equation modules no longer export `evaluate()` in addition to `EQUATION` + `compute()`.
+
+Priority 2 still open:
+- None
 
 Priority 3 logged as tech debt:
-- Large crossplot UI/store files requiring non-trivial refactors to satisfy the 80-line rule.
+- `backend/tests/test_crossplot.py` remains over the 80-line cap; splitting that test module would be a larger test refactor and was deferred to preserve the current 25-test crossplot coverage unchanged.

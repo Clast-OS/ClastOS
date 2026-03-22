@@ -1,35 +1,31 @@
 Last agent: Codex
 Completed:
-  - Audited all requested crossplot frontend/backend files against `AGENTS.md` and wrote `docs/AUDIT_CROSSPLOT.md`.
-  - Removed untyped `any` usage from the audited crossplot TypeScript files.
-  - Added missing Python type hints in `backend/tests/test_crossplot.py`, `backend/petrophysics/equations/__init__.py`, and `backend/api/crossplot.py`.
-  - Added explicit try/except wrapping around helper DB functions in `backend/api/crossplot.py`.
-  - Reduced `src/renderer/features/crossplot/components/BottomBar.tsx` and `src/renderer/features/crossplot/components/TabBar.tsx` under the 80-line cap.
-  - Verified `backend/tests/test_crossplot.py`, `backend/tests/test_multi_well_trendline.py`, the full backend test suite, and frontend typecheck all pass.
+  - Split `backend/api/crossplot.py` into thin routes and moved data/trendline logic into `backend/services/` and `backend/petrophysics/trendlines/`.
+  - Split the oversized crossplot frontend store, canvas, panel, and type modules into same-folder helper files under the 80-line cap.
+  - Split `CurveSearchSelect.tsx`, added frontend trendline/filter/template registries, and removed obsolete backend equation `evaluate()` exports.
+  - Rewrote `docs/AUDIT_CROSSPLOT.md` to reflect the current verified state.
+  - Verified scoped crossplot pytest, full backend pytest, and frontend typecheck all pass.
 
 Audit findings summary:
-  - Largest remaining violations are structural: oversized crossplot files, empty frontend registry files, and `backend/api/crossplot.py` still violating the three-layer architecture by keeping SQL/numpy/model logic in the API layer.
-  - Frontend trendline/template registration is still hardcoded in panels instead of registry modules.
-  - Backend trendline equation modules still expose `evaluate()` in addition to `EQUATION` + `compute()`.
+  - Priority 1 audit issues are cleared.
+  - Priority 2 audit issues are cleared.
+  - Remaining logged tech debt is `backend/tests/test_crossplot.py` staying above the 80-line cap.
 
 What was fixed:
-  - Bare `any` in audited crossplot TS files.
-  - Missing Python type hints in the audited crossplot backend/test files.
-  - Missing try/catch on helper DB functions in `backend/api/crossplot.py`.
-  - Small file-size violations that could be corrected without structural refactor.
+  - Thin API routing in `backend/api/crossplot.py` with no SQL/numpy/scipy/sklearn in the route layer.
+  - New backend crossplot service helpers and pure petrophysics trendline modules.
+  - New frontend helper files for `crossplotStore`, `PlotCanvas`, `TrendlinesPanel`, `FiltersPanel`, `DatasetPanel`, `AxesPanel`, `DisplayPanel`, and `types/`.
+  - Frontend registry discovery under `src/renderer/features/crossplot/trendlines/`, `filters/`, and `templates/`.
+  - `CurveSearchSelect.tsx` split plus type-only export separation.
 
 What was logged as tech debt:
-  - `backend/api/crossplot.py` architecture split into service/petrophysics layers.
-  - Oversized crossplot UI/store/test files that require decomposition to satisfy the 80-line rule.
-  - Empty `templates/` and `trendlines/` frontend registry files and the hardcoded trendline/template wiring around them.
-  - Single-export violations that would require type/module extraction.
+  - `backend/tests/test_crossplot.py` remains 722 lines; splitting it would be a larger test refactor and was intentionally deferred.
 
 Next:
-  - Split `backend/api/crossplot.py` into thin API routes plus service/petrophysics modules.
-  - Decompose oversized crossplot frontend files (`crossplotStore`, `PlotCanvas`, panels, `types.ts`) to meet the 80-line rule.
-  - Implement real frontend registries for trendlines/templates and move hardcoded menu/config metadata into one-file-per-item modules.
+  - If strict single-export enforcement is extended to grouped type files, decide whether to keep the current grouped `types/` structure or split types further.
+  - If AGENTS file-size enforcement is applied to tests next, break up `backend/tests/test_crossplot.py` without changing the current 25-test coverage.
 
 Warnings:
-  - `docs/AUDIT_CROSSPLOT.md` reflects current verified state after the safe compliance fixes, not the pre-fix snapshot.
-  - The default shell `python` points at a system interpreter without `pytest`; use `PATH=/opt/homebrew/Caskroom/miniforge/base/bin:$PATH python -m pytest ...` for backend verification in this environment.
-  - Test results: `backend/tests/test_crossplot.py` = 25 passed, `backend/tests/test_multi_well_trendline.py` = 1 passed, full backend suite = 77 passed, `npm run typecheck --silent` = clean.
+  - Use `PATH=/opt/homebrew/Caskroom/miniforge/base/bin:$PATH python -m pytest ...` in this environment; the default shell `python` does not provide the verified pytest path.
+  - `app_logs3.txt` was left untouched.
+  - Test results: `backend/tests/test_crossplot.py` = 25 passed, full backend suite = 77 passed, `npm run typecheck --silent` = clean.

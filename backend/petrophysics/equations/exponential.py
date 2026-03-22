@@ -29,6 +29,3 @@ def compute(x: np.ndarray, y: np.ndarray, **params) -> dict:
         "coefficients": coefficients,
         "equation_str": f"y = {a:.3f} * e^({b:.3f}x)"
     }
-
-def evaluate(x: np.ndarray, coefficients: list[float], **params) -> np.ndarray:
-    return coefficients[0] * np.exp(coefficients[1] * x)

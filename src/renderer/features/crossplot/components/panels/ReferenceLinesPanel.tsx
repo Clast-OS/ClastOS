@@ -1,10 +1,12 @@
 import { PanelSection } from './PanelSection';
 import { useCrossplotStore } from '../../crossplotStore';
+import { getAll } from '../../templates';
 
 export function ReferenceLinesPanel() {
   const { activeChartId, charts, updateChart } = useCrossplotStore();
   const chart = charts.find((c) => c.chartId === activeChartId);
   if (!chart || !activeChartId) return null;
+  const previewLines = Array.from(new Map(getAll().flatMap((template) => template.referenceLines).map((line) => [line.name, line])).values());
 
   return (
     <PanelSection title="Reference Lines" defaultOpen={true}>
@@ -19,9 +21,7 @@ export function ReferenceLinesPanel() {
           <div className="flex flex-col gap-1">
             <span>Mineral lines (auto)</span>
             <div className="flex items-center gap-3 text-[10px] text-slate-400">
-              <span className="flex items-center gap-1"><div className="w-3 h-1 bg-amber-500 rounded-sm"></div> Sandstone</span>
-              <span className="flex items-center gap-1"><div className="w-3 h-1 bg-slate-400 rounded-sm"></div> Limestone</span>
-              <span className="flex items-center gap-1"><div className="w-3 h-1 bg-cyan-500 rounded-sm"></div> Dolomite</span>
+              {previewLines.map((line) => <span key={line.name} className="flex items-center gap-1"><div className="w-3 h-1 rounded-sm" style={{ backgroundColor: line.color }}></div> {line.name}</span>)}
             </div>
           </div>
         </label>

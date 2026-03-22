@@ -1,4 +1,3 @@
-from typing import Any
 import numpy as np
 from ..equations import EquationDefinition, EquationInput, EquationOutput
 
@@ -26,6 +25,3 @@ def compute(x: np.ndarray, y: np.ndarray, **params) -> dict:
         "coefficients": coefficients,
         "equation_str": f"y = {coefficients[0]:.3f} + {coefficients[1]:.3f}x"
     }
-
-def evaluate(x: np.ndarray, coefficients: list[float], **params) -> np.ndarray:
-    return coefficients[1] * x + coefficients[0]

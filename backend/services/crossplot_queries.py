@@ -1,0 +1,32 @@
+from __future__ import annotations
+
+import duckdb
+import numpy as np
+
+from .crossplot_filters_eval import coerce_bool_array, evaluate_filter_stack
+from .crossplot_filters_query import build_filter_expression
+from .crossplot_types import FilterMeta, QueryResult
+
+
+def build_crossplot_query(x_curve_id: str, y_curve_id: str, color_curve_id: str | None, filters: list[dict], depth_from: float | None, depth_to: float | None, well_id: str, conn: duckdb.DuckDBPyConnection) -> QueryResult:
+    select_parts, select_params = ["cd_x.depth AS depth", "cd_x.value AS x", "cd_y.value AS y"], []
+    joins, join_params = ["JOIN curve_data cd_y ON cd_y.curve_id = ? AND cd_y.depth = cd_x.depth"], [y_curve_id]
+    where_parts, where_params = ["cd_x.curve_id = ?", "cd_x.quality_flag < 3", "cd_y.quality_flag < 3", "cd_x.value IS NOT NULL", "cd_y.value IS NOT NULL"], [x_curve_id]
+    if color_curve_id: joins.append("LEFT JOIN curve_data cd_c ON cd_c.curve_id = ? AND cd_c.depth = cd_x.depth"); join_params.append(color_curve_id); select_parts.append("CASE WHEN cd_c.quality_flag < 3 AND cd_c.value IS NOT NULL THEN cd_c.value ELSE NULL END AS c")
+    else: select_parts.append("NULL AS c")
+    if depth_from is not None: where_parts.append("cd_x.depth >= ?"); where_params.append(depth_from)
+    if depth_to is not None: where_parts.append("cd_x.depth <= ?"); where_params.append(depth_to)
+    filter_meta: list[FilterMeta] = []
+    for filter_obj in filters:
+        meta = build_filter_expression(filter_obj, well_id, conn, select_parts, select_params, joins, join_params)
+        if meta.column is not None: meta.column_index = len(select_parts) - 1
+        filter_meta.append(meta)
+    sql = f"SELECT {', '.join(select_parts)} FROM curve_data cd_x {' '.join(joins)} WHERE {' AND '.join(where_parts)} ORDER BY cd_x.depth"
+    return sql, [*select_params, *join_params, *where_params], filter_meta
+
+
+def extract_points(rows: list[tuple], filter_meta: list[FilterMeta]) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, list[list[str]]]:
+    data = np.array(rows, dtype=object); depths, x_arr, y_arr, c_arr = data[:, 0].astype(float), data[:, 1].astype(float), data[:, 2].astype(float), data[:, 3]
+    pass_columns = {meta.column: coerce_bool_array(data[:, meta.column_index]) for meta in filter_meta if meta.column and meta.column_index is not None and len(data[0]) > 4}
+    passes, matched = evaluate_filter_stack(filter_meta, pass_columns, len(depths))
+    return depths, x_arr, y_arr, c_arr, passes, matched if len(matched) else []

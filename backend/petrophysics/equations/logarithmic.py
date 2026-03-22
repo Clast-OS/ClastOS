@@ -27,6 +27,3 @@ def compute(x: np.ndarray, y: np.ndarray, **params) -> dict:
         "coefficients": coefficients,
         "equation_str": f"y = {coefficients[0]:.3f} + {coefficients[1]:.3f}ln(x)"
     }
-
-def evaluate(x: np.ndarray, coefficients: list[float], **params) -> np.ndarray:
-    return coefficients[0] + coefficients[1] * np.log(x)

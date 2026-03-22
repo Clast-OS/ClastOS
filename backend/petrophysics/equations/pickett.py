@@ -33,7 +33,3 @@ def compute(x: np.ndarray, y: np.ndarray, **params) -> dict:
         "coefficients": coefficients,
         "equation_str": f"log(Rt) = {intercept:.3f} + {slope:.3f} log(phi)"
     }
-
-def evaluate(x: np.ndarray, coefficients: list[float], **params) -> np.ndarray:
-    # y = m * log(phi) + c. Here y happens to be log(Rt)
-    return np.polyval([coefficients[1], coefficients[0]], np.log10(x))
