@@ -30,8 +30,8 @@ const BACKGROUND_COLOR = 0x0F1117;
 
 const MARGINS = {
     left: 60,
-    right: 55,
-    top: 55,
+    right: 70,
+    top: 70,
     bottom: 50,
 };
 
