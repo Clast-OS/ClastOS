@@ -141,6 +141,10 @@ export interface CrossplotConfig {
     yLog: boolean;
     xReversed: boolean;
     yReversed: boolean;
+    xMin: number | null;
+    xMax: number | null;
+    yMin: number | null;
+    yMax: number | null;
     colorBy: CrossplotColorBy;
     colorRamp: CrossplotColorRamp;
     colorMin: number | null;

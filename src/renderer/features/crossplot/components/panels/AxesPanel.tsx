@@ -69,6 +69,11 @@ export function AxesPanel() {
               <input type="checkbox" checked={chart.xReversed} onChange={(e) => updateChart(activeChartId, { xReversed: e.target.checked })} className="rounded bg-slate-800 border-slate-700 cursor-pointer" /> Reverse
             </label>
           </div>
+          <div className="flex gap-2 text-[10px] text-slate-400 items-center">
+            <input type="number" step="any" value={chart.xMin ?? ''} onChange={e => updateChart(activeChartId, { xMin: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.x_range?.min)} className="w-16 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono" />
+            <span>to</span>
+            <input type="number" step="any" value={chart.xMax ?? ''} onChange={e => updateChart(activeChartId, { xMax: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.x_range?.max)} className="w-16 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono" />
+          </div>
         </div>
 
         <div className="h-px bg-slate-800/50"></div>
@@ -99,6 +104,11 @@ export function AxesPanel() {
                  <Lock className="w-3 h-3" /> Sync Range
                </button>
             )}
+          </div>
+          <div className="flex gap-2 text-[10px] text-slate-400 items-center">
+            <input type="number" step="any" value={chart.yMin ?? ''} onChange={e => updateChart(activeChartId, { yMin: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.y_range?.min)} className="w-16 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono" />
+            <span>to</span>
+            <input type="number" step="any" value={chart.yMax ?? ''} onChange={e => updateChart(activeChartId, { yMax: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.y_range?.max)} className="w-16 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono" />
           </div>
         </div>
 

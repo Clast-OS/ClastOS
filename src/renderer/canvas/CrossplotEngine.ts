@@ -339,10 +339,10 @@ export class CrossplotEngine {
         if (!this.data) {
             return;
         }
-        const xMin = this.data.x_range.min ?? 0;
-        const xMax = this.data.x_range.max ?? 1;
-        const yMin = this.data.y_range.min ?? 0;
-        const yMax = this.data.y_range.max ?? 1;
+        const xMin = this.config?.xMin ?? this.data.x_range.min ?? 0;
+        const xMax = this.config?.xMax ?? this.data.x_range.max ?? 1;
+        const yMin = this.config?.yMin ?? this.data.y_range.min ?? 0;
+        const yMax = this.config?.yMax ?? this.data.y_range.max ?? 1;
         this.viewport = { xMin, xMax, yMin, yMax };
     }
 

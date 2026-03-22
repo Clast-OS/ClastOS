@@ -45,3 +45,8 @@
 [1] Python process exited with code null
 [1] wait-on tcp:5173 && ./node_modules/.bin/electron . exited with code 0
 [0] 3:12:38 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/AxesPanel.tsx, /src/renderer/index.css
+[0] 3:17:27 PM [vite] page reload src/renderer/features/crossplot/types.ts
+[0] 3:17:34 PM [vite] hmr update /src/renderer/index.css, /src/renderer/views/AnalysisView.tsx, /src/renderer/features/crossplot/components/TabBar.tsx, /src/renderer/features/crossplot/components/BottomBar.tsx, /src/renderer/features/crossplot/components/PlotCanvas.tsx, /src/renderer/features/crossplot/components/panels/DisplayPanel.tsx, /src/renderer/features/crossplot/components/panels/TrendlinesPanel.tsx, /src/renderer/features/crossplot/components/panels/DatasetPanel.tsx, /src/renderer/features/crossplot/components/panels/FiltersPanel.tsx, /src/renderer/features/crossplot/components/panels/ReferenceLinesPanel.tsx, /src/renderer/features/crossplot/components/panels/AxesPanel.tsx
+[0] 3:17:39 PM [vite] hmr update /src/renderer/features/crossplot/components/TabBar.tsx, /src/renderer/index.css
+[0] 3:17:42 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/PlotCanvas.tsx
+[0] 3:18:14 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/AxesPanel.tsx, /src/renderer/index.css
