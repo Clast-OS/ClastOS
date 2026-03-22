@@ -329,11 +329,22 @@ export class CrossplotEngine {
     private calculatePlotBounds(): PlotBounds {
         const width = Math.max(this.container.clientWidth, 1);
         const height = Math.max(this.container.clientHeight, 1);
+        
+        const availableW = Math.max(width - MARGINS.left - MARGINS.right, 1);
+        const availableH = Math.max(height - MARGINS.top - MARGINS.bottom, 1);
+        
+        // Maintain a strict 1:1 aspect ratio and shrink slightly (-20px) per user request
+        const plotSize = Math.max(Math.min(availableW, availableH) - 20, 1);
+        
+        // Center the square within the available padding
+        const xOffset = (availableW - plotSize) / 2;
+        const yOffset = (availableH - plotSize) / 2;
+
         return {
-            x: MARGINS.left,
-            y: MARGINS.top,
-            width: Math.max(width - MARGINS.left - MARGINS.right, 1),
-            height: Math.max(height - MARGINS.top - MARGINS.bottom, 1),
+            x: MARGINS.left + xOffset,
+            y: MARGINS.top + yOffset,
+            width: plotSize,
+            height: plotSize,
         };
     }
 
@@ -833,7 +844,7 @@ export class CrossplotEngine {
         if (this.config.showXHist) {
             const histHeight = 45;
             const barWidth = this.plotBounds.width / bins;
-            const yBase = MARGINS.top - 4;
+            const yBase = this.plotBounds.y - 4;
 
             wellCountsX.forEach((counts, wellId) => {
                 const colorHex = wellColorMap.get(wellId) || '#8B5CF6';
