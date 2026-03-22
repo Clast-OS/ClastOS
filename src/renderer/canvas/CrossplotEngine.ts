@@ -333,19 +333,21 @@ export class CrossplotEngine {
         const availableW = Math.max(width - MARGINS.left - MARGINS.right, 1);
         const availableH = Math.max(height - MARGINS.top - MARGINS.bottom, 1);
         
-        // Maintain a strict 1:1 aspect ratio and shrink slightly (-20px) per user request
+        // Maintain a strict 1:1 aspect ratio and shrink slightly (-20px)
         const plotSize = Math.max(Math.min(availableW, availableH) - 20, 1);
         
-        // Center the square within the available padding
-        const xOffset = (availableW - plotSize) / 2;
-        const yOffset = (availableH - plotSize) / 2;
+        // Perfectly center the square within the ENTIRE canvas container
+        let x = (width - plotSize) / 2;
+        let y = (height - plotSize) / 2;
+        
+        // Clamp to prevent violating the label/histogram margins
+        x = Math.max(x, MARGINS.left);
+        x = Math.min(x, width - plotSize - MARGINS.right);
+        
+        y = Math.max(y, MARGINS.top);
+        y = Math.min(y, height - plotSize - MARGINS.bottom);
 
-        return {
-            x: MARGINS.left + xOffset,
-            y: MARGINS.top + yOffset,
-            width: plotSize,
-            height: plotSize,
-        };
+        return { x, y, width: plotSize, height: plotSize };
     }
 
     private resetViewport(): void {
