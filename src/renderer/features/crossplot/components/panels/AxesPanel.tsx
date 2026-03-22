@@ -71,9 +71,9 @@ export function AxesPanel() {
               </label>
             </div>
             <div className="flex gap-1 items-center">
-              <input type="number" step="any" value={chart.xMin ?? ''} onChange={e => updateChart(activeChartId, { xMin: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.x_range?.min)} className="w-14 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono text-center" />
+              <input type="number" step="0.01" value={chart.xMin ?? ''} onChange={e => updateChart(activeChartId, { xMin: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.x_range?.min)} className="w-14 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono text-center" />
               <span className="text-slate-600">to</span>
-              <input type="number" step="any" value={chart.xMax ?? ''} onChange={e => updateChart(activeChartId, { xMax: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.x_range?.max)} className="w-14 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono text-center" />
+              <input type="number" step="0.01" value={chart.xMax ?? ''} onChange={e => updateChart(activeChartId, { xMax: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.x_range?.max)} className="w-14 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono text-center" />
             </div>
           </div>
         </div>
@@ -102,9 +102,9 @@ export function AxesPanel() {
               </label>
             </div>
             <div className="flex gap-1 items-center">
-              <input type="number" step="any" value={chart.yMin ?? ''} onChange={e => updateChart(activeChartId, { yMin: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.y_range?.min)} className="w-14 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono text-center" />
+              <input type="number" step="0.01" value={chart.yMin ?? ''} onChange={e => updateChart(activeChartId, { yMin: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.y_range?.min)} className="w-14 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono text-center" />
               <span className="text-slate-600">to</span>
-              <input type="number" step="any" value={chart.yMax ?? ''} onChange={e => updateChart(activeChartId, { yMax: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.y_range?.max)} className="w-14 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono text-center" />
+              <input type="number" step="0.01" value={chart.yMax ?? ''} onChange={e => updateChart(activeChartId, { yMax: e.target.value ? Number(e.target.value) : null })} placeholder={fmt(data?.y_range?.max)} className="w-14 bg-[#0D1117] border border-slate-700 rounded p-1 font-mono text-center" />
             </div>
           </div>
         </div>
