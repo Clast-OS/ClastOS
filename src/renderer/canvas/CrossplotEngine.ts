@@ -911,6 +911,7 @@ export class CrossplotEngine {
         }
         this.gridGraphics.clear();
         this.axisGraphics.clear();
+        this.axisGraphics.removeChildren(); // CRITICAL: Stop text labels from stacking every frame
 
         const { x, y, width, height } = this.plotBounds;
         this.axisGraphics.lineStyle({ width: 1, color: AXIS_COLOR, alpha: 0.7 });
@@ -963,9 +964,10 @@ export class CrossplotEngine {
         // X Ticks & Labels
         xTicks.forEach((tick) => {
             const px = this.xToPixel(tick);
-            const label = new PIXI.Text(tick.toPrecision(3), {
+            const textStr = Number.isInteger(tick) ? tick.toString() : parseFloat(tick.toPrecision(4)).toString();
+            const label = new PIXI.Text(textStr, {
                 fontFamily: 'JetBrains Mono',
-                fontSize: 11,
+                fontSize: 10,
                 fill: TICK_LABEL_COLOR,
             });
             label.x = px - label.width / 2;
@@ -976,9 +978,10 @@ export class CrossplotEngine {
         // Y Ticks & Labels
         yTicks.forEach((tick) => {
             const py = this.yToPixel(tick);
-            const label = new PIXI.Text(tick.toPrecision(3), {
+            const textStr = Number.isInteger(tick) ? tick.toString() : parseFloat(tick.toPrecision(4)).toString();
+            const label = new PIXI.Text(textStr, {
                 fontFamily: 'JetBrains Mono',
-                fontSize: 11,
+                fontSize: 10,
                 fill: TICK_LABEL_COLOR,
             });
             label.x = x - label.width - 6; // Ticks are 2px, so 6px is a nice gap
@@ -992,9 +995,9 @@ export class CrossplotEngine {
             const xTitle = new PIXI.Text(`${this.config.xCurve.curveName} (${unit})`.toUpperCase(), {
                 fontFamily: 'Inter',
                 fontSize: 11,
-                fontWeight: '700',
+                fontWeight: '600',
                 fill: TITLE_COLOR,
-                letterSpacing: 2,
+                letterSpacing: 1,
             });
             xTitle.x = x + width / 2 - xTitle.width / 2;
             xTitle.y = y + height + MARGINS.bottom - xTitle.height - 8;
@@ -1007,9 +1010,9 @@ export class CrossplotEngine {
             const yTitle = new PIXI.Text(`${this.config.yCurve.curveName} (${unit})`.toUpperCase(), {
                 fontFamily: 'Inter',
                 fontSize: 11,
-                fontWeight: '700',
+                fontWeight: '600',
                 fill: TITLE_COLOR,
-                letterSpacing: 2,
+                letterSpacing: 1,
             });
             yTitle.rotation = -Math.PI / 2;
             yTitle.x = 12;

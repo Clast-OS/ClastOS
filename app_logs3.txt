@@ -55,3 +55,4 @@
 [0] 3:25:30 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/PlotCanvas.tsx
 [0] 3:26:15 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/PlotCanvas.tsx
 [0] 3:30:29 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/AxesPanel.tsx, /src/renderer/index.css
+[0] 3:48:42 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/PlotCanvas.tsx
