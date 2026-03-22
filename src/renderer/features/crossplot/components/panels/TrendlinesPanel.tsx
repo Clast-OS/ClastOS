@@ -25,6 +25,19 @@ const TRENDLINE_COLORS: Record<string, string> = {
     pickett: '#94A3B8',
 };
 
+interface TrendlineResponse {
+    trendline_id: string;
+    degree?: number;
+    r2?: number;
+    rmse?: number;
+    cv_r2_mean?: number | null;
+    equation_str?: string;
+    curve_points?: { x: number; y: number }[];
+    ci_upper?: { x: number; y: number }[] | null;
+    ci_lower?: { x: number; y: number }[] | null;
+    workflow_instance_id?: string | null;
+}
+
 export function TrendlinesPanel() {
   const { activeChartId, charts, addTrendline, removeTrendline, updateTrendline, addGroup } = useCrossplotStore();
   const selectedDepths = useAppStore(state => state.selectedDepths);
@@ -93,7 +106,7 @@ export function TrendlinesPanel() {
               };
 
           const endpoint = isMLInside ? '/crossplot/trendline/ml' : '/crossplot/trendline/classical';
-          const response = await fetchBackendJson<any>(endpoint, {
+          const response = await fetchBackendJson<TrendlineResponse>(endpoint, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(payload),
@@ -112,15 +125,14 @@ export function TrendlinesPanel() {
               cvR2Mean: response.cv_r2_mean ?? null,
               equationStr: response.equation_str,
               curvePoints: response.curve_points,
-              ciUpper: response.ci_upper,
-              ciLower: response.ci_lower,
+              ciUpper: response.ci_upper ?? undefined,
+              ciLower: response.ci_lower ?? undefined,
               workflowInstanceId: response.workflow_instance_id ?? null,
           };
           addTrendline(activeChartId, trendline);
-      } catch (err: any) {
+      } catch (err: unknown) {
           console.error(err);
-          // Show message in UI instead of failing silently for the user
-          alert(err?.message || "Failed to add trendline");
+          alert(err instanceof Error ? err.message : 'Failed to add trendline');
       } finally {
           setTrendlineBusy(null);
       }

@@ -6,6 +6,7 @@
 
 import { PanelSection } from './PanelSection';
 import { useCrossplotStore } from '../../crossplotStore';
+import type { CrossplotConfig } from '../../types';
 
 export function DisplayPanel() {
   const { activeChartId, charts, updateChart } = useCrossplotStore();
@@ -128,7 +129,7 @@ export function DisplayPanel() {
           <span className="text-slate-400">Grid type</span>
           <select 
             value={chart.gridType} 
-            onChange={(e) => updateChart(activeChartId, { gridType: e.target.value as any })} 
+            onChange={(e) => updateChart(activeChartId, { gridType: e.target.value as CrossplotConfig['gridType'] })} 
             className="bg-[#0F1117] border border-slate-700 text-xs text-slate-200 rounded px-2 py-1 outline-none w-24"
           >
             <option value="solid">Solid</option>

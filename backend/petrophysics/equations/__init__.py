@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Any, Callable, List, Dict, Optional
+from typing import Any, List, Optional
 
 @dataclass
 class EquationInput:
@@ -26,7 +26,7 @@ import importlib
 import pkgutil
 import sys
 
-def get_all_equations():
+def get_all_equations() -> dict[str, Any]:
     equations = {}
     package = sys.modules[__name__]
     for _, module_name, is_pkg in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
@@ -38,5 +38,5 @@ def get_all_equations():
             pass
     return equations
 
-def get_equation(eq_id: str):
+def get_equation(eq_id: str) -> Optional[Any]:
     return get_all_equations().get(eq_id)

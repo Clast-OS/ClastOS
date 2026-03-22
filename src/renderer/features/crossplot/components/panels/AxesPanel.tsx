@@ -7,6 +7,7 @@
 import { ChevronDown } from 'lucide-react';
 import { PanelSection } from './PanelSection';
 import { useCrossplotStore } from '../../crossplotStore';
+import type { CrossplotColorBy } from '../../types';
 import { CurveSearchSelect, type ResolveCurveMatch } from '../CurveSearchSelect';
 
 const axisDefaults = (axis: 'x' | 'y', quantityType?: string | null) => {
@@ -120,7 +121,7 @@ export function AxesPanel() {
              <select 
                className="w-full bg-[#13161E] border border-slate-700 rounded p-1.5 text-xs text-slate-300 outline-none focus:border-slate-500 cursor-pointer appearance-none pr-8"
                value={chart.colorBy}
-               onChange={(e) => updateChart(activeChartId, { colorBy: e.target.value as any })}
+               onChange={(e) => updateChart(activeChartId, { colorBy: e.target.value as CrossplotColorBy })}
              >
                 <option value="depth">Depth</option>
                 <option value="curve">Curve Value</option>

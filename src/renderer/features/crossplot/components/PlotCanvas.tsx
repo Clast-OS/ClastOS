@@ -14,6 +14,7 @@ import {
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import debounce from 'lodash/debounce';
 import { useCrossplotStore } from '../crossplotStore';
+import type { CrossplotSelectionTool } from '../types';
 import { CrossplotEngine } from '../../../canvas/CrossplotEngine';
 import { useAppStore } from '../../../stores/appStore';
 import {
@@ -36,9 +37,9 @@ export default function PlotCanvas() {
   } = useCrossplotStore();
   const { activeTheme, selectedDepths, selectionSource } = useAppStore();
 
-  const chart = charts.find((c: any) => c.chartId === activeChartId);
+  const chart = charts.find((c) => c.chartId === activeChartId);
   const loading = useCrossplotStore(
-    (s: any) => s.crossplotLoading,
+    (state) => state.crossplotLoading,
   )[activeChartId || ''] || false;
 
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -150,7 +151,7 @@ export default function PlotCanvas() {
     }
   }, [selectedDepths, selectionColor, activeChartId, selectionSource, selectionTool, debouncedSync]);
 
-  const handleToolChange = (tool: any) => {
+  const handleToolChange = (tool: CrossplotSelectionTool) => {
     // Force immediate sync before switching off selection tools
     if (activeChartId && chart && selectionTool !== 'pan') {
       const currentDepths = useAppStore.getState().selectedDepths;
@@ -223,7 +224,7 @@ export default function PlotCanvas() {
     const cRaw = e.dataTransfer.getData(CURVE_DRAG_MIME);
     if (cRaw) {
       const p: CurveDragPayload = JSON.parse(cRaw);
-      if (!chart.datasets.some((d: any) => d.wellId === p.wellId)) {
+      if (!chart.datasets.some((d) => d.wellId === p.wellId)) {
         useCrossplotStore.getState().addDataset(activeChartId, {
           wellId: p.wellId, wellName: p.wellName,
           datasetId: null, datasetName: 'All datasets',
@@ -329,7 +330,7 @@ export default function PlotCanvas() {
       {datasets.length > 0 && !showEmpty && (
         <div className="absolute top-4 right-4 z-20 bg-[#13161E]/90 backdrop-blur-sm border border-slate-800 rounded-md p-2 shadow-lg min-w-[120px] pointer-events-none">
           <div className="text-[10px] text-slate-500 font-semibold tracking-wider mb-1 uppercase">Wells</div>
-          {datasets.map((ds: any, i: number) => (
+          {datasets.map((ds, i: number) => (
             <div key={ds.wellId} className="flex items-center gap-2 text-xs text-slate-300">
               <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: ds.color || WELL_COLORS[i % WELL_COLORS.length] }} />
               <span className="truncate">{ds.wellName || ds.wellId}</span>

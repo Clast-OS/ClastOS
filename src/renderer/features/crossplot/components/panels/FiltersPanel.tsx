@@ -8,7 +8,7 @@
 import { Bookmark, Plus, X, ChevronDown } from 'lucide-react';
 import { PanelSection } from './PanelSection';
 import { useCrossplotStore } from '../../crossplotStore';
-import type { CrossplotFilter } from '../../types';
+import type { CrossplotFilter, CrossplotFilterCondition } from '../../types';
 import { CurveSearchSelect } from '../CurveSearchSelect';
 
 const buildFilterLabel = (filter: CrossplotFilter): string => {
@@ -134,7 +134,10 @@ export function FiltersPanel() {
                         value={cond.operator} 
                         onChange={(e) => {
                             const newConds = [...(filter.conditions || [])];
-                            newConds[idx] = { ...cond, operator: e.target.value as any };
+                            newConds[idx] = {
+                                ...cond,
+                                operator: e.target.value as CrossplotFilterCondition['operator'],
+                            };
                             updateFilter(activeChartId, filter.filterId, { conditions: newConds });
                         }}
                         className="bg-[#0F1117] border border-slate-800 text-[10px] text-slate-400 rounded px-1.5 py-1 outline-none focus:border-purple-500/50"

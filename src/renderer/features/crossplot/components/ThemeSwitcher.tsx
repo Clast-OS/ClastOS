@@ -3,7 +3,7 @@ import { useCrossplotStore } from '../crossplotStore';
 
 export default function ThemeSwitcher() {
   const { activeChartId, charts, updateChart } = useCrossplotStore();
-  const chart = charts.find((c: any) => c.chartId === activeChartId);
+  const chart = charts.find((c) => c.chartId === activeChartId);
 
   if (!chart || !activeChartId) return null;
 

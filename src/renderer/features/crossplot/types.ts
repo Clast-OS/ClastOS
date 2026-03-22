@@ -44,7 +44,7 @@ export interface CrossplotData {
     x_range: CrossplotRange;
     y_range: CrossplotRange;
     c_range: CrossplotRange;
-    ambiguous_matches: any[];
+    ambiguous_matches: Array<Record<string, unknown>>;
     mineral_lines?: MineralLine[];
 }
 

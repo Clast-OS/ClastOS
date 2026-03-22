@@ -112,60 +112,63 @@ def _query_curve_matches(
     params: list[Any],
     resolved_via: str,
 ) -> list[CurveMatch]:
-    dataset_filter_sql, dataset_params = _apply_dataset_filter_sql(dataset_ids)
-    sql = f"""
-        SELECT DISTINCT
-            c.curve_id,
-            c.curve_name,
-            c.curve_name_original,
-            c.unit,
-            c.point_count,
-            c.dataset_id,
-            a.pwls_property_id,
-            pp.property_name,
-            COALESCE(a.quantity_type, pp.quantity_type)
-        FROM curves c
-        JOIN datasets d ON d.dataset_id = c.dataset_id
-        LEFT JOIN aliases a ON (
-            UPPER(c.curve_name) = UPPER(a.standard_mnemonic)
-            OR UPPER(c.curve_name) = UPPER(a.original_name)
-            OR UPPER(c.curve_name) = UPPER(a.mnemonic)
-            OR UPPER(COALESCE(c.curve_name_original, '')) = UPPER(a.standard_mnemonic)
-            OR UPPER(COALESCE(c.curve_name_original, '')) = UPPER(a.original_name)
-            OR UPPER(COALESCE(c.curve_name_original, '')) = UPPER(a.mnemonic)
-        )
-        LEFT JOIN pwls_properties pp ON pp.property_id = a.pwls_property_id
-        WHERE c.well_id = ?
-        AND c.is_active = TRUE
-        AND d.is_active = TRUE
-        {dataset_filter_sql}
-        AND ({condition_sql})
-        ORDER BY c.point_count DESC
-    """
-    rows = conn.execute(sql, [well_id, *dataset_params, *params]).fetchall()
-
-    matches: list[CurveMatch] = []
-    seen: set[str] = set()
-    for row in rows:
-        curve_id = row[0]
-        if curve_id in seen:
-            continue
-        seen.add(curve_id)
-        matches.append(
-            CurveMatch(
-                curve_id=str(row[0]),
-                curve_name=row[1],
-                curve_name_original=row[2],
-                unit=row[3],
-                point_count=int(row[4]),
-                dataset_id=row[5],
-                pwls_property_id=row[6],
-                pwls_property_name=row[7],
-                quantity_type=row[8],
-                resolved_via=resolved_via,
+    try:
+        dataset_filter_sql, dataset_params = _apply_dataset_filter_sql(dataset_ids)
+        sql = f"""
+            SELECT DISTINCT
+                c.curve_id,
+                c.curve_name,
+                c.curve_name_original,
+                c.unit,
+                c.point_count,
+                c.dataset_id,
+                a.pwls_property_id,
+                pp.property_name,
+                COALESCE(a.quantity_type, pp.quantity_type)
+            FROM curves c
+            JOIN datasets d ON d.dataset_id = c.dataset_id
+            LEFT JOIN aliases a ON (
+                UPPER(c.curve_name) = UPPER(a.standard_mnemonic)
+                OR UPPER(c.curve_name) = UPPER(a.original_name)
+                OR UPPER(c.curve_name) = UPPER(a.mnemonic)
+                OR UPPER(COALESCE(c.curve_name_original, '')) = UPPER(a.standard_mnemonic)
+                OR UPPER(COALESCE(c.curve_name_original, '')) = UPPER(a.original_name)
+                OR UPPER(COALESCE(c.curve_name_original, '')) = UPPER(a.mnemonic)
             )
-        )
-    return matches
+            LEFT JOIN pwls_properties pp ON pp.property_id = a.pwls_property_id
+            WHERE c.well_id = ?
+            AND c.is_active = TRUE
+            AND d.is_active = TRUE
+            {dataset_filter_sql}
+            AND ({condition_sql})
+            ORDER BY c.point_count DESC
+        """
+        rows = conn.execute(sql, [well_id, *dataset_params, *params]).fetchall()
+
+        matches: list[CurveMatch] = []
+        seen: set[str] = set()
+        for row in rows:
+            curve_id = row[0]
+            if curve_id in seen:
+                continue
+            seen.add(curve_id)
+            matches.append(
+                CurveMatch(
+                    curve_id=str(row[0]),
+                    curve_name=row[1],
+                    curve_name_original=row[2],
+                    unit=row[3],
+                    point_count=int(row[4]),
+                    dataset_id=row[5],
+                    pwls_property_id=row[6],
+                    pwls_property_name=row[7],
+                    quantity_type=row[8],
+                    resolved_via=resolved_via,
+                )
+            )
+        return matches
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 def _resolve_curve_for_well(
@@ -370,34 +373,37 @@ def _get_formation_ranges(
 ) -> list[tuple[float, float]]:
     if not formation_names:
         return []
-    rows = conn.execute(
-        f"""
-        SELECT formation_name, top_depth_md, base_depth_md
-        FROM formation_tops
-        WHERE well_id = ?
-        AND is_active = TRUE
-        ORDER BY top_depth_md
-        """,
-        [well_id],
-    ).fetchall()
-    if not rows:
-        return []
+    try:
+        rows = conn.execute(
+            """
+            SELECT formation_name, top_depth_md, base_depth_md
+            FROM formation_tops
+            WHERE well_id = ?
+            AND is_active = TRUE
+            ORDER BY top_depth_md
+            """,
+            [well_id],
+        ).fetchall()
+        if not rows:
+            return []
 
-    ranges: list[tuple[float, float]] = []
-    sorted_rows = sorted(rows, key=lambda item: item[1])
-    for index, row in enumerate(sorted_rows):
-        formation_name = row[0]
-        if formation_name not in formation_names:
-            continue
-        top_depth = float(row[1])
-        base_depth = row[2]
-        if base_depth is not None:
-            ranges.append((top_depth, float(base_depth)))
-            continue
-        if index + 1 < len(sorted_rows):
-            next_depth = sorted_rows[index + 1][1]
-            ranges.append((top_depth, float(next_depth)))
-    return ranges
+        ranges: list[tuple[float, float]] = []
+        sorted_rows = sorted(rows, key=lambda item: item[1])
+        for index, row in enumerate(sorted_rows):
+            formation_name = row[0]
+            if formation_name not in formation_names:
+                continue
+            top_depth = float(row[1])
+            base_depth = row[2]
+            if base_depth is not None:
+                ranges.append((top_depth, float(base_depth)))
+                continue
+            if index + 1 < len(sorted_rows):
+                next_depth = sorted_rows[index + 1][1]
+                ranges.append((top_depth, float(next_depth)))
+        return ranges
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 def _evaluate_filter_stack(
@@ -581,16 +587,19 @@ def _safe_eval_equation(equation: str, x: np.ndarray) -> np.ndarray:
     return np.asarray(result, dtype=float)
 
 
-def _format_equation_removed():
+def _format_equation_removed() -> None:
     pass
 
 
 def _resolve_curve_name(conn: duckdb.DuckDBPyConnection, curve_id: str) -> Optional[str]:
-    row = conn.execute(
-        "SELECT curve_name FROM curves WHERE curve_id = ?",
-        [curve_id],
-    ).fetchone()
-    return row[0] if row else None
+    try:
+        row = conn.execute(
+            "SELECT curve_name FROM curves WHERE curve_id = ?",
+            [curve_id],
+        ).fetchone()
+        return row[0] if row else None
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 def _curve_quantity_type(conn: duckdb.DuckDBPyConnection, curve_name: str) -> Optional[str]:

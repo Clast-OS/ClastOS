@@ -1,5 +1,7 @@
 import json
 import uuid
+from pathlib import Path
+from typing import Any
 
 import duckdb
 import pytest
@@ -11,7 +13,7 @@ from main import app
 
 
 @pytest.fixture
-def seeded_crossplot_project(tmp_path):
+def seeded_crossplot_project(tmp_path: Path) -> dict[str, Any]:
     project_path = tmp_path / "crossplot_project"
     project_path.mkdir()
     db_path = project_path / "project.duckdb"
@@ -77,7 +79,15 @@ def seeded_crossplot_project(tmp_path):
         "RDEP2": str(uuid.uuid4()),
     }
 
-    def insert_curve(curve_id, well, dataset, name, original, unit, point_count):
+    def insert_curve(
+        curve_id: str,
+        well: str,
+        dataset: str,
+        name: str,
+        original: str,
+        unit: str,
+        point_count: int,
+    ) -> None:
         conn.execute(
             """
             INSERT INTO curves (
@@ -200,7 +210,7 @@ def seeded_crossplot_project(tmp_path):
     }
 
 
-def test_single_well_returns_all_points_no_limit(seeded_crossplot_project):
+def test_single_well_returns_all_points_no_limit(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.get(
@@ -216,7 +226,7 @@ def test_single_well_returns_all_points_no_limit(seeded_crossplot_project):
     assert payload["total_points"] == 4
 
 
-def test_multi_well_points_tagged_with_well_id(seeded_crossplot_project):
+def test_multi_well_points_tagged_with_well_id(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.get(
@@ -233,7 +243,7 @@ def test_multi_well_points_tagged_with_well_id(seeded_crossplot_project):
     assert data["well2_id"] in well_ids
 
 
-def test_curve_resolved_by_exact_name(seeded_crossplot_project):
+def test_curve_resolved_by_exact_name(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.get(
@@ -244,7 +254,7 @@ def test_curve_resolved_by_exact_name(seeded_crossplot_project):
     assert payload["wells"][0]["x_curve"]["resolved_via"] == "exact_match"
 
 
-def test_curve_resolved_by_alias(seeded_crossplot_project):
+def test_curve_resolved_by_alias(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.get(
@@ -255,7 +265,7 @@ def test_curve_resolved_by_alias(seeded_crossplot_project):
     assert payload["wells"][0]["x_curve"]["resolved_via"] == "alias"
 
 
-def test_curve_resolved_by_pwls_property_name(seeded_crossplot_project):
+def test_curve_resolved_by_pwls_property_name(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.get(
@@ -266,7 +276,7 @@ def test_curve_resolved_by_pwls_property_name(seeded_crossplot_project):
     assert payload["wells"][0]["x_curve"]["resolved_via"] == "pwls_property"
 
 
-def test_ambiguous_returns_candidates_not_error(seeded_crossplot_project):
+def test_ambiguous_returns_candidates_not_error(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.get(
@@ -277,7 +287,7 @@ def test_ambiguous_returns_candidates_not_error(seeded_crossplot_project):
     assert payload["ambiguous_matches"]
 
 
-def test_null_quality_points_excluded(seeded_crossplot_project):
+def test_null_quality_points_excluded(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.get(
@@ -288,7 +298,7 @@ def test_null_quality_points_excluded(seeded_crossplot_project):
     assert payload["total_points"] == 4
 
 
-def test_color_curve_joined_at_matching_depths(seeded_crossplot_project):
+def test_color_curve_joined_at_matching_depths(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.get(
@@ -305,7 +315,7 @@ def test_color_curve_joined_at_matching_depths(seeded_crossplot_project):
     assert null_c["c"] is None
 
 
-def test_mineral_lines_for_density_neutron_only(seeded_crossplot_project):
+def test_mineral_lines_for_density_neutron_only(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     curve_ids = data["curve_ids"]
@@ -322,7 +332,7 @@ def test_mineral_lines_for_density_neutron_only(seeded_crossplot_project):
     assert response.json()["lines"] == []
 
 
-def test_depth_range_filter(seeded_crossplot_project):
+def test_depth_range_filter(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     filters = [{
@@ -349,7 +359,7 @@ def test_depth_range_filter(seeded_crossplot_project):
     assert passes[100.0] is False
 
 
-def test_curve_expression_filter_single_condition(seeded_crossplot_project):
+def test_curve_expression_filter_single_condition(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     filters = [{
@@ -375,7 +385,7 @@ def test_curve_expression_filter_single_condition(seeded_crossplot_project):
     assert len(passing) >= 1
 
 
-def test_curve_expression_filter_compound_and(seeded_crossplot_project):
+def test_curve_expression_filter_compound_and(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     filters = [{
@@ -404,7 +414,7 @@ def test_curve_expression_filter_compound_and(seeded_crossplot_project):
     assert len(passing) > 0
 
 
-def test_formation_filter_no_tops_passes_all(seeded_crossplot_project):
+def test_formation_filter_no_tops_passes_all(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     filters = [{
@@ -428,7 +438,7 @@ def test_formation_filter_no_tops_passes_all(seeded_crossplot_project):
     assert all(point["passes_filters"] for point in payload["points"])
 
 
-def test_formation_filter_with_tops_filters_correctly(seeded_crossplot_project):
+def test_formation_filter_with_tops_filters_correctly(seeded_crossplot_project: dict[str, Any]) -> None:
     data = seeded_crossplot_project
     conn = get_db.get_connection()
     conn.execute(
@@ -472,7 +482,7 @@ def test_formation_filter_with_tops_filters_correctly(seeded_crossplot_project):
     assert passes[100.0] is False
 
 
-def test_cluster_filter(seeded_crossplot_project):
+def test_cluster_filter(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     filters = [{
@@ -498,7 +508,7 @@ def test_cluster_filter(seeded_crossplot_project):
     assert all(point["depth"] in [100.5, 101.0] for point in passing)
 
 
-def test_linear_trendline_returns_r2_and_equation(seeded_crossplot_project):
+def test_linear_trendline_returns_r2_and_equation(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.post(
@@ -515,7 +525,7 @@ def test_linear_trendline_returns_r2_and_equation(seeded_crossplot_project):
     assert payload["r2"] is not None
 
 
-def test_polynomial_degree2(seeded_crossplot_project):
+def test_polynomial_degree2(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.post(
@@ -532,7 +542,7 @@ def test_polynomial_degree2(seeded_crossplot_project):
     assert payload["degree"] == 2
 
 
-def test_power_law_fit(seeded_crossplot_project):
+def test_power_law_fit(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.post(
@@ -548,7 +558,7 @@ def test_power_law_fit(seeded_crossplot_project):
     assert len(payload["coefficients"]) == 2
 
 
-def test_pickett_only_for_rt_phi_axes(seeded_crossplot_project):
+def test_pickett_only_for_rt_phi_axes(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.post(
@@ -574,7 +584,7 @@ def test_pickett_only_for_rt_phi_axes(seeded_crossplot_project):
     assert response.status_code == 400
 
 
-def test_ml_trendline_random_forest_with_cv(seeded_crossplot_project):
+def test_ml_trendline_random_forest_with_cv(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.post(
@@ -596,7 +606,7 @@ def test_ml_trendline_random_forest_with_cv(seeded_crossplot_project):
     assert len(payload["cv_scores"]) == 3
 
 
-def test_ml_trendline_saves_workflow_instance(seeded_crossplot_project):
+def test_ml_trendline_saves_workflow_instance(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.post(
@@ -626,7 +636,7 @@ def test_ml_trendline_saves_workflow_instance(seeded_crossplot_project):
     assert row is not None
 
 
-def test_gaussian_process_returns_confidence_interval(seeded_crossplot_project):
+def test_gaussian_process_returns_confidence_interval(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.post(
@@ -649,7 +659,7 @@ def test_gaussian_process_returns_confidence_interval(seeded_crossplot_project):
     assert payload["ci_lower"] is not None
 
 
-def test_custom_equation_safe_eval(seeded_crossplot_project):
+def test_custom_equation_safe_eval(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.post(
@@ -666,7 +676,7 @@ def test_custom_equation_safe_eval(seeded_crossplot_project):
     assert len(payload["curve_points"]) == 200
 
 
-def test_trendline_applied_to_filtered_points_only(seeded_crossplot_project):
+def test_trendline_applied_to_filtered_points_only(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     filters = [{
@@ -693,7 +703,7 @@ def test_trendline_applied_to_filtered_points_only(seeded_crossplot_project):
     assert payload["n_points"] < 4
 
 
-def test_resolve_curve_empty_term(seeded_crossplot_project):
+def test_resolve_curve_empty_term(seeded_crossplot_project: dict[str, Any]) -> None:
     client = TestClient(app)
     data = seeded_crossplot_project
     response = client.post(

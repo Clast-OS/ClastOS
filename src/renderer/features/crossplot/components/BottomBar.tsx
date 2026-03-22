@@ -1,20 +1,20 @@
-/* 
- * Agent Analysis:
- * - Designer state: Handled BottomBar visibility for right panel.
- * - Integration: Right panel open state kept local to parent `CrossplotArea`, since it only toggles view.
- * - Point counts and axes labels extracted dynamically from `analysisStore`.
- */
-
 import { Maximize2, PanelLeft, PanelRight, Filter, Eye, ArrowLeft, ArrowRight, ArrowUp, ArrowDown } from 'lucide-react';
 import { useCrossplotStore } from '../crossplotStore';
 import ThemeSwitcher from './ThemeSwitcher';
 
-export default function BottomBar({ 
-  setLeftPanelOpen, 
-  leftPanelOpen, 
-  setRightPanelOpen, 
-  rightPanelOpen 
-}: any) {
+interface BottomBarProps {
+  setLeftPanelOpen: (open: boolean) => void;
+  leftPanelOpen: boolean;
+  setRightPanelOpen: (open: boolean) => void;
+  rightPanelOpen: boolean;
+}
+
+export default function BottomBar({
+  setLeftPanelOpen,
+  leftPanelOpen,
+  setRightPanelOpen,
+  rightPanelOpen,
+}: BottomBarProps) {
   const { activeChartId, crossplotData, distributionStats } = useCrossplotStore();
   const data = activeChartId ? crossplotData.get(activeChartId) : null;
   const stats = activeChartId ? distributionStats.get(activeChartId) : null;
@@ -25,7 +25,6 @@ export default function BottomBar({
       <div className="ml-auto flex items-center gap-4">
         {activeChartId && (
           <div className="flex items-center gap-3">
-            {/* Main Stats */}
             <div className="flex items-center gap-2 px-2 py-0.5 bg-[#0F1117] border border-slate-700 rounded text-[10px] font-mono">
               <div className="flex items-center gap-1 text-emerald-400" title="Visible Points">
                 <Eye className="w-3 h-3" />
@@ -41,8 +40,6 @@ export default function BottomBar({
                 Total: {totalPoints.toLocaleString()}
               </div>
             </div>
-
-            {/* Directional Hints */}
             {stats && (stats.outLeft > 0 || stats.outRight > 0 || stats.outTop > 0 || stats.outBottom > 0) && (
               <div className="flex items-center gap-1.5 px-1.5 py-0.5 bg-purple-900/20 border border-purple-500/30 rounded text-[9px] font-bold text-purple-400 animate-pulse">
                 {stats.outLeft > 0 && <div className="flex items-center gap-0.5" title={`${stats.outLeft} points to the left`}><ArrowLeft className="w-2.5 h-2.5" />{stats.outLeft}</div>}
@@ -53,10 +50,8 @@ export default function BottomBar({
             )}
           </div>
         )}
-        
         <div className="flex items-center gap-1">
           <ThemeSwitcher />
-          
           <button 
             className={`p-1.5 rounded transition-colors cursor-pointer ${leftPanelOpen ? 'bg-purple-900/30 text-purple-400' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}
             onClick={() => setLeftPanelOpen(!leftPanelOpen)}

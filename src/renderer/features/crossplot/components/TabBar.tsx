@@ -1,14 +1,15 @@
-/* 
- * Agent Analysis:
- * - Designer state: Tab bar tracks active chart vs empty state.
- * - Integration: Wired to `analysisStore`'s `charts`, `activeChartId`, `addChart`, `removeChart`, `setActiveChart`.
- * - Props: Needs `layout` and `setLayout` for window tiling.
- */
-
 import { X, Plus, LayoutPanelLeft, Layers, PictureInPicture2, Maximize } from 'lucide-react';
 import { useCrossplotStore } from '../crossplotStore';
 
-export default function TabBar({ layout, setLayout }: { layout?: string, setLayout?: (l: string) => void }) {
+type CrossplotLayout = 'standalone' | 'split' | 'overlay' | 'floating';
+
+export default function TabBar({
+  layout,
+  setLayout,
+}: {
+  layout?: CrossplotLayout;
+  setLayout?: (layout: CrossplotLayout) => void;
+}) {
   const { charts, activeChartId, setActiveChart, removeChart, addChart } = useCrossplotStore();
 
   return (
