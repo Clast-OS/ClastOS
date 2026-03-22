@@ -137,6 +137,21 @@ export function DisplayPanel() {
             <option value="none">None</option>
           </select>
         </div>
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-slate-400">Grid lines</span>
+          <div className="flex items-center gap-2">
+            <input 
+              type="range" 
+              min="2" 
+              max="20" 
+              step="1"
+              value={chart.gridLines ?? 10} 
+              onChange={(e) => updateChart(activeChartId, { gridLines: parseInt(e.target.value) })} 
+              className="w-24 accent-purple-500 cursor-pointer" 
+            />
+            <span className="font-mono text-slate-500 w-8 text-right">{chart.gridLines ?? 10}</span>
+          </div>
+        </div>
       </div>
     </PanelSection>
   );

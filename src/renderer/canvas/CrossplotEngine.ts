@@ -917,8 +917,9 @@ export class CrossplotEngine {
         this.axisGraphics.lineStyle({ width: 1, color: AXIS_COLOR, alpha: 0.7 });
         this.axisGraphics.drawRect(x, y, width, height);
 
-        const xTicks = this.getTicks(this.viewport.xMin, this.viewport.xMax, this.config.xLog);
-        const yTicks = this.getTicks(this.viewport.yMin, this.viewport.yMax, this.config.yLog);
+        const gridLines = this.config.gridLines || 10;
+        const xTicks = this.getTicks(this.viewport.xMin, this.viewport.xMax, this.config.xLog, gridLines);
+        const yTicks = this.getTicks(this.viewport.yMin, this.viewport.yMax, this.config.yLog, gridLines);
 
         const gridColor = this.hexToTint(this.config.gridColor || '#334155');
         const gridOpacity = 0.3;
@@ -1021,7 +1022,7 @@ export class CrossplotEngine {
         }
     }
 
-    private getTicks(min: number, max: number, logScale: boolean): number[] {
+    private getTicks(min: number, max: number, logScale: boolean, maxTicks: number = 10): number[] {
         if (logScale) {
             const ticks: number[] = [];
             const minValue = Math.max(min, 0.2);
@@ -1045,7 +1046,6 @@ export class CrossplotEngine {
         }
         
         // Calculate "nice" tick intervals
-        const maxTicks = 6;
         const tickSpacing = range / maxTicks;
         const magnitude = Math.pow(10, Math.floor(Math.log10(tickSpacing)));
         const residual = tickSpacing / magnitude;

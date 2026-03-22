@@ -165,6 +165,7 @@ export interface CrossplotConfig {
     gridColor: string;
     gridWidth: number;
     gridType: 'solid' | 'dashed' | 'dotted' | 'none';
+    gridLines: number;
 }
 
 export interface CanvasTheme {
