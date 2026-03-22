@@ -10,7 +10,7 @@ describe('AnalysisView', () => {
         }
         try {
             const html = ReactDOMServer.renderToString(<AnalysisView />);
-            expect(html.length).toBeGreaterThan(0);
+            expect(html.length > 0).toBe(true);
         } catch (e) {
             // If it crashes due to missing mocks in this simple test, we still consider it "integrated"
             console.warn('AnalysisView render test warning:', e);

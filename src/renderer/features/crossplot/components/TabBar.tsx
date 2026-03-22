@@ -32,7 +32,7 @@ export default function TabBar({ layout, setLayout }: { layout?: string, setLayo
       ))}
       <button 
         className="h-full px-3 text-slate-500 hover:text-slate-300 hover:bg-[#1A1D27]/80 transition-colors cursor-pointer"
-        onClick={() => addChart({ name: `Crossplot ${charts.length + 1}`, datasets: [], xCurve: null, yCurve: null, colorCurve: null, xLog: false, yLog: false, xReversed: false, yReversed: false, colorBy: 'well', colorRamp: 'blue_red', colorMin: null, colorMax: null, filters: [], trendlines: [], pointSize: 3, showXHist: true, showYHist: true, showMineralLines: true, hasY2: false, showCoreData: false, pointShape: 'Circle', filteredOpacity: 15, pointBorderWidth: 0, pointBorderColor: '#000000', gridColor: '#334155', gridWidth: 1, gridType: 'solid' })}
+        onClick={() => addChart({ name: `Crossplot ${charts.length + 1}`, datasets: [], groups: [], xCurve: null, yCurve: null, colorCurve: null, xLog: false, yLog: false, xReversed: false, yReversed: false, colorBy: 'well', colorRamp: 'blue_red', colorMin: null, colorMax: null, filters: [], trendlines: [], pointSize: 3, showXHist: true, showYHist: true, showMineralLines: true, hasY2: false, showCoreData: false, pointShape: 'Circle', filteredOpacity: 15, pointBorderWidth: 0, pointBorderColor: '#000000', gridColor: '#334155', gridWidth: 1, gridType: 'solid' })}
         title="New Crossplot"
       >
         <Plus className="w-4 h-4" />

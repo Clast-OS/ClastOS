@@ -5,7 +5,7 @@ import { DepthTrack, DEPTH_TRACK_WIDTH, HEADER_HEIGHT } from './DepthTrack';
 import type { RenderTrack, ViewportState } from './types';
 
 interface CanvasEngineOptions {
-    onCurveSelect?: (instanceId: string | null, additive?: boolean) => void;
+    onCurveSelect?: (instanceId: string | null, subItem?: 'curve' | 'shading' | null, additive?: boolean) => void;
     onTrackSelect?: (trackId: string | null) => void;
     onViewportChange?: (panelId: string, viewport: { depthFrom: number; depthTo: number }) => void;
     onCursorDepthChange?: (depth: number | null) => void;
@@ -38,10 +38,14 @@ export class CanvasEngine {
     private fullDepthRange: DepthRange | null = null;
     private cursorDepth: number | null = null;
     private renderingEnabled = true;
+    private theme: any = null;
     private crosshairEnabled = true;
     private selectedTrackId: string | null = null;
+    private selectedCurveInstanceId: string | null = null;
+    private selectedCurveInstanceIds: string[] = [];
+    private unitSystem: string | null = null;
     private selectionGraphics: PIXI.Graphics;
-    private selectedDepths: number[] = [];
+    private selectedDepths: string[] = [];
     private selectionColor = 0x8B5CF6; // Agent purple
 
     constructor(container: HTMLDivElement, options: CanvasEngineOptions = {}) {
@@ -72,16 +76,30 @@ export class CanvasEngine {
         this.setupInteraction();
     }
 
+    public getSelectionContext() {
+        return {
+            curveId: this.selectedCurveInstanceId,
+            curveIds: this.selectedCurveInstanceIds,
+            unitSystem: this.unitSystem,
+        };
+    }
+
     public setCanvas(
         canvasDocument: CanvasDocument | null,
         curveDataMap: Map<string, CurveData>,
         fullDepthRange: DepthRange | null,
         selectedTrackId: string | null,
+        selectedCurveInstanceId: string | null,
+        selectedCurveInstanceIds: string[],
+        unitSystem: string | null,
     ) {
         this.canvasDocument = canvasDocument;
         this.curveDataMap = curveDataMap;
         this.fullDepthRange = fullDepthRange;
         this.selectedTrackId = selectedTrackId;
+        this.selectedCurveInstanceId = selectedCurveInstanceId;
+        this.selectedCurveInstanceIds = selectedCurveInstanceIds;
+        this.unitSystem = unitSystem;
         this.rebuildTracks();
         this.setDirty();
     }
@@ -240,12 +258,27 @@ export class CanvasEngine {
         }
     }
 
-    public setSelectedDepths(depths: number[], colorHex?: string) {
+    public setSelectedDepths(depths: string[], colorHex?: string) {
         this.selectedDepths = depths;
         if (colorHex) {
             this.selectionColor = parseInt(colorHex.replace('#', ''), 16);
         }
         this.setDirty();
+    }
+
+    public setTheme(theme: any) {
+        this.theme = theme;
+        if (theme) {
+            const backgroundColor = parseInt(theme.background.replace('#', '0x'), 16);
+            if (this.app?.renderer?.background) {
+                this.app.renderer.background.color = backgroundColor;
+            }
+        }
+        this.setDirty();
+    }
+
+    public getActiveTheme() {
+        return this.theme;
     }
 
     private setupTicker() {
@@ -383,7 +416,7 @@ export class CanvasEngine {
         const track = this.getTrackAtX(localX);
         if (!track) {
             this.options.onTrackSelect?.(null);
-            this.options.onCurveSelect?.(null);
+            this.options.onCurveSelect?.(null, null, false);
             return;
         }
 
@@ -394,7 +427,7 @@ export class CanvasEngine {
 
         const hit = curveTrack.hitTest(localX - track.x, localY);
         if (hit.curveInstanceId) {
-            this.options.onCurveSelect?.(hit.curveInstanceId, event.metaKey || event.ctrlKey);
+            this.options.onCurveSelect?.(hit.curveInstanceId, 'curve', event.metaKey || event.ctrlKey);
         } else {
             this.options.onTrackSelect?.(hit.trackId);
             this.options.onCurveSelect?.(null);
@@ -485,9 +518,11 @@ export class CanvasEngine {
 
             // Draw selection bands for this track
             this.selectionGraphics.beginFill(this.selectionColor, 0.15);
-            this.selectedDepths.forEach((depth) => {
-                if (depth >= viewport.depthFrom && depth <= viewport.depthTo) {
-                    const y = HEADER_HEIGHT + (depth - viewport.depthFrom) * viewport.pixelsPerUnit;
+            this.selectedDepths.forEach((depthStr) => {
+                const parts = depthStr.split('|');
+                const depthValue = parts.length > 1 ? parseFloat(parts[1]) : parseFloat(parts[0]);
+                if (!isNaN(depthValue) && depthValue >= viewport.depthFrom && depthValue <= viewport.depthTo) {
+                    const y = HEADER_HEIGHT + (depthValue - viewport.depthFrom) * viewport.pixelsPerUnit;
                     const bandHeight = Math.max(1 * viewport.pixelsPerUnit, 2); // default 1m band
                     this.selectionGraphics.drawRect(track.x, y - bandHeight / 2, track.width, bandHeight);
                 }

@@ -70,6 +70,7 @@ interface WellCanvasViewProps {
 }
 
 const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => {
+    const { activeTheme } = useAppStore();
     const surfaceRef = useRef<HTMLDivElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -467,10 +468,10 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
             onCurveSelect: (instanceId, subItem, additive) => {
                 const state = useCanvasStore.getState();
                 const shouldAdd =
-                    additive
+                    !!additive
                     || (pendingAdditiveSelectRef.current && instanceId !== null);
-                pendingAdditiveSelectRef.current = additive;
-                state.selectCurve(instanceId, subItem, shouldAdd);
+                pendingAdditiveSelectRef.current = !!additive;
+                state.selectCurve(instanceId, subItem as any, shouldAdd);
                 if (instanceId) {
                     state.openPropertiesPanel();
                 } else {
@@ -501,6 +502,12 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
             engineRef.current = null;
         };
     }, []);
+
+    useEffect(() => {
+        if (engineRef.current && activeTheme) {
+            engineRef.current.setTheme(activeTheme);
+        }
+    }, [activeTheme]);
 
     useEffect(() => {
         const view = engineRef.current?.getView();
@@ -1396,7 +1403,11 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
             event.preventDefault();
             if (selectedCurveContext) {
                 if (selectedCurveSubItem === 'shading') {
-                    applyCurveFill(selectedCurveContext, 'none');
+                    applyCurveFill({
+                        panelId: selectedCurveContext.panelId,
+                        trackId: selectedCurveContext.track.trackId,
+                        curve: selectedCurveContext.curve,
+                    }, 'none');
                     return;
                 }
                 removeCurveFromTrack(
@@ -1619,7 +1630,7 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
                 onReorderCanvases={reorderCanvases}
                 onSaveCanvas={(canvasId) => {
                     if (canvasId) {
-                        void saveCanvasesToDB(canvasId);
+                        void saveCanvasesToDB();
                     }
                 }}
             />
@@ -1679,9 +1690,9 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
                     }
 
                     let nearest: { curve: CurveOnTrack; distance: number } | null = null;
-                    track.curves.forEach((curve) => {
+                    for (const curve of track.curves) {
                         if (curve.fill?.mode !== 'reference') {
-                            return;
+                            continue;
                         }
                         const referenceValue = resolveReferenceValue(curve);
                         const baselineX = targetTrackLayout.x + valueToPixel(
@@ -1697,7 +1708,7 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
                         if (distance <= 6 && (!nearest || distance < nearest.distance)) {
                             nearest = { curve, distance };
                         }
-                    });
+                    }
 
                     if (nearest) {
                         baselineDragRef.current = {
@@ -1823,7 +1834,7 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
                             title="Save canvas"
                             onClick={() => {
                                 if (activeCanvasId) {
-                                    void saveCanvasesToDB(activeCanvasId);
+                                    void saveCanvasesToDB();
                                 }
                                 clearCanvasContextMenu();
                             }}

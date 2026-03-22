@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { CanvasDocument, CurveOnTrack, Panel, PanelViewport, Track } from '../canvas/models';
+import type { CanvasDocument, CurveOnTrack, Panel, PanelViewport, Track, TrackType } from '../canvas/models';
 import {
     CANVAS_LAYOUT_TEMPLATES,
     type CanvasLayoutTemplateId,
@@ -118,6 +118,7 @@ interface CanvasStore {
     selectedTrackId: string | null;
     selectedCurveInstanceId: string | null;
     selectedCurveInstanceIds: string[];
+    selectedCurveSubItem: 'curve' | 'shading' | null;
     inspectorItem: InspectorItem;
     cursorDepth: number | null;
     isPropertiesPanelOpen: boolean;
@@ -131,7 +132,7 @@ interface CanvasStore {
     reorderCanvases: (sourceIndex: number, targetIndex: number) => void;
     setActiveCanvas: (canvasId: string) => void;
     setActiveWell: (wellId: string | null, wellName: string | null) => void;
-    addTrack: (canvasId: string, panelId: string, insertIndex?: number) => string | null;
+    addTrack: (canvasId: string, panelId: string, insertIndex?: number, type?: TrackType) => string | null;
     removeTrack: (canvasId: string, panelId: string, trackId: string) => void;
     reorderTrack: (canvasId: string, panelId: string, sourceIndex: number, targetIndex: number) => void;
     addCurveToTrack: (
@@ -145,6 +146,17 @@ interface CanvasStore {
         panelId: string,
         trackId: string,
         instanceId: string,
+    ) => void;
+    reorderCurveOnTrack: (
+        canvasId: string,
+        panelId: string,
+        trackId: string,
+        instanceId: string,
+        direction: number,
+    ) => void;
+    applyCurveFill: (
+        context: { panelId: string; track: Track; curve: CurveOnTrack },
+        fillType: string,
     ) => void;
     updateCurveProperties: (
         canvasId: string,
@@ -164,7 +176,8 @@ interface CanvasStore {
         panelId: string,
         viewport: PanelViewport,
     ) => void;
-    selectCurve: (instanceId: string | null, additive?: boolean) => void;
+    updatePrimaryViewport: (depthFrom: number, depthTo: number) => void;
+    selectCurve: (instanceId: string | null, subItem?: 'curve' | 'shading' | null, additive?: boolean) => void;
     selectTrack: (trackId: string | null) => void;
     inspectProjectCurve: (curve: ProjectCurveInspector) => void;
     inspectProjectDataset: (dataset: ProjectDatasetInspector) => void;
@@ -590,6 +603,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     selectedTrackId: null,
     selectedCurveInstanceId: null,
     selectedCurveInstanceIds: [],
+    selectedCurveSubItem: null,
     inspectorItem: null,
     cursorDepth: null,
     isPropertiesPanelOpen: false,
@@ -721,13 +735,14 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
         set({ activeWellId: wellId, activeWellName: wellName });
     },
 
-    addTrack: (canvasId, panelId, insertIndex) => {
+    addTrack: (canvasId, panelId, insertIndex, type = 'curve') => {
         const track: Track = {
             trackId: crypto.randomUUID(),
-            width: DEFAULT_TRACK_WIDTH,
+            width: type === 'depth' ? 60 : DEFAULT_TRACK_WIDTH,
             curves: [],
             grid: { vertical: 'major', horizontal: true },
             headerTemplate: 'classic',
+            trackType: type,
         };
         let didInsert = false;
         set((state) => ({
@@ -806,6 +821,54 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
             })),
         }));
         scheduleCanvasSave(canvasId, get);
+    },
+
+    reorderCurveOnTrack: (canvasId: string, panelId: string, trackId: string, instanceId: string, direction: number) => {
+        set((state) => ({
+            canvases: updateCanvasDocument(state.canvases, canvasId, (canvas) => withUpdatedTimestamp({
+                ...canvas,
+                panels: canvas.panels.map((panel) => panel.panelId === panelId
+                    ? {
+                        ...panel,
+                        tracks: panel.tracks.map((track) => {
+                            if (track.trackId !== trackId) return track;
+                            const nextCurves = [...track.curves];
+                            const sourceIndex = nextCurves.findIndex((c) => c.instanceId === instanceId);
+                            if (sourceIndex === -1) return track;
+                            const targetIndex = sourceIndex + direction;
+                            if (targetIndex < 0 || targetIndex >= nextCurves.length) return track;
+                            const [moved] = nextCurves.splice(sourceIndex, 1);
+                            nextCurves.splice(targetIndex, 0, moved);
+                            return { ...track, curves: nextCurves };
+                        }),
+                    }
+                    : panel),
+            })),
+        }));
+        scheduleCanvasSave(canvasId, get);
+    },
+
+    applyCurveFill: (context, fillType) => {
+        const { activeCanvasId } = get();
+        if (!activeCanvasId) return;
+        get().updateCurveProperties(activeCanvasId, context.panelId, context.track.trackId, context.curve.instanceId, {
+            fill: fillType === 'none' ? undefined : { mode: fillType as any },
+        });
+    },
+
+    updatePrimaryViewport: (depthFrom, depthTo) => {
+        const { activeCanvasId } = get();
+        if (!activeCanvasId) return;
+        set((state) => ({
+            canvases: updateCanvasDocument(state.canvases, activeCanvasId, (canvas) => withUpdatedTimestamp({
+                ...canvas,
+                masterViewport: { depthFrom, depthTo },
+                panels: canvas.panels.map((panel) => 
+                    panel.linkedToMaster ? { ...panel, viewport: { depthFrom, depthTo } } : panel
+                ),
+            })),
+        }));
+        scheduleCanvasSave(activeCanvasId, get);
     },
 
     addCurveToTrack: (canvasId, panelId, trackId, curve) => {
@@ -905,12 +968,13 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
         scheduleCanvasSave(canvasId, get);
     },
 
-    selectCurve: (instanceId, additive = false) => {
+    selectCurve: (instanceId: string | null, subItem: 'curve' | 'shading' | null = null, additive = false) => {
         set((state) => {
             if (!instanceId) {
                 return {
                     selectedCurveInstanceId: null,
                     selectedCurveInstanceIds: [],
+                    selectedCurveSubItem: null,
                     inspectorItem: state.inspectorItem,
                     isPropertiesPanelOpen: state.selectedTrackId !== null,
                 };
@@ -924,6 +988,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
                 return {
                     selectedCurveInstanceId: instanceId,
                     selectedCurveInstanceIds: trimmed.length > 0 ? trimmed : [instanceId],
+                    selectedCurveSubItem: subItem,
                     inspectorItem: null,
                     isPropertiesPanelOpen: true,
                 };
@@ -932,6 +997,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
             return {
                 selectedCurveInstanceId: instanceId,
                 selectedCurveInstanceIds: [instanceId],
+                selectedCurveSubItem: subItem,
                 inspectorItem: null,
                 isPropertiesPanelOpen: true,
             };

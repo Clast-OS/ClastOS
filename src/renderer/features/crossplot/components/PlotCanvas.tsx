@@ -63,12 +63,12 @@ export default function PlotCanvas() {
   useEffect(() => {
     if (!canvasRef.current || engineRef.current) return;
     engineRef.current = new CrossplotEngine(canvasRef.current, {
-      onSelectionChange: (depths: number[]) => {
-        setSelectionCount(depths.length);
+      onSelectionChange: (ids: string[]) => {
+        setSelectionCount(ids.length);
         const currentChart = chartRef.current;
         const wellIds = currentChart?.datasets.map(d => d.wellId) || [];
         if (wellIds.length > 0) {
-          useAppStore.getState().setSelection(depths, wellIds[0], 'crossplot');
+          useAppStore.getState().setSelection(ids, wellIds[0], 'crossplot');
         }
       },
       onDistributionChange: (stats) => {
@@ -141,8 +141,8 @@ export default function PlotCanvas() {
 
   // ── Debounced Sync to persistent groups ───────────────
   const debouncedSync = useMemo(() => 
-    debounce((depths: number[], color: string, chartId: string) => {
-      useCrossplotStore.getState().syncCategoricalGroup(chartId, color, depths);
+    debounce((ids: string[], color: string, chartId: string) => {
+      useCrossplotStore.getState().syncCategoricalGroup(chartId, color, ids);
     }, 400),
     []
   );
@@ -355,18 +355,6 @@ export default function PlotCanvas() {
             <div className="flex justify-between text-xs text-slate-300"><span>% of Total</span><span className="font-mono text-purple-300">{( (selectionCount / (data?.total_points || 1)) * 100 ).toFixed(1)}%</span></div>
           </div>
         </div>
-      )}
-
-      {/* ── Axis Labels ─────────────────────────────── */}
-      {hasAxes && !showEmpty && (
-        <>
-          <div className="absolute left-2 top-1/2 -translate-y-1/2 -rotate-90 text-[11px] font-bold text-slate-500 tracking-widest pointer-events-none z-30 whitespace-nowrap uppercase">
-            {chart?.yCurve?.curveName} <span className="text-slate-600 font-normal ml-1">({chart?.yCurve?.curveName === 'DEN' ? 'G/CC' : chart?.yCurve?.curveName === 'NEU' ? 'V/V' : 'UNIT'})</span>
-          </div>
-          <div className="absolute bottom-16 left-1/2 -translate-x-1/2 text-[11px] font-bold text-slate-500 tracking-widest pointer-events-none z-30 whitespace-nowrap uppercase">
-            {chart?.xCurve?.curveName} <span className="text-slate-600 font-normal ml-1">({chart?.xCurve?.curveName === 'NEU' ? 'V/V' : chart?.xCurve?.curveName === 'DEN' ? 'G/CC' : 'UNIT'})</span>
-          </div>
-        </>
       )}
 
       {/* ── Canvas Container ─────────────────────────── */}

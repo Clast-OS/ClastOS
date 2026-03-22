@@ -1,0 +1,9 @@
+src/renderer/canvas/CanvasEngine.ts(44,13): error TS6133: 'selectedCurveInstanceId' is declared but its value is never read.
+src/renderer/canvas/CanvasEngine.ts(45,13): error TS6133: 'selectedCurveInstanceIds' is declared but its value is never read.
+src/renderer/canvas/CanvasEngine.ts(46,13): error TS6133: 'unitSystem' is declared but its value is never read.
+src/renderer/canvas/CurveTrack.ts(735,51): error TS2345: Argument of type 'number | null' is not assignable to parameter of type 'number'.
+  Type 'null' is not assignable to type 'number'.
+src/renderer/features/crossplot/components/TabBar.tsx(35,33): error TS2345: Argument of type '{ name: string; datasets: never[]; xCurve: null; yCurve: null; colorCurve: null; xLog: false; yLog: false; xReversed: false; yReversed: false; colorBy: "well"; colorRamp: "blue_red"; colorMin: null; colorMax: null; ... 14 more ...; gridType: "solid"; }' is not assignable to parameter of type 'Omit<CrossplotConfig, "chartId">'.
+  Property 'groups' is missing in type '{ name: string; datasets: never[]; xCurve: null; yCurve: null; colorCurve: null; xLog: false; yLog: false; xReversed: false; yReversed: false; colorBy: "well"; colorRamp: "blue_red"; colorMin: null; colorMax: null; ... 14 more ...; gridType: "solid"; }' but required in type 'Omit<CrossplotConfig, "chartId">'.
+src/renderer/features/workflow/registry.ts(4,33): error TS2339: Property 'glob' does not exist on type 'ImportMeta'.
+src/renderer/views/AnalysisView.test.tsx(13,33): error TS2339: Property 'toBeGreaterThan' does not exist on type '{ toBe(expected: number): void; toBeCloseTo(expected: number, precision?: number | undefined): void; }'.

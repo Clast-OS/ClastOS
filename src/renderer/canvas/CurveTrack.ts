@@ -732,8 +732,8 @@ export class CurveTrack {
                     const y = HEADER_HEIGHT + (depth - viewport.depthFrom) * viewport.pixelsPerUnit;
                     if (y < HEADER_HEIGHT || y > canvasHeight) continue;
 
-                    const xPrimary = valueToPixel(value, curve.scaleMin, curve.scaleMax, track.width, 0, curve.scaleType, curve.scaleReversed);
-                    const xTarget = valueToPixel(targetValue, targetCurve.scaleMin, targetCurve.scaleMax, track.width, 0, targetCurve.scaleType, targetCurve.scaleReversed);
+                    const xPrimary = valueToPixel(value as number, curve.scaleMin, curve.scaleMax, track.width, 0, curve.scaleType, curve.scaleReversed);
+                    const xTarget = valueToPixel(targetValue as number, targetCurve.scaleMin, targetCurve.scaleMax, track.width, 0, targetCurve.scaleType, targetCurve.scaleReversed);
                     allSamples.push({ xPrimary, xTarget, y });
                 }
 

@@ -23,8 +23,9 @@ interface ViewportRange {
     yMax: number;
 }
 
-const AXIS_COLOR = 0x94A3B8;
-const TEXT_COLOR = 0xCBD5E1;
+const TICK_LABEL_COLOR = 0xCBD5E1;
+const TITLE_COLOR = 0xE2E8F0;
+const AXIS_COLOR = 0x1E2A38;
 const BACKGROUND_COLOR = 0x0F1117;
 
 const MARGINS = {
@@ -158,6 +159,22 @@ export class CrossplotEngine {
     public destroy(): void {
         window.removeEventListener('keydown', this.boundKeyDown);
         this.app.destroy(true, { children: true, texture: true, baseTexture: true });
+    }
+
+    public setTheme(theme: any): void {
+        if (!theme || !theme.background) {
+            console.warn('CrossplotEngine: Received invalid theme', theme);
+            return;
+        }
+        try {
+            const backgroundColor = parseInt(theme.background.replace('#', '0x'), 16);
+            if (this.app?.renderer?.background) {
+                this.app.renderer.background.color = backgroundColor;
+            }
+        } catch (e) {
+            console.error('CrossplotEngine: Failed to apply theme background', e);
+        }
+        this.render();
     }
 
     public setData(data: CrossplotData, config: CrossplotConfig, resetViewport = false): void {
@@ -912,7 +929,7 @@ export class CrossplotEngine {
                 
                 // Visual tick stubs
                 this.axisGraphics.moveTo(px, y + height);
-                this.axisGraphics.lineTo(px, y + height + 6);
+                this.axisGraphics.lineTo(px, y + height + 2);
             });
 
             yTicks.forEach((tick) => {
@@ -928,36 +945,66 @@ export class CrossplotEngine {
                 
                 // Visual tick stubs
                 this.axisGraphics.moveTo(x, py);
-                this.axisGraphics.lineTo(x - 6, py);
+                this.axisGraphics.lineTo(x - 2, py);
             });
         }
 
-        const labels = this.axisGraphics.children.filter((child) => child instanceof PIXI.Text) as PIXI.Text[];
-        labels.forEach((label) => label.destroy());
-
+        // X Ticks & Labels
         xTicks.forEach((tick) => {
             const px = this.xToPixel(tick);
             const label = new PIXI.Text(tick.toPrecision(3), {
                 fontFamily: 'JetBrains Mono',
-                fontSize: 10,
-                fill: TEXT_COLOR,
+                fontSize: 11,
+                fill: TICK_LABEL_COLOR,
             });
             label.x = px - label.width / 2;
-            label.y = y + height + 6;
+            label.y = y + height + 4; // Ticks are 2px, so 4px is a nice gap
             this.axisGraphics.addChild(label);
         });
 
+        // Y Ticks & Labels
         yTicks.forEach((tick) => {
             const py = this.yToPixel(tick);
             const label = new PIXI.Text(tick.toPrecision(3), {
                 fontFamily: 'JetBrains Mono',
-                fontSize: 10,
-                fill: TEXT_COLOR,
+                fontSize: 11,
+                fill: TICK_LABEL_COLOR,
             });
-            label.x = x - label.width - 8;
+            label.x = x - label.width - 6; // Ticks are 2px, so 6px is a nice gap
             label.y = py - label.height / 2;
             this.axisGraphics.addChild(label);
         });
+
+        // X Axis Title
+        if (this.config.xCurve) {
+            const unit = this.config.xCurve.curveName === 'NEU' ? 'V/V' : (this.config.xCurve.curveName === 'DEN' ? 'G/CC' : 'UNIT');
+            const xTitle = new PIXI.Text(`${this.config.xCurve.curveName} (${unit})`.toUpperCase(), {
+                fontFamily: 'Inter',
+                fontSize: 11,
+                fontWeight: '700',
+                fill: TITLE_COLOR,
+                letterSpacing: 2,
+            });
+            xTitle.x = x + width / 2 - xTitle.width / 2;
+            xTitle.y = y + height + MARGINS.bottom - xTitle.height - 8;
+            this.axisGraphics.addChild(xTitle);
+        }
+
+        // Y Axis Title
+        if (this.config.yCurve) {
+            const unit = this.config.yCurve.curveName === 'DEN' ? 'G/CC' : (this.config.yCurve.curveName === 'NEU' ? 'V/V' : 'UNIT');
+            const yTitle = new PIXI.Text(`${this.config.yCurve.curveName} (${unit})`.toUpperCase(), {
+                fontFamily: 'Inter',
+                fontSize: 11,
+                fontWeight: '700',
+                fill: TITLE_COLOR,
+                letterSpacing: 2,
+            });
+            yTitle.rotation = -Math.PI / 2;
+            yTitle.x = 12;
+            yTitle.y = y + height / 2 + yTitle.width / 2;
+            this.axisGraphics.addChild(yTitle);
+        }
     }
 
     private getTicks(min: number, max: number, logScale: boolean): number[] {

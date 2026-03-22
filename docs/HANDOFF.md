@@ -1,23 +1,17 @@
-# ClastOS Handoff — Phase 2 Selection & Trendlines
+# ClastOS Handoff — Fixing Black Screen Regression
 
 **Last agent:** Antigravity
-**Date:** 2026-03-20
+**Date:** 2026-03-22
 
 ## Completed
-- **Composite ID System:** Migrated the entire selection and categorization model to `wellId|depth` strings. This resolves multi-well depth collisions and ensures 100% accuracy in selections and trendline filtering.
-- **CrossplotEngine Migration:**
-    - Updated `selectedDepths` to `Set<string>`.
-    - Refactored `drawPoints` to use a `Map<string, string>` for categorical color lookups based on composite IDs.
-    - Updated all selection tools (Box, Brush, Polygon) to emit and manage composite IDs.
-- **Backend Trendline Fixes:**
-    - Updated `TrendlineClassicalRequest` and `TrendlineMLRequest` Pydantic models to accept `list[str]` for depths.
-    - Enhanced calculation logic in `crossplot.py` to parse `wellId|depth` and filter data on a per-well basis before regression.
-- **UI Synchronization:**
-    - Verified `TrendlinesPanel` and `PlotCanvas` correctly handle the new string-based selection format.
-- **Constitution Compliance:** Added missing `typecheck` script to `package.json`.
-- **BottomBar Cleanup:** Removed redundant X, Y, and Color selection UI from the BottomBar as per user feedback ("duplicate functionality").
-    - [x] Removed redundant X, Y, and Color selection from `BottomBar.tsx`
-    - [x] Deleted unused `CurveDropdown.tsx` and backend discovery endpoint
+- **Black Screen Fixed:** Resolved TypeScript compilation failures causing Electron to fail loading the renderer script.
+- **Crossplot Theme Restored:** `setTheme` properly synced back to `CrossplotEngine` and background color handling fixed.
+- **CanvasEngine Synchronization:** Updated `setCanvas` and `CanvasEngineOptions` in `CanvasEngine.ts` to fully match the expected interface in `WellCanvasView.tsx`.
+- **Selection Types Migration:** Successfully finished updating `WellCanvasView`, `CanvasEngine`, and `crossplotStore` to handle `wellId|depth` string arrays instead of numbers.
+- **Removed Duplicate Code:** Removed duplicated `syncCategoricalGroup` implementation from `crossplotStore.ts`.
+- **UI Polish:** Removed old React-based axis/grid rendering in favor of the optimized Pixi-rendered elements in `PlotCanvas`.
+- **Constitution Compliance:** Passed `npm run typecheck --silent` cleanly.
+
 
 ## Next Steps
 - **Crosshair Synchronization:** Implement crosshair (depth line) sync between `WellCanvasView` and `PlotCanvas` so that hovering a point in the crossplot highlights the same depth in the well view (and vice versa).

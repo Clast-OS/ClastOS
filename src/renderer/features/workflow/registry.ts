@@ -1,4 +1,6 @@
+/// <reference types="vite/client" />
 import { NodeDefinition } from './types';
+
 
 // Auto-discover all node definitions recursively
 const nodeModules = import.meta.glob('./nodes/**/*.ts', { eager: true });

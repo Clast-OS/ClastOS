@@ -94,7 +94,7 @@ interface CrossplotState {
     setSelectionTool: (tool: CrossplotSelectionTool) => void;
     setSelectionColor: (color: string) => void;
     setSelectionAction: (action: 'add' | 'remove') => void;
-    syncCategoricalGroup: (chartId: string, color: string, depths: number[]) => void;
+    syncCategoricalGroup: (chartId: string, color: string, ids: string[]) => void;
     fetchData: (chartId: string, options?: { silent?: boolean }) => Promise<void>;
 }
 
@@ -310,59 +310,6 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
                 ),
             }));
         },
-        syncCategoricalGroup: (chartId, color, depths) => {
-            set((state) => {
-                const chart = state.charts.find((c) => c.chartId === chartId);
-                if (!chart) return state;
-
-                const newDepthsSet = new Set(depths);
-                
-                // 1. Mutual Exclusivity: Remove these depths from all OTHER groups
-                // and also Filter out any groups that become empty in the process
-                let updatedGroups = chart.groups.map(group => {
-                    if (group.color === color) return group;
-                    const filteredDepths = group.depths.filter(d => !newDepthsSet.has(d));
-                    return { ...group, depths: filteredDepths };
-                }).filter(g => g.depths.length > 0 || g.color === color);
-
-                // 2. Find or Create the target group
-                let targetGroup = updatedGroups.find(g => g.color === color);
-                if (targetGroup) {
-                    targetGroup.depths = [...depths];
-                    // If target group is empty, remove it
-                    if (targetGroup.depths.length === 0) {
-                        updatedGroups = updatedGroups.filter(g => g.color !== color);
-                    }
-                } else if (depths.length > 0) {
-                    const newGroup: CrossplotGroup = {
-                        groupId: `group_${Date.now()}`,
-                        name: 'TEMP',
-                        color: color,
-                        depths: [...depths],
-                        visible: true
-                    };
-                    updatedGroups.push(newGroup);
-                }
-
-                // 3. Re-index all group names to 1, 2, 3...
-                const finalGroups = updatedGroups
-                    .sort((a, b) => {
-                        const tA = parseInt(a.groupId.split('_')[1] || '0');
-                        const tB = parseInt(b.groupId.split('_')[1] || '0');
-                        return tA - tB;
-                    })
-                    .map((group, index) => ({
-                        ...group,
-                        name: (index + 1).toString()
-                    }));
-                
-                return {
-                    charts: state.charts.map(c => 
-                        c.chartId === chartId ? { ...c, groups: finalGroups } : c
-                    )
-                };
-            });
-        },
         fetchData: async (chartId, options = {}) => {
             const chart = get().charts.find(c => c.chartId === chartId);
 
@@ -442,6 +389,30 @@ export const useCrossplotStore = create<CrossplotState>((set, get) => {
                     crossplotError: { ...state.crossplotError, [chartId]: e instanceof Error ? e.message : 'Fetch failed' }
                 }));
             }
+        },
+        syncCategoricalGroup: (chartId, color, ids) => {
+            set((state) => ({
+                charts: state.charts.map((chart) => {
+                    if (chart.chartId !== chartId) return chart;
+                    const existingGroup = chart.groups.find((g) => g.color === color);
+                    if (existingGroup) {
+                        return {
+                            ...chart,
+                            groups: chart.groups.map((g) =>
+                                g.groupId === existingGroup.groupId ? { ...g, depths: ids } : g,
+                            ),
+                        };
+                    }
+                    const newGroup = {
+                        groupId: crypto.randomUUID(),
+                        name: `Group ${chart.groups.length + 1}`,
+                        color,
+                        depths: ids,
+                        visible: true,
+                    };
+                    return { ...chart, groups: [...chart.groups, newGroup] };
+                }),
+            }));
         },
     };
 });
