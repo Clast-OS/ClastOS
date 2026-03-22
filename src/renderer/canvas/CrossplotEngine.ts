@@ -184,6 +184,8 @@ export class CrossplotEngine {
         if (resetViewport) {
             this.hasAutoFit = false;
         }
+        // Apply any user-set axis range overrides from config to the viewport
+        this.applyConfigAxisOverrides();
         this.render();
     }
 
@@ -344,6 +346,15 @@ export class CrossplotEngine {
         const yMin = this.config?.yMin ?? this.data.y_range.min ?? 0;
         const yMax = this.config?.yMax ?? this.data.y_range.max ?? 1;
         this.viewport = { xMin, xMax, yMin, yMax };
+    }
+
+    /** Patches the current viewport with any user-set axis range overrides from the config. */
+    private applyConfigAxisOverrides(): void {
+        if (!this.viewport || !this.config) return;
+        if (this.config.xMin != null) this.viewport.xMin = this.config.xMin;
+        if (this.config.xMax != null) this.viewport.xMax = this.config.xMax;
+        if (this.config.yMin != null) this.viewport.yMin = this.config.yMin;
+        if (this.config.yMax != null) this.viewport.yMax = this.config.yMax;
     }
 
     private createShapeTexture(shape: string, size: number, borderWidth: number, borderColor: string): PIXI.Texture {
