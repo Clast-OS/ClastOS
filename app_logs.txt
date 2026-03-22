@@ -1,0 +1,99 @@
+
+> clastos@1.0.0 start
+> tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && concurrently "vite" "wait-on tcp:5173 && ./node_modules/.bin/electron ."
+
+[0] error when starting dev server:
+[0] Error: Port 5173 is already in use
+[0]     at Server.onError (file:///Users/evaristo_ariza/ClastOS/node_modules/vite/dist/node/chunks/dep-827b23df.js:54873:28)
+[0]     at Server.emit (node:events:527:28)
+[0]     at emitErrorNT (node:net:1399:8)
+[0]     at processTicksAndRejections (node:internal/process/task_queues:83:21)
+[0] vite exited with code 1
+[1] Starting Python backend on port 49959...
+[1] [Python API]: INFO:     Started server process [13494]
+[1] INFO:     Waiting for application startup.
+[1] [Python API]: INFO:     Application startup complete.
+[1] [Python API]: INFO:     Uvicorn running on http://127.0.0.1:49959 (Press CTRL+C to quit)
+[1] [Python]: [DB] Initializing connection to: :memory:
+[1] [DB] Calling duckdb.connect()...
+[1] [DB] ✓ Connection established.
+[1] [DB] Initializing schema...
+[1] [DB] ✓ Schema initialized.
+[1] INFO:     127.0.0.1:49964 - "GET /health HTTP/1.1" 200 OK
+[1] Python backend is ready on port 49959
+[1] [Python]: Error reading project at /Users/evaristo_ariza/test/ProjectsFolder/Test: IO Error: Could not set lock on file "/Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb": Conflicting lock is held in /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 (PID 13375) by user evaristo_ariza. See also https://duckdb.org/docs/stable/connect/concurrency
+[1] INFO:     127.0.0.1:49973 - "GET /projects/discover?path=%2FUsers%2Fevaristo_ariza%2Ftest%2FProjectsFolder HTTP/1.1" 200 OK
+[1] [Python]: INFO:     127.0.0.1:49972 - "GET /health HTTP/1.1" 200 OK
+[1] [Python]: INFO:     127.0.0.1:49972 - "GET /auth/current-user HTTP/1.1" 200 OK
+[1] [13491:0322/145447.304921:ERROR:content/browser/network_service_instance_impl.cc:610] Network service crashed or was terminated, restarting service.
+[1] [Python API]: INFO:     Shutting down
+[1] [Python API]: INFO:     Waiting for application shutdown.
+[1] [Python API]: INFO:     Application shutdown complete.
+[1] INFO:     Finished server process [13494]
+[1] Python process exited with code null
+[1] Starting Python backend on port 49959...
+[1] [Python API]: INFO:     Started server process [13835]
+[1] INFO:     Waiting for application startup.
+[1] [Python API]: INFO:     Application startup complete.
+[1] [Python API]: INFO:     Uvicorn running on http://127.0.0.1:49959 (Press CTRL+C to quit)
+[1] [Python]: [DB] Initializing connection to: :memory:
+[1] [DB] Calling duckdb.connect()...
+[1] [DB] ✓ Connection established.
+[1] [DB] Initializing schema...
+[1] [DB] ✓ Schema initialized.
+[1] INFO:     127.0.0.1:49985 - "GET /health HTTP/1.1" 200 OK
+[1] Python backend is ready on port 49959
+[1] [Python API]: Traceback (most recent call last):
+[1] [Python API]: File "/Users/evaristo_ariza/ClastOS/backend/api/projects.py", line 58, in open_proj
+[1]     meta = open_project(req.project_path)
+[1]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[1]   File "/Users/evaristo_ariza/ClastOS/backend/database/project_service.py", line 203, in open_project
+[1]     get_db.initialize(db_path)
+[1]   File "/Users/evaristo_ariza/ClastOS/backend/database/connection.py", line 44, in initialize
+[1]     raise e
+[1]   File "/Users/evaristo_ariza/ClastOS/backend/database/connection.py", line 34, in initialize
+[1]     self._connection = duckdb.connect(self._db_path)
+[1]                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[1] _duckdb.IOException: IO Error: Could not set lock on file "/Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb": Conflicting lock is held in /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 (PID 13375) by user evaristo_ariza. See also https://duckdb.org/docs/stable/connect/concurrency
+[1] [Python]: [DB] Initializing connection to: /Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb
+[1] [DB] Closing existing connection...
+[1] [DB] Calling duckdb.connect()...
+[1] [DB] ✕ ERROR during initialization: IOException: IO Error: Could not set lock on file "/Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb": Conflicting lock is held in /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 (PID 13375) by user evaristo_ariza. See also https://duckdb.org/docs/stable/connect/concurrency
+[1] INFO:     127.0.0.1:49985 - "POST /projects/open HTTP/1.1" 500 Internal Server Error
+[1] Failed to restart Python backend: {"detail":"IO Error: Could not set lock on file \"/Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb\": Conflicting lock is held in /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 (PID 13375) by user evaristo_ariza. See also https://duckdb.org/docs/stable/connect/concurrency"}
+[1] [Python]: [DB] Initializing connection to: /Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb
+[1] [DB] Calling duckdb.connect()...
+[1] [DB] ✕ ERROR during initialization: IOException: IO Error: Could not set lock on file "/Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb": Conflicting lock is held in /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 (PID 13375) by user evaristo_ariza. See also https://duckdb.org/docs/stable/connect/concurrency
+[1] Error reading project at /Users/evaristo_ariza/test/ProjectsFolder/Test: IO Error: Could not set lock on file "/Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb": Conflicting lock is held in /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 (PID 13375) by user evaristo_ariza. See also https://duckdb.org/docs/stable/connect/concurrency
+[1] INFO:     127.0.0.1:50020 - "GET /projects/discover?path=%2FUsers%2Fevaristo_ariza%2Ftest%2FProjectsFolder HTTP/1.1" 200 OK
+[1] [Python]: INFO:     127.0.0.1:50019 - "GET /health HTTP/1.1" 200 OK
+[1] [Python]: [DB] Initializing connection to: /Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb
+[1] [DB] Calling duckdb.connect()...
+[1] [DB] ✕ ERROR during initialization: IOException: IO Error: Could not set lock on file "/Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb": Conflicting lock is held in /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 (PID 13375) by user evaristo_ariza. See also https://duckdb.org/docs/stable/connect/concurrency
+[1] INFO:     127.0.0.1:50019 - "GET /auth/current-user HTTP/1.1" 500 Internal Server Error
+[1] [Python]: [DB] Initializing connection to: /Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb
+[1] [DB] Calling duckdb.connect()...
+[1] [DB] ✕ ERROR during initialization: IOException: IO Error: Could not set lock on file "/Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb": Conflicting lock is held in /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 (PID 13375) by user evaristo_ariza. See also https://duckdb.org/docs/stable/connect/concurrency
+[1] Error reading project at /Users/evaristo_ariza/test/ProjectsFolder/Test: IO Error: Could not set lock on file "/Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb": Conflicting lock is held in /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 (PID 13375) by user evaristo_ariza. See also https://duckdb.org/docs/stable/connect/concurrency
+[1] INFO:     127.0.0.1:50058 - "GET /projects/discover?path=%2FUsers%2Fevaristo_ariza%2Ftest%2FProjectsFolder HTTP/1.1" 200 OK
+[1] [Python]: INFO:     127.0.0.1:50055 - "GET /health HTTP/1.1" 200 OK
+[1] [Python]: [DB] Initializing connection to: /Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb
+[1] [DB] Calling duckdb.connect()...
+[1] [DB] ✕ ERROR during initialization: IOException: IO Error: Could not set lock on file "/Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb": Conflicting lock is held in /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 (PID 13375) by user evaristo_ariza. See also https://duckdb.org/docs/stable/connect/concurrency
+[1] INFO:     127.0.0.1:50055 - "GET /auth/current-user HTTP/1.1" 500 Internal Server Error
+[1] [13491:0322/145904.815346:ERROR:content/browser/network_service_instance_impl.cc:610] Network service crashed or was terminated, restarting service.
+[1] [Python]: INFO:     127.0.0.1:50123 - "GET /health HTTP/1.1" 200 OK
+[1] [Python]: [DB] Initializing connection to: /Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb
+[1] [DB] Calling duckdb.connect()...
+[1] [DB] ✕ ERROR during initialization: IOException: IO Error: Could not set lock on file "/Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb": Conflicting lock is held in /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 (PID 13375) by user evaristo_ariza. See also https://duckdb.org/docs/stable/connect/concurrency
+[1] Error reading project at /Users/evaristo_ariza/test/ProjectsFolder/Test: IO Error: Could not set lock on file "/Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb": Conflicting lock is held in /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 (PID 13375) by user evaristo_ariza. See also https://duckdb.org/docs/stable/connect/concurrency
+[1] INFO:     127.0.0.1:50124 - "GET /projects/discover?path=%2FUsers%2Fevaristo_ariza%2Ftest%2FProjectsFolder HTTP/1.1" 200 OK
+[1] [Python]: [DB] Initializing connection to: /Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb
+[1] [DB] Calling duckdb.connect()...
+[1] [DB] ✕ ERROR during initialization: IOException: IO Error: Could not set lock on file "/Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb": Conflicting lock is held in /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 (PID 13375) by user evaristo_ariza. See also https://duckdb.org/docs/stable/connect/concurrency
+[1] INFO:     127.0.0.1:50123 - "GET /auth/current-user HTTP/1.1" 500 Internal Server Error
+[1] [Python API]: INFO:     Shutting down
+[1] [Python API]: INFO:     Waiting for application shutdown.
+[1] [Python API]: INFO:     Application shutdown complete.
+[1] INFO:     Finished server process [13835]
+[1] Python process exited with code null

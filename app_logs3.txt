@@ -1,0 +1,45 @@
+
+> clastos@1.0.0 start
+> tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && concurrently "vite" "wait-on tcp:5173 && ./node_modules/.bin/electron ."
+
+[0] 
+[0]   VITE v4.5.14  ready in 140 ms
+[0] 
+[0]   ➜  Local:   http://localhost:5173/
+[0]   ➜  Network: use --host to expose
+[1] Starting Python backend on port 50072...
+[1] [Python API]: INFO:     Started server process [14411]
+[1] INFO:     Waiting for application startup.
+[1] [Python API]: INFO:     Application startup complete.
+[1] [Python API]: INFO:     Uvicorn running on http://127.0.0.1:50072 (Press CTRL+C to quit)
+[1] [Python]: [DB] Initializing connection to: :memory:
+[1] [DB] Calling duckdb.connect()...
+[1] [DB] ✓ Connection established.
+[1] [DB] Initializing schema...
+[1] [DB] ✓ Schema initialized.
+[1] INFO:     127.0.0.1:50077 - "GET /health HTTP/1.1" 200 OK
+[1] Python backend is ready on port 50072
+[1] [14408:0322/145908.412645:WARNING:content/browser/btm/btm_database.cc:128] Failed to initialize the DIPS SQLite database.
+[1] [14408:0322/145909.139545:INFO:CONSOLE:229] "[vite] connecting...", source: http://localhost:5173/@vite/client (229)
+[1] [14408:0322/145909.144700:INFO:CONSOLE:325] "[vite] connected.", source: http://localhost:5173/@vite/client (325)
+[1] [14408:0322/145909.417263:INFO:CONSOLE:20359] "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold", source: http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=74eb3d55 (20359)
+[1] [14408:0322/145909.458189:INFO:CONSOLE:2] "%cElectron Security Warning (Insecure Content-Security-Policy) font-weight: bold; This renderer process has either no Content Security
+[1]   Policy set or a policy with "unsafe-eval" enabled. This exposes users of
+[1]   this app to unnecessary security risks.
+[1] 
+[1] For more information and help, consult
+[1] https://electronjs.org/docs/tutorial/security.
+[1] This warning will not show up
+[1] once the app is packaged.", source: node:electron/js2c/sandbox_bundle (2)
+[1] [Python]: INFO:     127.0.0.1:50085 - "GET /health HTTP/1.1" 200 OK
+[1] [Python]: Error reading project at /Users/evaristo_ariza/test/ProjectsFolder/Test: IO Error: Could not set lock on file "/Users/evaristo_ariza/test/ProjectsFolder/Test/project.duckdb": Conflicting lock is held in /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 (PID 13375) by user evaristo_ariza. See also https://duckdb.org/docs/stable/connect/concurrency
+[1] INFO:     127.0.0.1:50086 - "GET /projects/discover?path=%2FUsers%2Fevaristo_ariza%2Ftest%2FProjectsFolder HTTP/1.1" 200 OK
+[1] [Python]: INFO:     127.0.0.1:50086 - "GET /auth/current-user HTTP/1.1" 200 OK
+[0] 3:01:29 PM [vite] hmr update /src/renderer/index.css, /src/renderer/views/WellCanvasView.tsx
+[1] [14408:0322/150129.977549:INFO:CONSOLE:604] "[vite] hot updated: /src/renderer/index.css", source: http://localhost:5173/@vite/client (604)
+[1] [14408:0322/150129.977583:INFO:CONSOLE:604] "[vite] hot updated: /src/renderer/views/WellCanvasView.tsx", source: http://localhost:5173/@vite/client (604)
+[1] [Python API]: INFO:     Shutting down
+[1] [Python API]: INFO:     Waiting for application shutdown.
+[1] [Python API]: INFO:     Application shutdown complete.
+[1] INFO:     Finished server process [14411]
+[1] Python process exited with code null

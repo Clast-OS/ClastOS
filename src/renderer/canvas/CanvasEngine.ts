@@ -268,10 +268,14 @@ export class CanvasEngine {
 
     public setTheme(theme: any) {
         this.theme = theme;
-        if (theme) {
-            const backgroundColor = parseInt(theme.background.replace('#', '0x'), 16);
-            if (this.app?.renderer?.background) {
-                this.app.renderer.background.color = backgroundColor;
+        if (theme && theme.background && typeof theme.background === 'string') {
+            try {
+                const backgroundColor = parseInt(theme.background.replace('#', '0x'), 16);
+                if (this.app?.renderer?.background) {
+                    this.app.renderer.background.color = backgroundColor;
+                }
+            } catch (err) {
+                console.error("Failed to parse background color", err);
             }
         }
         this.setDirty();
