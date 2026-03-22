@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import WellCanvasView from './WellCanvasView';
 import CrossplotArea from '../features/crossplot/components/CrossplotArea';
-import AgentBar from '../features/crossplot/components/AgentBar';
-import SelectionInsight from '../features/crossplot/components/SelectionInsight';
 import { useCrossplotStore } from '../features/crossplot/crossplotStore';
 
 const AnalysisView: React.FC = () => {
@@ -37,8 +35,6 @@ const AnalysisView: React.FC = () => {
                     />
                 </div>
             </div>
-            <SelectionInsight />
-            <AgentBar />
         </div>
     );
 };

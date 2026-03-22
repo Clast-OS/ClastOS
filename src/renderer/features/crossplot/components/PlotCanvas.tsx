@@ -9,7 +9,7 @@
 import {
   MousePointer2, SquareDashed, Brush, Hexagon, LassoSelect,
   Database, PlusCircle, Plus,
-  Copy, Download, Settings, Trash2,
+  Copy, Download, Trash2,
 } from 'lucide-react';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import debounce from 'lodash/debounce';
@@ -47,7 +47,6 @@ export default function PlotCanvas() {
   const prevY = useRef<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
-  const [selectionCount, setSelectionCount] = useState(0);
   const chartRef = useRef(chart);
   chartRef.current = chart;
 
@@ -64,7 +63,6 @@ export default function PlotCanvas() {
     if (!canvasRef.current || engineRef.current) return;
     engineRef.current = new CrossplotEngine(canvasRef.current, {
       onSelectionChange: (ids: string[]) => {
-        setSelectionCount(ids.length);
         const currentChart = chartRef.current;
         const wellIds = currentChart?.datasets.map(d => d.wellId) || [];
         if (wellIds.length > 0) {
@@ -135,7 +133,6 @@ export default function PlotCanvas() {
   useEffect(() => {
     if (engineRef.current && selectionSource !== 'crossplot') {
       engineRef.current.renderSelection(selectedDepths);
-      setSelectionCount(selectedDepths.length);
     }
   }, [selectedDepths, selectionSource]);
 
@@ -181,11 +178,9 @@ export default function PlotCanvas() {
     if (newGroup) {
       useAppStore.getState().setSelection(newGroup.depths, '', 'crossplot');
       engineRef.current?.renderSelection(newGroup.depths);
-      setSelectionCount(newGroup.depths.length);
     } else {
       useAppStore.getState().setSelection([], '', 'crossplot');
       engineRef.current?.renderSelection([]);
-      setSelectionCount(0);
     }
   };
 
@@ -343,19 +338,7 @@ export default function PlotCanvas() {
         </div>
       )}
 
-      {/* ── Selection Insight ─────────────────────────── */}
-      {selectionCount > 0 && (
-        <div className="absolute bottom-20 left-4 z-30 bg-purple-900/40 backdrop-blur-md border border-purple-500/50 rounded-lg p-3 shadow-2xl min-w-[180px]">
-          <div className="flex justify-between items-center mb-2">
-            <span className="text-[10px] text-purple-200 font-bold uppercase tracking-widest">Selection Insight</span>
-            <button onClick={() => setSelectionCount(0)} className="text-purple-300 hover:text-white"><Settings className="w-3 h-3" /></button>
-          </div>
-          <div className="space-y-1">
-            <div className="flex justify-between text-xs text-slate-300"><span>Points</span><span className="font-mono font-bold text-white">{selectionCount.toLocaleString()}</span></div>
-            <div className="flex justify-between text-xs text-slate-300"><span>% of Total</span><span className="font-mono text-purple-300">{( (selectionCount / (data?.total_points || 1)) * 100 ).toFixed(1)}%</span></div>
-          </div>
-        </div>
-      )}
+
 
       {/* ── Canvas Container ─────────────────────────── */}
       <div

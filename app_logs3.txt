@@ -56,3 +56,9 @@
 [0] 3:26:15 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/PlotCanvas.tsx
 [0] 3:30:29 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/AxesPanel.tsx, /src/renderer/index.css
 [0] 3:48:42 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/PlotCanvas.tsx
+[0] 3:55:11 PM [vite] hmr update /src/renderer/views/AnalysisView.tsx, /src/renderer/index.css
+[0] 3:55:13 PM [vite] hmr update /src/renderer/features/crossplot/components/PlotCanvas.tsx, /src/renderer/index.css
+[0] 3:55:47 PM [vite] hmr update /src/renderer/features/crossplot/components/PlotCanvas.tsx, /src/renderer/index.css
+[0] 3:56:02 PM [vite] hmr update /src/renderer/features/crossplot/components/SelectionInsight.tsx, /src/renderer/index.css
+[0] 3:56:02 PM [vite] hmr update /src/renderer/features/crossplot/components/AgentBar.tsx, /src/renderer/index.css
+[0] 3:56:43 PM [vite] hmr update /src/renderer/features/crossplot/components/PlotCanvas.tsx, /src/renderer/index.css
