@@ -12,7 +12,7 @@ let pythonProcess: ChildProcess | null = null;
 let backendPort = 0;
 let isAppQuitting = false;
 let isRestartingBackend = false;
-const BACKEND_START_TIMEOUT_MS = 15000;
+const BACKEND_START_TIMEOUT_MS = 30000;
 const BACKEND_POLL_INTERVAL_MS = 200;
 
 // Function to find an open port dynamically

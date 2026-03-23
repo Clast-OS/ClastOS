@@ -99,3 +99,44 @@
 [0] 5:13:08 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/BottomBar.tsx
 [0] 5:14:57 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/PlotCanvas.tsx
 [0] 5:15:32 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/PlotCanvas.tsx
+[0] 6:34:48 PM [vite] page reload src/renderer/features/crossplot/types.ts
+[0] 6:34:48 PM [vite] hmr update /src/renderer/features/crossplot/components/ThemeSwitcher.tsx, /src/renderer/index.css
+[0] 6:34:48 PM [vite] hmr update /src/renderer/features/crossplot/components/BottomBar.tsx, /src/renderer/index.css
+[0] 6:34:48 PM [vite] hmr update /src/renderer/features/crossplot/components/CrossplotArea.tsx, /src/renderer/index.css
+[0] 6:34:48 PM [vite] hmr update /src/renderer/features/crossplot/components/PlotCanvas.tsx, /src/renderer/index.css
+[0] 6:34:48 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/FiltersPanel.tsx, /src/renderer/index.css
+[0] 6:34:48 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/AxesPanel.tsx, /src/renderer/index.css
+[0] 6:34:48 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/DisplayPanel.tsx, /src/renderer/index.css
+[0] 6:34:48 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/TrendlinesPanel.tsx, /src/renderer/index.css
+[0] 6:36:11 PM [vite] hmr update /src/renderer/features/crossplot/components/BottomBar.tsx, /src/renderer/index.css
+[0] 6:37:13 PM [vite] hmr update /src/renderer/features/crossplot/components/CrossplotArea.tsx, /src/renderer/index.css
+[0] 6:37:13 PM [vite] hmr update /src/renderer/features/crossplot/components/TabBar.tsx, /src/renderer/index.css
+[0] 6:37:13 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/TrendlinesPanel.tsx, /src/renderer/index.css
+[0] 6:37:38 PM [vite] hmr update /src/renderer/features/crossplot/components/CrossplotArea.tsx, /src/renderer/index.css
+[0] 6:38:40 PM [vite] hmr update /src/renderer/features/crossplot/components/TabBar.tsx, /src/renderer/index.css
+[0] 7:14:20 PM [vite] page reload src/renderer/features/crossplot/types.ts
+[0] 7:16:51 PM [vite] hmr update /src/renderer/index.css, /src/renderer/views/AnalysisView.tsx, /src/renderer/features/crossplot/components/TabBar.tsx, /src/renderer/features/crossplot/components/BottomBar.tsx, /src/renderer/features/crossplot/components/PlotCanvas.tsx, /src/renderer/features/crossplot/components/panels/DisplayPanel.tsx, /src/renderer/features/crossplot/components/panels/TrendlinesPanel.tsx, /src/renderer/features/crossplot/components/panels/DatasetPanel.tsx, /src/renderer/features/crossplot/components/panels/FiltersPanel.tsx, /src/renderer/features/crossplot/components/panels/ReferenceLinesPanel.tsx, /src/renderer/features/crossplot/components/panels/AxesPanel.tsx, /src/renderer/features/crossplot/components/ThemeSwitcher.tsx
+[0] 7:19:50 PM [vite] hmr update /src/renderer/features/crossplot/components/PlotCanvas.tsx, /src/renderer/index.css
+[0] 7:20:32 PM [vite] hmr update /src/renderer/features/crossplot/components/PlotCanvas.tsx, /src/renderer/index.css
+[0] 7:22:34 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/TrendlinesPanel.tsx, /src/renderer/index.css
+[0] 7:23:03 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/TrendlinesPanel.tsx, /src/renderer/index.css
+[0] 7:24:33 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/FiltersPanel.tsx, /src/renderer/index.css
+[0] 7:24:44 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/FiltersPanel.tsx, /src/renderer/index.css
+[0] 7:26:14 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/DatasetPanel.tsx, /src/renderer/index.css
+[0] 7:27:42 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/AxesPanel.tsx, /src/renderer/index.css
+[0] 7:28:58 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/DisplayPanel.tsx, /src/renderer/index.css
+[0] 7:34:13 PM [vite] page reload src/renderer/features/crossplot/trendlines/index.ts
+[0] 7:34:13 PM [vite] page reload src/renderer/features/crossplot/filters/index.ts
+[0] 7:34:13 PM [vite] page reload src/renderer/features/crossplot/templates/index.ts
+[0] 7:34:13 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/TrendlineAdder.tsx, /src/renderer/index.css
+[0] 7:34:13 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/TrendlinesPanel.tsx, /src/renderer/index.css
+[0] 7:34:13 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/FiltersPanel.tsx, /src/renderer/index.css
+[0] 7:34:13 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/ReferenceLinesPanel.tsx, /src/renderer/index.css
+[0] 7:34:13 PM [vite] hmr update /src/renderer/features/crossplot/components/CurveSearchSelect.tsx, /src/renderer/index.css
+[0] 7:35:37 PM [vite] hmr update /src/renderer/index.css, /src/renderer/features/crossplot/components/CurveSearchSelect.tsx
+[0] 7:35:37 PM [vite] hmr update /src/renderer/features/crossplot/components/CurveSearchSelect.tsx, /src/renderer/index.css
+[0] 7:35:37 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/AxisRow.tsx, /src/renderer/index.css
+[0] 7:35:37 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/ColorAxisSection.tsx, /src/renderer/index.css
+[0] 7:35:37 PM [vite] hmr update /src/renderer/features/crossplot/components/panels/FiltersPanel.tsx, /src/renderer/index.css
+[0] 7:36:49 PM [vite] page reload src/renderer/features/crossplot/components/panels/trendline.constants.ts
+[0] vite exited with code SIGHUP

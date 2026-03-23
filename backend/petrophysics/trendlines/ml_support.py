@@ -1,13 +1,13 @@
 from io import BytesIO
 
-import joblib
 import numpy as np
-from sklearn.model_selection import cross_val_score
 
 from .trendline_metrics import calculate_r2, calculate_rmse, confidence_band
 
 
 def summarize_model(model, x: np.ndarray, y: np.ndarray, cv_folds: int, use_std: bool = False) -> dict:
+    from sklearn.model_selection import cross_val_score
+    import joblib
     cv_scores = cross_val_score(model, x, y, cv=cv_folds, scoring='r2').tolist() if cv_folds > 1 else []
     model.fit(x, y)
     y_pred = model.predict(x)
