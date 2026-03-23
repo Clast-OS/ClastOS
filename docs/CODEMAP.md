@@ -97,14 +97,14 @@
 - **backend/tests/test_project_creation.py**: test_project_creation_folders, test_project_record_inserted, test_project_lock_content
 
 - **backend/**: __init__.py, conftest.py, main.py
-- **backend/api/**: __init__.py, auth.py, canvases.py, crossplot.py, crossplot_models.py, curves.py, loading.py, projects.py, vault.py
+- **backend/api/**: __init__.py, auth.py, canvases.py, crossplot.py, crossplot_models.py, curves.py, formation_tops.py, loading.py, projects.py, vault.py
 - **backend/database/**: __init__.py, audit.py, auth_service.py, color_engine.py, connection.py, project_service.py, pwls_sync.py, schema.py
-- **backend/loaders/**: __init__.py, las_parser.py
+- **backend/loaders/**: __init__.py, formation_tops_parser.py, las_parser.py
 - **backend/petrophysics/**: __init__.py
 - **backend/petrophysics/crossplot_templates/**: __init__.py, neutron_density_generic.py
 - **backend/petrophysics/equations/**: __init__.py, linear.py, polynomial.py, power_law.py, exponential.py, logarithmic.py, pickett.py
 - **backend/petrophysics/trendlines/**: __init__.py, classical.py, classical_custom.py, classical_exponential.py, classical_linear.py, classical_logarithmic.py, classical_pickett.py, classical_polynomial.py, classical_power_law.py, ml.py, ml_fallback.py, ml_support.py, trendline_metrics.py
-- **backend/services/**: crossplot_classical.py, crossplot_data.py, crossplot_filters_eval.py, crossplot_filters_query.py, crossplot_lookup.py, crossplot_ml.py, crossplot_queries.py, crossplot_resolution.py, crossplot_service.py, crossplot_trendline_data.py, crossplot_types.py, crossplot_utils.py, crossplot_workflow.py
+- **backend/services/**: crossplot_classical.py, crossplot_data.py, crossplot_filters_eval.py, crossplot_filters_query.py, crossplot_lookup.py, crossplot_ml.py, crossplot_queries.py, crossplot_resolution.py, crossplot_service.py, crossplot_trendline_data.py, crossplot_types.py, crossplot_utils.py, crossplot_workflow.py, formation_tops_service.py
 - **backend/tests/**: test_auth.py, test_canvases_api.py, test_crossplot.py, test_curves_api.py, test_display_defaults.py, test_las_parser.py, test_loading_pipeline.py, test_project_creation.py, test_schema.py, test_vault.py
 - **backend/vault/**: vault.py
 - **docs/**: AUDIT_CROSSPLOT.md, AUDIT_CROSSPLOT_V2.md, ProductBible.md, CODEMAP.md, HANDOFF.md
@@ -123,14 +123,14 @@
 - **src/renderer/features/crossplot/types/**: chart.ts, data.ts, filter.ts, index.ts, theme.ts, trendline.ts
 - **src/renderer/features/workflow/**: types.ts, registry.ts
 - **src/renderer/features/workflow/nodes/**: source/well_loader.ts, qc/null_scanner.ts, petrophysics/equation_node.ts, ml/trendline_ml.ts, visualization/crossplot_node.ts, output/export_node.ts
-- **src/renderer/lib/**: backendClient.ts, utils.ts
+- **src/renderer/lib/**: backendClient.ts, formationTopsApi.ts, utils.ts
 - **src/renderer/stores/**: appStore.ts, authStore.ts, canvasStore.ts, loadingStore.ts, projectStore.ts
 - **src/renderer/types/**: crossplot.ts
 - **src/renderer/views/**: AnalysisView.test.tsx, AnalysisView.tsx, ProjectHome.tsx, SettingsView.tsx, WelcomeScreen.tsx, WellCanvasView.tsx, WorkflowView.tsx
 
 ## Known Gaps
 - **DLIS Loading**: Backend has `las_parser.py` but no `dlis_parser.py`, though `AGENTS.md` mentions it.
-- **Formation Tops Editing**: Database table exists, but UI integration seems minimal.
+- **Formation Tops Editing**: Backend API and frontend client implemented in this session (formation_tops.py, formationTopsApi.ts). Still needs UI component and canvas rendering.
 - **Workflow Engine Implementation**: Tables for workflow instances and runs exist, but `WorkflowView.tsx` and backend logic for heavy processing seem pending.
 - **Crossplot Filters and Groups**: Data fetching exists, but user-defined point grouping/classification UI is not fully visible in file structure.
 ---

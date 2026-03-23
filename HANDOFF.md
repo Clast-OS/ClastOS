@@ -1,16 +1,17 @@
 Last agent: Codex
 Completed:
-  - Created docs/AUDIT_CROSSPLOT_V2.md with full audit results
-  - VERDICT: APPROVED FOR PHASE 3 ✅
-  - All three-layer violations resolved
-  - Registry pattern fully implemented
-  - Lazy imports prevent sklearn blocking app startup
-  - Electron timeout set to 30s for safety
-  - Updated docs/CODEMAP.md with new audit file
+  - TASK-025 Task A: CSV Import for Formation Tops
+  - Created backend/loaders/formation_tops_parser.py (Layer 1 - pure CSV parsing)
+  - Created backend/services/formation_tops_service.py (Layer 2 - DuckDB operations)
+  - Created backend/api/formation_tops.py (Layer 3 - thin API routes)
+  - Registered router in backend/main.py
+  - Created frontend/src/renderer/lib/formationTopsApi.ts
+  - Tests pass (77), TypeScript clean
 
 Next:
-  - Proceed to Phase 3 work
+  - TASK-025 Task B: Canvas horizontal lines on Well Canvas
+  - TASK-025 Task C: Formation labels on canvas
+  - Unblocks: crossplot formation filter
 
 Warnings:
   - test_crossplot.py (722 lines) remains over 80-line cap as tech debt
-  - No other blocking issues identified
