@@ -3,6 +3,7 @@ import type { CanvasDocument, CurveData } from './models';
 import { CurveTrack } from './CurveTrack';
 import { DepthTrack, DEPTH_TRACK_WIDTH, HEADER_HEIGHT } from './DepthTrack';
 import type { RenderTrack, ViewportState } from './types';
+import type { FormationTop } from '../lib/formationTopsApi';
 
 interface CanvasEngineOptions {
     onCurveSelect?: (instanceId: string | null, subItem?: 'curve' | 'shading' | null, additive?: boolean) => void;
@@ -47,6 +48,8 @@ export class CanvasEngine {
     private selectionGraphics: PIXI.Graphics;
     private selectedDepths: string[] = [];
     private selectionColor = 0x8B5CF6; // Agent purple
+    private formationTops: FormationTop[] = [];
+    private formationTopsGraphics: PIXI.Graphics;
 
     constructor(container: HTMLDivElement, options: CanvasEngineOptions = {}) {
         this.container = container;
@@ -67,6 +70,9 @@ export class CanvasEngine {
 
         this.selectionGraphics = new PIXI.Graphics();
         this.app.stage.addChild(this.selectionGraphics);
+
+        this.formationTopsGraphics = new PIXI.Graphics();
+        this.app.stage.addChild(this.formationTopsGraphics);
 
         this.crosshair = new PIXI.Graphics();
         this.app.stage.addChild(this.crosshair);
@@ -283,6 +289,11 @@ export class CanvasEngine {
 
     public getActiveTheme() {
         return this.theme;
+    }
+
+    public setFormationTops(tops: FormationTop[]) {
+        this.formationTops = tops;
+        this.setDirty();
     }
 
     private setupTicker() {
@@ -533,5 +544,51 @@ export class CanvasEngine {
             });
             this.selectionGraphics.endFill();
         });
+
+        // Render formation tops as horizontal lines
+        this.renderFormationTops(primaryViewport);
+    }
+
+    private renderFormationTops(primaryViewport: { viewport: ViewportState } | null) {
+        this.formationTopsGraphics.clear();
+        if (!primaryViewport || this.formationTops.length === 0) {
+            return;
+        }
+
+        const viewport = primaryViewport.viewport;
+        const { depthFrom, depthTo, pixelsPerUnit } = viewport;
+
+        // Calculate the total width of all tracks (from first to last track)
+        let totalWidth = DEPTH_TRACK_WIDTH;
+        if (this.flattenedTracks.length > 0) {
+            const lastTrack = this.flattenedTracks[this.flattenedTracks.length - 1];
+            totalWidth = lastTrack.x + lastTrack.width;
+        }
+
+        // Colors for different confidence levels
+        const confidenceColors: Record<string, number> = {
+            high: 0x22C55E,   // green
+            medium: 0xF59E0B,  // amber
+            low: 0xEF4444,     // red
+        };
+
+        // Draw horizontal lines for each formation top
+        for (const top of this.formationTops) {
+            const depth = top.top_depth_md;
+            if (depth >= depthFrom && depth <= depthTo) {
+                const y = HEADER_HEIGHT + (depth - depthFrom) * pixelsPerUnit;
+                const color = confidenceColors[top.confidence] || 0xF59E0B;
+
+                // Draw the horizontal line
+                this.formationTopsGraphics.lineStyle(1, color, 0.8);
+                this.formationTopsGraphics.moveTo(DEPTH_TRACK_WIDTH, y);
+                this.formationTopsGraphics.lineTo(totalWidth, y);
+
+                // Draw a small label background
+                this.formationTopsGraphics.beginFill(color, 0.9);
+                this.formationTopsGraphics.drawRoundedRect(DEPTH_TRACK_WIDTH + 4, y - 8, 60, 16, 3);
+                this.formationTopsGraphics.endFill();
+            }
+        }
     }
 }

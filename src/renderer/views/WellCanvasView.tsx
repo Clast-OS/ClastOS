@@ -23,6 +23,7 @@ import { CURVE_DRAG_MIME, type CurveDragPayload } from '../canvas/dragPayload';
 import type { CurveData, CurveOnTrack } from '../canvas/models';
 import { DEPTH_TRACK_WIDTH, HEADER_HEIGHT } from '../canvas/DepthTrack';
 import { BackendRequestError, fetchBackendJson } from '../lib/backendClient';
+import { formationTopsApi } from '../lib/formationTopsApi';
 import { findNearestDepth, valueToPixel } from '../canvas/viewportUtils';
 import { useCanvasStore } from '../stores/canvasStore';
 import { useProjectStore } from '../stores/projectStore';
@@ -508,6 +509,26 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
             engineRef.current.setTheme(activeTheme);
         }
     }, [activeTheme]);
+
+    // Load formation tops when active well changes
+    useEffect(() => {
+        if (!engineRef.current || !activeWellId) {
+            return;
+        }
+
+        let mounted = true;
+        formationTopsApi.getFormationTops(activeWellId).then((tops) => {
+            if (mounted && engineRef.current) {
+                engineRef.current.setFormationTops(tops);
+            }
+        }).catch((err) => {
+            console.error('Failed to load formation tops:', err);
+        });
+
+        return () => {
+            mounted = false;
+        };
+    }, [activeWellId]);
 
     useEffect(() => {
         const view = engineRef.current?.getView();

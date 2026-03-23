@@ -40,6 +40,10 @@
 - DELETE /wells/{well_id} — backend/api/projects.py:220
 - DELETE /datasets/{dataset_id} — backend/api/projects.py:242
 - DELETE /curves/{curve_id} — backend/api/projects.py:267
+- POST /formation-tops/import — backend/api/formation_tops.py:18
+- GET /formation-tops/{well_id} — backend/api/formation_tops.py:36
+- GET /formation-tops — backend/api/formation_tops.py:45
+- DELETE /formation-tops/{top_id} — backend/api/formation_tops.py:54
 
 ## Database Tables
 - users — schema.py:82
@@ -77,7 +81,7 @@
 - **DepthTrack**: container, render
 - **CrossplotEngine**: destroy, setData, resize, getHistograms, fitToData, resetFit, updateMask, setTool, renderSelection, clearSelection
 - **CurveTrack**: container, setTrack, hitTest, render
-- **CanvasEngine**: setCanvas, setDirty, getTrackAtX, getDropTargetAtX, destroy, getView, setRenderingEnabled, setCrosshairEnabled
+- **CanvasEngine**: setCanvas, setDirty, getTrackAtX, getDropTargetAtX, destroy, getView, setRenderingEnabled, setCrosshairEnabled, setFormationTops, renderFormationTops
 
 ## IPC Channels
 - get-backend-port
