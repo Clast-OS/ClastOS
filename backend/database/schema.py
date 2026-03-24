@@ -290,16 +290,27 @@ def init_schema(conn: duckdb.DuckDBPyConnection) -> None:
 
     # 10. curve_data
     conn.execute("""
-        CREATE TABLE IF NOT EXISTS curve_data (
-            curve_id TEXT NOT NULL REFERENCES curves(curve_id),
-            depth DOUBLE NOT NULL,
-            depth_original DOUBLE NOT NULL,
-            value DOUBLE,
-            value_original DOUBLE,
-            unit_original TEXT NOT NULL,
-            quality_flag INTEGER NOT NULL,
-            PRIMARY KEY (curve_id, depth)
-        )
+    CREATE TABLE IF NOT EXISTS curve_data (
+        curve_id TEXT NOT NULL REFERENCES curves(curve_id),
+        depth DOUBLE NOT NULL,
+        depth_original DOUBLE NOT NULL,
+        value DOUBLE,
+        value_original DOUBLE,
+        unit_original TEXT NOT NULL,
+        quality_flag INTEGER NOT NULL,
+        PRIMARY KEY (curve_id, depth)
+    )
+    """)
+
+    # 10b. text_curve_data (for text-based logs like comments, formations, etc.)
+    conn.execute("""
+    CREATE TABLE IF NOT EXISTS text_curve_data (
+        curve_id TEXT NOT NULL REFERENCES curves(curve_id),
+        depth DOUBLE NOT NULL,
+        value TEXT,
+        quality_flag INTEGER DEFAULT 0,
+        PRIMARY KEY (curve_id, depth)
+    )
     """)
 
     # 11. depth_gaps

@@ -86,6 +86,9 @@ Completed:
 - Bug Fix: Formation tops on inactive wells
 - Updated cleanup_duplicate_wells.py to also reassign formation_tops from inactive wells to the active well with the same name
 - Handles historical bug where tops were imported to wrong well_id before well picker existed
+- Schema: Added text_curve_data table
+- New table for text-based curve data (comments, formations, annotations)
+- Supports text curve_type and new dataset_types: formation_tops, core, perforations, sidewall_samples, annotations
 - Tests pass (77), TypeScript clean
 
 Next:
