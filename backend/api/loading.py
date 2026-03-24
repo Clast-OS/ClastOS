@@ -16,8 +16,7 @@ import sys
 from pathlib import Path
 import lasio
 import numpy as np
-from loaders.formation_tops_parser import parse_formation_tops_csv
-from services.formation_tops_service import import_formation_tops as ft_import
+from services.dataset_import_service import import_formation_tops_csv
 from database.connection import get_db
 from vault.vault import get_file_path
 from database.connection import get_db, get_active_project
@@ -36,8 +35,9 @@ class CommitRequest(BaseModel):
     project_path: Optional[str] = None
     vault_file_path: str
     filename: str
-    formation_column: Optional[str] = None  # CSV column name for formation
-    depth_column: Optional[str] = None  # CSV column name for depth
+    formation_column: Optional[str] = None
+    depth_column: Optional[str] = None
+    well_id: Optional[str] = None
 
 
 # ── Helpers ─────────────────────────────────────────────
@@ -306,58 +306,56 @@ def commit_load(request: CommitRequest):
         try:
             with open(full_path, 'r', encoding='utf-8') as f:
                 csv_content = f.read()
-            
-            # Get project_id from path
-            project_id = str(Path(request.project_path).name)
-            
-            # Use a context manager to get a connection for the well query
+
             with get_db.locked_connection() as conn:
-                wells = conn.execute("SELECT well_id, well_name FROM wells LIMIT 1").fetchone()
-                if not wells:
-                    raise HTTPException(status_code=400, detail="No wells found in project. Import a LAS file first.")
-                
-                well_id = wells[0]
-                well_name = wells[1]
-            
-            # Build column mapping from individual parameters
-            column_mapping = None
-            if request.formation_column or request.depth_column:
-                column_mapping = {}
-                if request.formation_column:
-                    column_mapping['formation_name'] = request.formation_column
-                if request.depth_column:
-                    column_mapping['top_depth'] = request.depth_column
-            
-            print(f"[COMMIT] formation_column={request.formation_column}, depth_column={request.depth_column}, column_mapping={column_mapping}")
-            
-            # Parse and import formation tops
-            # Use well_name from the project as default when CSV lacks well_name column
-            parse_result = parse_formation_tops_csv(csv_content, column_mapping, well_name)
-            errors = parse_result.errors
-            records = parse_result.records
-            
-            if not records:
-                raise HTTPException(status_code=400, detail=f"No valid formation tops found in CSV. Errors: {errors}")
-            
-            result = ft_import(project_id, well_id, records, "SYSTEM")
-            imported = result["imported"]
-            errors = result.get("errors", []) + errors
-            
-            print(f"[COMMIT] ✓ Imported {imported} formation tops")
-            
-            return {
-                "job_id": str(uuid.uuid4()),
-                "message": f"Successfully imported {imported} formation tops for well {well_name}",
-                "imported": imported,
-                "errors": errors,
-                "vault_file_path": request.vault_file_path,
-                "file_type": "formation_tops"
-            }
+                well_id = request.well_id
+                if not well_id:
+                    wells = conn.execute(
+                        "SELECT well_id, well_name FROM wells WHERE is_active = TRUE LIMIT 1"
+                    ).fetchone()
+                    if not wells:
+                        raise HTTPException(
+                            status_code=400,
+                            detail="No wells found. Import a LAS file first."
+                        )
+                    well_id = wells[0]
+
+                formation_col = request.formation_column
+                depth_col = request.depth_column
+                if not formation_col or not depth_col:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="formation_column and depth_column required"
+                    )
+
+                result = import_formation_tops_csv(
+                    conn,
+                    well_id,
+                    csv_content,
+                    formation_col,
+                    depth_col,
+                    filename=request.filename,
+                )
+
+                if result["errors"]:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Import failed: {result['errors']}"
+                    )
+
+                print(f"[COMMIT] ✓ Imported {result['imported']} formation tops")
+                return {
+                    "job_id": str(uuid.uuid4()),
+                    "message": f"Imported {result['imported']} tops",
+                    "imported": result["imported"],
+                    "vault_file_path": request.vault_file_path,
+                    "file_type": "formation_tops",
+                }
         except HTTPException:
             raise
         except Exception as e:
             print(f"[COMMIT] ✕ CSV import failed: {e}")
-            raise HTTPException(status_code=400, detail=f"Failed to import formation tops: {str(e)}")
+            raise HTTPException(status_code=400, detail=f"Failed: {str(e)}")
 
     full_path = _get_las_full_path(project_path, request.vault_file_path)
 
