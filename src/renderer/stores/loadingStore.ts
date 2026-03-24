@@ -15,43 +15,47 @@ export interface FileLoadStatus {
 }
 
 interface LoadingStore {
-    state: LoadingState;
-    files: FileLoadStatus[];
-    jobId: string | null;
-    progress: number;
-    steps: string[];
-    formationColumn: string | null;
-    depthColumn: string | null;
+  state: LoadingState;
+  files: FileLoadStatus[];
+  jobId: string | null;
+  progress: number;
+  steps: string[];
+  formationColumn: string | null;
+  depthColumn: string | null;
+  formationTopsWellId: string | null;
 
-    setFiles: (files: FileLoadStatus[]) => void;
-    updateFile: (id: string, updates: Partial<FileLoadStatus>) => void;
-    setState: (state: LoadingState) => void;
-    setJobId: (id: string | null) => void;
-    setProgress: (p: number) => void;
-    addStep: (step: string) => void;
-    setFormationColumn: (col: string | null) => void;
-    setDepthColumn: (col: string | null) => void;
-    reset: () => void;
+  setFiles: (files: FileLoadStatus[]) => void;
+  updateFile: (id: string, updates: Partial<FileLoadStatus>) => void;
+  setState: (state: LoadingState) => void;
+  setJobId: (id: string | null) => void;
+  setProgress: (p: number) => void;
+  addStep: (step: string) => void;
+  setFormationColumn: (col: string | null) => void;
+  setDepthColumn: (col: string | null) => void;
+  setFormationTopsWellId: (id: string | null) => void;
+  reset: () => void;
 }
 
 export const useLoadingStore = create<LoadingStore>((set) => ({
-    state: 'IDLE',
-    files: [],
-    jobId: null,
-    progress: 0,
-    steps: [],
-    formationColumn: null,
-    depthColumn: null,
+  state: 'IDLE',
+  files: [],
+  jobId: null,
+  progress: 0,
+  steps: [],
+  formationColumn: null,
+  depthColumn: null,
+  formationTopsWellId: null,
 
-    setFiles: (files) => set({ files }),
-    updateFile: (id, updates) => set((state) => ({
-        files: state.files.map((f) => f.id === id ? { ...f, ...updates } : f)
-    })),
-    setState: (state) => set({ state }),
-    setJobId: (id) => set({ jobId: id }),
-    setProgress: (p) => set({ progress: p }),
-    addStep: (step) => set((state) => ({ steps: [...state.steps, step] })),
-    setFormationColumn: (col) => set({ formationColumn: col }),
-    setDepthColumn: (col) => set({ depthColumn: col }),
-    reset: () => set({ state: 'IDLE', files: [], jobId: null, progress: 0, steps: [], formationColumn: null, depthColumn: null })
+  setFiles: (files) => set({ files }),
+  updateFile: (id, updates) => set((state) => ({
+    files: state.files.map((f) => f.id === id ? { ...f, ...updates } : f)
+  })),
+  setState: (state) => set({ state }),
+  setJobId: (id) => set({ jobId: id }),
+  setProgress: (p) => set({ progress: p }),
+  addStep: (step) => set((state) => ({ steps: [...state.steps, step] })),
+  setFormationColumn: (col) => set({ formationColumn: col }),
+  setDepthColumn: (col) => set({ depthColumn: col }),
+  setFormationTopsWellId: (id) => set({ formationTopsWellId: id }),
+  reset: () => set({ state: 'IDLE', files: [], jobId: null, progress: 0, steps: [], formationColumn: null, depthColumn: null, formationTopsWellId: null })
 }));

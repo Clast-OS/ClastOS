@@ -237,7 +237,7 @@ export default function App() {
             }
         }
 
-        setState('COMMITTED');
+        setState('CONFIRMED');
     };
 
     // If no project is open, show Welcome Screen

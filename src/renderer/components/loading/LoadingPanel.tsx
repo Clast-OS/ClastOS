@@ -2,6 +2,7 @@ import React from 'react';
 import { useLoadingStore } from '../../stores/loadingStore';
 import { ReceivedState } from './ReceivedState';
 import { AnalyzedState } from './AnalyzedState';
+import { ConfirmedState } from './ConfirmedState';
 import { CommittedState } from './CommittedState';
 import { IndexedState } from './IndexedState';
 import { X } from 'lucide-react';
@@ -36,10 +37,11 @@ export const LoadingPanel: React.FC = () => {
 
             {/* Content Area */}
             <div className="flex-1 overflow-hidden">
-                {state === 'RECEIVED' && <div className="p-8"><ReceivedState /></div>}
-                {state === 'ANALYZED' && <AnalyzedState />}
-                {state === 'COMMITTED' && <div className="p-8"><CommittedState /></div>}
-                {state === 'INDEXED' && <div className="p-8"><IndexedState /></div>}
+    {state === 'RECEIVED' && <div className="p-8"><ReceivedState /></div>}
+    {state === 'ANALYZED' && <AnalyzedState />}
+    {state === 'CONFIRMED' && <ConfirmedState />}
+    {state === 'COMMITTED' && <div className="p-8"><CommittedState /></div>}
+    {state === 'INDEXED' && <div className="p-8"><IndexedState /></div>}
             </div>
         </div>
     );

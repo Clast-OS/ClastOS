@@ -5,7 +5,7 @@ import { Loader2, CheckCircle2 } from 'lucide-react';
 
 export const CommittedState: React.FC = () => {
     const { state, files, progress, steps, setProgress, addStep, reset } = useLoadingStore();
-    const { formationColumn, depthColumn } = useLoadingStore();
+    const { formationColumn, depthColumn, formationTopsWellId } = useLoadingStore();
     const { activeProject } = useProjectStore();
     
     console.log('[COMMITTED] formationColumn:', formationColumn, 'depthColumn:', depthColumn);
@@ -43,13 +43,14 @@ export const CommittedState: React.FC = () => {
                 }
 
                 const url = `http://127.0.0.1:${port}/load/commit`;
-                const payload = {
-                    project_path: activeProject?.location,
-                    vault_file_path: file.vaultPath,
-                    filename: file.name,
-                    formation_column: formationColumn ?? undefined,
-                    depth_column: depthColumn ?? undefined,
-                };
+  const payload = {
+    project_path: activeProject?.location,
+    vault_file_path: file.vaultPath,
+    filename: file.name,
+    formation_column: formationColumn || undefined,
+    depth_column: depthColumn || undefined,
+    well_id: formationTopsWellId || undefined,
+  };
                 
                 console.log('[COMMIT] Sending payload:', JSON.stringify(payload, null, 2));
 

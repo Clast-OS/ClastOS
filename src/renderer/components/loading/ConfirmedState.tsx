@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { useLoadingStore } from '../../stores/loadingStore';
+import { useProjectStore } from '../../stores/projectStore';
 import { Check } from 'lucide-react';
 
 export const ConfirmedState: React.FC = () => {
-    const { files, setState, setFormationColumn, setDepthColumn } = useLoadingStore();
-    const [isCsv, setIsCsv] = useState(false);
-    const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
-    const [formCol, setFormCol] = useState('');
-    const [depthCol, setDepthCol] = useState('');
+  const { files, setState, setFormationColumn, setDepthColumn, setFormationTopsWellId } = useLoadingStore();
+  const { wells } = useProjectStore();
+  const [isCsv, setIsCsv] = useState(false);
+  const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
+  const [formCol, setFormCol] = useState('');
+  const [depthCol, setDepthCol] = useState('');
+  const [selectedWellId, setSelectedWellId] = useState('');
 
     useEffect(() => {
         const file = files[0];
@@ -24,10 +27,10 @@ export const ConfirmedState: React.FC = () => {
             setCsvHeaders(headers);
             console.log('[CONFIRMED] CSV headers:', headers);
             // Auto-detect
-            const formCandidates = ['formation', 'formation_name', 'name', 'top', 'marker', 'horizon'];
-            const depthCandidates = ['depth', 'md', 'tvd', 'md_m', 'md_ft', 'measured_depth'];
-            const autoForm = headers.find(h => formCandidates.includes(h.toLowerCase())) || '';
-            const autoDepth = headers.find(h => depthCandidates.includes(h.toLowerCase())) || '';
+    const formCandidates = ['formation', 'formation_name', 'formation_top', 'formation top', 'formation tops', 'top name', 'zone name', 'name', 'marker', 'horizon'];
+  const depthCandidates = ['depth', 'md', 'tvd', 'md_m', 'md_ft', 'measured_depth', 'top_depth'];
+  const autoForm = headers.find(h => formCandidates.includes(h.toLowerCase())) || '';
+  const autoDepth = headers.find(h => depthCandidates.includes(h.toLowerCase())) || '';
             setFormCol(autoForm);
             setDepthCol(autoDepth);
             setFormationColumn(autoForm || null);
@@ -49,7 +52,7 @@ export const ConfirmedState: React.FC = () => {
         setState('COMMITTED');
     };
 
-    const canLoad = !isCsv || (formCol && depthCol);
+    const canLoad = !isCsv || (formCol && depthCol && selectedWellId);
 
     return (
         <div className="max-w-2xl mx-auto flex flex-col items-center text-center space-y-6 py-4">
@@ -80,12 +83,33 @@ export const ConfirmedState: React.FC = () => {
                 </div>
             </div>
 
-            {isCsv && (
-                <div className="bg-[#1E2530] w-full p-4 rounded-md border border-[#30363D] space-y-3">
-                    <p className="text-sm text-white font-medium">Map CSV columns</p>
+  {isCsv && (
+    <div className="bg-[#1E2530] w-full p-4 rounded-md border border-[#30363D] space-y-2">
+      <label className="text-xs text-gray-400 block">Assign tops to well</label>
+      <select
+        value={selectedWellId}
+        onChange={e => {
+          setSelectedWellId(e.target.value);
+          setFormationTopsWellId(e.target.value || null);
+        }}
+        className="w-full bg-[#0F1117] border border-[#30363D] text-white text-sm rounded px-2 py-1.5"
+      >
+        <option value="">Select well...</option>
+        {wells.map(w => (
+          <option key={w.well_id} value={w.well_id}>
+            {w.well_name}
+          </option>
+        ))}
+      </select>
+    </div>
+  )}
+
+  {isCsv && (
+    <div className="bg-[#1E2530] w-full p-4 rounded-md border border-[#30363D] space-y-3">
+      <p className="text-sm text-white font-medium">Map CSV columns</p>
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="text-xs text-gray-400 mb-1 block">Formation name column</label>
+                            <label className="text-xs text-gray-400 mb-1 block">Column with formation names (e.g. "Formation Top")</label>
                             <select
                                 value={formCol}
                                 onChange={e => handleFormColChange(e.target.value)}
@@ -98,7 +122,7 @@ export const ConfirmedState: React.FC = () => {
                             </select>
                         </div>
                         <div>
-                            <label className="text-xs text-gray-400 mb-1 block">Depth column</label>
+                            <label className="text-xs text-gray-400 mb-1 block">Column with depth values (e.g. "Depth" or "MD")</label>
                             <select
                                 value={depthCol}
                                 onChange={e => handleDepthColChange(e.target.value)}
