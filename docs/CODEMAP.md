@@ -115,7 +115,7 @@
 - **src/main/**: main.ts, preload.ts
 - **src/renderer/**: App.tsx, index.tsx, vitest.d.ts
 - **src/renderer/canvas/**: CanvasEngine.ts, CanvasTabBar.tsx, CrossplotEngine.ts, CurveTrack.ts, CurveValueTooltip.tsx, DepthTrack.ts, Minimap.tsx, PropertiesPanel.tsx, curvePresets.ts, dragPayload.ts, layoutTemplates.ts, models.ts, types.ts, viewportUtils.test.ts, viewportUtils.ts
-- **src/renderer/components/**: EPSGDropdown.tsx, MainLayout.tsx, NewProjectPanel.tsx, ProjectBrowser.tsx, ProjectsHomeSetup.tsx, SidePanel.tsx, StatusBar.tsx, Toolbar.tsx
+- **src/renderer/components/**: EPSGDropdown.tsx, FormationTopsImporter.tsx, MainLayout.tsx, NewProjectPanel.tsx, ProjectBrowser.tsx, ProjectsHomeSetup.tsx, SidePanel.tsx, StatusBar.tsx, Toolbar.tsx
 - **src/renderer/components/loading/**: AnalyzedState.tsx, CommittedState.tsx, ConfirmedState.tsx, IndexedState.tsx, LoadingPanel.tsx, ReceivedState.tsx
 - **src/renderer/features/crossplot/**: AgentBar.tsx, BottomBar.tsx, CrossplotArea.tsx, CurveSearchResults.tsx, CurveSearchSelect.tsx, CurveSearchSelect.types.ts, RightPanel.tsx, SelectionInsight.tsx, TabBar.tsx, ThemeSwitcher.tsx, crossplotStore.ts, crossplotStore.chartSlice.ts, crossplotStore.datasetSlice.ts, crossplotStore.defaults.ts, crossplotStore.fetchSlice.ts, crossplotStore.fetchUrls.ts, crossplotStore.filterSlice.ts, crossplotStore.groupSlice.ts, crossplotStore.selectionSlice.ts, crossplotStore.trendlineSlice.ts, crossplotStore.types.ts
 - **src/renderer/features/crossplot/components/**: PlotCanvas.tsx, PlotCanvasContextMenu.tsx, PlotCanvasEmptyState.tsx, PlotCanvasLegend.tsx, PlotCanvasToolbar.tsx, plotCanvas.constants.ts, useCurveSearch.ts, usePlotData.ts, usePlotDragDrop.ts, usePlotEngine.ts, usePlotInteractions.ts
