@@ -191,12 +191,21 @@ export default function App() {
         reset();
         setState('RECEIVED');
 
-        const initialFiles = droppedFiles.map(f => ({
-            id: Math.random().toString(36).substring(7),
-            name: f.name,
-            size: f.size,
-            status: 'reading' as const
-        }));
+        const initialFiles = await Promise.all(
+            droppedFiles.map(async (f) => {
+                let rawContent: string | undefined;
+                if (f.name.toLowerCase().endsWith('.csv')) {
+                    rawContent = await f.text();
+                }
+                return {
+                    id: Math.random().toString(36).substring(7),
+                    name: f.name,
+                    size: f.size,
+                    status: 'reading' as const,
+                    rawContent,
+                };
+            })
+        );
         setFiles(initialFiles);
 
         const port = await window.electronAPI.getBackendPort();
