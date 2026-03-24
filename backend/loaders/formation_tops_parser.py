@@ -74,7 +74,9 @@ def parse_formation_tops_csv(
     }
     
     mapping = column_mapping or default_mapping
-    reverse_mapping = {v: k for k, v in mapping.items()}
+    # Normalize mapping keys to lowercase for case-insensitive matching
+    normalized_mapping = {k.lower().strip(): v for k, v in mapping.items()}
+    reverse_mapping = {v: k for k, v in normalized_mapping.items()}
     
     try:
         reader = csv.DictReader(StringIO(content))
@@ -94,8 +96,8 @@ def parse_formation_tops_csv(
     field_cols: Dict[str, str] = {}
     for csv_col in headers:
         normalized = csv_col.lower().strip()
-        if normalized in mapping:
-            field_cols[mapping[normalized]] = csv_col
+        if normalized in normalized_mapping:
+            field_cols[normalized_mapping[normalized]] = csv_col
     
     # Validate required columns exist
     required = ["formation_name", "top_depth"]

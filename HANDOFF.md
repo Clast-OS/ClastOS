@@ -36,6 +36,18 @@ Completed:
     - Removed well_name from required columns
     - Clear error when CSV has no well_name and no default provided
     - Updated API and loading pipeline to pass well_name as default
+  - Feature: Column mapping dialog in FormationTopsImporter
+    - Parse CSV header and show column mapping dialog
+    - Auto-map columns based on name matching
+    - Allow user to manually map each field
+    - Require formation_name and top_depth to be mapped
+    - Pass well_name to backend for CSV without well column
+  - Bug Fix: Column mapping case sensitivity
+    - Column mapping keys were not normalized to lowercase
+    - Parser normalized CSV headers but not mapping keys
+    - Added normalized_mapping to fix case-insensitive matching
+    - Added column_mapping to CommitRequest in loading.py
+    - Pass column_mapping from API to parser
   - Tests pass (77), TypeScript clean
 
 Next:
