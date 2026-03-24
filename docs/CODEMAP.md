@@ -8,7 +8,7 @@
 - GET /current-user — backend/api/auth.py:8
 - GET /debug-lasio — backend/api/loading.py:187
 - POST /analyze — backend/api/loading.py:202
-- POST /commit — backend/api/loading.py:248
+- POST /commit — backend/api/loading.py:248 (also handles CSV for formation tops)
 - GET /canvases — backend/api/canvases.py:122
 - POST /canvases — backend/api/canvases.py:170
 - PUT /canvases/{canvas_id} — backend/api/canvases.py:204

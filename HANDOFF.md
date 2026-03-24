@@ -20,6 +20,10 @@ Completed:
       - Created src/renderer/components/FormationTopsImporter.tsx
       - File upload button with CSV import functionality
       - Shows success/error messages
+  - Bug Fix: CSV file detection in loader
+    - Added _detect_file_type() function to detect LAS vs CSV
+    - Modified /load/commit to route CSV files to formation tops import
+    - CSV files dropped in project browser now auto-import as formation tops
   - Tests pass (77), TypeScript clean
 
 Next:
