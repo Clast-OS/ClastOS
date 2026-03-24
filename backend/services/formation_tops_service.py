@@ -25,13 +25,16 @@ def import_formation_tops(
 ) -> dict:
     """
     Import validated formation top records into the database.
-    
+
     Returns: { imported: int, errors: List[str] }
     """
     with get_db.locked_connection() as conn:
         imported = 0
         errors: List[str] = []
-        
+
+        # Delete existing tops for this well to prevent duplicates on re-import
+        conn.execute("DELETE FROM formation_tops WHERE well_id = ?", [well_id])
+
         for record in records:
             if record.errors:
                 errors.append(f"{record.well_name}/{record.formation_name}: {record.errors}")

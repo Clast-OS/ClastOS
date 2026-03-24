@@ -21,10 +21,18 @@ interface Dataset {
     curves: Curve[];
 }
 
+interface FormationTop {
+  top_id: string;
+  formation_name: string;
+  top_depth_md: number;
+  base_depth_md: number | null;
+}
+
 interface Well {
-    well_id: string;
-    well_name: string;
-    datasets: Dataset[];
+  well_id: string;
+  well_name: string;
+  datasets: Dataset[];
+  formationTops?: FormationTop[];
 }
 
 interface ContextMenuState {
@@ -451,7 +459,45 @@ const ProjectBrowser: React.FC = () => {
         );
     };
 
-    const renderWell = (well: Well) => {
+    const renderFormationTops = (well: Well) => {
+    const topsFolderId = `formation-tops-${well.well_id}`;
+    const isExpanded = expandedNodes[topsFolderId];
+    const tops = well.formationTops || [];
+    if (tops.length === 0) return null;
+
+    return (
+      <div key={topsFolderId}>
+        <div
+          onClick={() => toggleNodeById(topsFolderId)}
+          className="flex items-center h-[26px] select-none cursor-pointer transition-colors hover:bg-[#161B22]"
+          style={{ paddingLeft: '16px', paddingRight: '8px' }}
+        >
+          <div className="mr-1 text-[#4B5563] hover:text-[#94A3B8] cursor-pointer">
+            {isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
+          </div>
+          <Folder size={12} className="text-[#64748B] mr-2 flex-shrink-0" />
+          <span className="text-[11px] text-[#94A3B8] font-inter truncate">Formation Tops</span>
+        </div>
+        {isExpanded && tops.map((top) => {
+          const nodeId = `top-${top.top_id}`;
+          const isSelected = selectedNode === nodeId;
+          return (
+            <div
+              key={nodeId}
+              onClick={() => handleNodeClick(nodeId)}
+              className={`flex items-center h-[26px] select-none cursor-pointer transition-colors ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`}
+              style={{ paddingLeft: '40px', paddingRight: '8px' }}
+            >
+              {isSelected && <div className="absolute left-0 w-[2px] h-[26px] bg-[#3B82F6]" />}
+              <span className="text-[11px] text-[#C9D1D9] font-inter truncate">{top.formation_name} {top.top_depth_md}m</span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderWell = (well: Well) => {
         const id = `well-${well.well_id}`;
         const isExpanded = expandedNodes[id];
         const isSelected = selectedNode === id;
@@ -474,8 +520,9 @@ const ProjectBrowser: React.FC = () => {
                     <Droplet size={14} className="text-[#3B82F6] mr-2 flex-shrink-0" />
                     <span className="text-[12px] text-[#F0F4F8] font-inter font-medium truncate">{well.well_name}</span>
                 </div>
-                {isExpanded && renderCanvasFolder(well)}
-                {isExpanded && well.datasets.map((dataset) => renderDataset(dataset, well))}
+      {isExpanded && renderCanvasFolder(well)}
+      {isExpanded && well.datasets.map((dataset) => renderDataset(dataset, well))}
+      {isExpanded && renderFormationTops(well)}
             </div>
         );
     };

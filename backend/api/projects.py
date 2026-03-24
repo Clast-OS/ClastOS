@@ -181,22 +181,41 @@ async def get_wells() -> Dict[str, Any]:
                         "point_count": cr[4]
                     })
                 
-                datasets.append({
-                    "id": ds_id,
-                    "name": dr[1],
-                    "curves": curves
-                })
-
-            wells.append({
-                "well_id": well_id,
-                "well_name": wr[1],
-                "curve_count": wr[2],
-                "depth_from": round(wr[3], 2) if wr[3] is not None else 0.0,
-                "depth_to": round(wr[4], 2) if wr[4] is not None else 0.0,
-                "unit_system": unit_system,
-                "date_loaded": wr[5].isoformat() if wr[5] else None,
-                "datasets": datasets
+            datasets.append({
+                "id": ds_id,
+                "name": dr[1],
+                "curves": curves
             })
+
+        # 4. Fetch Formation Tops for this well
+        tops_query = """
+        SELECT top_id, formation_name, top_depth_md, base_depth_md
+        FROM formation_tops
+        WHERE well_id = ? AND is_active = TRUE
+        ORDER BY top_depth_md ASC
+        """
+        tops_rows = conn.execute(tops_query, [well_id]).fetchall()
+
+        formationTops = []
+        for tr in tops_rows:
+            formationTops.append({
+                "top_id": tr[0],
+                "formation_name": tr[1],
+                "top_depth_md": tr[2],
+                "base_depth_md": tr[3]
+            })
+
+        wells.append({
+            "well_id": well_id,
+            "well_name": wr[1],
+            "curve_count": wr[2],
+            "depth_from": round(wr[3], 2) if wr[3] is not None else 0.0,
+            "depth_to": round(wr[4], 2) if wr[4] is not None else 0.0,
+            "unit_system": unit_system,
+            "date_loaded": wr[5].isoformat() if wr[5] else None,
+            "datasets": datasets,
+            "formationTops": formationTops
+        })
             
         return {"status": "success", "wells": wells}
     except Exception as e:
