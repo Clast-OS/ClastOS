@@ -7,6 +7,8 @@ export const CommittedState: React.FC = () => {
     const { state, files, progress, steps, setProgress, addStep, reset } = useLoadingStore();
     const { formationColumn, depthColumn } = useLoadingStore();
     const { activeProject } = useProjectStore();
+    
+    console.log('[COMMITTED] formationColumn:', formationColumn, 'depthColumn:', depthColumn);
     const [port, setPort] = useState<number | null>(null);
     const [isComplete, setIsComplete] = useState(false);
     const hasStartedRef = useRef(false);
@@ -48,6 +50,8 @@ export const CommittedState: React.FC = () => {
                     formation_column: formationColumn ?? undefined,
                     depth_column: depthColumn ?? undefined,
                 };
+                
+                console.log('[COMMIT] Sending payload:', JSON.stringify(payload, null, 2));
 
                 setProgress(50);
                 addStep('Writing curve data...');

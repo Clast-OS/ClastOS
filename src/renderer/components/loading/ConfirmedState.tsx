@@ -14,6 +14,7 @@ export const ConfirmedState: React.FC = () => {
         if (!file) return;
         const isFormationCsv = file.name.toLowerCase().endsWith('.csv');
         setIsCsv(isFormationCsv);
+        console.log('[CONFIRMED] File:', file.name, 'isCsv:', isFormationCsv, 'rawContent:', file.rawContent ? 'present' : 'missing');
         if (isFormationCsv && file.rawContent) {
             const firstLine = file.rawContent.split('\n')[0];
             const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\t') ? '\t' : ',';
@@ -21,6 +22,7 @@ export const ConfirmedState: React.FC = () => {
                 .map(h => h.trim().replace(/^"|"$/g, ''))
                 .filter(Boolean);
             setCsvHeaders(headers);
+            console.log('[CONFIRMED] CSV headers:', headers);
             // Auto-detect
             const formCandidates = ['formation', 'formation_name', 'name', 'top', 'marker', 'horizon'];
             const depthCandidates = ['depth', 'md', 'tvd', 'md_m', 'md_ft', 'measured_depth'];
@@ -30,6 +32,7 @@ export const ConfirmedState: React.FC = () => {
             setDepthCol(autoDepth);
             setFormationColumn(autoForm || null);
             setDepthColumn(autoDepth || null);
+            console.log('[CONFIRMED] Auto-detected - formCol:', autoForm, 'depthCol:', autoDepth);
         }
     }, [files, setFormationColumn, setDepthColumn]);
 

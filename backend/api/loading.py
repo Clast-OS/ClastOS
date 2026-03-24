@@ -328,6 +328,8 @@ def commit_load(request: CommitRequest):
                 if request.depth_column:
                     column_mapping['top_depth'] = request.depth_column
             
+            print(f"[COMMIT] formation_column={request.formation_column}, depth_column={request.depth_column}, column_mapping={column_mapping}")
+            
             # Parse and import formation tops
             # Use well_name from the project as default when CSV lacks well_name column
             parse_result = parse_formation_tops_csv(csv_content, column_mapping, well_name)
