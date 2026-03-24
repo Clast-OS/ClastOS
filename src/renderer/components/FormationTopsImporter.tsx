@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Upload, FileText, AlertCircle, CheckCircle, Settings } from 'lucide-react';
 import { formationTopsApi, type ImportResult } from '../lib/formationTopsApi';
+import { useLoadingStore } from '../stores/loadingStore';
 
 interface CsvColumn {
     name: string;
@@ -26,6 +27,7 @@ const TARGET_FIELDS = [
 ];
 
 export function FormationTopsImporter({ wellId, wellName, onImportComplete }: FormationTopsImporterProps) {
+    const { setFormationColumn, setDepthColumn } = useLoadingStore();
     const [isLoading, setIsLoading] = useState(false);
     const [result, setResult] = useState<ImportResult | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -106,6 +108,8 @@ export function FormationTopsImporter({ wellId, wellName, onImportComplete }: Fo
     };
 
     const handleImport = async () => {
+        setFormationColumn(columnMapping.formation_name ?? null);
+        setDepthColumn(columnMapping.top_depth ?? null);
         setIsLoading(true);
         setError(null);
         setResult(null);
