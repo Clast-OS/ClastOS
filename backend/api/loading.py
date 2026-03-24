@@ -379,6 +379,7 @@ def commit_load(request: CommitRequest):
     well_name = well_meta.get('WELL', 'Unknown')
 
     # 2a. Create or reuse Well
+    print(f"[COMMIT LASIO] Checking for existing well: name='{well_name}', project_id='{project_id}'")
     existing_well = conn.execute(
         "SELECT well_id FROM wells WHERE well_name = ? AND is_active = TRUE AND project_id = ?",
         [well_name, project_id]
