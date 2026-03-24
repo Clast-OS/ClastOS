@@ -82,6 +82,36 @@ def cleanup_duplicate_wells(project_path: str):
     else:
         print(f"\n[CLEANUP] Merged {duplicates_found} groups of duplicate wells")
 
+    # Also reassign formation_tops from inactive wells to active wells with same name
+    # This handles historical imports where tops went to the wrong well_id
+    print("\n[CLEANUP] Checking for formation_tops on inactive wells...")
+    inactive_tops_fixed = 0
+
+    # Find all active wells
+    active_wells = conn.execute("""
+        SELECT well_id, well_name FROM wells WHERE is_active = TRUE
+    """).fetchall()
+
+    for active_well_id, well_name in active_wells:
+        # Find formation_tops on inactive wells with the same name
+        inactive_tops = conn.execute("""
+            SELECT ft.top_id
+            FROM formation_tops ft
+            JOIN wells w ON ft.well_id = w.well_id
+            WHERE w.well_name = ? AND w.is_active = FALSE AND ft.well_id != ?
+        """, [well_name, active_well_id]).fetchall()
+
+        for top in inactive_tops:
+            conn.execute(
+                "UPDATE formation_tops SET well_id = ? WHERE top_id = ?",
+                [active_well_id, top[0]]
+            )
+            print(f"  - formation_top {top[0]} moved to active well {active_well_id}")
+            inactive_tops_fixed += 1
+
+    if inactive_tops_fixed > 0:
+        print(f"\n[CLEANUP] Moved {inactive_tops_fixed} formation_tops from inactive to active wells")
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         print("Usage: python cleanup_duplicate_wells.py <project_path>")

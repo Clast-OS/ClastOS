@@ -83,6 +83,9 @@ Completed:
 - Created cleanup_duplicate_wells.py script for existing databases
 - Bug Fix: Duplicate formation tops on CSV re-import
 - Added DELETE FROM formation_tops WHERE well_id = ? before insert
+- Bug Fix: Formation tops on inactive wells
+- Updated cleanup_duplicate_wells.py to also reassign formation_tops from inactive wells to the active well with the same name
+- Handles historical bug where tops were imported to wrong well_id before well picker existed
 - Tests pass (77), TypeScript clean
 
 Next:
