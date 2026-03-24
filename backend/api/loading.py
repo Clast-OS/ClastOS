@@ -13,8 +13,12 @@ from typing import List, Optional, Dict, Any
 import uuid
 import os
 import sys
+from pathlib import Path
 import lasio
 import numpy as np
+from loaders.formation_tops_parser import parse_formation_tops_csv
+from services.formation_tops_service import import_formation_tops as ft_import
+from database.connection import get_db
 from vault.vault import get_file_path
 from database.connection import get_db, get_active_project
 from database.project_service import cleanup_empty_curves
@@ -79,6 +83,33 @@ def _get_las_full_path(project_path: str, vault_file_path: str) -> str:
     except (ValueError, FileNotFoundError) as e:
         print(f"[VAULT] ✕ File not found: {e}")
         raise HTTPException(status_code=404, detail=f"Vault file not found: {e}")
+
+
+def _detect_file_type(full_path: str) -> str:
+    """Detect if file is LAS or CSV based on content."""
+    try:
+        with open(full_path, 'r', encoding='utf-8', errors='replace') as f:
+            first_lines = []
+            for _ in range(5):
+                line = f.readline()
+                if not line:
+                    break
+                first_lines.append(line.strip())
+            
+            # Check for LAS file (starts with ~)
+            for line in first_lines:
+                if line.startswith('~'):
+                    return 'las'
+            
+            # Check for CSV (has commas and looks like tabular data)
+            for line in first_lines:
+                if ',' in line and len(line.split(',')) >= 2:
+                    return 'csv'
+            
+            return 'unknown'
+    except Exception as e:
+        print(f"[DETECT] Error detecting file type: {e}")
+        return 'unknown'
 
 
 def _parse_with_lasio(full_path: str, preview_only: bool = False) -> Dict[str, Any]:
@@ -249,6 +280,7 @@ async def analyze_file(request: AnalyzeRequest):
 def commit_load(request: CommitRequest):
     """
     Read LAS from vault, parse with lasio, write everything to DB.
+    Or import CSV as formation tops if applicable.
     """
     print(f"\n{'='*60}")
     print(f"[COMMIT START] — {request.filename}")
@@ -260,6 +292,55 @@ def commit_load(request: CommitRequest):
     except Exception as e:
         print(f"[COMMIT] ✕ Project resolution failed: {e}")
         raise e
+
+    # 0b. DETECT FILE TYPE
+    full_path = Path(project_path) / request.vault_file_path
+    file_type = _detect_file_type(str(full_path))
+    print(f"[COMMIT] Detected file type: {file_type}")
+
+    # Handle CSV files as formation tops
+    if file_type == 'csv':
+        print(f"[COMMIT] Processing as formation tops CSV...")
+        try:
+            with open(full_path, 'r', encoding='utf-8') as f:
+                csv_content = f.read()
+            
+            conn = get_db.locked_connection()
+            
+            # Get project_id from path
+            project_id = str(Path(request.project_path).name)
+            
+            # Try to find a well to associate with (use first well if no specific well requested)
+            wells = conn.execute("SELECT well_id, well_name FROM wells LIMIT 1").fetchone()
+            if not wells:
+                raise HTTPException(status_code=400, detail="No wells found in project. Import a LAS file first.")
+            
+            well_id = wells[0]
+            well_name = wells[1]
+            
+            # Parse and import formation tops
+            records, errors = parse_formation_tops_csv(csv_content)
+            
+            if not records:
+                raise HTTPException(status_code=400, detail=f"No valid formation tops found in CSV. Errors: {errors}")
+            
+            imported = ft_import(conn, project_id, well_id, records)
+            
+            print(f"[COMMIT] ✓ Imported {imported} formation tops")
+            
+            return {
+                "job_id": str(uuid.uuid4()),
+                "message": f"Successfully imported {imported} formation tops for well {well_name}",
+                "imported": imported,
+                "errors": errors,
+                "vault_file_path": request.vault_file_path,
+                "file_type": "formation_tops"
+            }
+        except HTTPException:
+            raise
+        except Exception as e:
+            print(f"[COMMIT] ✕ CSV import failed: {e}")
+            raise HTTPException(status_code=400, detail=f"Failed to import formation tops: {str(e)}")
 
     full_path = _get_las_full_path(project_path, request.vault_file_path)
 
