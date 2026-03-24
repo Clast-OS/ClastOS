@@ -69,6 +69,7 @@ Completed:
     - Auto-detects formation and depth columns from CSV headers
     - Stores selection in loadingStore via setFormationColumn/setDepthColumn
     - Disables Load Now button until columns are selected for CSV
+    - Read rawContent for CSV files on drop in App.tsx
   - Tests pass (77), TypeScript clean
 
 Next:
