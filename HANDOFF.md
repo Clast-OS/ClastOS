@@ -24,11 +24,13 @@ Completed:
     - Added _detect_file_type() function to detect LAS vs CSV
     - Modified /load/commit to route CSV files to formation tops import
     - CSV files dropped in project browser now auto-import as formation tops
-  - Bug Fix: Database connection pattern
-    - Fixed formation_tops_service.py: Changed get_db(project_id) to use with get_db.locked_connection() as conn:
-    - Fixed loading.py: Changed conn = get_db.locked_connection() to with get_db.locked_connection() as conn:
-    - Fixed ft_import call signature to pass (project_id, well_id, records, interpreter_id)
-    - This fixes the '_GeneratorContextManager' object has no attribute 'execute' error
+  - Bug Fix: Database connection patterns
+    - Fixed formation_tops_service.py: get_db(project_id) → with get_db.locked_connection() as conn:
+    - Fixed loading.py: conn = get_db.locked_connection() → with get_db.locked_connection() as conn:
+    - Fixed ft_import call signature
+  - Bug Fix: ParseResult unpacking
+    - parse_formation_tops_csv() returns ParseResult object, not tuple
+    - Fixed in loading.py to access .records and .errors attributes
   - Tests pass (77), TypeScript clean
 
 Next:

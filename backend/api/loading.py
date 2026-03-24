@@ -318,7 +318,8 @@ def commit_load(request: CommitRequest):
                 well_name = wells[1]
             
             # Parse and import formation tops
-            parse_result = parse_formation_tops_csv(csv_content)
+            # Use well_name from the project as default when CSV lacks well_name column
+            parse_result = parse_formation_tops_csv(csv_content, None, well_name)
             errors = parse_result.errors
             records = parse_result.records
             

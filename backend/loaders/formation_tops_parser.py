@@ -36,7 +36,8 @@ class ParseResult:
 
 def parse_formation_tops_csv(
     content: str,
-    column_mapping: Optional[Dict[str, str]] = None
+    column_mapping: Optional[Dict[str, str]] = None,
+    default_well_name: Optional[str] = None,
 ) -> ParseResult:
     """
     Parse CSV content into formation top records.
@@ -97,11 +98,17 @@ def parse_formation_tops_csv(
             field_cols[mapping[normalized]] = csv_col
     
     # Validate required columns exist
-    required = ["well_name", "formation_name", "top_depth"]
+    required = ["formation_name", "top_depth"]
     for req in required:
         if req not in field_cols:
             result.errors.append(f"Missing required column: {req}")
             return result
+    
+    # Check if well_name is in the CSV, otherwise use default
+    has_well_name_column = "well_name" in field_cols
+    if not has_well_name_column and not default_well_name:
+        result.errors.append("CSV has no well_name column. Please select a well to assign these tops to.")
+        return result
     
     # Parse each row
     for row_num, row in enumerate(rows, start=2):
@@ -122,10 +129,10 @@ def _parse_row(
     """Parse a single CSV row into a FormationTopRecord."""
     errors: List[str] = []
     
-    # Required: well_name
+    # Get well_name (from CSV or default)
     well_name = row.get(field_cols.get("well_name", ""), "").strip()
     if not well_name:
-        errors.append(f"Row {row_num}: Missing well_name")
+        well_name = default_well_name or ""
     
     # Required: formation_name
     formation_name = row.get(field_cols.get("formation_name", ""), "").strip()
@@ -174,7 +181,7 @@ def _parse_row(
     notes = row.get(field_cols.get("notes", ""), "").strip() or None
     
     return FormationTopRecord(
-        well_name=well_name,
+        well_name=well_name or "",
         formation_name=formation_name,
         top_depth=top_depth or 0.0,
         base_depth=base_depth,

@@ -155,6 +155,7 @@ def parse_and_validate(
     project_id: str,
     csv_content: str,
     column_mapping: Optional[dict] = None,
+    default_well_name: Optional[str] = None,
 ) -> tuple[List[FormationTopRecord], List[str]]:
     """
     Parse CSV and validate against database state.
@@ -162,7 +163,7 @@ def parse_and_validate(
     Returns: (valid_records, all_errors)
     """
     # Parse CSV
-    parse_result = parse_formation_tops_csv(csv_content, column_mapping)
+    parse_result = parse_formation_tops_csv(csv_content, column_mapping, default_well_name)
     
     if parse_result.errors:
         return [], parse_result.errors

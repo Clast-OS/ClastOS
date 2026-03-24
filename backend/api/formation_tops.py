@@ -16,6 +16,7 @@ class ImportFormationTopsRequest(BaseModel):
     well_id: str
     csv_content: str
     column_mapping: Optional[dict] = None
+    well_name: Optional[str] = None  # Used when CSV has no well_name column
 
 
 def _get_project_id():
@@ -34,9 +35,13 @@ def _get_interpreter_id():
 def import_formation_tops(req: ImportFormationTopsRequest) -> dict:
     project_id = _get_project_id()
     with get_db.locked_connection():
-        records, errors = formation_tops_service.parse_and_validate(
-            project_id, req.csv_content, req.column_mapping
+        parse_result = formation_tops_service.parse_and_validate(
+            project_id, req.csv_content, req.column_mapping, req.well_name
         )
+        if isinstance(parse_result, tuple):
+            records, errors = parse_result
+        else:
+            records, errors = [], [str(parse_result)]
         if errors and not records:
             return {"imported": 0, "errors": errors}
         result = formation_tops_service.import_formation_tops(
