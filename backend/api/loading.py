@@ -318,7 +318,9 @@ def commit_load(request: CommitRequest):
                 well_name = wells[1]
             
             # Parse and import formation tops
-            records, errors = parse_formation_tops_csv(csv_content)
+            parse_result = parse_formation_tops_csv(csv_content)
+            errors = parse_result.errors
+            records = parse_result.records
             
             if not records:
                 raise HTTPException(status_code=400, detail=f"No valid formation tops found in CSV. Errors: {errors}")
