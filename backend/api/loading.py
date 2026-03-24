@@ -305,18 +305,17 @@ def commit_load(request: CommitRequest):
             with open(full_path, 'r', encoding='utf-8') as f:
                 csv_content = f.read()
             
-            conn = get_db.locked_connection()
-            
             # Get project_id from path
             project_id = str(Path(request.project_path).name)
             
-            # Try to find a well to associate with (use first well if no specific well requested)
-            wells = conn.execute("SELECT well_id, well_name FROM wells LIMIT 1").fetchone()
-            if not wells:
-                raise HTTPException(status_code=400, detail="No wells found in project. Import a LAS file first.")
-            
-            well_id = wells[0]
-            well_name = wells[1]
+            # Use a context manager to get a connection for the well query
+            with get_db.locked_connection() as conn:
+                wells = conn.execute("SELECT well_id, well_name FROM wells LIMIT 1").fetchone()
+                if not wells:
+                    raise HTTPException(status_code=400, detail="No wells found in project. Import a LAS file first.")
+                
+                well_id = wells[0]
+                well_name = wells[1]
             
             # Parse and import formation tops
             records, errors = parse_formation_tops_csv(csv_content)
@@ -324,7 +323,9 @@ def commit_load(request: CommitRequest):
             if not records:
                 raise HTTPException(status_code=400, detail=f"No valid formation tops found in CSV. Errors: {errors}")
             
-            imported = ft_import(conn, project_id, well_id, records)
+            result = ft_import(project_id, well_id, records, "SYSTEM")
+            imported = result["imported"]
+            errors = result.get("errors", []) + errors
             
             print(f"[COMMIT] ✓ Imported {imported} formation tops")
             
