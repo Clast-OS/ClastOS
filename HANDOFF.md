@@ -89,10 +89,15 @@ Completed:
 - Schema: Added text_curve_data table
 - New table for text-based curve data (comments, formations, annotations)
 - Supports text curve_type and new dataset_types: formation_tops, core, perforations, sidewall_samples, annotations
+- Migration: Formation tops to dataset model (D-197)
+- Created backend/scripts/migrate_formation_tops.py
+- Migrates formation_tops rows to dataset+curves (DEPT + TOPS)
+- Creates one formation_tops dataset per well with two curves
+- Preserves original formation_tops table as backup
 - Tests pass (77), TypeScript clean
 
 Next:
-- Unblocks: crossplot formation filter
+- TASK-025B: Update frontend to read formation tops from datasets instead of formation_tops table
 
 Warnings:
 - test_crossplot.py (722 lines) remains over 80-line cap as tech debt
