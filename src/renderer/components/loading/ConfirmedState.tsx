@@ -1,15 +1,52 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLoadingStore } from '../../stores/loadingStore';
 import { Check } from 'lucide-react';
 
 export const ConfirmedState: React.FC = () => {
-    const { files, setState } = useLoadingStore();
+    const { files, setState, setFormationColumn, setDepthColumn } = useLoadingStore();
+    const [isCsv, setIsCsv] = useState(false);
+    const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
+    const [formCol, setFormCol] = useState('');
+    const [depthCol, setDepthCol] = useState('');
+
+    useEffect(() => {
+        const file = files[0];
+        if (!file) return;
+        const isFormationCsv = file.name.toLowerCase().endsWith('.csv');
+        setIsCsv(isFormationCsv);
+        if (isFormationCsv && file.rawContent) {
+            const firstLine = file.rawContent.split('\n')[0];
+            const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\t') ? '\t' : ',';
+            const headers = firstLine.split(delimiter)
+                .map(h => h.trim().replace(/^"|"$/g, ''))
+                .filter(Boolean);
+            setCsvHeaders(headers);
+            // Auto-detect
+            const formCandidates = ['formation', 'formation_name', 'name', 'top', 'marker', 'horizon'];
+            const depthCandidates = ['depth', 'md', 'tvd', 'md_m', 'md_ft', 'measured_depth'];
+            const autoForm = headers.find(h => formCandidates.includes(h.toLowerCase())) || '';
+            const autoDepth = headers.find(h => depthCandidates.includes(h.toLowerCase())) || '';
+            setFormCol(autoForm);
+            setDepthCol(autoDepth);
+            setFormationColumn(autoForm || null);
+            setDepthColumn(autoDepth || null);
+        }
+    }, [files, setFormationColumn, setDepthColumn]);
+
+    const handleFormColChange = (val: string) => {
+        setFormCol(val);
+        setFormationColumn(val || null);
+    };
+    const handleDepthColChange = (val: string) => {
+        setDepthCol(val);
+        setDepthColumn(val || null);
+    };
 
     const handleLoad = () => {
-        // We no longer need jobId for the commit as we use the vault path directly.
         setState('COMMITTED');
-        // CommittedState will handle the actual fetch to /load/commit
     };
+
+    const canLoad = !isCsv || (formCol && depthCol);
 
     return (
         <div className="max-w-2xl mx-auto flex flex-col items-center text-center space-y-6 py-4">
@@ -40,10 +77,45 @@ export const ConfirmedState: React.FC = () => {
                 </div>
             </div>
 
+            {isCsv && (
+                <div className="bg-[#1E2530] w-full p-4 rounded-md border border-[#30363D] space-y-3">
+                    <p className="text-sm text-white font-medium">Map CSV columns</p>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <label className="text-xs text-gray-400 mb-1 block">Formation name column</label>
+                            <select
+                                value={formCol}
+                                onChange={e => handleFormColChange(e.target.value)}
+                                className="w-full bg-[#0F1117] border border-[#30363D] text-white text-sm rounded px-2 py-1.5"
+                            >
+                                <option value="">Select column...</option>
+                                {csvHeaders.map(h => (
+                                    <option key={h} value={h}>{h}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <div>
+                            <label className="text-xs text-gray-400 mb-1 block">Depth column</label>
+                            <select
+                                value={depthCol}
+                                onChange={e => handleDepthColChange(e.target.value)}
+                                className="w-full bg-[#0F1117] border border-[#30363D] text-white text-sm rounded px-2 py-1.5"
+                            >
+                                <option value="">Select column...</option>
+                                {csvHeaders.map(h => (
+                                    <option key={h} value={h}>{h}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             <div className="flex items-center space-x-4 w-full">
                 <button
                     onClick={handleLoad}
-                    className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3 rounded-md shadow-lg transition-all"
+                    disabled={!canLoad}
+                    className={`flex-1 bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3 rounded-md shadow-lg transition-all ${!canLoad ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                     Load Now
                 </button>

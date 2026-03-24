@@ -11,6 +11,7 @@ export interface FileLoadStatus {
     vaultPath?: string;
     analysis?: any;
     duplicateWell?: any;
+    rawContent?: string;  // Raw content for CSV files
 }
 
 interface LoadingStore {

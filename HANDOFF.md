@@ -63,6 +63,12 @@ Completed:
     - Frontend sends formation_column and depth_column
     - Backend builds column_mapping dict from these parameters
     - Updated CommitRequest and ImportFormationTopsRequest models
+  - Feature: CSV column mapping in loading flow
+    - Added rawContent field to FileLoadStatus interface
+    - Added CSV column mapping UI to ConfirmedState.tsx
+    - Auto-detects formation and depth columns from CSV headers
+    - Stores selection in loadingStore via setFormationColumn/setDepthColumn
+    - Disables Load Now button until columns are selected for CSV
   - Tests pass (77), TypeScript clean
 
 Next:
