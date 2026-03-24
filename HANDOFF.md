@@ -48,6 +48,16 @@ Completed:
     - Added normalized_mapping to fix case-insensitive matching
     - Added column_mapping to CommitRequest in loading.py
     - Pass column_mapping from API to parser
+  - Bug Fix: Column mapping reversal bug
+    - Frontend sends {internal_field: csv_column}, parser was treating as reverse
+    - Fixed: normalized_mapping = {v.lower(): k for k, v in mapping.items()}
+    - This creates lookup: {csv_column_normalized: internal_field}
+  - Bug Fix: CSV row key case mismatch
+    - Headers normalized to lowercase but row DictReader keys keep original case
+    - Fixed: store original case column name from first row for row lookups
+  - Bug Fix: _parse_row missing default_well_name
+    - Function referenced default_well_name but wasn't passed as parameter
+    - Added default_well_name parameter to _parse_row function signature
   - Tests pass (77), TypeScript clean
 
 Next:

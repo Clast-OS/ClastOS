@@ -74,9 +74,10 @@ def parse_formation_tops_csv(
     }
     
     mapping = column_mapping or default_mapping
-    # Normalize mapping keys to lowercase for case-insensitive matching
-    normalized_mapping = {k.lower().strip(): v for k, v in mapping.items()}
-    reverse_mapping = {v: k for k, v in normalized_mapping.items()}
+    # Create reverse mapping: CSV column name (normalized) -> internal field name
+    # Frontend sends: {"formation_name": "TOP", "top_depth": "MD_M"}
+    # We need: {"top": "formation_name", "md_m": "top_depth"}
+    normalized_mapping = {v.lower().strip(): k for k, v in mapping.items()}
     
     try:
         reader = csv.DictReader(StringIO(content))
@@ -93,11 +94,15 @@ def parse_formation_tops_csv(
     headers = [h.strip().lower() for h in rows[0].keys()]
     
     # Find which CSV column maps to each field
+    # Note: row keys keep original case, so we store the original CSV column name
     field_cols: Dict[str, str] = {}
     for csv_col in headers:
-        normalized = csv_col.lower().strip()
-        if normalized in normalized_mapping:
-            field_cols[normalized_mapping[normalized]] = csv_col
+        # csv_col is already normalized (lowercase)
+        if csv_col in normalized_mapping:
+            # Store the original case column name (we need to look it up in rows)
+            # Get the original case from the first row's keys
+            original_col = next((k for k in rows[0].keys() if k.strip().lower() == csv_col), csv_col)
+            field_cols[normalized_mapping[csv_col]] = original_col
     
     # Validate required columns exist
     required = ["formation_name", "top_depth"]
@@ -114,7 +119,7 @@ def parse_formation_tops_csv(
     
     # Parse each row
     for row_num, row in enumerate(rows, start=2):
-        record = _parse_row(row, field_cols, row_num)
+        record = _parse_row(row, field_cols, row_num, default_well_name)
         if record.errors:
             result.errors.extend(record.errors)
         else:
@@ -126,7 +131,8 @@ def parse_formation_tops_csv(
 def _parse_row(
     row: Dict[str, str],
     field_cols: Dict[str, str],
-    row_num: int
+    row_num: int,
+    default_well_name: Optional[str] = None
 ) -> FormationTopRecord:
     """Parse a single CSV row into a FormationTopRecord."""
     errors: List[str] = []
