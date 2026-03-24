@@ -30,7 +30,8 @@ export interface ImportResult {
 export interface ImportRequest {
     well_id: string;
     csv_content: string;
-    column_mapping?: Record<string, string>;
+    formation_column?: string;
+    depth_column?: string;
     well_name?: string;
 }
 

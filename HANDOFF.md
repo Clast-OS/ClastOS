@@ -58,6 +58,11 @@ Completed:
   - Bug Fix: _parse_row missing default_well_name
     - Function referenced default_well_name but wasn't passed as parameter
     - Added default_well_name parameter to _parse_row function signature
+  - Feature: Use individual column parameters
+    - Changed from column_mapping dict to formation_column and depth_column parameters
+    - Frontend sends formation_column and depth_column
+    - Backend builds column_mapping dict from these parameters
+    - Updated CommitRequest and ImportFormationTopsRequest models
   - Tests pass (77), TypeScript clean
 
 Next:

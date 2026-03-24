@@ -114,7 +114,8 @@ export function FormationTopsImporter({ wellId, wellName, onImportComplete }: Fo
             const importResult = await formationTopsApi.importFormationTops({
                 well_id: wellId,
                 csv_content: csvContent,
-                column_mapping: columnMapping,
+                formation_column: columnMapping.formation_name,
+                depth_column: columnMapping.top_depth,
                 well_name: wellName,
             });
             setResult(importResult);

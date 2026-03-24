@@ -15,7 +15,8 @@ router = APIRouter(tags=["formation-tops"])
 class ImportFormationTopsRequest(BaseModel):
     well_id: str
     csv_content: str
-    column_mapping: Optional[dict] = None
+    formation_column: Optional[str] = None  # CSV column name for formation
+    depth_column: Optional[str] = None  # CSV column name for depth
     well_name: Optional[str] = None  # Used when CSV has no well_name column
 
 
@@ -34,9 +35,19 @@ def _get_interpreter_id():
 @router.post("/formation-tops/import")
 def import_formation_tops(req: ImportFormationTopsRequest) -> dict:
     project_id = _get_project_id()
+    
+    # Build column mapping from individual parameters
+    column_mapping = None
+    if req.formation_column or req.depth_column:
+        column_mapping = {}
+        if req.formation_column:
+            column_mapping['formation_name'] = req.formation_column
+        if req.depth_column:
+            column_mapping['top_depth'] = req.depth_column
+    
     with get_db.locked_connection():
         parse_result = formation_tops_service.parse_and_validate(
-            project_id, req.csv_content, req.column_mapping, req.well_name
+            project_id, req.csv_content, column_mapping, req.well_name
         )
         if isinstance(parse_result, tuple):
             records, errors = parse_result

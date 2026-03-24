@@ -36,7 +36,8 @@ class CommitRequest(BaseModel):
     project_path: Optional[str] = None
     vault_file_path: str
     filename: str
-    column_mapping: Optional[dict] = None  # For formation tops CSV
+    formation_column: Optional[str] = None  # CSV column name for formation
+    depth_column: Optional[str] = None  # CSV column name for depth
 
 
 # ── Helpers ─────────────────────────────────────────────
@@ -318,9 +319,18 @@ def commit_load(request: CommitRequest):
                 well_id = wells[0]
                 well_name = wells[1]
             
+            # Build column mapping from individual parameters
+            column_mapping = None
+            if request.formation_column or request.depth_column:
+                column_mapping = {}
+                if request.formation_column:
+                    column_mapping['formation_name'] = request.formation_column
+                if request.depth_column:
+                    column_mapping['top_depth'] = request.depth_column
+            
             # Parse and import formation tops
             # Use well_name from the project as default when CSV lacks well_name column
-            parse_result = parse_formation_tops_csv(csv_content, request.column_mapping, well_name)
+            parse_result = parse_formation_tops_csv(csv_content, column_mapping, well_name)
             errors = parse_result.errors
             records = parse_result.records
             
