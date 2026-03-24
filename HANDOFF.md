@@ -11,10 +11,13 @@ Completed:
     - Added renderFormationTops() to draw horizontal lines at formation top depths
     - Added useEffect in WellCanvasView to fetch formation tops when active well changes
     - Lines colored by confidence level (green=high, amber=medium, red=low)
+  - TASK-025 Task C: Formation labels on canvas
+    - Added formationLabelsContainer to CanvasEngine
+    - Added PIXI.Text labels showing formation name and depth
+    - Labels displayed next to horizontal lines
   - Tests pass (77), TypeScript clean
 
 Next:
-  - TASK-025 Task C: Formation labels on canvas
   - Unblocks: crossplot formation filter
 
 Warnings:

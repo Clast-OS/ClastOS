@@ -50,6 +50,7 @@ export class CanvasEngine {
     private selectionColor = 0x8B5CF6; // Agent purple
     private formationTops: FormationTop[] = [];
     private formationTopsGraphics: PIXI.Graphics;
+    private formationLabelsContainer: PIXI.Container;
 
     constructor(container: HTMLDivElement, options: CanvasEngineOptions = {}) {
         this.container = container;
@@ -73,6 +74,9 @@ export class CanvasEngine {
 
         this.formationTopsGraphics = new PIXI.Graphics();
         this.app.stage.addChild(this.formationTopsGraphics);
+
+        this.formationLabelsContainer = new PIXI.Container();
+        this.app.stage.addChild(this.formationLabelsContainer);
 
         this.crosshair = new PIXI.Graphics();
         this.app.stage.addChild(this.crosshair);
@@ -551,6 +555,8 @@ export class CanvasEngine {
 
     private renderFormationTops(primaryViewport: { viewport: ViewportState } | null) {
         this.formationTopsGraphics.clear();
+        this.formationLabelsContainer.removeChildren();
+
         if (!primaryViewport || this.formationTops.length === 0) {
             return;
         }
@@ -572,6 +578,14 @@ export class CanvasEngine {
             low: 0xEF4444,     // red
         };
 
+        // Text style for formation labels
+        const labelStyle = new PIXI.TextStyle({
+            fontFamily: 'JetBrains Mono, monospace',
+            fontSize: 10,
+            fill: '#FFFFFF',
+            fontWeight: '500',
+        });
+
         // Draw horizontal lines for each formation top
         for (const top of this.formationTops) {
             const depth = top.top_depth_md;
@@ -584,10 +598,21 @@ export class CanvasEngine {
                 this.formationTopsGraphics.moveTo(DEPTH_TRACK_WIDTH, y);
                 this.formationTopsGraphics.lineTo(totalWidth, y);
 
-                // Draw a small label background
-                this.formationTopsGraphics.beginFill(color, 0.9);
-                this.formationTopsGraphics.drawRoundedRect(DEPTH_TRACK_WIDTH + 4, y - 8, 60, 16, 3);
-                this.formationTopsGraphics.endFill();
+                // Create text label for formation name
+                const labelText = new PIXI.Text(top.formation_name, labelStyle);
+                labelText.x = DEPTH_TRACK_WIDTH + 8;
+                labelText.y = y - 6;
+                this.formationLabelsContainer.addChild(labelText);
+
+                // Draw depth value next to the formation name
+                const depthText = new PIXI.Text(`${depth.toFixed(1)}m`, {
+                    ...labelStyle,
+                    fontSize: 9,
+                    fill: '#94A3B8',
+                });
+                depthText.x = DEPTH_TRACK_WIDTH + 8 + labelText.width + 8;
+                depthText.y = y - 5;
+                this.formationLabelsContainer.addChild(depthText);
             }
         }
     }
