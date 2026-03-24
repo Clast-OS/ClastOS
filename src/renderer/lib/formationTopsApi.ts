@@ -31,6 +31,7 @@ export interface ImportRequest {
     well_id: string;
     csv_content: string;
     column_mapping?: Record<string, string>;
+    well_name?: string;
 }
 
 

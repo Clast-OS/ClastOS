@@ -31,6 +31,11 @@ Completed:
   - Bug Fix: ParseResult unpacking
     - parse_formation_tops_csv() returns ParseResult object, not tuple
     - Fixed in loading.py to access .records and .errors attributes
+  - Bug Fix: Make well_name optional in CSV parsing
+    - Added default_well_name parameter to parse_formation_tops_csv()
+    - Removed well_name from required columns
+    - Clear error when CSV has no well_name and no default provided
+    - Updated API and loading pipeline to pass well_name as default
   - Tests pass (77), TypeScript clean
 
 Next:
