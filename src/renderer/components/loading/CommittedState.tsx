@@ -5,6 +5,7 @@ import { Loader2, CheckCircle2 } from 'lucide-react';
 
 export const CommittedState: React.FC = () => {
     const { state, files, progress, steps, setProgress, addStep, reset } = useLoadingStore();
+    const { formationColumn, depthColumn } = useLoadingStore();
     const { activeProject } = useProjectStore();
     const [port, setPort] = useState<number | null>(null);
     const [isComplete, setIsComplete] = useState(false);
@@ -43,7 +44,9 @@ export const CommittedState: React.FC = () => {
                 const payload = {
                     project_path: activeProject?.location,
                     vault_file_path: file.vaultPath,
-                    filename: file.name
+                    filename: file.name,
+                    formation_column: formationColumn ?? undefined,
+                    depth_column: depthColumn ?? undefined,
                 };
 
                 setProgress(50);
