@@ -24,6 +24,9 @@ Completed:
     - Added _detect_file_type() function to detect LAS vs CSV
     - Modified /load/commit to route CSV files to formation tops import
     - CSV files dropped in project browser now auto-import as formation tops
+  - Bug Fix: Database connection pattern in formation_tops_service.py
+    - Fixed incorrect get_db(project_id) calls to use with get_db.locked_connection() as conn:
+    - This fixes the "'_GeneratorContextManager' object has no attribute 'execute'" error
   - Tests pass (77), TypeScript clean
 
 Next:

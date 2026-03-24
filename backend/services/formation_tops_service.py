@@ -28,64 +28,63 @@ def import_formation_tops(
     
     Returns: { imported: int, errors: List[str] }
     """
-    conn = get_db(project_id)
-    imported = 0
-    errors: List[str] = []
-    
-    for record in records:
-        if record.errors:
-            errors.append(f"{record.well_name}/{record.formation_name}: {record.errors}")
-            continue
+    with get_db.locked_connection() as conn:
+        imported = 0
+        errors: List[str] = []
         
-        top_id = str(uuid.uuid4())
-        today = date.today().isoformat()
+        for record in records:
+            if record.errors:
+                errors.append(f"{record.well_name}/{record.formation_name}: {record.errors}")
+                continue
+            
+            top_id = str(uuid.uuid4())
+            today = date.today().isoformat()
+            
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO formation_tops (
+                        top_id, well_id, formation_name, top_depth_md, base_depth_md,
+                        group_name, lithology, confidence, method, notes,
+                        interpreter, interpretation_date, is_active
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)
+                    """,
+                    [
+                        top_id,
+                        well_id,
+                        record.formation_name,
+                        record.top_depth,
+                        record.base_depth,
+                        record.group_name,
+                        record.lithology,
+                        record.confidence,
+                        record.method,
+                        record.notes,
+                        interpreter_id,
+                        today,
+                    ],
+                )
+                imported += 1
+            except Exception as e:
+                errors.append(f"{record.formation_name}: {e}")
         
-        try:
-            conn.execute(
-                """
-                INSERT INTO formation_tops (
-                    top_id, well_id, formation_name, top_depth_md, base_depth_md,
-                    group_name, lithology, confidence, method, notes,
-                    interpreter, interpretation_date, is_active
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)
-                """,
-                [
-                    top_id,
-                    well_id,
-                    record.formation_name,
-                    record.top_depth,
-                    record.base_depth,
-                    record.group_name,
-                    record.lithology,
-                    record.confidence,
-                    record.method,
-                    record.notes,
-                    interpreter_id,
-                    today,
-                ],
-            )
-            imported += 1
-        except Exception as e:
-            errors.append(f"{record.formation_name}: {e}")
-    
-    return {"imported": imported, "errors": errors}
+        return {"imported": imported, "errors": errors}
 
 
 def get_formation_tops_for_well(project_id: str, well_id: str) -> List[dict]:
     """Get all active formation tops for a well."""
-    conn = get_db(project_id)
-    
-    rows = conn.execute(
-        """
-        SELECT top_id, formation_name, top_depth_md, base_depth_md,
-               group_name, lithology, confidence, method, notes,
-               interpretation_date
-        FROM formation_tops
-        WHERE well_id = ? AND is_active = TRUE
-        ORDER BY top_depth_md ASC
-        """,
-        [well_id],
-    ).fetchall()
+    with get_db.locked_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT top_id, formation_name, top_depth_md, base_depth_md,
+                   group_name, lithology, confidence, method, notes,
+                   interpretation_date
+            FROM formation_tops
+            WHERE well_id = ? AND is_active = TRUE
+            ORDER BY top_depth_md ASC
+            """,
+            [well_id],
+        ).fetchall()
     
     return [
         {
@@ -106,16 +105,15 @@ def get_formation_tops_for_well(project_id: str, well_id: str) -> List[dict]:
 
 def get_all_formations_for_project(project_id: str) -> List[dict]:
     """Get all unique formation names for the project (for crossplot filter)."""
-    conn = get_db(project_id)
-    
-    rows = conn.execute(
-        """
-        SELECT DISTINCT formation_name, group_name
-        FROM formation_tops
-        WHERE is_active = TRUE
-        ORDER BY formation_name
-        """,
-    ).fetchall()
+    with get_db.locked_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT DISTINCT formation_name, group_name
+            FROM formation_tops
+            WHERE is_active = TRUE
+            ORDER BY formation_name
+            """,
+        ).fetchall()
     
     return [
         {"formation_name": row[0], "group_name": row[1]}
@@ -125,28 +123,23 @@ def get_all_formations_for_project(project_id: str) -> List[dict]:
 
 def delete_formation_top(project_id: str, top_id: str) -> bool:
     """Soft delete a formation top (set is_active = FALSE)."""
-    conn = get_db(project_id)
-    
-    result = conn.execute(
-        "UPDATE formation_tops SET is_active = FALSE WHERE top_id = ?",
-        [top_id],
-    )
-    
-    return result.rowcount > 0
+    with get_db.locked_connection() as conn:
+        result = conn.execute(
+            "UPDATE formation_tops SET is_active = FALSE WHERE top_id = ?",
+            [top_id],
+        )
+        
+        return result.rowcount > 0
 
 
 def get_well_name_to_id_map(conn: duckdb.DuckDBPyConnection, project_id: str) -> Dict[str, str]:
     """Build a map of well_name -> well_id for validation."""
-    conn = get_db(project_id)
-    
     rows = conn.execute("SELECT well_name, well_id FROM wells").fetchall()
     return {row[0]: row[1] for row in rows}
 
 
 def get_well_depth_ranges(conn: duckdb.DuckDBPyConnection, project_id: str) -> Dict[str, tuple]:
     """Build a map of well_id -> (min_depth, max_depth)."""
-    conn = get_db(project_id)
-    
     rows = conn.execute(
         """
         SELECT well_id, MIN(depth), MAX(depth)
@@ -175,9 +168,9 @@ def parse_and_validate(
         return [], parse_result.errors
     
     # Get validation data
-    conn = get_db(project_id)
-    well_map = get_well_name_to_id_map(conn, project_id)
-    depth_ranges = get_well_depth_ranges(conn, project_id)
+    with get_db.locked_connection() as conn:
+        well_map = get_well_name_to_id_map(conn, project_id)
+        depth_ranges = get_well_depth_ranges(conn, project_id)
     
     # Validate records
     validated = validate_records(parse_result.records, well_map, depth_ranges)
