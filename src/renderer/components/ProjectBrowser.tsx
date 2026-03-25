@@ -46,7 +46,7 @@ interface DeleteConfirm {
 const ProjectBrowser: React.FC = () => {
     const { wells, refreshProjectBrowser, activeProject } = useProjectStore();
     const { canvases, setActiveCanvas, setActiveWell, inspectProjectCurve, inspectProjectDataset, inspectProjectWell } = useCanvasStore();
-    const { setCurrentView } = useAppStore();
+    const { setCurrentView, setIsDragging } = useAppStore();
     const projectUnit = activeProject?.unit_system ?? 'm';
     const [loading, setLoading] = useState(false);
     const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
@@ -174,6 +174,7 @@ const ProjectBrowser: React.FC = () => {
     curve: Curve
   ) => {
     setCurrentView('wellCanvas');
+    setIsDragging(true);
 
     const payload: CurveDragPayload = {
       curveId: curve.curve_id,
@@ -186,6 +187,10 @@ const ProjectBrowser: React.FC = () => {
     event.dataTransfer.effectAllowed = 'copy';
     event.dataTransfer.setData(CURVE_DRAG_MIME, JSON.stringify(payload));
     event.dataTransfer.setData('text/plain', curve.name);
+  };
+
+  const handleCurveDragEnd = () => {
+    setIsDragging(false);
   };
 
     const handleDatasetDragStart = (
@@ -394,6 +399,7 @@ const ProjectBrowser: React.FC = () => {
           id={id}
           draggable={!isDepth}
           onDragStart={(event) => handleCurveDragStart(event, well, curve)}
+          onDragEnd={handleCurveDragEnd}
           onClick={() => handleCurveInspect(curve, dataset, well, id)}
           onContextMenu={(e) => handleContextMenu(e, 'curve', curve, id)}
           className={`flex items-center h-[28px] select-none group transition-colors ${isDepth ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'} ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`}

@@ -19,6 +19,7 @@ import CurveValueTooltip from '../canvas/CurveValueTooltip';
 import type { CanvasLayoutTemplateId } from '../canvas/layoutTemplates';
 import PropertiesPanel from '../canvas/PropertiesPanel';
 import { getCurvePreset, type CurvePresetId } from '../canvas/curvePresets';
+import { useAppStore } from '../stores/appStore';
 import { CURVE_DRAG_MIME, type CurveDragPayload } from '../canvas/dragPayload';
 import type { CurveData, CurveOnTrack } from '../canvas/models';
 import { DEPTH_TRACK_WIDTH, HEADER_HEIGHT } from '../canvas/DepthTrack';
@@ -27,7 +28,6 @@ import { formationTopsApi } from '../lib/formationTopsApi';
 import { findNearestDepth, valueToPixel } from '../canvas/viewportUtils';
 import { useCanvasStore } from '../stores/canvasStore';
 import { useProjectStore } from '../stores/projectStore';
-import { useAppStore } from '../stores/appStore';
 
 interface CurveMetadata {
     curve_id: string;
@@ -71,7 +71,7 @@ interface WellCanvasViewProps {
 }
 
 const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => {
-    const { activeTheme } = useAppStore();
+    const { activeTheme, isDragging } = useAppStore();
     const surfaceRef = useRef<HTMLDivElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -589,33 +589,6 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         engineRef.current?.setCrosshairEnabled(crosshairEnabled);
     }, [crosshairEnabled]);
 
-    // Native dragover listener with passive: false to allow preventDefault
-    useEffect(() => {
-        const surface = surfaceRef.current;
-        if (!surface) return;
-
-        const handleDragOverNative = (e: DragEvent) => {
-            if (!e.dataTransfer?.types.includes(CURVE_DRAG_MIME)) return;
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'copy';
-            setIsDragOver(true);
-        };
-
-        const handleDragLeaveNative = (e: DragEvent) => {
-            const target = e.currentTarget as HTMLElement | null;
-            if (target?.contains(e.relatedTarget as Node | null)) return;
-            setIsDragOver(false);
-        };
-
-        surface.addEventListener('dragover', handleDragOverNative, { passive: false });
-        surface.addEventListener('dragleave', handleDragLeaveNative);
-
-        return () => {
-            surface.removeEventListener('dragover', handleDragOverNative);
-            surface.removeEventListener('dragleave', handleDragLeaveNative);
-        };
-    }, []);
-
     useEffect(() => {
         if (!activeCanvasId) {
             return;
@@ -1046,34 +1019,6 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         };
 
         addCurveToTrack(canvas.canvasId, targetPanelId, targetTrackId, curveOnTrack);
-    };
-
-    const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
-        if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
-            return;
-        }
-        setIsDragOver(false);
-    };
-
-    const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
-        event.preventDefault();
-        setIsDragOver(false);
-        const rawPayload = event.dataTransfer.getData(CURVE_DRAG_MIME);
-        if (!rawPayload) {
-            return;
-        }
-
-        try {
-            const payload = JSON.parse(rawPayload) as CurveDragPayload;
-            const surfaceRect = surfaceRef.current?.getBoundingClientRect();
-            const scrollLeft = scrollRef.current?.scrollLeft ?? 0;
-            const localX = surfaceRect ? event.clientX - surfaceRect.left + scrollLeft : event.clientX;
-            void handleDropCurve(payload, localX).catch((err: unknown) => {
-                setError(err instanceof Error ? err.message : 'Failed to add curve to Well Canvas');
-            });
-        } catch (err) {
-            setError('Could not read the dropped curve');
-        }
     };
 
     const handleCanvasContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -1690,9 +1635,6 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
                 ref={surfaceRef}
                 className="flex-1 relative overflow-hidden"
                 tabIndex={0}
-                onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
                 onContextMenu={handleCanvasContextMenu}
                 onKeyDown={handleCanvasKeyDown}
                 onWheel={(event) => {
@@ -2180,6 +2122,36 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
                         totalCurves={selectedCurveContext ? selectedCurveContext.track.curves.length : undefined}
                     />
                 )}
+
+                {/* Transparent drag-and-drop overlay — sits on top of Pixi canvas */}
+                <div
+                    className="absolute inset-0 z-10"
+                    style={{ pointerEvents: isDragging ? 'auto' : 'none' }}
+                    onDragOver={(e) => {
+                        if (!e.dataTransfer.types.includes(CURVE_DRAG_MIME)) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'copy';
+                        setIsDragOver(true);
+                    }}
+                    onDragLeave={() => setIsDragOver(false)}
+                    onDrop={(e) => {
+                        e.preventDefault();
+                        setIsDragOver(false);
+                        const raw = e.dataTransfer.getData(CURVE_DRAG_MIME);
+                        if (!raw) return;
+                        try {
+                            const payload = JSON.parse(raw) as CurveDragPayload;
+                            const rect = surfaceRef.current?.getBoundingClientRect();
+                            const scrollLeft = scrollRef.current?.scrollLeft ?? 0;
+                            const localX = rect ? e.clientX - rect.left + scrollLeft : e.clientX;
+                            void handleDropCurve(payload, localX).catch(
+                                (err: unknown) => setError(err instanceof Error ? err.message : 'Failed to add curve')
+                            );
+                        } catch {
+                            setError('Could not read dropped curve');
+                        }
+                    }}
+                />
             </div>
         </div>
     );

@@ -88,6 +88,14 @@ Completed:
   - Belt-and-suspenders: inline onDragOver handler on surface div
   - Drop events now fire correctly when curves are dragged onto canvas
 
+- FIX: transparent overlay for curve drag-drop on Pixi canvas
+  - Added transparent overlay div on top of Pixi canvas
+  - Overlay has pointerEvents: 'auto' only during drag (isDragging state)
+  - Added isDragging state to appStore
+  - ProjectBrowser sets isDragging on curve drag start/end
+  - Overlay catches dragover/drop events that Pixi canvas blocks
+  - Removed unused handleDragLeave/handleDrop handlers
+
 Previous work (TASK-025 series):
 - 025A: Created text_curve_data table in schema
 - 025B: Created migrate_formation_tops.py script
