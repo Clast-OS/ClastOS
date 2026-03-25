@@ -23,6 +23,7 @@ interface LoadingStore {
   formationColumn: string | null;
   depthColumn: string | null;
   formationTopsWellId: string | null;
+  dataStartRow: number;
 
   setFiles: (files: FileLoadStatus[]) => void;
   updateFile: (id: string, updates: Partial<FileLoadStatus>) => void;
@@ -33,6 +34,7 @@ interface LoadingStore {
   setFormationColumn: (col: string | null) => void;
   setDepthColumn: (col: string | null) => void;
   setFormationTopsWellId: (id: string | null) => void;
+  setDataStartRow: (row: number) => void;
   reset: () => void;
 }
 
@@ -45,6 +47,7 @@ export const useLoadingStore = create<LoadingStore>((set) => ({
   formationColumn: null,
   depthColumn: null,
   formationTopsWellId: null,
+  dataStartRow: 2,
 
   setFiles: (files) => set({ files }),
   updateFile: (id, updates) => set((state) => ({
@@ -57,5 +60,6 @@ export const useLoadingStore = create<LoadingStore>((set) => ({
   setFormationColumn: (col) => set({ formationColumn: col }),
   setDepthColumn: (col) => set({ depthColumn: col }),
   setFormationTopsWellId: (id) => set({ formationTopsWellId: id }),
-  reset: () => set({ state: 'IDLE', files: [], jobId: null, progress: 0, steps: [], formationColumn: null, depthColumn: null, formationTopsWellId: null })
+  setDataStartRow: (row) => set({ dataStartRow: row }),
+  reset: () => set({ state: 'IDLE', files: [], jobId: null, progress: 0, steps: [], formationColumn: null, depthColumn: null, formationTopsWellId: null, dataStartRow: 2 })
 }));

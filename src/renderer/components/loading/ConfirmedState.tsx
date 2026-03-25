@@ -3,41 +3,66 @@ import { useLoadingStore } from '../../stores/loadingStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { Check } from 'lucide-react';
 
+const UNIT_PATTERNS = [
+  /^ft$/i, /^m$/i, /^meters$/i, /^feet$/i, /^deg$/i, /^gapi$/i,
+  /^ohmm$/i, /^us\/ft$/i, /^g\/cc$/i, /^v\/v$/i, /^%$/i, /^\s*$/,
+  /^in$/i, /^psi$/i, /^bar$/i
+];
+
 export const ConfirmedState: React.FC = () => {
-  const { files, setState, setFormationColumn, setDepthColumn, setFormationTopsWellId } = useLoadingStore();
+  const { files, setState, setFormationColumn, setDepthColumn, setFormationTopsWellId, setDataStartRow, dataStartRow } = useLoadingStore();
   const { wells } = useProjectStore();
   const [isCsv, setIsCsv] = useState(false);
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
   const [formCol, setFormCol] = useState('');
   const [depthCol, setDepthCol] = useState('');
   const [selectedWellId, setSelectedWellId] = useState('');
+  const [detectedUnitsRow, setDetectedUnitsRow] = useState<string[]>([]);
+  const [isUnitsRow, setIsUnitsRow] = useState(false);
 
-    useEffect(() => {
-        const file = files[0];
-        if (!file) return;
-        const isFormationCsv = file.name.toLowerCase().endsWith('.csv');
-        setIsCsv(isFormationCsv);
-        console.log('[CONFIRMED] File:', file.name, 'isCsv:', isFormationCsv, 'rawContent:', file.rawContent ? 'present' : 'missing');
-        if (isFormationCsv && file.rawContent) {
-            const firstLine = file.rawContent.split('\n')[0];
-            const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\t') ? '\t' : ',';
-            const headers = firstLine.split(delimiter)
-                .map(h => h.trim().replace(/^"|"$/g, ''))
-                .filter(Boolean);
-            setCsvHeaders(headers);
-            console.log('[CONFIRMED] CSV headers:', headers);
-            // Auto-detect
-    const formCandidates = ['formation', 'formation_name', 'formation_top', 'formation top', 'formation tops', 'top name', 'zone name', 'name', 'marker', 'horizon'];
-  const depthCandidates = ['depth', 'md', 'tvd', 'md_m', 'md_ft', 'measured_depth', 'top_depth'];
-  const autoForm = headers.find(h => formCandidates.includes(h.toLowerCase())) || '';
-  const autoDepth = headers.find(h => depthCandidates.includes(h.toLowerCase())) || '';
-            setFormCol(autoForm);
-            setDepthCol(autoDepth);
-            setFormationColumn(autoForm || null);
-            setDepthColumn(autoDepth || null);
-            console.log('[CONFIRMED] Auto-detected - formCol:', autoForm, 'depthCol:', autoDepth);
-        }
-    }, [files, setFormationColumn, setDepthColumn]);
+  useEffect(() => {
+    const file = files[0];
+    if (!file) return;
+    const isFormationCsv = file.name.toLowerCase().endsWith('.csv');
+    setIsCsv(isFormationCsv);
+    console.log('[CONFIRMED] File:', file.name, 'isCsv:', isFormationCsv, 'rawContent:', file.rawContent ? 'present' : 'missing');
+    if (isFormationCsv && file.rawContent) {
+      const lines = file.rawContent.split('\n').filter(l => l.trim());
+      const firstLine = lines[0] || '';
+      const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\t') ? '\t' : ',';
+      const headers = firstLine.split(delimiter)
+        .map(h => h.trim().replace(/^"|"$/g, ''))
+        .filter(Boolean);
+      setCsvHeaders(headers);
+      console.log('[CONFIRMED] CSV headers:', headers);
+
+      // Check if row 2 looks like a units row
+      const row2 = lines[1] || '';
+      const row2Values = row2.split(delimiter)
+        .map((v: string) => v.trim().replace(/^"|"$/g, ''));
+      const unitsDetected = row2Values.length > 0 && row2Values.every((v: string) =>
+        v === '' ||
+        UNIT_PATTERNS.some(p => p.test(v)) ||
+        (v.length < 8 && isNaN(Number(v)))
+      );
+      setIsUnitsRow(unitsDetected);
+      setDetectedUnitsRow(row2Values);
+      const detectedDataStartRow = unitsDetected ? 3 : 2;
+      setDataStartRow(detectedDataStartRow);
+      console.log('[CONFIRMED] Units row detected:', unitsDetected, 'row2Values:', row2Values, 'dataStartRow:', detectedDataStartRow);
+
+      // Auto-detect
+      const formCandidates = ['formation', 'formation_name', 'formation_top', 'formation top', 'formation tops', 'top name', 'zone name', 'name', 'marker', 'horizon'];
+      const depthCandidates = ['depth', 'md', 'tvd', 'md_m', 'md_ft', 'measured_depth', 'top_depth'];
+      const autoForm = headers.find(h => formCandidates.includes(h.toLowerCase())) || '';
+      const autoDepth = headers.find(h => depthCandidates.includes(h.toLowerCase())) || '';
+      setFormCol(autoForm);
+      setDepthCol(autoDepth);
+      setFormationColumn(autoForm || null);
+      setDepthColumn(autoDepth || null);
+      console.log('[CONFIRMED] Auto-detected - formCol:', autoForm, 'depthCol:', autoDepth);
+    }
+  }, [files, setFormationColumn, setDepthColumn, setDataStartRow]);
 
     const handleFormColChange = (val: string) => {
         setFormCol(val);
@@ -102,9 +127,23 @@ export const ConfirmedState: React.FC = () => {
         ))}
       </select>
     </div>
-  )}
+    )}
 
-  {isCsv && (
+    {isCsv && isUnitsRow && (
+    <div className="bg-amber-500/10 border border-amber-500/30 rounded px-3 py-2 text-xs text-amber-300 w-full">
+      Row 2 looks like units: [{detectedUnitsRow.join(', ')}]
+      <br />
+      Data will start from row {dataStartRow}.
+      <button
+        onClick={() => setDataStartRow(dataStartRow === 3 ? 2 : 3)}
+        className="ml-2 underline hover:text-amber-100"
+      >
+        Change to row {dataStartRow === 3 ? 2 : 3}
+      </button>
+    </div>
+    )}
+
+    {isCsv && (
     <div className="bg-[#1E2530] w-full p-4 rounded-md border border-[#30363D] space-y-3">
       <p className="text-sm text-white font-medium">Map CSV columns</p>
                     <div className="grid grid-cols-2 gap-3">

@@ -19,13 +19,26 @@ def import_formation_tops_csv(
     additional_columns: Optional[Dict[str, str]] = None,
     filename: str = "imported.csv",
     user_id: str = "SYSTEM",
+    data_start_row: int = 2,
 ) -> Dict[str, Any]:
     """
     Import formation tops CSV into dataset+curves model.
 
+    Args:
+        data_start_row: 1-indexed row where data starts (2 = row after headers, 3 = skip units row)
+
     Returns: {"imported": int, "errors": List[str]}
     """
-    reader = csv.DictReader(StringIO(csv_content))
+    lines = csv_content.strip().split('\n')
+    if len(lines) < data_start_row:
+        return {"imported": 0, "errors": ["CSV has insufficient rows"]}
+
+    # Reconstruct CSV with header + data rows only (skip units row if present)
+    header_line = lines[0]
+    data_lines = lines[data_start_row - 1:]  # data_start_row is 1-indexed
+    csv_text = '\n'.join([header_line] + data_lines)
+
+    reader = csv.DictReader(StringIO(csv_text))
     rows = list(reader)
 
     if not rows:

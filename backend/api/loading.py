@@ -38,6 +38,7 @@ class CommitRequest(BaseModel):
     formation_column: Optional[str] = None
     depth_column: Optional[str] = None
     well_id: Optional[str] = None
+    data_start_row: int = 2
 
 
 # ── Helpers ─────────────────────────────────────────────
@@ -335,6 +336,7 @@ def commit_load(request: CommitRequest):
                     formation_col,
                     depth_col,
                     filename=request.filename,
+                    data_start_row=request.data_start_row,
                 )
 
                 if result["errors"]:
