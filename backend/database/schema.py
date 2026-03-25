@@ -397,7 +397,7 @@ def init_schema(conn: duckdb.DuckDBPyConnection) -> None:
         )
     """)
 
-    # 16. audit_log
+    # 15. audit_log
     conn.execute("""
         CREATE TABLE IF NOT EXISTS audit_log (
             log_id TEXT PRIMARY KEY,
@@ -418,9 +418,9 @@ def init_schema(conn: duckdb.DuckDBPyConnection) -> None:
         )
     """)
 
-    # 17. workflows
+    # 16. workflows
 
-    # 17. workflows
+    # 16. workflows
     conn.execute("""
         CREATE TABLE IF NOT EXISTS workflows (
             workflow_id TEXT PRIMARY KEY,
@@ -436,7 +436,7 @@ def init_schema(conn: duckdb.DuckDBPyConnection) -> None:
         )
     """)
 
-    # 18. canvas_documents
+    # 17. canvas_documents
     conn.execute("""
         CREATE TABLE IF NOT EXISTS canvas_documents (
             canvas_id TEXT PRIMARY KEY,
@@ -449,7 +449,7 @@ def init_schema(conn: duckdb.DuckDBPyConnection) -> None:
         )
     """)
 
-    # 19. workflow_instances
+    # 18. workflow_instances
     conn.execute("""
         CREATE TABLE IF NOT EXISTS workflow_instances (
             workflow_id TEXT PRIMARY KEY,
@@ -466,7 +466,7 @@ def init_schema(conn: duckdb.DuckDBPyConnection) -> None:
         )
     """)
 
-    # 20. workflow_executions
+    # 19. workflow_executions
     conn.execute("""
         CREATE TABLE IF NOT EXISTS workflow_executions (
             execution_id TEXT PRIMARY KEY,
@@ -481,7 +481,7 @@ def init_schema(conn: duckdb.DuckDBPyConnection) -> None:
         )
     """)
 
-    # 21. workflow_runs
+    # 20. workflow_runs
     conn.execute("""
         CREATE TABLE IF NOT EXISTS workflow_runs (
             run_id TEXT PRIMARY KEY,

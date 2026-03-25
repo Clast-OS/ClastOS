@@ -20,8 +20,8 @@ def test_tables_created(db_conn):
     expected_tables = [
         'users', 'projects', 'project_sessions', 'wells', 'datasets',
         'aliases', 'null_value_registry', 'curve_type_ranges', 'curves',
-        'curve_data', 'depth_gaps', 'deviation_surveys', 'deviation_survey_data',
-        'formation_tops', 'vault_files', 'audit_log', 'workflows', 'workflow_runs'
+        'curve_data', 'text_curve_data', 'depth_gaps', 'deviation_surveys', 'deviation_survey_data',
+        'vault_files', 'audit_log', 'workflows', 'workflow_runs'
     ]
     
     for table in expected_tables:

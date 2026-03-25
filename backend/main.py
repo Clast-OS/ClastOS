@@ -2,14 +2,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from database.connection import get_db
 from database.pwls_sync import sync_pwls_in_background
-from api import auth, canvases, crossplot, curves, formation_tops, loading, projects, vault
+from api import auth, canvases, crossplot, curves, loading, projects, vault
 
 app = FastAPI(title="ClastOS Backend")
 
 # Robust CORS for Electron (supports both development and production origins)
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex='https?://.*', # Matches http/https localhost/127.0.0.1
+    allow_origin_regex='https?://.*',
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -22,7 +22,6 @@ app.include_router(loading.router)
 app.include_router(curves.router)
 app.include_router(canvases.router)
 app.include_router(crossplot.router)
-app.include_router(formation_tops.router)
 
 @app.on_event("startup")
 def startup_event() -> None:

@@ -8,12 +8,22 @@ from .crossplot_types import FilterMeta
 def formation_ranges(conn: duckdb.DuckDBPyConnection, well_id: str, names: list[str]) -> list[tuple[float, float]]:
     if not names:
         return []
-    rows = conn.execute("SELECT formation_name, top_depth_md, base_depth_md FROM formation_tops WHERE well_id = ? AND is_active = TRUE ORDER BY top_depth_md", [well_id]).fetchall()
+    # Query formation tops from dataset model (dataset_type='formation_tops')
+    rows = conn.execute("""
+        SELECT tcd.value, cd.value
+        FROM datasets d
+        JOIN curves c_dept ON c_dept.dataset_id = d.dataset_id AND c_dept.curve_name = 'DEPT'
+        JOIN curves c_tops ON c_tops.dataset_id = d.dataset_id AND c_tops.curve_name = 'TOPS'
+        JOIN curve_data cd ON cd.curve_id = c_dept.curve_id
+        JOIN text_curve_data tcd ON tcd.curve_id = c_tops.curve_id AND tcd.depth = cd.depth
+        WHERE d.well_id = ? AND d.dataset_type = 'formation_tops' AND d.is_active = TRUE
+        ORDER BY cd.value
+    """, [well_id]).fetchall()
     ranges: list[tuple[float, float]] = []
     for index, row in enumerate(rows):
         if row[0] not in names:
             continue
-        base = row[2] if row[2] is not None else (rows[index + 1][1] if index + 1 < len(rows) else None)
+        base = rows[index + 1][1] if index + 1 < len(rows) else None
         if base is not None:
             ranges.append((float(row[1]), float(base)))
     return ranges

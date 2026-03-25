@@ -441,22 +441,26 @@ def test_formation_filter_no_tops_passes_all(seeded_crossplot_project: dict[str,
 def test_formation_filter_with_tops_filters_correctly(seeded_crossplot_project: dict[str, Any]) -> None:
     data = seeded_crossplot_project
     conn = get_db.get_connection()
+    # Create formation tops as dataset
+    dataset_id = str(uuid.uuid4())
     conn.execute(
-        """
-        INSERT INTO formation_tops (
-            top_id, well_id, formation_name, top_depth_md, interpreter, interpretation_date
-        ) VALUES (?, ?, 'Brent', 100.5, ?, CURRENT_DATE)
-        """,
-        [str(uuid.uuid4()), data["well_id"], data["user_id"]],
+        "INSERT INTO datasets (dataset_id, well_id, dataset_name, dataset_type, depth_type, date_loaded, loaded_by) VALUES (?, ?, 'Formation Tops', 'formation_tops', 'MD', CURRENT_TIMESTAMP, ?)",
+        [dataset_id, data["well_id"], data["user_id"]],
     )
+    dept_curve_id = str(uuid.uuid4())
     conn.execute(
-        """
-        INSERT INTO formation_tops (
-            top_id, well_id, formation_name, top_depth_md, interpreter, interpretation_date
-        ) VALUES (?, ?, 'Statfjord', 101.5, ?, CURRENT_DATE)
-        """,
-        [str(uuid.uuid4()), data["well_id"], data["user_id"]],
+        "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_type, unit, depth_from, depth_to, point_count, date_loaded, loaded_by) VALUES (?, ?, ?, 'DEPT', 'float', 'm', 100.5, 101.5, 2, CURRENT_TIMESTAMP, ?)",
+        [dept_curve_id, dataset_id, data["well_id"], data["user_id"]],
     )
+    tops_curve_id = str(uuid.uuid4())
+    conn.execute(
+        "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_type, unit, depth_from, depth_to, point_count, date_loaded, loaded_by) VALUES (?, ?, ?, 'TOPS', 'text', 'text', 100.5, 101.5, 2, CURRENT_TIMESTAMP, ?)",
+        [tops_curve_id, dataset_id, data["well_id"], data["user_id"]],
+    )
+    conn.execute("INSERT INTO curve_data (curve_id, depth, depth_original, value, value_original, unit_original, quality_flag) VALUES (?, 100.5, 100.5, 100.5, 100.5, 'm', 0)", [dept_curve_id])
+    conn.execute("INSERT INTO curve_data (curve_id, depth, depth_original, value, value_original, unit_original, quality_flag) VALUES (?, 101.5, 101.5, 101.5, 101.5, 'm', 0)", [dept_curve_id])
+    conn.execute("INSERT INTO text_curve_data (curve_id, depth, value, quality_flag) VALUES (?, 100.5, 'Brent', 0)", [tops_curve_id])
+    conn.execute("INSERT INTO text_curve_data (curve_id, depth, value, quality_flag) VALUES (?, 101.5, 'Statfjord', 0)", [tops_curve_id])
 
     client = TestClient(app)
     filters = [{
