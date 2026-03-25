@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Folder } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useProjectStore } from '../stores/projectStore';
 import { useAuthStore } from '../stores/authStore';
 import { useCanvasStore } from '../stores/canvasStore';
@@ -108,9 +109,9 @@ const DevPanel: React.FC<{ title: string; children: React.ReactNode }> = ({ titl
 );
 
 const SettingsView: React.FC = () => {
-    const { activeProject, setActiveProject, wells } = useProjectStore();
-    const { activeWellId, activeWellName } = useCanvasStore();
-    const { user } = useAuthStore();
+    const { activeProject, setActiveProject, wells } = useProjectStore(useShallow((s) => ({ activeProject: s.activeProject, setActiveProject: s.setActiveProject, wells: s.wells })));
+    const { activeWellId, activeWellName } = useCanvasStore(useShallow((s) => ({ activeWellId: s.activeWellId, activeWellName: s.activeWellName })));
+    const user = useAuthStore((s) => s.user);
     const wellList = wells as WellSummary[];
 
     const [coordSystem, setCoordSystem] = useState(activeProject?.coordinate_system || 'EPSG:4326');

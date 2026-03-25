@@ -17,7 +17,7 @@ interface WelcomeScreenProps {
 }
 
 const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onProjectCreated }) => {
-    const { setActiveProject } = useProjectStore();
+    const setActiveProject = useProjectStore((s) => s.setActiveProject);
     const [showNewProject, setShowNewProject] = useState(false);
     const [recentProjects, setRecentProjects] = useState<Project[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -28,7 +28,7 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onProjectCreated }) => {
             setIsLoading(true);
             try {
                 const homePath = await window.electronAPI.storeGet('projectsHomePath');
-                let recent = await window.electronAPI.storeGet('recentProjects') || [];
+                const recent = await window.electronAPI.storeGet('recentProjects') || [];
 
                 if (homePath) {
                     const port = await window.electronAPI.getBackendPort();

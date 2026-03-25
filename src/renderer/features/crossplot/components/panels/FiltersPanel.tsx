@@ -1,4 +1,5 @@
 import { Bookmark, Plus } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 
 import type { CrossplotFilter } from '../../types';
 import { useCrossplotStore } from '../../crossplotStore';
@@ -8,7 +9,7 @@ import { createFilter } from './createFilter';
 import { FilterRow } from './FilterRow';
 
 export function FiltersPanel() {
-  const { activeChartId, charts, addFilter, crossplotData, removeFilter, updateFilter } = useCrossplotStore();
+  const { activeChartId, charts, addFilter, crossplotData, removeFilter, updateFilter } = useCrossplotStore(useShallow((s) => ({ activeChartId: s.activeChartId, charts: s.charts, addFilter: s.addFilter, crossplotData: s.crossplotData, removeFilter: s.removeFilter, updateFilter: s.updateFilter })));
   const chart = charts.find((item) => item.chartId === activeChartId), activeData = activeChartId ? crossplotData.get(activeChartId) || null : null;
   if (!chart || !activeChartId) return null;
   const activeCount = chart.filters.filter((filter) => filter.enabled).length, wellIds = chart.datasets.map((dataset) => dataset.wellId);

@@ -1,7 +1,8 @@
+import { useShallow } from 'zustand/react/shallow';
 import { useCrossplotStore } from '../crossplotStore';
 
 export function usePlotData() {
-  const { activeChartId, charts, crossplotData } = useCrossplotStore();
+  const { activeChartId, charts, crossplotData } = useCrossplotStore(useShallow((s) => ({ activeChartId: s.activeChartId, charts: s.charts, crossplotData: s.crossplotData })));
   const loading = useCrossplotStore((state) => state.crossplotLoading)[activeChartId || ''] || false;
   const chart = charts.find((item) => item.chartId === activeChartId);
   const data = activeChartId ? crossplotData.get(activeChartId) : null;

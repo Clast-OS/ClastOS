@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 
 import { useCrossplotStore } from '../../crossplotStore';
 import { PanelSection } from './PanelSection';
@@ -7,7 +8,7 @@ import { useDatasetPanel } from './useDatasetPanel';
 import { WellPicker } from './WellPicker';
 
 export function DatasetPanel() {
-  const { activeChartId, charts } = useCrossplotStore();
+  const { activeChartId, charts } = useCrossplotStore(useShallow((s) => ({ activeChartId: s.activeChartId, charts: s.charts })));
   const chart = charts.find((item) => item.chartId === activeChartId);
   if (!chart || !activeChartId) return null;
   const panel = useDatasetPanel(activeChartId, chart);

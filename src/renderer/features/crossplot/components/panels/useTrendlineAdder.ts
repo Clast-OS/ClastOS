@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 
 import { fetchBackendJson } from '../../../../lib/backendClient';
 import { useAppStore } from '../../../../stores/appStore';
@@ -9,8 +10,8 @@ import { getById } from '../../trendlines';
 import type { TrendlineResponse } from './TrendlinesPanel.types';
 
 export function useTrendlineAdder(activeChartId: string, chart: CrossplotConfig) {
-  const { selectedDepths } = useAppStore();
-  const { addGroup, addTrendline } = useCrossplotStore();
+  const selectedDepths = useAppStore((s) => s.selectedDepths);
+  const { addGroup, addTrendline } = useCrossplotStore(useShallow((s) => ({ addGroup: s.addGroup, addTrendline: s.addTrendline })));
   const [applyToSelection, setApplyToSelection] = useState<'all' | 'filtered' | 'selection' | string>('all'), [showApplyToOptions, setShowApplyToOptions] = useState(false), [showOptions, setShowOptions] = useState(false), [trendlineBusy, setTrendlineBusy] = useState<string | null>(null);
   const resolveDepths = () => applyToSelection === 'selection' ? selectedDepths : chart.groups.find((group) => group.groupId === applyToSelection)?.depths;
   return {

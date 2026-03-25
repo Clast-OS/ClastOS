@@ -1,4 +1,5 @@
 import { X, Plus, LayoutPanelLeft, Layers, PictureInPicture2, Maximize } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCrossplotStore } from '../crossplotStore';
 
 type CrossplotLayout = 'standalone' | 'split' | 'overlay' | 'floating';
@@ -10,7 +11,7 @@ export default function TabBar({
   layout?: CrossplotLayout;
   setLayout?: (layout: CrossplotLayout) => void;
 }) {
-  const { charts, activeChartId, setActiveChart, removeChart, addChart } = useCrossplotStore();
+  const { charts, activeChartId, setActiveChart, removeChart, addChart } = useCrossplotStore(useShallow((s) => ({ charts: s.charts, activeChartId: s.activeChartId, setActiveChart: s.setActiveChart, removeChart: s.removeChart, addChart: s.addChart })));
 
   return (
     <div className="h-9 bg-[#1A1D27] flex items-center border-b border-slate-800 select-none shrink-0">

@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow';
 import { PanelSection } from './PanelSection';
 import { TrendlineAdder } from './TrendlineAdder';
 import { TrendlineGroupList } from './TrendlineGroupList';
@@ -6,7 +7,7 @@ import { useTrendlineAdder } from './useTrendlineAdder';
 import { useCrossplotStore } from '../../crossplotStore';
 
 export function TrendlinesPanel() {
-  const { activeChartId, charts, removeTrendline, updateTrendline } = useCrossplotStore();
+  const { activeChartId, charts, removeTrendline, updateTrendline } = useCrossplotStore(useShallow((s) => ({ activeChartId: s.activeChartId, charts: s.charts, removeTrendline: s.removeTrendline, updateTrendline: s.updateTrendline })));
   const chart = charts.find((item) => item.chartId === activeChartId);
   if (!chart || !activeChartId) return null;
   const adder = useTrendlineAdder(activeChartId, chart);

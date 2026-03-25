@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import WellCanvasView from './WellCanvasView';
 import CrossplotArea from '../features/crossplot/components/CrossplotArea';
+import { useShallow } from 'zustand/react/shallow';
 import { useCrossplotStore } from '../features/crossplot/crossplotStore';
 
 const AnalysisView: React.FC = () => {
     const [layout, setLayout] = useState<'standalone' | 'split' | 'overlay' | 'floating'>('split');
     const [hasSelection, setHasSelection] = useState(true);
-    const { charts, activeChartId, setActiveChart } = useCrossplotStore();
+    const { charts, activeChartId, setActiveChart } = useCrossplotStore(useShallow((s) => ({ charts: s.charts, activeChartId: s.activeChartId, setActiveChart: s.setActiveChart })));
 
     useEffect(() => {
         if (!activeChartId && charts[0]) {

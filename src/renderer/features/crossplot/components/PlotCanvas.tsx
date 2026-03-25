@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow';
 import { useCrossplotStore } from '../crossplotStore';
 import { useAppStore } from '../../../stores/appStore';
 import { PlotCanvasContextMenu } from './PlotCanvasContextMenu';
@@ -10,8 +11,8 @@ import { usePlotEngine } from './usePlotEngine';
 import { usePlotInteractions } from './usePlotInteractions';
 
 export default function PlotCanvas() {
-  const { activeTheme, selectedDepths, selectionSource } = useAppStore();
-  const { crossplotData, selectionAction, selectionColor, selectionTool, setSelectionAction, setSelectionColor, setSelectionTool, syncCategoricalGroup, updateChart, updateDistributionStats } = useCrossplotStore();
+  const { activeTheme, selectedDepths, selectionSource } = useAppStore(useShallow((s) => ({ activeTheme: s.activeTheme, selectedDepths: s.selectedDepths, selectionSource: s.selectionSource })));
+  const { crossplotData, selectionAction, selectionColor, selectionTool, setSelectionAction, setSelectionColor, setSelectionTool, syncCategoricalGroup, updateChart, updateDistributionStats } = useCrossplotStore(useShallow((s) => ({ crossplotData: s.crossplotData, selectionAction: s.selectionAction, selectionColor: s.selectionColor, selectionTool: s.selectionTool, setSelectionAction: s.setSelectionAction, setSelectionColor: s.setSelectionColor, setSelectionTool: s.setSelectionTool, syncCategoricalGroup: s.syncCategoricalGroup, updateChart: s.updateChart, updateDistributionStats: s.updateDistributionStats })));
   const { activeChartId, chart, datasets, loading, noAxes, noWells, showEmpty } = usePlotData();
   const { canvasRef, engineRef } = usePlotEngine({ activeChartId, activeTheme, chart, crossplotData, selectedDepths, selectionAction, selectionColor, selectionSource, selectionTool, setSelectionTool, updateDistributionStats });
   const { dragOver, handleDragLeave, handleDragOver, handleDrop } = usePlotDragDrop(activeChartId, chart, updateChart);

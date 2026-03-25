@@ -1,4 +1,5 @@
 import React from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Layers, BarChart2, FlaskConical, GitBranch, Settings } from 'lucide-react';
 import { useAppStore, type AppView } from '../stores/appStore';
 import { useProjectStore } from '../stores/projectStore';
@@ -11,8 +12,8 @@ function cn(...inputs: ClassValue[]) {
 }
 
 const SidePanel: React.FC = () => {
-    const { currentView, setCurrentView } = useAppStore();
-    const { currentProject } = useProjectStore();
+    const { currentView, setCurrentView } = useAppStore(useShallow((s) => ({ currentView: s.currentView, setCurrentView: s.setCurrentView })));
+    const currentProject = useProjectStore((s) => s.currentProject);
 
     const navigationItems: { id: AppView; icon: React.ElementType; label: string; shortcut: string }[] = [
         { id: 'home', icon: Layers, label: 'Project Home', shortcut: 'Cmd+1' },

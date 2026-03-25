@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow';
 import { useCrossplotStore } from '../../crossplotStore';
 import { PanelSection } from './PanelSection';
 import { axisDefaults } from './axisDefaults';
@@ -5,7 +6,7 @@ import { AxisRow } from './AxisRow';
 import { ColorAxisSection } from './ColorAxisSection';
 
 export function AxesPanel() {
-  const { activeChartId, charts, crossplotData, updateChart } = useCrossplotStore();
+  const { activeChartId, charts, crossplotData, updateChart } = useCrossplotStore(useShallow((s) => ({ activeChartId: s.activeChartId, charts: s.charts, crossplotData: s.crossplotData, updateChart: s.updateChart })));
   const chart = charts.find((item) => item.chartId === activeChartId), data = activeChartId ? crossplotData.get(activeChartId) : null;
   if (!chart || !activeChartId) return null;
   const resolveCurveSelect = (axis: 'x' | 'y') => (match: { curve_id: string; curve_name: string; quantity_type?: string | null }) => { const defaults = axisDefaults(axis, match.quantity_type), axisConfig = { curveId: match.curve_id, curveName: match.curve_name }; updateChart(activeChartId, { ...(axis === 'x' ? { xCurve: axisConfig, xLog: defaults.log, xReversed: defaults.reversed } : {}), ...(axis === 'y' ? { yCurve: axisConfig, yLog: defaults.log, yReversed: defaults.reversed } : {}) }); void useCrossplotStore.getState().fetchData(activeChartId); };

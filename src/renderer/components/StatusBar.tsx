@@ -1,4 +1,5 @@
 import React from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useAuthStore } from '../stores/authStore';
 import { useProjectStore } from '../stores/projectStore';
 import { useAppStore } from '../stores/appStore';
@@ -8,9 +9,9 @@ interface StatusBarProps {
 }
 
 const StatusBar: React.FC<StatusBarProps> = ({ isWelcome }) => {
-    const { user, isLoading } = useAuthStore();
-    const { currentProject, wells } = useProjectStore();
-    const { cursorDepth } = useAppStore();
+    const { user, isLoading } = useAuthStore(useShallow((s) => ({ user: s.user, isLoading: s.isLoading })));
+    const { currentProject, wells } = useProjectStore(useShallow((s) => ({ currentProject: s.currentProject, wells: s.wells })));
+    const cursorDepth = useAppStore((s) => s.cursorDepth);
 
     return (
         <div className="h-[28px] bg-[#0D1117] border-t border-[#1E2530] flex items-center justify-between px-3 text-[11px] text-[#64748B] font-jetbrains select-none z-50">

@@ -48,6 +48,34 @@ Frontend:
 - React Flow (workflow graph)
 - Zustand (state management)
 
+### Zustand Rules (MANDATORY)
+
+1. **Always use selectors** when consuming stores. Never call `useXxxStore()`
+   without a selector argument. The ESLint rule `no-restricted-syntax` enforces this.
+   ```typescript
+   // WRONG — subscribes to ALL state changes, causes unnecessary re-renders:
+   const { currentView, setCurrentView } = useAppStore();
+
+   // CORRECT — single field:
+   const currentView = useAppStore((s) => s.currentView);
+
+   // CORRECT — multiple fields:
+   import { useShallow } from 'zustand/react/shallow';
+   const { currentView, setCurrentView } = useAppStore(
+     useShallow((s) => ({ currentView: s.currentView, setCurrentView: s.setCurrentView }))
+   );
+   ```
+
+2. **Never define React components inside other components.** Inner function
+   components get a new reference on every render, causing React to unmount/remount
+   them. This silently cancels browser-native drag operations and breaks interactive
+   flows. Always define components in their own files.
+
+3. **Run before every commit:**
+   ```bash
+   npm run typecheck && npm run lint && npm run test
+   ```
+
 Backend:
 - Python 3.11+
 - DuckDB (embedded database — no server)

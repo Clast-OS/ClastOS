@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 
 import { useProjectStore } from '../../../../stores/projectStore';
 import { useCrossplotStore } from '../../crossplotStore';
@@ -7,8 +8,8 @@ import type { CrossplotConfig } from '../../types';
 import { DATASET_COLORS } from './datasetColors';
 
 export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
-  const { wells } = useProjectStore();
-  const { addDataset, removeDataset, toggleDatasetVisibility, updateChart } = useCrossplotStore();
+  const wells = useProjectStore((s) => s.wells);
+  const { addDataset, removeDataset, toggleDatasetVisibility, updateChart } = useCrossplotStore(useShallow((s) => ({ addDataset: s.addDataset, removeDataset: s.removeDataset, toggleDatasetVisibility: s.toggleDatasetVisibility, updateChart: s.updateChart })));
   const [openPaletteWellId, setOpenPaletteWellId] = useState<string | null>(null);
   const activeDatasets = chart.datasets, currentWellIds = new Set(activeDatasets.map((dataset) => dataset.wellId));
   return {

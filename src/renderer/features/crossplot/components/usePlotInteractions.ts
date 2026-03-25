@@ -1,5 +1,6 @@
 import debounce from 'lodash/debounce';
 import { useEffect, useMemo, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 
 import { useAppStore } from '../../../stores/appStore';
 import type { CrossplotConfig, CrossplotSelectionTool } from '../types';
@@ -10,7 +11,7 @@ export function usePlotInteractions(params: {
   setSelectionAction: (action: 'add' | 'remove') => void; setSelectionColor: (color: string) => void;
   setSelectionTool: (tool: CrossplotSelectionTool) => void; syncCategoricalGroup: (chartId: string, color: string, ids: string[]) => void;
 }) {
-  const { selectedDepths, selectionSource } = useAppStore();
+  const { selectedDepths, selectionSource } = useAppStore(useShallow((s) => ({ selectedDepths: s.selectedDepths, selectionSource: s.selectionSource })));
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null), [showPalette, setShowPalette] = useState(false);
   const debouncedSync = useMemo(() => debounce((ids: string[], color: string, chartId: string) => params.syncCategoricalGroup(chartId, color, ids), 400), [params.syncCategoricalGroup]);
   useEffect(() => { if (!contextMenu) return; const close = () => setContextMenu(null); document.addEventListener('click', close); return () => document.removeEventListener('click', close); }, [contextMenu]);

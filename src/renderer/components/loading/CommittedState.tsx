@@ -1,12 +1,13 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useLoadingStore } from '../../stores/loadingStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { Loader2, CheckCircle2 } from 'lucide-react';
 
 export const CommittedState: React.FC = () => {
-    const { state, files, progress, steps, setProgress, addStep, reset, detectedDepthUnit } = useLoadingStore();
-    const { formationColumn, depthColumn, formationTopsWellId, dataStartRow } = useLoadingStore();
-    const { activeProject } = useProjectStore();
+    const { state, files, progress, steps, setProgress, addStep, reset, detectedDepthUnit } = useLoadingStore(useShallow((s) => ({ state: s.state, files: s.files, progress: s.progress, steps: s.steps, setProgress: s.setProgress, addStep: s.addStep, reset: s.reset, detectedDepthUnit: s.detectedDepthUnit })));
+    const { formationColumn, depthColumn, formationTopsWellId, dataStartRow } = useLoadingStore(useShallow((s) => ({ formationColumn: s.formationColumn, depthColumn: s.depthColumn, formationTopsWellId: s.formationTopsWellId, dataStartRow: s.dataStartRow })));
+    const activeProject = useProjectStore((s) => s.activeProject);
     
     console.log('[COMMITTED] formationColumn:', formationColumn, 'depthColumn:', depthColumn);
     const [port, setPort] = useState<number | null>(null);

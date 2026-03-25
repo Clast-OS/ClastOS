@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useLoadingStore } from '../../stores/loadingStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { Check } from 'lucide-react';
@@ -10,8 +11,8 @@ const UNIT_PATTERNS = [
 ];
 
 export const ConfirmedState: React.FC = () => {
-  const { files, setState, setFormationColumn, setDepthColumn, setFormationTopsWellId, setDataStartRow, dataStartRow, setDetectedDepthUnit } = useLoadingStore();
-  const { wells, activeProject } = useProjectStore();
+  const { files, setState, setFormationColumn, setDepthColumn, setFormationTopsWellId, setDataStartRow, dataStartRow, setDetectedDepthUnit } = useLoadingStore(useShallow((s) => ({ files: s.files, setState: s.setState, setFormationColumn: s.setFormationColumn, setDepthColumn: s.setDepthColumn, setFormationTopsWellId: s.setFormationTopsWellId, setDataStartRow: s.setDataStartRow, dataStartRow: s.dataStartRow, setDetectedDepthUnit: s.setDetectedDepthUnit })));
+  const { wells, activeProject } = useProjectStore(useShallow((s) => ({ wells: s.wells, activeProject: s.activeProject })));
   const [isCsv, setIsCsv] = useState(false);
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
   const [formCol, setFormCol] = useState('');

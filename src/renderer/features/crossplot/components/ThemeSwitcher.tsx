@@ -1,8 +1,9 @@
 import { Moon, Sun } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCrossplotStore } from '../crossplotStore';
 
 export default function ThemeSwitcher() {
-  const { activeChartId, charts, updateChart } = useCrossplotStore();
+  const { activeChartId, charts, updateChart } = useCrossplotStore(useShallow((s) => ({ activeChartId: s.activeChartId, charts: s.charts, updateChart: s.updateChart })));
   const chart = charts.find((c) => c.chartId === activeChartId);
 
   if (!chart || !activeChartId) return null;

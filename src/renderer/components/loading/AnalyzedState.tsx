@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useLoadingStore } from '../../stores/loadingStore';
 import {
     ChevronRight,
@@ -38,7 +39,7 @@ const getCategoryLabel = (mnemonic: string): string => {
 };
 
 export const AnalyzedState: React.FC = () => {
-    const { files, setState } = useLoadingStore();
+    const { files, setState } = useLoadingStore(useShallow((s) => ({ files: s.files, setState: s.setState })));
     const [showDetails, setShowDetails] = useState(false);
     const [expandedIssues, setExpandedIssues] = useState(false);
     const [primaryCurves, setPrimaryCurves] = useState<Record<string, string>>({});

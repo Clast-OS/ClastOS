@@ -3,7 +3,7 @@ import { useLoadingStore } from '../../stores/loadingStore';
 import { Loader2, FileCode } from 'lucide-react';
 
 export const ReceivedState: React.FC = () => {
-    const { files } = useLoadingStore();
+    const files = useLoadingStore((s) => s.files);
 
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

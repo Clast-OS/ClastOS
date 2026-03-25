@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Droplet, ChevronDown, ChevronRight, Eye, Folder, Layers, Trash2, Database, FlaskConical, GitBranch, Cpu, Type } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useProjectStore } from '../stores/projectStore';
 import { useCanvasStore } from '../stores/canvasStore';
 import { useAppStore } from '../stores/appStore';
@@ -44,8 +45,8 @@ interface DeleteConfirm {
 }
 
 const ProjectBrowser: React.FC = () => {
-    const { wells, refreshProjectBrowser, activeProject } = useProjectStore();
-    const { canvases, setActiveCanvas, setActiveWell, inspectProjectCurve, inspectProjectDataset, inspectProjectWell } = useCanvasStore();
+    const { wells, refreshProjectBrowser, activeProject } = useProjectStore(useShallow((s) => ({ wells: s.wells, refreshProjectBrowser: s.refreshProjectBrowser, activeProject: s.activeProject })));
+    const { canvases, setActiveCanvas, setActiveWell, inspectProjectCurve, inspectProjectDataset, inspectProjectWell } = useCanvasStore(useShallow((s) => ({ canvases: s.canvases, setActiveCanvas: s.setActiveCanvas, setActiveWell: s.setActiveWell, inspectProjectCurve: s.inspectProjectCurve, inspectProjectDataset: s.inspectProjectDataset, inspectProjectWell: s.inspectProjectWell })));
     const setCurrentView = useAppStore((s) => s.setCurrentView);
     const projectUnit = activeProject?.unit_system ?? 'm';
     const [loading, setLoading] = useState(false);

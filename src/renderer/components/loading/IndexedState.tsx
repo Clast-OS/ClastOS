@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useLoadingStore } from '../../stores/loadingStore';
 import { CheckCircle2, AlertTriangle, PartyPopper } from 'lucide-react';
 
 export const IndexedState: React.FC = () => {
-    const { files, reset } = useLoadingStore();
+    const { files, reset } = useLoadingStore(useShallow((s) => ({ files: s.files, reset: s.reset })));
     const [countdown, setCountdown] = useState(5);
     const [paused, setPaused] = useState(false);
 

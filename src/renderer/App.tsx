@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useAuthStore } from './stores/authStore';
 import StatusBar from './components/StatusBar';
 import WelcomeScreen from './views/WelcomeScreen';
@@ -30,10 +31,10 @@ declare global {
 
 export default function App() {
     const [backendStatus, setBackendStatus] = useState<string>('Connecting...');
-    const { currentView, setCurrentView } = useAppStore();
-    const { setUser, setIsLoading, setError } = useAuthStore();
-    const { currentProject } = useProjectStore();
-    const { canvases, createCanvas, resetCanvasState } = useCanvasStore();
+    const { currentView, setCurrentView } = useAppStore(useShallow((s) => ({ currentView: s.currentView, setCurrentView: s.setCurrentView })));
+    const { setUser, setIsLoading, setError } = useAuthStore(useShallow((s) => ({ setUser: s.setUser, setIsLoading: s.setIsLoading, setError: s.setError })));
+    const currentProject = useProjectStore((s) => s.currentProject);
+    const { canvases, createCanvas, resetCanvasState } = useCanvasStore(useShallow((s) => ({ canvases: s.canvases, createCanvas: s.createCanvas, resetCanvasState: s.resetCanvasState })));
 
     const getNextCanvasName = () => {
         const usedIndexes = canvases
@@ -143,8 +144,8 @@ export default function App() {
         void checkBackendAndAuth();
     }, [setUser, setIsLoading, setError]);
 
-    const { setFiles, updateFile, setState, reset } = useLoadingStore();
-    const { loadCanvasesFromDB } = useCanvasStore();
+    const { setFiles, updateFile, setState, reset } = useLoadingStore(useShallow((s) => ({ setFiles: s.setFiles, updateFile: s.updateFile, setState: s.setState, reset: s.reset })));
+    const loadCanvasesFromDB = useCanvasStore((s) => s.loadCanvasesFromDB);
     const [isDragging, setIsDragging] = useState(false);
     const [showHomeSetup, setShowHomeSetup] = useState(false);
 
@@ -174,6 +175,8 @@ export default function App() {
     }, [currentProject, loadCanvasesFromDB, resetCanvasState]);
 
     const handleDragOver = (e: React.DragEvent) => {
+        // Only show file-drop UI for real file drags, not in-app curve drags
+        if (!e.dataTransfer.types.includes('Files')) return;
         e.preventDefault();
         if (currentProject) setIsDragging(true);
     };
@@ -183,7 +186,8 @@ export default function App() {
     const handleDrop = async (e: React.DragEvent) => {
         e.preventDefault();
         setIsDragging(false);
-        if (!currentProject) return;
+        // Ignore in-app curve/well/dataset drags — only process file drops
+        if (!currentProject || !e.dataTransfer.types.includes('Files')) return;
 
         const droppedFiles = Array.from(e.dataTransfer.files);
         if (droppedFiles.length === 0) return;

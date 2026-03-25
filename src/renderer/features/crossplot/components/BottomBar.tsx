@@ -1,4 +1,5 @@
 import { Maximize2, PanelLeft, PanelRight, Filter, Eye, ArrowLeft, ArrowRight, ArrowUp, ArrowDown } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCrossplotStore } from '../crossplotStore';
 import ThemeSwitcher from './ThemeSwitcher';
 
@@ -15,7 +16,7 @@ export default function BottomBar({
   setRightPanelOpen,
   rightPanelOpen,
 }: BottomBarProps) {
-  const { activeChartId, crossplotData, distributionStats } = useCrossplotStore();
+  const { activeChartId, crossplotData, distributionStats } = useCrossplotStore(useShallow((s) => ({ activeChartId: s.activeChartId, crossplotData: s.crossplotData, distributionStats: s.distributionStats })));
   const data = activeChartId ? crossplotData.get(activeChartId) : null;
   const stats = activeChartId ? distributionStats.get(activeChartId) : null;
   const totalPoints = data?.total_points || 0;

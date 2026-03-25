@@ -3,7 +3,7 @@ import { Plus, Save, Sparkles, Settings } from 'lucide-react';
 import { useAppStore } from '../stores/appStore';
 
 const Toolbar: React.FC = () => {
-    const { setCurrentView } = useAppStore();
+    const setCurrentView = useAppStore((s) => s.setCurrentView);
 
     return (
         <div className="h-[40px] w-full bg-[#0D1117] border-b border-[#1E2530] flex items-center justify-between px-4 z-50 select-none">

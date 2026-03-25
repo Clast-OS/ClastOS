@@ -13,6 +13,7 @@ import RightPanel from './RightPanel';
 import BottomBar from './BottomBar';
 import { useAppStore } from '../../../stores/appStore';
 
+
 type CrossplotLayout = 'standalone' | 'split' | 'overlay' | 'floating';
 
 interface CrossplotAreaProps {
@@ -25,7 +26,7 @@ interface CrossplotAreaProps {
 export default function CrossplotArea({ layout, setLayout }: CrossplotAreaProps) {
   const [leftPanelOpen, setLeftPanelOpen] = useState(true);
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
-  const { selectedDepths } = useAppStore();
+  const selectedDepths = useAppStore((s) => s.selectedDepths);
   
   const hasSelection = selectedDepths && selectedDepths.length > 0;
   const [pulse, setPulse] = useState(false);

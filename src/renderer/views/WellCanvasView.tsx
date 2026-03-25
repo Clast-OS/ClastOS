@@ -26,6 +26,7 @@ import { DEPTH_TRACK_WIDTH, HEADER_HEIGHT } from '../canvas/DepthTrack';
 import { BackendRequestError, fetchBackendJson } from '../lib/backendClient';
 import { formationTopsApi } from '../lib/formationTopsApi';
 import { findNearestDepth, valueToPixel } from '../canvas/viewportUtils';
+import { useShallow } from 'zustand/react/shallow';
 import { useCanvasStore } from '../stores/canvasStore';
 import { useProjectStore } from '../stores/projectStore';
 
@@ -71,7 +72,7 @@ interface WellCanvasViewProps {
 }
 
 const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => {
-    const { activeTheme } = useAppStore();
+    const activeTheme = useAppStore((s) => s.activeTheme);
     const surfaceRef = useRef<HTMLDivElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -104,7 +105,7 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         localX: number;
         dropTarget: CurveDropTarget | null;
     } | null>(null);
-    const { currentProjectPath, activeProject } = useProjectStore();
+    const { currentProjectPath, activeProject } = useProjectStore(useShallow((s) => ({ currentProjectPath: s.currentProjectPath, activeProject: s.activeProject })));
 
     const {
         canvases,
@@ -139,9 +140,42 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         removeTrack,
         saveCanvasesToDB,
         toggleCrosshair,
-    } = useCanvasStore();
+    } = useCanvasStore(useShallow((s) => ({
+        canvases: s.canvases,
+        activeCanvasId: s.activeCanvasId,
+        activeWellId: s.activeWellId,
+        selectedTrackId: s.selectedTrackId,
+        selectedCurveInstanceId: s.selectedCurveInstanceId,
+        selectedCurveSubItem: s.selectedCurveSubItem,
+        selectedCurveInstanceIds: s.selectedCurveInstanceIds,
+        inspectorItem: s.inspectorItem,
+        cursorDepth: s.cursorDepth,
+        isPropertiesPanelOpen: s.isPropertiesPanelOpen,
+        crosshairEnabled: s.crosshairEnabled,
+        saveStatusByCanvasId: s.saveStatusByCanvasId,
+        createCanvas: s.createCanvas,
+        createCanvasFromTemplate: s.createCanvasFromTemplate,
+        deleteCanvas: s.deleteCanvas,
+        renameCanvas: s.renameCanvas,
+        reorderCanvases: s.reorderCanvases,
+        setActiveCanvas: s.setActiveCanvas,
+        setActiveWell: s.setActiveWell,
+        selectCurve: s.selectCurve,
+        selectTrack: s.selectTrack,
+        closePropertiesPanel: s.closePropertiesPanel,
+        addTrack: s.addTrack,
+        addCurveToTrack: s.addCurveToTrack,
+        updateCurveProperties: s.updateCurveProperties,
+        updateTrackProperties: s.updateTrackProperties,
+        reorderTrack: s.reorderTrack,
+        updatePanelViewport: s.updatePanelViewport,
+        removeCurveFromTrack: s.removeCurveFromTrack,
+        removeTrack: s.removeTrack,
+        saveCanvasesToDB: s.saveCanvasesToDB,
+        toggleCrosshair: s.toggleCrosshair,
+    })));
 
-    const { selectedDepths, selectionColor } = useAppStore();
+    const { selectedDepths, selectionColor } = useAppStore(useShallow((s) => ({ selectedDepths: s.selectedDepths, selectionColor: s.selectionColor })));
 
     const activeCanvas = useMemo(
         () => canvases.find((canvas) => canvas.canvasId === activeCanvasId) ?? null,
@@ -1840,7 +1874,7 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
                                 }
                                 const primaryPanel = canvas.panels[0];
                                 const dropTarget = canvasContextMenu.dropTarget;
-                                let targetPanelId = dropTarget?.panelId ?? primaryPanel.panelId;
+                                const targetPanelId = dropTarget?.panelId ?? primaryPanel.panelId;
                                 let insertIndex: number | undefined;
                                 if (dropTarget?.type === 'insert') {
                                     insertIndex = dropTarget.insertIndex;
@@ -1893,7 +1927,7 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
                                 }
                                 const primaryPanel = canvas.panels[0];
                                 const dropTarget = canvasContextMenu.dropTarget;
-                                let targetPanelId = dropTarget?.panelId ?? primaryPanel.panelId;
+                                const targetPanelId = dropTarget?.panelId ?? primaryPanel.panelId;
                                 let insertIndex: number | undefined;
                                 if (dropTarget?.type === 'insert') {
                                     insertIndex = dropTarget.insertIndex;

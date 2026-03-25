@@ -1,4 +1,5 @@
 import React from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useLoadingStore } from '../../stores/loadingStore';
 import { ReceivedState } from './ReceivedState';
 import { AnalyzedState } from './AnalyzedState';
@@ -8,7 +9,7 @@ import { IndexedState } from './IndexedState';
 import { X } from 'lucide-react';
 
 export const LoadingPanel: React.FC = () => {
-    const { state, reset, files } = useLoadingStore();
+    const { state, reset, files } = useLoadingStore(useShallow((s) => ({ state: s.state, reset: s.reset, files: s.files })));
 
     if (state === 'IDLE') return null;
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useProjectStore } from '../stores/projectStore';
 import { useAuthStore } from '../stores/authStore';
 
@@ -10,8 +11,8 @@ interface NewProjectPanelProps {
 }
 
 const NewProjectPanel: React.FC<NewProjectPanelProps> = ({ onCancel, onSuccess }) => {
-    const { user } = useAuthStore();
-    const { setActiveProject, setIsLoading } = useProjectStore();
+    const user = useAuthStore((s) => s.user);
+    const { setActiveProject, setIsLoading } = useProjectStore(useShallow((s) => ({ setActiveProject: s.setActiveProject, setIsLoading: s.setIsLoading })));
 
     const [name, setName] = useState('');
     const [location, setLocation] = useState('');

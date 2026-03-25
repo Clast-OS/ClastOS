@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Upload, FileText, AlertCircle, CheckCircle, Settings } from 'lucide-react';
 import { formationTopsApi, type ImportResult } from '../lib/formationTopsApi';
 import { useLoadingStore } from '../stores/loadingStore';
@@ -27,7 +28,7 @@ const TARGET_FIELDS = [
 ];
 
 export function FormationTopsImporter({ wellId, wellName, onImportComplete }: FormationTopsImporterProps) {
-    const { setFormationColumn, setDepthColumn } = useLoadingStore();
+    const { setFormationColumn, setDepthColumn } = useLoadingStore(useShallow((s) => ({ setFormationColumn: s.setFormationColumn, setDepthColumn: s.setDepthColumn })));
     const [isLoading, setIsLoading] = useState(false);
     const [result, setResult] = useState<ImportResult | null>(null);
     const [error, setError] = useState<string | null>(null);

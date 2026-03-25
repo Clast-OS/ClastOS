@@ -1,9 +1,10 @@
+import { useShallow } from 'zustand/react/shallow';
 import { PanelSection } from './PanelSection';
 import { useCrossplotStore } from '../../crossplotStore';
 import { getAll } from '../../templates';
 
 export function ReferenceLinesPanel() {
-  const { activeChartId, charts, updateChart } = useCrossplotStore();
+  const { activeChartId, charts, updateChart } = useCrossplotStore(useShallow((s) => ({ activeChartId: s.activeChartId, charts: s.charts, updateChart: s.updateChart })));
   const chart = charts.find((c) => c.chartId === activeChartId);
   if (!chart || !activeChartId) return null;
   const previewLines = Array.from(new Map(getAll().flatMap((template) => template.referenceLines).map((line) => [line.name, line])).values());
