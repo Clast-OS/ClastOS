@@ -249,11 +249,12 @@ async def delete_dataset(dataset_id: str) -> Dict[str, Any]:
         existing = conn.execute("SELECT dataset_name FROM datasets WHERE dataset_id = ?", [dataset_id]).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Dataset not found")
-        # Cascade: curve_data → curves → dataset
+        # Cascade: text_curve_data → curve_data → curves → dataset
+        conn.execute("DELETE FROM text_curve_data WHERE curve_id IN (SELECT curve_id FROM curves WHERE dataset_id = ?)", [dataset_id])
         conn.execute("DELETE FROM curve_data WHERE curve_id IN (SELECT curve_id FROM curves WHERE dataset_id = ?)", [dataset_id])
         conn.execute("DELETE FROM curves WHERE dataset_id = ?", [dataset_id])
         conn.execute("DELETE FROM datasets WHERE dataset_id = ?", [dataset_id])
-        
+
         from database.audit import log_action
         user = conn.execute("SELECT user_id, username FROM users LIMIT 1").fetchone()
         log_action(conn, user_id=user[0], username=user[1], action_type="delete",
@@ -274,9 +275,11 @@ async def delete_curve(curve_id: str) -> Dict[str, Any]:
         existing = conn.execute("SELECT curve_name FROM curves WHERE curve_id = ?", [curve_id]).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Curve not found")
+        # Cascade: text_curve_data → curve_data → curves
+        conn.execute("DELETE FROM text_curve_data WHERE curve_id = ?", [curve_id])
         conn.execute("DELETE FROM curve_data WHERE curve_id = ?", [curve_id])
         conn.execute("DELETE FROM curves WHERE curve_id = ?", [curve_id])
-        
+
         from database.audit import log_action
         user = conn.execute("SELECT user_id, username FROM users LIMIT 1").fetchone()
         log_action(conn, user_id=user[0], username=user[1], action_type="delete",
@@ -323,5 +326,31 @@ async def get_text_curve_data(curve_id: str) -> Dict[str, Any]:
         ).fetchall()
         tops = [{"depth": row[0], "value": row[1]} for row in rows]
         return {"tops": tops}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/formation-tops/{well_id}")
+async def get_formation_tops(well_id: str) -> Dict[str, Any]:
+    """Compatibility endpoint: get formation tops from new dataset model."""
+    try:
+        from database.connection import get_db
+        conn = get_db.get_connection()
+        rows = conn.execute("""
+            SELECT tcd.depth, tcd.value
+            FROM text_curve_data tcd
+            JOIN curves c ON tcd.curve_id = c.curve_id
+            JOIN datasets d ON c.dataset_id = d.dataset_id
+            WHERE d.well_id = ?
+            AND d.dataset_type = 'formation_tops'
+            AND c.curve_name = 'TOPS'
+            ORDER BY tcd.depth ASC
+        """, [well_id]).fetchall()
+        return {
+            "formation_tops": [
+                {"depth": r[0], "formation_name": r[1]}
+                for r in rows
+            ]
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

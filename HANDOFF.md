@@ -60,6 +60,13 @@ Completed:
   - onClick uses void operator: onClick={() => void handleDelete(...)}
   - Error handling logs error to console
 
+- FIX: Formation tops compatibility endpoint + cascade deletes
+  - Added GET /formation-tops/{well_id} compatibility endpoint
+  - Reads from new dataset model (text_curve_data via TOPS curve)
+  - Fixed DELETE /datasets/{id} cascade: text_curve_data → curve_data → curves → dataset
+  - Fixed DELETE /curves/{id} cascade: text_curve_data → curve_data → curves
+  - All deletes now properly handle text_curve_data foreign keys
+
 Previous work (TASK-025 series):
 - 025A: Created text_curve_data table in schema
 - 025B: Created migrate_formation_tops.py script
