@@ -159,14 +159,22 @@ export const ConfirmedState: React.FC = () => {
     </div>
     )}
 
-    {isCsv && normalizedDepthUnit && activeProject && (
-      <div className="bg-amber-500/10 border border-amber-500/30 rounded px-3 py-2 text-xs text-amber-300 w-full">
-        <p>⚠ Depth unit mismatch</p>
-        <p>CSV: <strong>{normalizedDepthUnit.toUpperCase()}</strong>
-           · Project: <strong>{activeProject.unit_system.toUpperCase()}</strong></p>
-        <p>Depths will be converted automatically.</p>
-      </div>
-    )}
+    {isCsv && normalizedDepthUnit && activeProject && (() => {
+      const rawProjectUnit = activeProject.unit_system ?? 'm';
+      const projectUnit = ['ft', 'feet', 'foot', 'FT', 'Ft'].includes(rawProjectUnit) ? 'ft' : 'm';
+      const showWarning = normalizedDepthUnit.toLowerCase() !== projectUnit.toLowerCase();
+      
+      if (!showWarning) return null;
+      
+      return (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded px-3 py-2 text-xs text-amber-300 w-full">
+          <p>⚠ Depth unit mismatch</p>
+          <p>CSV: <strong>{normalizedDepthUnit.toUpperCase()}</strong>
+             · Project: <strong>{projectUnit.toUpperCase()}</strong></p>
+          <p>Depths will be converted automatically.</p>
+        </div>
+      );
+    })()}
 
     {isCsv && (
     <div className="bg-[#1E2530] w-full p-4 rounded-md border border-[#30363D] space-y-3">

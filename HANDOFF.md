@@ -25,6 +25,11 @@ Completed:
   - Moved formCandidates and depthCandidates to top of useEffect
   - Fixed ReferenceError: Cannot access 'depthCandidates' before initialization
 
+- FIX: Depth unit mismatch false positive
+  - Normalized project unit to 'ft' or 'm' before comparison
+  - Warning now only shows when units genuinely differ
+  - No warning when both CSV and project use same unit (case-insensitive)
+
 Previous work (TASK-025 series):
 - 025A: Created text_curve_data table in schema
 - 025B: Created migrate_formation_tops.py script
