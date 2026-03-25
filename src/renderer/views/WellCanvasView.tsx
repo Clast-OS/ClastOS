@@ -589,6 +589,33 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         engineRef.current?.setCrosshairEnabled(crosshairEnabled);
     }, [crosshairEnabled]);
 
+    // Native dragover listener with passive: false to allow preventDefault
+    useEffect(() => {
+        const surface = surfaceRef.current;
+        if (!surface) return;
+
+        const handleDragOverNative = (e: DragEvent) => {
+            if (!e.dataTransfer?.types.includes(CURVE_DRAG_MIME)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            setIsDragOver(true);
+        };
+
+        const handleDragLeaveNative = (e: DragEvent) => {
+            const target = e.currentTarget as HTMLElement | null;
+            if (target?.contains(e.relatedTarget as Node | null)) return;
+            setIsDragOver(false);
+        };
+
+        surface.addEventListener('dragover', handleDragOverNative, { passive: false });
+        surface.addEventListener('dragleave', handleDragLeaveNative);
+
+        return () => {
+            surface.removeEventListener('dragover', handleDragOverNative);
+            surface.removeEventListener('dragleave', handleDragLeaveNative);
+        };
+    }, []);
+
     useEffect(() => {
         if (!activeCanvasId) {
             return;
@@ -1019,15 +1046,6 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         };
 
         addCurveToTrack(canvas.canvasId, targetPanelId, targetTrackId, curveOnTrack);
-    };
-
-    const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-        if (!event.dataTransfer.types.includes(CURVE_DRAG_MIME)) {
-            return;
-        }
-
-        event.preventDefault();
-        setIsDragOver(true);
     };
 
     const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
@@ -1672,7 +1690,7 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
                 ref={surfaceRef}
                 className="flex-1 relative overflow-hidden"
                 tabIndex={0}
-                onDragOver={handleDragOver}
+                onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
                 onContextMenu={handleCanvasContextMenu}
