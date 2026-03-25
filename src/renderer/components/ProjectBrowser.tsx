@@ -173,7 +173,6 @@ const ProjectBrowser: React.FC = () => {
     well: Well,
     curve: Curve
   ) => {
-    setCurrentView('wellCanvas');
     setIsDragging(true);
 
     const payload: CurveDragPayload = {

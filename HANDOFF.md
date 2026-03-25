@@ -104,6 +104,11 @@ Previous work (TASK-025 series):
 - 025E: Frontend project browser uses dataset model
 - 025F: Removed formation_tops table
 
+- FIX: Remove view switch from curve drag start
+  - Removed setCurrentView('wellCanvas') from handleCurveDragStart in ProjectBrowser.tsx
+  - View switch mid-drag caused re-render that fired onDragEnd immediately, setting isDragging=false before drop could happen
+  - Drag-and-drop now completes reliably without premature drag end
+
 Next:
 - Run cleanup_duplicate_datasets.py on test project if needed
 - Continue with other features
