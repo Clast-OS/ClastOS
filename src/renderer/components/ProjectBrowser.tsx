@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Droplet, FileText, ChevronDown, ChevronRight, Eye, Folder, Layers, Trash2 } from 'lucide-react';
+import { Droplet, ChevronDown, ChevronRight, Eye, Folder, Layers, Trash2, Database, FlaskConical, GitBranch, Cpu, Type } from 'lucide-react';
 import { useProjectStore } from '../stores/projectStore';
 import { useCanvasStore } from '../stores/canvasStore';
 import { useAppStore } from '../stores/appStore';
@@ -8,31 +8,23 @@ import { fetchBackendJson } from '../lib/backendClient';
 
 // ── Types ──────────────────────────────────────────────
 interface Curve {
-    curve_id: string;
-    name: string;
-    unit: string;
-    category: string;
-    point_count: number;
+  curve_id: string;
+  name: string;
+  curve_type: string;
+  point_count: number;
 }
 
 interface Dataset {
-    id: string;
-    name: string;
-    curves: Curve[];
-}
-
-interface FormationTop {
-  top_id: string;
-  formation_name: string;
-  top_depth_md: number;
-  base_depth_md: number | null;
+  id: string;
+  name: string;
+  dataset_type: string;
+  curves: Curve[];
 }
 
 interface Well {
   well_id: string;
   well_name: string;
   datasets: Dataset[];
-  formationTops?: FormationTop[];
 }
 
 interface ContextMenuState {
@@ -44,28 +36,11 @@ interface ContextMenuState {
 }
 
 interface DeleteConfirm {
-    type: 'well' | 'dataset' | 'curve';
-    name: string;
-    id: string;
-    nodeId: string;
+  type: 'well' | 'dataset' | 'curve';
+  name: string;
+  id: string;
+  nodeId: string;
 }
-
-// ── Category Colors ────────────────────────────────────
-const CATEGORY_COLORS: Record<string, string> = {
-    'Gamma Ray': '#10B981',
-    'Resistivity': '#3B82F6',
-    'Density': '#F59E0B',
-    'Neutron': '#8B5CF6',
-    'Sonic': '#EF4444',
-    'Caliper': '#94A3B8',
-    'Depth': '#4B5563',
-    'Other': '#64748B',
-    'UNKNOWN': '#64748B',
-};
-
-const getCurveColor = (category: string): string => {
-    return CATEGORY_COLORS[category] || CATEGORY_COLORS['Other'];
-};
 
 const ProjectBrowser: React.FC = () => {
     const { wells, refreshProjectBrowser, activeProject } = useProjectStore();
@@ -183,25 +158,25 @@ const ProjectBrowser: React.FC = () => {
         setContextMenu(null);
     };
 
-    const handleCurveDragStart = (
-        event: React.DragEvent<HTMLDivElement>,
-        well: Well,
-        curve: Curve
-    ) => {
-        setCurrentView('wellCanvas');
+  const handleCurveDragStart = (
+    event: React.DragEvent<HTMLDivElement>,
+    well: Well,
+    curve: Curve
+  ) => {
+    setCurrentView('wellCanvas');
 
-        const payload: CurveDragPayload = {
-            curveId: curve.curve_id,
-            curveName: curve.name,
-            unit: curve.unit,
-            wellId: well.well_id,
-            wellName: well.well_name,
-        };
-
-        event.dataTransfer.effectAllowed = 'copy';
-        event.dataTransfer.setData(CURVE_DRAG_MIME, JSON.stringify(payload));
-        event.dataTransfer.setData('text/plain', curve.name);
+    const payload: CurveDragPayload = {
+      curveId: curve.curve_id,
+      curveName: curve.name,
+      unit: curve.curve_type === 'text' ? 'text' : 'm',
+      wellId: well.well_id,
+      wellName: well.well_name,
     };
+
+    event.dataTransfer.effectAllowed = 'copy';
+    event.dataTransfer.setData(CURVE_DRAG_MIME, JSON.stringify(payload));
+    event.dataTransfer.setData('text/plain', curve.name);
+  };
 
     const handleDatasetDragStart = (
         event: React.DragEvent<HTMLDivElement>,
@@ -248,73 +223,75 @@ const ProjectBrowser: React.FC = () => {
         setDeleteConfirm(null);
     };
 
-    const handleCurveInspect = (curve: Curve, dataset: Dataset, well: Well, nodeId: string) => {
-        handleNodeClick(nodeId);
-        setActiveWell(well.well_id, well.well_name);
-        const cachedCurves = curveMetaCacheRef.current[well.well_id];
-        const cachedMeta = cachedCurves?.find((item) => item.curve_id === curve.curve_id);
-        if (cachedMeta) {
-            inspectProjectCurve({
-                curveId: curve.curve_id,
-                curveName: curve.name,
-                unit: curve.unit,
-                wellId: well.well_id,
-                wellName: well.well_name,
-                datasetName: dataset.name,
-                pointCount: cachedMeta.point_count ?? curve.point_count,
-                depthFrom: cachedMeta.depth_from,
-                depthTo: cachedMeta.depth_to,
-                minValue: cachedMeta.min_value,
-                maxValue: cachedMeta.max_value,
-                meanValue: cachedMeta.mean_value,
-                statsLoading: false,
-                category: curve.category,
-            });
-        } else {
-            inspectProjectCurve({
-                curveId: curve.curve_id,
-                curveName: curve.name,
-                unit: curve.unit,
-                wellId: well.well_id,
-                wellName: well.well_name,
-                datasetName: dataset.name,
-                pointCount: curve.point_count,
-                depthFrom: undefined,
-                depthTo: undefined,
-                minValue: undefined,
-                maxValue: undefined,
-                meanValue: undefined,
-                statsLoading: true,
-                category: curve.category,
-            });
-        }
-        setCurrentView('wellCanvas');
+  const handleCurveInspect = (curve: Curve, dataset: Dataset, well: Well, nodeId: string) => {
+    handleNodeClick(nodeId);
+    setActiveWell(well.well_id, well.well_name);
+    const cachedCurves = curveMetaCacheRef.current[well.well_id];
+    const cachedMeta = cachedCurves?.find((item: any) => item.curve_id === curve.curve_id);
+    const unit = curve.curve_type === 'text' ? 'text' : (cachedMeta?.unit || 'm');
+    const category = curve.curve_type === 'text' ? 'text' : (cachedMeta?.curve_type || 'float');
+    if (cachedMeta) {
+      inspectProjectCurve({
+        curveId: curve.curve_id,
+        curveName: curve.name,
+        unit,
+        wellId: well.well_id,
+        wellName: well.well_name,
+        datasetName: dataset.name,
+        pointCount: cachedMeta.point_count ?? curve.point_count,
+        depthFrom: cachedMeta.depth_from,
+        depthTo: cachedMeta.depth_to,
+        minValue: cachedMeta.min_value,
+        maxValue: cachedMeta.max_value,
+        meanValue: cachedMeta.mean_value,
+        statsLoading: false,
+        category,
+      });
+    } else {
+      inspectProjectCurve({
+        curveId: curve.curve_id,
+        curveName: curve.name,
+        unit,
+        wellId: well.well_id,
+        wellName: well.well_name,
+        datasetName: dataset.name,
+        pointCount: curve.point_count,
+        depthFrom: undefined,
+        depthTo: undefined,
+        minValue: undefined,
+        maxValue: undefined,
+        meanValue: undefined,
+        statsLoading: true,
+        category,
+      });
+    }
+    setCurrentView('wellCanvas');
 
-        (async () => {
-            try {
-                if (!curveMetaCacheRef.current[well.well_id]) {
-                    const curves = await fetchBackendJson<any[]>(`/curves?well_id=${well.well_id}`);
-                    curveMetaCacheRef.current[well.well_id] = curves;
-                }
-                const curveMeta = curveMetaCacheRef.current[well.well_id]?.find((item) => item.curve_id === curve.curve_id);
-                if (curveMeta) {
-                    inspectProjectCurve({
-                        curveId: curve.curve_id,
-                        curveName: curve.name,
-                        unit: curve.unit,
-                        wellId: well.well_id,
-                        wellName: well.well_name,
-                        datasetName: dataset.name,
-                        pointCount: curveMeta.point_count ?? curve.point_count,
-                        depthFrom: curveMeta.depth_from,
-                        depthTo: curveMeta.depth_to,
-                        minValue: curveMeta.min_value,
-                        maxValue: curveMeta.max_value,
-                        meanValue: curveMeta.mean_value,
-                        statsLoading: false,
-                        category: curve.category,
-                    });
-                }
+    (async () => {
+      try {
+        if (!curveMetaCacheRef.current[well.well_id]) {
+          const curves = await fetchBackendJson<any[]>(`/curves?well_id=${well.well_id}`);
+          curveMetaCacheRef.current[well.well_id] = curves;
+        }
+        const curveMeta = curveMetaCacheRef.current[well.well_id]?.find((item: any) => item.curve_id === curve.curve_id);
+        if (curveMeta) {
+          inspectProjectCurve({
+            curveId: curve.curve_id,
+            curveName: curve.name,
+            unit: curveMeta.unit || (curve.curve_type === 'text' ? 'text' : 'm'),
+            wellId: well.well_id,
+            wellName: well.well_name,
+            datasetName: dataset.name,
+            pointCount: curveMeta.point_count ?? curve.point_count,
+            depthFrom: curveMeta.depth_from,
+            depthTo: curveMeta.depth_to,
+            minValue: curveMeta.min_value,
+            maxValue: curveMeta.max_value,
+            meanValue: curveMeta.mean_value,
+            statsLoading: false,
+            category: curveMeta.curve_type || curve.curve_type,
+          });
+        }
             } catch (err) {
                 // Ignore metadata fetch errors for inspector.
             }
@@ -359,59 +336,70 @@ const ProjectBrowser: React.FC = () => {
         e.preventDefault();
         e.stopPropagation();
         setSelectedNode(nodeId);
-        setContextMenu({ x: e.clientX, y: e.clientY, type, node, nodeId });
-    };
+    setContextMenu({ x: e.clientX, y: e.clientY, type, node, nodeId });
+  };
 
-    const renderCurve = (curve: Curve, dataset: Dataset, well: Well) => {
-        const id = `curve-${dataset.id}-${curve.name}`;
-        const isSelected = selectedNode === id;
-        const isDepth = curve.name.toUpperCase() === 'DEPT' || curve.name.toUpperCase() === 'DEPTH';
-        const color = getCurveColor(curve.category);
+  const getDatasetIcon = (datasetType: string) => {
+    switch (datasetType) {
+      case 'formation_tops': return Layers;
+      case 'core': return FlaskConical;
+      case 'interpreted': return GitBranch;
+      case 'synthetic': return Cpu;
+      default: return Database;
+    }
+  };
 
-        return (
-            <div
-                key={id}
-                draggable={!isDepth}
-                onDragStart={(event) => handleCurveDragStart(event, well, curve)}
-                onClick={() => handleCurveInspect(curve, dataset, well, id)}
-                onContextMenu={(e) => handleContextMenu(e, 'curve', curve, id)}
-                className={`flex items-center h-[28px] select-none group transition-colors ${isDepth ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'} ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`}
-                style={{ paddingLeft: '40px', paddingRight: '8px' }}
-            >
-                {isSelected && <div className="absolute left-0 w-[2px] h-[28px] bg-[#3B82F6]" />}
-                <div className="w-2 h-2 rounded-full mr-2 flex-shrink-0" style={{ backgroundColor: isDepth ? 'transparent' : color, border: isDepth ? `1px solid ${color}` : 'none' }} />
-                <span className={`font-jetbrains text-[11px] truncate ${isDepth ? 'text-[#4B5563]' : 'text-[#C9D1D9]'}`}>{curve.name}</span>
-                <span className="ml-auto pl-2 font-jetbrains text-[10px] text-[#4B5563] opacity-0 group-hover:opacity-100 transition-opacity">{curve.unit}</span>
-            </div>
-        );
-    };
+  const renderCurve = (curve: Curve, dataset: Dataset, well: Well) => {
+    const id = `curve-${dataset.id}-${curve.name}`;
+    const isSelected = selectedNode === id;
+    const isDepth = curve.name.toUpperCase() === 'DEPT' || curve.name.toUpperCase() === 'DEPTH';
+    const isText = curve.curve_type === 'text';
+    const color = isText ? '#8B5CF6' : '#22C55E';
 
-    const renderDataset = (dataset: Dataset, well: Well) => {
-        const id = `dataset-${dataset.id}`;
-        const isExpanded = expandedNodes[id];
-        const isSelected = selectedNode === id;
+    return (
+      <div
+        key={id}
+        draggable={!isDepth}
+        onDragStart={(event) => handleCurveDragStart(event, well, curve)}
+        onClick={() => handleCurveInspect(curve, dataset, well, id)}
+        onContextMenu={(e) => handleContextMenu(e, 'curve', curve, id)}
+        className={`flex items-center h-[28px] select-none group transition-colors ${isDepth ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'} ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`}
+        style={{ paddingLeft: '40px', paddingRight: '8px' }}
+      >
+        {isSelected && <div className="absolute left-0 w-[2px] h-[28px] bg-[#3B82F6]" />}
+        {isText ? <Type size={12} className="mr-2 text-[#8B5CF6] flex-shrink-0" /> : <div className="w-2 h-2 rounded-full mr-2 flex-shrink-0" style={{ backgroundColor: isDepth ? 'transparent' : color, border: isDepth ? `1px solid ${color}` : 'none' }} />}
+        <span className={`font-jetbrains text-[11px] truncate ${isDepth ? 'text-[#4B5563]' : 'text-[#C9D1D9]'}`}>{curve.name}</span>
+      </div>
+    );
+  };
 
-        return (
-            <div key={id}>
-                <div
-                    draggable
-                    onDragStart={(event) => handleDatasetDragStart(event, well, dataset)}
-                    onClick={() => handleDatasetInspect(dataset, well, id)}
-                    onContextMenu={(e) => handleContextMenu(e, 'dataset', dataset, id)}
-                    className={`flex items-center h-[28px] cursor-pointer select-none transition-colors ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`}
-                    style={{ paddingLeft: '16px', paddingRight: '8px' }}
-                >
-                    {isSelected && <div className="absolute left-0 w-[2px] h-[28px] bg-[#3B82F6]" />}
-                    <div onClick={(e) => toggleNode(id, e)} className="mr-1 text-[#4B5563] hover:text-[#94A3B8] cursor-pointer">
-                        {isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
-                    </div>
-                    <FileText size={14} className="text-[#64748B] mr-2 flex-shrink-0" />
-                    <span className="text-[11px] text-[#94A3B8] font-inter truncate">{dataset.name}</span>
-                </div>
-                {isExpanded && dataset.curves.map((curve) => renderCurve(curve, dataset, well))}
-            </div>
-        );
-    };
+  const renderDataset = (dataset: Dataset, well: Well) => {
+    const id = `dataset-${dataset.id}`;
+    const isExpanded = expandedNodes[id];
+    const isSelected = selectedNode === id;
+    const DatasetIcon = getDatasetIcon(dataset.dataset_type);
+
+    return (
+      <div key={id}>
+        <div
+          draggable
+          onDragStart={(event) => handleDatasetDragStart(event, well, dataset)}
+          onClick={() => handleDatasetInspect(dataset, well, id)}
+          onContextMenu={(e) => handleContextMenu(e, 'dataset', dataset, id)}
+          className={`flex items-center h-[28px] cursor-pointer select-none transition-colors ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`}
+          style={{ paddingLeft: '16px', paddingRight: '8px' }}
+        >
+          {isSelected && <div className="absolute left-0 w-[2px] h-[28px] bg-[#3B82F6]" />}
+          <div onClick={(e) => toggleNode(id, e)} className="mr-1 text-[#4B5563] hover:text-[#94A3B8] cursor-pointer">
+            {isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
+          </div>
+          <DatasetIcon size={14} className="text-[#64748B] mr-2 flex-shrink-0" />
+          <span className="text-[11px] text-[#94A3B8] font-inter truncate">{dataset.name}</span>
+        </div>
+        {isExpanded && dataset.curves.map((curve) => renderCurve(curve, dataset, well))}
+      </div>
+    );
+  };
 
     const renderCanvasFolder = (well: Well) => {
         const canvasFolderId = `canvas-folder-${well.well_id}`;
@@ -457,47 +445,9 @@ const ProjectBrowser: React.FC = () => {
                 })}
             </div>
         );
-    };
+};
 
-    const renderFormationTops = (well: Well) => {
-    const topsFolderId = `formation-tops-${well.well_id}`;
-    const isExpanded = expandedNodes[topsFolderId];
-    const tops = well.formationTops || [];
-    if (tops.length === 0) return null;
-
-    return (
-      <div key={topsFolderId}>
-        <div
-          onClick={() => toggleNodeById(topsFolderId)}
-          className="flex items-center h-[26px] select-none cursor-pointer transition-colors hover:bg-[#161B22]"
-          style={{ paddingLeft: '16px', paddingRight: '8px' }}
-        >
-          <div className="mr-1 text-[#4B5563] hover:text-[#94A3B8] cursor-pointer">
-            {isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
-          </div>
-          <Folder size={12} className="text-[#64748B] mr-2 flex-shrink-0" />
-          <span className="text-[11px] text-[#94A3B8] font-inter truncate">Formation Tops</span>
-        </div>
-        {isExpanded && tops.map((top) => {
-          const nodeId = `top-${top.top_id}`;
-          const isSelected = selectedNode === nodeId;
-          return (
-            <div
-              key={nodeId}
-              onClick={() => handleNodeClick(nodeId)}
-              className={`flex items-center h-[26px] select-none cursor-pointer transition-colors ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`}
-              style={{ paddingLeft: '40px', paddingRight: '8px' }}
-            >
-              {isSelected && <div className="absolute left-0 w-[2px] h-[26px] bg-[#3B82F6]" />}
-              <span className="text-[11px] text-[#C9D1D9] font-inter truncate">{top.formation_name} {top.top_depth_md}m</span>
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
-
-  const renderWell = (well: Well) => {
+const renderWell = (well: Well) => {
         const id = `well-${well.well_id}`;
         const isExpanded = expandedNodes[id];
         const isSelected = selectedNode === id;
@@ -522,10 +472,9 @@ const ProjectBrowser: React.FC = () => {
                 </div>
       {isExpanded && renderCanvasFolder(well)}
       {isExpanded && well.datasets.map((dataset) => renderDataset(dataset, well))}
-      {isExpanded && renderFormationTops(well)}
-            </div>
-        );
-    };
+    </div>
+  );
+};
 
     const renderContextMenu = () => {
         if (!contextMenu) return null;
