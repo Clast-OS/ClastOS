@@ -517,8 +517,20 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         }
 
         let mounted = true;
-        formationTopsApi.getFormationTops(activeWellId).then((tops) => {
+        formationTopsApi.getFormationTops(activeWellId).then((response) => {
             if (mounted && engineRef.current) {
+                const tops = (response.formation_tops ?? []).map((top) => ({
+                    top_id: '',
+                    formation_name: top.formation_name,
+                    top_depth_md: top.depth,
+                    base_depth_md: null,
+                    group_name: null,
+                    lithology: null,
+                    confidence: 'medium' as const,
+                    method: null,
+                    notes: null,
+                    interpretation_date: new Date().toISOString().split('T')[0],
+                }));
                 engineRef.current.setFormationTops(tops);
             }
         }).catch((err) => {

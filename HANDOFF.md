@@ -72,6 +72,12 @@ Completed:
   - Router registered in main.py without /projects prefix
   - Endpoint now accessible at /formation-tops/{well_id} as frontend expects
 
+- FIX: formationTops not iterable in CanvasEngine
+  - Added defensive guard: !this.formationTops?.length in renderFormationTops
+  - Fixed API response mapping in WellCanvasView.tsx
+  - getFormationTops returns {formation_tops: [...]} not array directly
+  - Response mapped to FormationTop[] format for CanvasEngine
+
 Previous work (TASK-025 series):
 - 025A: Created text_curve_data table in schema
 - 025B: Created migrate_formation_tops.py script

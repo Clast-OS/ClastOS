@@ -557,7 +557,7 @@ export class CanvasEngine {
         this.formationTopsGraphics.clear();
         this.formationLabelsContainer.removeChildren();
 
-        if (!primaryViewport || this.formationTops.length === 0) {
+        if (!primaryViewport || !this.formationTops?.length) {
             return;
         }
 

@@ -35,6 +35,13 @@ export interface ImportRequest {
     well_name?: string;
 }
 
+export interface FormationTopsResponse {
+    formation_tops: Array<{
+        depth: number;
+        formation_name: string;
+    }>;
+}
+
 
 export const formationTopsApi = {
     importFormationTops: async (req: ImportRequest): Promise<ImportResult> => {
@@ -45,8 +52,8 @@ export const formationTopsApi = {
         });
     },
 
-    getFormationTops: async (wellId: string): Promise<FormationTop[]> => {
-        return fetchBackendJson<FormationTop[]>(`/formation-tops/${encodeURIComponent(wellId)}`);
+    getFormationTops: async (wellId: string): Promise<FormationTopsResponse> => {
+        return fetchBackendJson<FormationTopsResponse>(`/formation-tops/${encodeURIComponent(wellId)}`);
     },
 
     getAllFormations: async (): Promise<FormationSummary[]> => {
