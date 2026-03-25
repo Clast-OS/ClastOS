@@ -55,6 +55,11 @@ Completed:
   - useEffect now legally called inside React component
   - Fixed "Rendered more hooks" error
 
+- FIX: Remove button executes delete correctly
+  - Added null check at top of handleDelete
+  - onClick uses void operator: onClick={() => void handleDelete(...)}
+  - Error handling logs error to console
+
 Previous work (TASK-025 series):
 - 025A: Created text_curve_data table in schema
 - 025B: Created migrate_formation_tops.py script

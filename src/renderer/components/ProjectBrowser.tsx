@@ -136,6 +136,9 @@ const ProjectBrowser: React.FC = () => {
     }, [selectedNode, deleteConfirm, wells]);
 
     const handleDelete = async (confirm: DeleteConfirm) => {
+        if (!confirm) {
+            return;
+        }
         try {
             const port = await window.electronAPI.getBackendPort();
             let url = '';
@@ -154,7 +157,7 @@ const ProjectBrowser: React.FC = () => {
                 refreshProjectBrowser();
             }
         } catch (err) {
-            console.error('Delete error:', err);
+            console.error('[DELETE] error:', err);
         }
     };
 
@@ -611,7 +614,7 @@ const renderWell = (well: Well) => {
                     Remove <span className="font-semibold text-white">{deleteConfirm.name}</span>{depthStr}?
                 </p>
                 <div className="flex gap-2">
-                    <button onClick={() => handleDelete(deleteConfirm)} className="px-3 py-1 bg-[#DA3633] text-white text-[11px] rounded">Remove</button>
+                    <button onClick={() => void handleDelete(deleteConfirm)} className="px-3 py-1 bg-[#DA3633] text-white text-[11px] rounded">Remove</button>
                     <button onClick={() => setDeleteConfirm(null)} className="px-3 py-1 bg-[#21262D] text-[#C9D1D9] text-[11px] rounded border border-[#30363D]">Cancel</button>
                 </div>
             </div>
