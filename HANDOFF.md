@@ -67,6 +67,11 @@ Completed:
   - Fixed DELETE /curves/{id} cascade: text_curve_data → curve_data → curves
   - All deletes now properly handle text_curve_data foreign keys
 
+- FIX: Register formation-tops compatibility router
+  - Created backend/api/formation_tops_compat.py with dedicated router
+  - Router registered in main.py without /projects prefix
+  - Endpoint now accessible at /formation-tops/{well_id} as frontend expects
+
 Previous work (TASK-025 series):
 - 025A: Created text_curve_data table in schema
 - 025B: Created migrate_formation_tops.py script
