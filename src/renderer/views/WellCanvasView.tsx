@@ -1638,7 +1638,6 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         };
     }, [isDraggingTrack, activeCanvas, activeCanvasId, reorderTrack, trackLayout.items]);
 
-
     const selectedCurveData = selectedCurveContext
         ? curveDataMapRef.current.get(selectedCurveContext.curve.curveId) ?? null
         : null;

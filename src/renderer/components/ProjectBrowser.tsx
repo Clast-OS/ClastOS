@@ -46,7 +46,7 @@ interface DeleteConfirm {
 const ProjectBrowser: React.FC = () => {
     const { wells, refreshProjectBrowser, activeProject } = useProjectStore();
     const { canvases, setActiveCanvas, setActiveWell, inspectProjectCurve, inspectProjectDataset, inspectProjectWell } = useCanvasStore();
-    const { setCurrentView } = useAppStore();
+    const setCurrentView = useAppStore((s) => s.setCurrentView);
     const projectUnit = activeProject?.unit_system ?? 'm';
     const [loading, setLoading] = useState(false);
     const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
@@ -173,8 +173,6 @@ const ProjectBrowser: React.FC = () => {
     well: Well,
     curve: Curve
   ) => {
-    setCurrentView('wellCanvas');
-
     const payload: CurveDragPayload = {
       curveId: curve.curve_id,
       curveName: curve.name,
