@@ -40,10 +40,6 @@
 - DELETE /wells/{well_id} — backend/api/projects.py:220
 - DELETE /datasets/{dataset_id} — backend/api/projects.py:242
 - DELETE /curves/{curve_id} — backend/api/projects.py:267
-- POST /formation-tops/import — backend/api/formation_tops.py:18
-- GET /formation-tops/{well_id} — backend/api/formation_tops.py:36
-- GET /formation-tops — backend/api/formation_tops.py:45
-- DELETE /formation-tops/{top_id} — backend/api/formation_tops.py:54
 
 ## Database Tables
 - users — schema.py:82
@@ -62,14 +58,13 @@
 - depth_gaps — schema.py:320
 - deviation_surveys — schema.py:320
 - deviation_survey_data — schema.py:333
-- formation_tops — schema.py:349
-- vault_files — schema.py:372
-- audit_log — schema.py:391
-- workflows — schema.py:414
-- canvas_documents — schema.py:430
-- workflow_instances — schema.py:443
-- workflow_executions — schema.py:460
-- workflow_runs — schema.py:475
+- vault_files — schema.py:358
+- audit_log — schema.py:377
+- workflows — schema.py:400
+- canvas_documents — schema.py:416
+- workflow_instances — schema.py:429
+- workflow_executions — schema.py:446
+- workflow_runs — schema.py:461
 
 ## Frontend Stores
 - **useCrossplotStore** (CrossplotState): charts (showXHist, showYHist, showMineralLines, pointSize, filteredOpacity), activeChartId, crossplotData, crossplotLoading
@@ -102,14 +97,14 @@
 - **backend/tests/test_project_creation.py**: test_project_creation_folders, test_project_record_inserted, test_project_lock_content
 
 - **backend/**: __init__.py, conftest.py, main.py
-- **backend/api/**: __init__.py, auth.py, canvases.py, crossplot.py, crossplot_models.py, curves.py, formation_tops.py, loading.py, projects.py, vault.py
+- **backend/api/**: __init__.py, auth.py, canvases.py, crossplot.py, crossplot_models.py, curves.py, loading.py, projects.py, vault.py
 - **backend/database/**: __init__.py, audit.py, auth_service.py, color_engine.py, connection.py, project_service.py, pwls_sync.py, schema.py
-- **backend/loaders/**: __init__.py, formation_tops_parser.py, las_parser.py
+- **backend/loaders/**: __init__.py, las_parser.py
 - **backend/petrophysics/**: __init__.py
 - **backend/petrophysics/crossplot_templates/**: __init__.py, neutron_density_generic.py
 - **backend/petrophysics/equations/**: __init__.py, linear.py, polynomial.py, power_law.py, exponential.py, logarithmic.py, pickett.py
 - **backend/petrophysics/trendlines/**: __init__.py, classical.py, classical_custom.py, classical_exponential.py, classical_linear.py, classical_logarithmic.py, classical_pickett.py, classical_polynomial.py, classical_power_law.py, ml.py, ml_fallback.py, ml_support.py, trendline_metrics.py
-- **backend/services/**: crossplot_classical.py, crossplot_data.py, crossplot_filters_eval.py, crossplot_filters_query.py, crossplot_lookup.py, crossplot_ml.py, crossplot_queries.py, crossplot_resolution.py, crossplot_service.py, crossplot_trendline_data.py, crossplot_types.py, crossplot_utils.py, crossplot_workflow.py, formation_tops_service.py
+- **backend/services/**: crossplot_classical.py, crossplot_data.py, crossplot_filters_eval.py, crossplot_filters_query.py, crossplot_lookup.py, crossplot_ml.py, crossplot_queries.py, crossplot_resolution.py, crossplot_service.py, crossplot_trendline_data.py, crossplot_types.py, crossplot_utils.py, crossplot_workflow.py, dataset_import_service.py
 - **backend/tests/**: test_auth.py, test_canvases_api.py, test_crossplot.py, test_curves_api.py, test_display_defaults.py, test_las_parser.py, test_loading_pipeline.py, test_project_creation.py, test_schema.py, test_vault.py
 - **backend/vault/**: vault.py
 - **docs/**: AUDIT_CROSSPLOT.md, AUDIT_CROSSPLOT_V2.md, ProductBible.md, CODEMAP.md, HANDOFF.md
