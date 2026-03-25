@@ -21,6 +21,10 @@ Completed:
 - All 77 tests passing
 - TypeScript typecheck clean
 
+- FIX: Temporal dead zone in ConfirmedState.tsx useEffect
+  - Moved formCandidates and depthCandidates to top of useEffect
+  - Fixed ReferenceError: Cannot access 'depthCandidates' before initialization
+
 Previous work (TASK-025 series):
 - 025A: Created text_curve_data table in schema
 - 025B: Created migrate_formation_tops.py script

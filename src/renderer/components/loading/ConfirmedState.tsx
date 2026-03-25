@@ -22,6 +22,10 @@ export const ConfirmedState: React.FC = () => {
   const [normalizedDepthUnit, setNormalizedDepthUnit] = useState<string | null>(null);
 
   useEffect(() => {
+    // ALL constants declared first to avoid temporal dead zone
+    const formCandidates = ['formation', 'formation_name', 'formation_top', 'formation top', 'formation tops', 'top name', 'zone name', 'name', 'marker', 'horizon'];
+    const depthCandidates = ['depth', 'md', 'tvd', 'md_m', 'md_ft', 'measured_depth', 'top_depth'];
+
     const file = files[0];
     if (!file) return;
     const isFormationCsv = file.name.toLowerCase().endsWith('.csv');
@@ -66,8 +70,6 @@ export const ConfirmedState: React.FC = () => {
       console.log('[CONFIRMED] Depth unit detected:', rawDepthUnit, 'normalized:', normalizedUnit);
 
       // Auto-detect
-      const formCandidates = ['formation', 'formation_name', 'formation_top', 'formation top', 'formation tops', 'top name', 'zone name', 'name', 'marker', 'horizon'];
-      const depthCandidates = ['depth', 'md', 'tvd', 'md_m', 'md_ft', 'measured_depth', 'top_depth'];
       const autoForm = headers.find(h => formCandidates.includes(h.toLowerCase())) || '';
       const autoDepth = headers.find(h => depthCandidates.includes(h.toLowerCase())) || '';
       setFormCol(autoForm);
