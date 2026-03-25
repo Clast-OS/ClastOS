@@ -46,6 +46,7 @@ const ProjectBrowser: React.FC = () => {
     const { wells, refreshProjectBrowser, activeProject } = useProjectStore();
     const { canvases, setActiveCanvas, setActiveWell, inspectProjectCurve, inspectProjectDataset, inspectProjectWell } = useCanvasStore();
     const { setCurrentView } = useAppStore();
+    const projectUnit = activeProject?.unit_system ?? 'm';
     const [loading, setLoading] = useState(false);
     const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
     const [selectedNode, setSelectedNode] = useState<string | null>(null);
@@ -168,7 +169,7 @@ const ProjectBrowser: React.FC = () => {
     const payload: CurveDragPayload = {
       curveId: curve.curve_id,
       curveName: curve.name,
-      unit: curve.curve_type === 'text' ? 'text' : 'm',
+      unit: curve.curve_type === 'text' ? 'text' : projectUnit,
       wellId: well.well_id,
       wellName: well.well_name,
     };
@@ -228,7 +229,7 @@ const ProjectBrowser: React.FC = () => {
     setActiveWell(well.well_id, well.well_name);
     const cachedCurves = curveMetaCacheRef.current[well.well_id];
     const cachedMeta = cachedCurves?.find((item: any) => item.curve_id === curve.curve_id);
-    const unit = curve.curve_type === 'text' ? 'text' : (cachedMeta?.unit || 'm');
+    const unit = curve.curve_type === 'text' ? 'text' : (cachedMeta?.unit || projectUnit);
     const category = curve.curve_type === 'text' ? 'text' : (cachedMeta?.curve_type || 'float');
     if (cachedMeta) {
       inspectProjectCurve({
@@ -278,7 +279,7 @@ const ProjectBrowser: React.FC = () => {
           inspectProjectCurve({
             curveId: curve.curve_id,
             curveName: curve.name,
-            unit: curveMeta.unit || (curve.curve_type === 'text' ? 'text' : 'm'),
+            unit: curveMeta.unit || (curve.curve_type === 'text' ? 'text' : projectUnit),
             wellId: well.well_id,
             wellName: well.well_name,
             datasetName: dataset.name,

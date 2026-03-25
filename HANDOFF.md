@@ -30,6 +30,11 @@ Completed:
   - Warning now only shows when units genuinely differ
   - No warning when both CSV and project use same unit (case-insensitive)
 
+- FIX: Project browser hardcoded 'm' unit
+  - Replaced three instances of hardcoded 'm' with projectUnit
+  - Float curves now display correct project unit system
+  - Text curves still show 'text' as expected
+
 Previous work (TASK-025 series):
 - 025A: Created text_curve_data table in schema
 - 025B: Created migrate_formation_tops.py script
