@@ -30,16 +30,17 @@ interface Well {
 interface ContextMenuState {
     x: number;
     y: number;
-    type: 'well' | 'dataset' | 'curve' | 'canvas';
+    type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top';
     node: any;
     nodeId: string;
 }
 
 interface DeleteConfirm {
-  type: 'well' | 'dataset' | 'curve' | 'canvas';
+  type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top';
   name: string;
   id: string;
   nodeId: string;
+  depth?: number;
 }
 
 const ProjectBrowser: React.FC = () => {
@@ -52,6 +53,7 @@ const ProjectBrowser: React.FC = () => {
     const [selectedNode, setSelectedNode] = useState<string | null>(null);
     const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
     const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirm | null>(null);
+    const [formationTops, setFormationTops] = useState<Record<string, { depth: number; value: string }[]>>({});
     const containerRef = useRef<HTMLDivElement>(null);
     const curveMetaCacheRef = useRef<Record<string, any[]>>({});
 
@@ -141,6 +143,9 @@ const ProjectBrowser: React.FC = () => {
             else if (confirm.type === 'dataset') url = `http://127.0.0.1:${port}/projects/datasets/${confirm.id}`;
             else if (confirm.type === 'curve') url = `http://127.0.0.1:${port}/projects/curves/${confirm.id}`;
             else if (confirm.type === 'canvas') url = `http://127.0.0.1:${port}/canvases/${confirm.id}`;
+            else if (confirm.type === 'top' && confirm.depth !== undefined) {
+                url = `http://127.0.0.1:${port}/text-curve-data/${confirm.id}/${confirm.depth}`;
+            }
 
             const res = await fetch(url, { method: 'DELETE' });
             if (res.ok) {
@@ -334,11 +339,24 @@ const ProjectBrowser: React.FC = () => {
         setCurrentView('wellCanvas');
     };
 
-    const handleContextMenu = (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas', node: any, nodeId: string) => {
+    const handleContextMenu = (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top', node: any, nodeId: string) => {
         e.preventDefault();
         e.stopPropagation();
         setSelectedNode(nodeId);
     setContextMenu({ x: e.clientX, y: e.clientY, type, node, nodeId });
+  };
+
+  const fetchFormationTops = async (_wellId: string, topsCurveId: string) => {
+    try {
+      const port = await window.electronAPI.getBackendPort();
+      const res = await fetch(`http://127.0.0.1:${port}/text-curve-data/${topsCurveId}`);
+      if (res.ok) {
+        const data = await res.json();
+        setFormationTops(prev => ({ ...prev, [topsCurveId]: data.tops || [] }));
+      }
+    } catch (err) {
+      console.error('Failed to fetch formation tops:', err);
+    }
   };
 
   const getDatasetIcon = (datasetType: string) => {
@@ -357,20 +375,52 @@ const ProjectBrowser: React.FC = () => {
     const isDepth = curve.name.toUpperCase() === 'DEPT' || curve.name.toUpperCase() === 'DEPTH';
     const isText = curve.curve_type === 'text';
     const color = isText ? '#8B5CF6' : '#22C55E';
+    const isExpanded = expandedNodes[id];
+    const isTopsCurve = isText && curve.name === 'TOPS';
+
+    // Fetch formation tops when TOPS curve is expanded
+    useEffect(() => {
+      if (isExpanded && isTopsCurve && !formationTops[curve.curve_id]) {
+        fetchFormationTops(well.well_id, curve.curve_id);
+      }
+    }, [isExpanded, isTopsCurve, curve.curve_id, well.well_id]);
+
+    const tops = formationTops[curve.curve_id] || [];
 
     return (
-      <div
-        key={id}
-        draggable={!isDepth}
-        onDragStart={(event) => handleCurveDragStart(event, well, curve)}
-        onClick={() => handleCurveInspect(curve, dataset, well, id)}
-        onContextMenu={(e) => handleContextMenu(e, 'curve', curve, id)}
-        className={`flex items-center h-[28px] select-none group transition-colors ${isDepth ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'} ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`}
-        style={{ paddingLeft: '40px', paddingRight: '8px' }}
-      >
-        {isSelected && <div className="absolute left-0 w-[2px] h-[28px] bg-[#3B82F6]" />}
-        {isText ? <Type size={12} className="mr-2 text-[#8B5CF6] flex-shrink-0" /> : <div className="w-2 h-2 rounded-full mr-2 flex-shrink-0" style={{ backgroundColor: isDepth ? 'transparent' : color, border: isDepth ? `1px solid ${color}` : 'none' }} />}
-        <span className={`font-jetbrains text-[11px] truncate ${isDepth ? 'text-[#4B5563]' : 'text-[#C9D1D9]'}`}>{curve.name}</span>
+      <div key={id}>
+        <div
+          draggable={!isDepth}
+          onDragStart={(event) => handleCurveDragStart(event, well, curve)}
+          onClick={() => handleCurveInspect(curve, dataset, well, id)}
+          onContextMenu={(e) => handleContextMenu(e, 'curve', curve, id)}
+          className={`flex items-center h-[28px] select-none group transition-colors ${isDepth ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'} ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`}
+          style={{ paddingLeft: '40px', paddingRight: '8px' }}
+        >
+          {isSelected && <div className="absolute left-0 w-[2px] h-[28px] bg-[#3B82F6]" />}
+          <div onClick={(e) => { e.stopPropagation(); toggleNode(id, e); }} className="mr-1 text-[#4B5563] hover:text-[#94A3B8] cursor-pointer">
+            {isText ? (isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />) : null}
+          </div>
+          {isText ? <Type size={12} className="mr-2 text-[#8B5CF6] flex-shrink-0" /> : <div className="w-2 h-2 rounded-full mr-2 flex-shrink-0" style={{ backgroundColor: isDepth ? 'transparent' : color, border: isDepth ? `1px solid ${color}` : 'none' }} />}
+          <span className={`font-jetbrains text-[11px] truncate ${isDepth ? 'text-[#4B5563]' : 'text-[#C9D1D9]'}`}>{curve.name}</span>
+        </div>
+        {isExpanded && tops.map((top) => {
+          const topNodeId = `top-${curve.curve_id}-${top.depth}`;
+          const isTopSelected = selectedNode === topNodeId;
+          return (
+            <div
+              key={topNodeId}
+              onClick={() => setSelectedNode(topNodeId)}
+              onContextMenu={(e) => handleContextMenu(e, 'top', { ...top, curveId: curve.curve_id }, topNodeId)}
+              className={`flex items-center h-[26px] select-none cursor-pointer transition-colors ${isTopSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`}
+              style={{ paddingLeft: '60px', paddingRight: '8px' }}
+            >
+              {isTopSelected && <div className="absolute left-0 w-[2px] h-[26px] bg-[#3B82F6]" />}
+              <span className="font-jetbrains text-[11px] text-[#94A3B8]">{top.value}</span>
+              <span className="font-jetbrains text-[10px] text-[#64748B] ml-2">{top.depth.toFixed(1)} {projectUnit}</span>
+            </div>
+          );
+        })}
       </div>
     );
   };
@@ -508,6 +558,22 @@ const renderWell = (well: Well) => {
                 danger: true,
                 action: () => { setContextMenu(null); setDeleteConfirm({ type: 'curve', name: contextMenu.node.name, id: contextMenu.node.curve_id, nodeId: contextMenu.nodeId }); },
             });
+        } else if (contextMenu.type === 'top') {
+            menuItems.push({
+                icon: <Trash2 size={14} />,
+                title: 'Delete top',
+                danger: true,
+                action: () => {
+                    setContextMenu(null);
+                    setDeleteConfirm({
+                        type: 'top',
+                        name: contextMenu.node.value,
+                        id: contextMenu.node.curveId,
+                        nodeId: contextMenu.nodeId,
+                        depth: contextMenu.node.depth
+                    });
+                },
+            });
         } else if (contextMenu.type === 'canvas') {
             menuItems.push({
                 icon: <Trash2 size={14} />,
@@ -535,9 +601,15 @@ const renderWell = (well: Well) => {
 
     const renderDeleteConfirm = () => {
         if (!deleteConfirm) return null;
+        const isTop = deleteConfirm.type === 'top';
+        const depthStr = isTop && deleteConfirm.depth !== undefined
+            ? ` at ${deleteConfirm.depth.toFixed(1)} ${projectUnit}`
+            : '';
         return (
             <div className="mx-2 my-1 p-3 bg-[#1C2128] border border-[#F8514940] rounded-md">
-                <p className="text-[11px] text-[#C9D1D9] font-inter mb-2">Remove <span className="font-semibold text-white">{deleteConfirm.name}</span>?</p>
+                <p className="text-[11px] text-[#C9D1D9] font-inter mb-2">
+                    Remove <span className="font-semibold text-white">{deleteConfirm.name}</span>{depthStr}?
+                </p>
                 <div className="flex gap-2">
                     <button onClick={() => handleDelete(deleteConfirm)} className="px-3 py-1 bg-[#DA3633] text-white text-[11px] rounded">Remove</button>
                     <button onClick={() => setDeleteConfirm(null)} className="px-3 py-1 bg-[#21262D] text-[#C9D1D9] text-[11px] rounded border border-[#30363D]">Cancel</button>

@@ -42,6 +42,14 @@ Completed:
   - handleDelete now handles canvas deletion
   - Right-click on canvas → Delete Canvas → confirm → delete
 
+- FEAT: Delete individual formation top rows
+  - Added GET /text-curve-data/{curve_id} endpoint
+  - TOPS text curves now expandable to show individual tops
+  - Each top shows formation name + depth value
+  - Right-click on top → "Delete top" → confirm bar → delete
+  - Confirm message: "Remove {name} at {depth} {unit}?"
+  - Uses DELETE /text-curve-data/{curve_id}/{depth}
+
 Previous work (TASK-025 series):
 - 025A: Created text_curve_data table in schema
 - 025B: Created migrate_formation_tops.py script

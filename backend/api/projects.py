@@ -309,3 +309,19 @@ async def delete_text_curve_row(
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/text-curve-data/{curve_id}")
+async def get_text_curve_data(curve_id: str) -> Dict[str, Any]:
+    """Get all text curve data for a curve (e.g., all formation tops)."""
+    try:
+        from database.connection import get_db
+        conn = get_db.get_connection()
+        rows = conn.execute(
+            "SELECT depth, value FROM text_curve_data WHERE curve_id = ? ORDER BY depth",
+            [curve_id]
+        ).fetchall()
+        tops = [{"depth": row[0], "value": row[1]} for row in rows]
+        return {"tops": tops}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
