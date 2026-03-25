@@ -287,3 +287,25 @@ async def delete_curve(curve_id: str) -> Dict[str, Any]:
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.delete("/text-curve-data/{curve_id}/{depth}")
+async def delete_text_curve_row(
+    curve_id: str,
+    depth: float
+) -> Dict[str, Any]:
+    """Delete a single row from text_curve_data (e.g., one formation top)."""
+    try:
+        from database.connection import get_db
+        conn = get_db.get_connection()
+        deleted = conn.execute(
+            "DELETE FROM text_curve_data WHERE curve_id = ? AND depth = ?",
+            [curve_id, depth]
+        ).rowcount
+        if deleted == 0:
+            raise HTTPException(404, "Row not found")
+        return {"deleted": deleted}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

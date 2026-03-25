@@ -30,13 +30,13 @@ interface Well {
 interface ContextMenuState {
     x: number;
     y: number;
-    type: 'well' | 'dataset' | 'curve';
+    type: 'well' | 'dataset' | 'curve' | 'canvas';
     node: any;
     nodeId: string;
 }
 
 interface DeleteConfirm {
-  type: 'well' | 'dataset' | 'curve';
+  type: 'well' | 'dataset' | 'curve' | 'canvas';
   name: string;
   id: string;
   nodeId: string;
@@ -140,6 +140,7 @@ const ProjectBrowser: React.FC = () => {
             if (confirm.type === 'well') url = `http://127.0.0.1:${port}/projects/wells/${confirm.id}`;
             else if (confirm.type === 'dataset') url = `http://127.0.0.1:${port}/projects/datasets/${confirm.id}`;
             else if (confirm.type === 'curve') url = `http://127.0.0.1:${port}/projects/curves/${confirm.id}`;
+            else if (confirm.type === 'canvas') url = `http://127.0.0.1:${port}/canvases/${confirm.id}`;
 
             const res = await fetch(url, { method: 'DELETE' });
             if (res.ok) {
@@ -333,7 +334,7 @@ const ProjectBrowser: React.FC = () => {
         setCurrentView('wellCanvas');
     };
 
-    const handleContextMenu = (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve', node: any, nodeId: string) => {
+    const handleContextMenu = (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas', node: any, nodeId: string) => {
         e.preventDefault();
         e.stopPropagation();
         setSelectedNode(nodeId);
@@ -435,6 +436,7 @@ const ProjectBrowser: React.FC = () => {
                                 setActiveCanvas(canvas.canvasId);
                                 setCurrentView('wellCanvas');
                             }}
+                            onContextMenu={(e) => handleContextMenu(e, 'canvas', canvas, nodeId)}
                             className={`flex items-center h-[26px] select-none cursor-pointer transition-colors ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`}
                             style={{ paddingLeft: '40px', paddingRight: '8px' }}
                         >
@@ -505,6 +507,13 @@ const renderWell = (well: Well) => {
                 title: 'Remove Curve',
                 danger: true,
                 action: () => { setContextMenu(null); setDeleteConfirm({ type: 'curve', name: contextMenu.node.name, id: contextMenu.node.curve_id, nodeId: contextMenu.nodeId }); },
+            });
+        } else if (contextMenu.type === 'canvas') {
+            menuItems.push({
+                icon: <Trash2 size={14} />,
+                title: 'Delete Canvas',
+                danger: true,
+                action: () => { setContextMenu(null); setDeleteConfirm({ type: 'canvas', name: contextMenu.node.name, id: contextMenu.node.canvasId, nodeId: contextMenu.nodeId }); },
             });
         }
 

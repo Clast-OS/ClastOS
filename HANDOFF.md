@@ -35,6 +35,13 @@ Completed:
   - Float curves now display correct project unit system
   - Text curves still show 'text' as expected
 
+- FEAT: Delete support for all project browser nodes
+  - Added DELETE /text-curve-data/{curve_id}/{depth} endpoint
+  - Extended context menu with delete for canvas nodes
+  - DeleteConfirm type extended to include 'canvas'
+  - handleDelete now handles canvas deletion
+  - Right-click on canvas → Delete Canvas → confirm → delete
+
 Previous work (TASK-025 series):
 - 025A: Created text_curve_data table in schema
 - 025B: Created migrate_formation_tops.py script
