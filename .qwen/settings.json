@@ -7,7 +7,9 @@
       "Bash(curl *)",
       "Bash(python *)",
       "Bash(git add *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(/opt/homebrew/caskroom/miniforge/base/bin/python *)",
+      "Bash(mkdir *)"
     ]
   }
 }

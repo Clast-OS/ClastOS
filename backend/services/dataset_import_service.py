@@ -10,6 +10,50 @@ import duckdb
 from database.connection import get_db
 
 
+def get_unique_dataset_name(
+    conn: duckdb.DuckDBPyConnection,
+    well_id: str,
+    base_name: str
+) -> str:
+    """
+    Returns base_name if unique for this well.
+    Otherwise returns base_name_2, base_name_3, etc.
+    Never overwrites an existing dataset.
+    """
+    rows = conn.execute(
+        "SELECT dataset_name FROM datasets "
+        "WHERE well_id = ? AND dataset_name LIKE ?",
+        [well_id, f"{base_name}%"]
+    ).fetchall()
+
+    existing = {r[0] for r in rows}
+
+    if base_name not in existing:
+        return base_name
+
+    counter = 2
+    while True:
+        candidate = f"{base_name}_{counter}"
+        if candidate not in existing:
+            return candidate
+        counter += 1
+
+
+def convert_depth(
+    depth: float,
+    from_unit: str,
+    to_unit: str
+) -> float:
+    """Convert depth between ft and m."""
+    if from_unit == to_unit:
+        return depth
+    if from_unit == 'ft' and to_unit == 'm':
+        return depth * 0.3048
+    if from_unit == 'm' and to_unit == 'ft':
+        return depth / 0.3048
+    return depth  # unknown units — store as-is
+
+
 def import_formation_tops_csv(
     conn: duckdb.DuckDBPyConnection,
     well_id: str,
@@ -20,12 +64,16 @@ def import_formation_tops_csv(
     filename: str = "imported.csv",
     user_id: str = "SYSTEM",
     data_start_row: int = 2,
+    depth_unit: str = 'm',
+    project_unit: str = 'm',
 ) -> Dict[str, Any]:
     """
     Import formation tops CSV into dataset+curves model.
 
     Args:
         data_start_row: 1-indexed row where data starts (2 = row after headers, 3 = skip units row)
+        depth_unit: Unit of depth values in the CSV ('ft' or 'm')
+        project_unit: Unit of depth for the project ('ft' or 'm')
 
     Returns: {"imported": int, "errors": List[str]}
     """
@@ -75,15 +123,16 @@ def import_formation_tops_csv(
     if not parsed:
         return {"imported": 0, "errors": ["No valid rows after parsing"]}
 
-    # Create dataset
+    # Create dataset with unique name
+    dataset_name = get_unique_dataset_name(conn, well_id, "Formation Tops")
     dataset_id = str(uuid.uuid4())
     conn.execute("""
         INSERT INTO datasets (
             dataset_id, well_id, dataset_name, dataset_type,
             depth_type, date_loaded, loaded_by, is_active
-        ) VALUES (?, ?, 'Formation Tops', 'formation_tops', 'MD',
+        ) VALUES (?, ?, ?, 'formation_tops', 'MD',
                   CURRENT_TIMESTAMP, ?, TRUE)
-    """, [dataset_id, well_id, user_id])
+    """, [dataset_id, well_id, dataset_name, user_id])
 
     # Create DEPT curve
     dept_curve_id = str(uuid.uuid4())
@@ -111,14 +160,15 @@ def import_formation_tops_csv(
     """, [tops_curve_id, dataset_id, well_id, min_depth, max_depth,
           len(parsed), user_id])
 
-    # Insert curve_data for DEPT
+    # Insert curve_data for DEPT with unit conversion
     for depth, _, _ in parsed:
+        stored_depth = convert_depth(depth, depth_unit, project_unit)
         conn.execute("""
             INSERT INTO curve_data (
                 curve_id, depth, depth_original, value, value_original,
                 unit_original, quality_flag
             ) VALUES (?, ?, ?, ?, ?, 'm', 0)
-        """, [dept_curve_id, depth, depth, depth, depth])
+        """, [dept_curve_id, stored_depth, depth, stored_depth, depth])
 
     # Insert text_curve_data for TOPS
     for depth, formation, _ in parsed:
@@ -173,19 +223,21 @@ def import_formation_tops_csv(
                 for i, (depth, _, _) in enumerate(parsed):
                     val = values[i]
                     if val:
+                        stored_depth = convert_depth(depth, depth_unit, project_unit)
                         conn.execute("""
                             INSERT INTO curve_data (
                                 curve_id, depth, depth_original, value,
                                 value_original, unit_original, quality_flag
                             ) VALUES (?, ?, ?, ?, ?, 'm', 0)
-                        """, [curve_id, depth, depth, float(val), float(val)])
+                        """, [curve_id, stored_depth, depth, float(val), float(val)])
             else:
                 for i, (depth, _, _) in enumerate(parsed):
                     val = values[i]
+                    stored_depth = convert_depth(depth, depth_unit, project_unit)
                     conn.execute("""
                         INSERT INTO text_curve_data (
                             curve_id, depth, value, quality_flag
                         ) VALUES (?, ?, ?, 0)
-                    """, [curve_id, depth, val])
+                    """, [curve_id, stored_depth, val])
 
     return {"imported": len(parsed), "errors": []}

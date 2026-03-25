@@ -10,8 +10,8 @@ const UNIT_PATTERNS = [
 ];
 
 export const ConfirmedState: React.FC = () => {
-  const { files, setState, setFormationColumn, setDepthColumn, setFormationTopsWellId, setDataStartRow, dataStartRow } = useLoadingStore();
-  const { wells } = useProjectStore();
+  const { files, setState, setFormationColumn, setDepthColumn, setFormationTopsWellId, setDataStartRow, dataStartRow, setDetectedDepthUnit } = useLoadingStore();
+  const { wells, activeProject } = useProjectStore();
   const [isCsv, setIsCsv] = useState(false);
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
   const [formCol, setFormCol] = useState('');
@@ -19,6 +19,7 @@ export const ConfirmedState: React.FC = () => {
   const [selectedWellId, setSelectedWellId] = useState('');
   const [detectedUnitsRow, setDetectedUnitsRow] = useState<string[]>([]);
   const [isUnitsRow, setIsUnitsRow] = useState(false);
+  const [normalizedDepthUnit, setNormalizedDepthUnit] = useState<string | null>(null);
 
   useEffect(() => {
     const file = files[0];
@@ -50,6 +51,19 @@ export const ConfirmedState: React.FC = () => {
       const detectedDataStartRow = unitsDetected ? 3 : 2;
       setDataStartRow(detectedDataStartRow);
       console.log('[CONFIRMED] Units row detected:', unitsDetected, 'row2Values:', row2Values, 'dataStartRow:', detectedDataStartRow);
+
+      // Extract depth unit from the units row
+      const depthColIndex = headers.findIndex(h => depthCandidates.includes(h.toLowerCase()));
+      const rawDepthUnit = depthColIndex >= 0
+        ? row2Values[depthColIndex]?.toLowerCase().trim() ?? ''
+        : '';
+      const normalizedUnit =
+        ['ft', 'feet', 'foot'].includes(rawDepthUnit) ? 'ft'
+        : ['m', 'meters', 'metre', 'metres'].includes(rawDepthUnit) ? 'm'
+        : null;
+      setNormalizedDepthUnit(normalizedUnit);
+      setDetectedDepthUnit(normalizedUnit);
+      console.log('[CONFIRMED] Depth unit detected:', rawDepthUnit, 'normalized:', normalizedUnit);
 
       // Auto-detect
       const formCandidates = ['formation', 'formation_name', 'formation_top', 'formation top', 'formation tops', 'top name', 'zone name', 'name', 'marker', 'horizon'];
@@ -141,6 +155,15 @@ export const ConfirmedState: React.FC = () => {
         Change to row {dataStartRow === 3 ? 2 : 3}
       </button>
     </div>
+    )}
+
+    {isCsv && normalizedDepthUnit && activeProject && (
+      <div className="bg-amber-500/10 border border-amber-500/30 rounded px-3 py-2 text-xs text-amber-300 w-full">
+        <p>⚠ Depth unit mismatch</p>
+        <p>CSV: <strong>{normalizedDepthUnit.toUpperCase()}</strong>
+           · Project: <strong>{activeProject.unit_system.toUpperCase()}</strong></p>
+        <p>Depths will be converted automatically.</p>
+      </div>
     )}
 
     {isCsv && (

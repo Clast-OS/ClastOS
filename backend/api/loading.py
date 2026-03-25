@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 import lasio
 import numpy as np
-from services.dataset_import_service import import_formation_tops_csv
+from services.dataset_import_service import import_formation_tops_csv, get_unique_dataset_name
 from database.connection import get_db
 from vault.vault import get_file_path
 from database.connection import get_db, get_active_project
@@ -39,6 +39,8 @@ class CommitRequest(BaseModel):
     depth_column: Optional[str] = None
     well_id: Optional[str] = None
     data_start_row: int = 2
+    depth_unit: str = 'm'
+    project_unit: str = 'm'
 
 
 # ── Helpers ─────────────────────────────────────────────
@@ -337,6 +339,8 @@ def commit_load(request: CommitRequest):
                     depth_col,
                     filename=request.filename,
                     data_start_row=request.data_start_row,
+                    depth_unit=request.depth_unit,
+                    project_unit=request.project_unit,
                 )
 
                 if result["errors"]:
@@ -402,7 +406,7 @@ def commit_load(request: CommitRequest):
         ))
         print(f"[COMMIT LASIO] Created well: {well_id}")
 
-    # 2b. Create Dataset
+    # 2b. Create Dataset with unique name
     dataset_id = str(uuid.uuid4())
     file_id = None
     file_rec = conn.execute(
@@ -412,13 +416,14 @@ def commit_load(request: CommitRequest):
     if file_rec:
         file_id = file_rec[0]
 
+    base_dataset_name = get_unique_dataset_name(conn, well_id, "Raw LAS")
     conn.execute("""
         INSERT INTO datasets (
             dataset_id, well_id, dataset_name, dataset_type,
             source_file_id, date_loaded, loaded_by, depth_type
         ) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, 'MD')
-    """, (dataset_id, well_id, "Raw LAS", "LAS", file_id, user_id))
-    print(f"[COMMIT LASIO] Created dataset: {dataset_id}")
+    """, (dataset_id, well_id, base_dataset_name, "LAS", file_id, user_id))
+    print(f"[COMMIT LASIO] Created dataset: {dataset_id} ({base_dataset_name})")
 
     # 2c. Primary Depths (Numpy array)
     primary_depths = result['primary_depths']

@@ -10,6 +10,17 @@ Completed:
 - All 77 tests passing
 - TypeScript typecheck clean
 
+- FEAT: Versioned datasets + depth unit conversion for CSV import
+  - Added get_unique_dataset_name() helper (dataset_import_service.py)
+  - Formation tops and LAS imports now version: "Raw LAS" → "Raw LAS_2", etc.
+  - Added convert_depth() for ft/m unit conversion
+  - Frontend detects depth unit from CSV units row (ft, m, etc.)
+  - Amber warning shown when CSV unit ≠ project unit
+  - Depths converted automatically on import
+  - Created cleanup_duplicate_datasets.py for one-time test DB cleanup
+- All 77 tests passing
+- TypeScript typecheck clean
+
 Previous work (TASK-025 series):
 - 025A: Created text_curve_data table in schema
 - 025B: Created migrate_formation_tops.py script
@@ -19,7 +30,7 @@ Previous work (TASK-025 series):
 - 025F: Removed formation_tops table
 
 Next:
-- Verify formation tops datasets display with Layers icon in UI
+- Run cleanup_duplicate_datasets.py on test project if needed
 - Continue with other features
 
 Warnings:
