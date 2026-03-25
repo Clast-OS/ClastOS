@@ -1602,14 +1602,18 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         };
     }, [isDraggingTrack, activeCanvas, activeCanvasId, reorderTrack, trackLayout.items]);
 
-    // Enable overlay synchronously on dragstart so pointer-events are set
-    // before the first dragover fires — React setState is too slow for this.
+    // During a curve drag the GPU-composited Pixi canvas intercepts all
+    // pointer/drag events regardless of z-index. Disable pointer-events on
+    // containerRef synchronously on dragstart so hit-testing falls through
+    // to the overlay. Restore immediately on dragend/drop.
     useEffect(() => {
         const enable = (e: DragEvent) => {
             if (!e.dataTransfer?.types.includes(CURVE_DRAG_MIME)) return;
+            if (containerRef.current) containerRef.current.style.pointerEvents = 'none';
             if (overlayRef.current) overlayRef.current.style.pointerEvents = 'auto';
         };
         const disable = () => {
+            if (containerRef.current) containerRef.current.style.pointerEvents = '';
             if (overlayRef.current) overlayRef.current.style.pointerEvents = 'none';
         };
         window.addEventListener('dragstart', enable);
