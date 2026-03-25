@@ -71,10 +71,11 @@ interface WellCanvasViewProps {
 }
 
 const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => {
-    const { activeTheme, isDragging } = useAppStore();
+    const { activeTheme } = useAppStore();
     const surfaceRef = useRef<HTMLDivElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+    const overlayRef = useRef<HTMLDivElement>(null);
     const engineRef = useRef<CanvasEngine | null>(null);
     const curveDataMapRef = useRef<Map<string, CurveData>>(new Map());
     const curveMetadataByWellRef = useRef<Record<string, CurveMetadata[]>>({});
@@ -1601,6 +1602,25 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         };
     }, [isDraggingTrack, activeCanvas, activeCanvasId, reorderTrack, trackLayout.items]);
 
+    // Enable overlay synchronously on dragstart so pointer-events are set
+    // before the first dragover fires — React setState is too slow for this.
+    useEffect(() => {
+        const enable = (e: DragEvent) => {
+            if (!e.dataTransfer?.types.includes(CURVE_DRAG_MIME)) return;
+            if (overlayRef.current) overlayRef.current.style.pointerEvents = 'auto';
+        };
+        const disable = () => {
+            if (overlayRef.current) overlayRef.current.style.pointerEvents = 'none';
+        };
+        window.addEventListener('dragstart', enable);
+        window.addEventListener('dragend', disable);
+        window.addEventListener('drop', disable);
+        return () => {
+            window.removeEventListener('dragstart', enable);
+            window.removeEventListener('dragend', disable);
+            window.removeEventListener('drop', disable);
+        };
+    }, []);
 
     const selectedCurveData = selectedCurveContext
         ? curveDataMapRef.current.get(selectedCurveContext.curve.curveId) ?? null
@@ -2125,8 +2145,9 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
 
                 {/* Transparent drag-and-drop overlay — sits on top of Pixi canvas */}
                 <div
+                    ref={overlayRef}
                     className="absolute inset-0 z-10"
-                    style={{ pointerEvents: isDragging ? 'auto' : 'none' }}
+                    style={{ pointerEvents: 'none' }}
                     onDragOver={(e) => {
                         if (!e.dataTransfer.types.includes(CURVE_DRAG_MIME)) return;
                         e.preventDefault();

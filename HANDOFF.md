@@ -109,6 +109,12 @@ Previous work (TASK-025 series):
   - View switch mid-drag caused re-render that fired onDragEnd immediately, setting isDragging=false before drop could happen
   - Drag-and-drop now completes reliably without premature drag end
 
+- FIX: Sync drag overlay pointer-events via DOM ref, not React state
+  - React setState is async — overlay had pointer-events:none when first dragover fired
+  - Added overlayRef + window dragstart/dragend/drop listeners in WellCanvasView.tsx
+  - Listeners directly set overlayRef.current.style.pointerEvents synchronously
+  - Removed isDragging from useAppStore() destructure in WellCanvasView (no longer needed there)
+
 Next:
 - Run cleanup_duplicate_datasets.py on test project if needed
 - Continue with other features
