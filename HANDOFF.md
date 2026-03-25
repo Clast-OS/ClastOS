@@ -78,6 +78,11 @@ Completed:
   - getFormationTops returns {formation_tops: [...]} not array directly
   - Response mapped to FormationTop[] format for CanvasEngine
 
+- FIX: Curve drag-and-drop from project browser
+  - Removed unnecessary wrapper div in CurveNode component
+  - Changed from <div key={id}><div draggable...></div></div> to <><div id={id} draggable...></div></>
+  - Drag events now properly propagate to WellCanvasView drop handler
+
 Previous work (TASK-025 series):
 - 025A: Created text_curve_data table in schema
 - 025B: Created migrate_formation_tops.py script

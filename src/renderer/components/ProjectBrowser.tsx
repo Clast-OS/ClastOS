@@ -389,8 +389,9 @@ const ProjectBrowser: React.FC = () => {
     }, [isExpanded, isTopsCurve, curve.curve_id, well.well_id]);
 
     return (
-      <div key={id}>
+      <>
         <div
+          id={id}
           draggable={!isDepth}
           onDragStart={(event) => handleCurveDragStart(event, well, curve)}
           onClick={() => handleCurveInspect(curve, dataset, well, id)}
@@ -422,7 +423,7 @@ const ProjectBrowser: React.FC = () => {
             </div>
           );
         })}
-      </div>
+      </>
     );
   };
 
