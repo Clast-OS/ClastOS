@@ -20,6 +20,12 @@ Completed:
 - Updated test_crossplot.py formation filter test
 - All 77 tests passing, TypeScript clean
 
+- Feature: Units row detection in CSV import
+- Frontend detects if row 2 looks like units (ft, m, gapi, etc.)
+- Shows amber warning with option to toggle data start row
+- Backend respects data_start_row parameter
+- Skips units row when data_start_row=3
+
 Next:
 - Continue with other features
 
