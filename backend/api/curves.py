@@ -209,7 +209,7 @@ def get_curves(well_id: UUID) -> List[CurveMetadataResponse]:
                 WHERE d.well_id = ?
                 AND c.is_active = TRUE
                 AND d.is_active = TRUE
-                AND c.point_count > 0
+    
                 ORDER BY c.curve_name
                 """,
                 [str(well_id)],
@@ -358,7 +358,7 @@ def get_well_depth_range(well_id: UUID) -> WellDepthRangeResponse:
                 AND w.is_active = TRUE
                 AND d.is_active = TRUE
                 AND c.is_active = TRUE
-                AND c.point_count > 0
+    
                 GROUP BY w.well_id, w.well_name, p.unit_system
                 """,
                 [str(well_id)],
