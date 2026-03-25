@@ -13,14 +13,12 @@ interface AppState {
     selectedWellId: string | null;
     selectionSource: 'crossplot' | 'canvas' | 'agent' | null;
     selectionColor: string;
-    isDragging: boolean;
     setCurrentView: (view: AppView) => void;
     setCursorDepth: (depth: number | null) => void;
     refreshBackendPort: () => Promise<number>;
     setTheme: (themeId: string) => void;
     setSelection: (ids: string[], wellId: string | null, source: 'crossplot' | 'canvas' | 'agent' | null) => void;
     clearSelection: () => void;
-    setIsDragging: (v: boolean) => void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -33,13 +31,11 @@ export const useAppStore = create<AppState>((set) => ({
     selectedWellId: null,
     selectionSource: null,
     selectionColor: '#8B5CF6',
-    isDragging: false,
     setCurrentView: (view) => set({ currentView: view }),
     setCursorDepth: (depth) => set({ cursorDepth: depth }),
     setTheme: (themeId) => set({ activeThemeId: themeId }),
     setSelection: (depths, wellId, source) => set({ selectedDepths: depths, selectedWellId: wellId, selectionSource: source }),
     clearSelection: () => set({ selectedDepths: [], selectedWellId: null, selectionSource: null }),
-    setIsDragging: (v) => set({ isDragging: v }),
     refreshBackendPort: async () => {
         const port = await window.electronAPI.getBackendPort();
         const resolvedPort = port && port > 0 ? port : 8000;

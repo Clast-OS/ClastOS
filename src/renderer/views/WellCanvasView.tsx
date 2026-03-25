@@ -75,7 +75,6 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
     const surfaceRef = useRef<HTMLDivElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
-    const overlayRef = useRef<HTMLDivElement>(null);
     const engineRef = useRef<CanvasEngine | null>(null);
     const curveDataMapRef = useRef<Map<string, CurveData>>(new Map());
     const curveMetadataByWellRef = useRef<Record<string, CurveMetadata[]>>({});
@@ -1022,6 +1021,43 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         addCurveToTrack(canvas.canvasId, targetPanelId, targetTrackId, curveOnTrack);
     };
 
+    const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+        if (!event.dataTransfer.types.includes(CURVE_DRAG_MIME)) {
+            return;
+        }
+
+        event.preventDefault();
+        setIsDragOver(true);
+    };
+
+    const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            return;
+        }
+        setIsDragOver(false);
+    };
+
+    const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+        event.preventDefault();
+        setIsDragOver(false);
+        const rawPayload = event.dataTransfer.getData(CURVE_DRAG_MIME);
+        if (!rawPayload) {
+            return;
+        }
+
+        try {
+            const payload = JSON.parse(rawPayload) as CurveDragPayload;
+            const surfaceRect = surfaceRef.current?.getBoundingClientRect();
+            const scrollLeft = scrollRef.current?.scrollLeft ?? 0;
+            const localX = surfaceRect ? event.clientX - surfaceRect.left + scrollLeft : event.clientX;
+            void handleDropCurve(payload, localX).catch((err: unknown) => {
+                setError(err instanceof Error ? err.message : 'Failed to add curve to Well Canvas');
+            });
+        } catch (err) {
+            setError('Could not read the dropped curve');
+        }
+    };
+
     const handleCanvasContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
         event.preventDefault();
         const isRightClick = event.button === 2 || event.buttons === 2;
@@ -1602,29 +1638,6 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         };
     }, [isDraggingTrack, activeCanvas, activeCanvasId, reorderTrack, trackLayout.items]);
 
-    // During a curve drag the GPU-composited Pixi canvas intercepts all
-    // pointer/drag events regardless of z-index. Disable pointer-events on
-    // containerRef synchronously on dragstart so hit-testing falls through
-    // to the overlay. Restore immediately on dragend/drop.
-    useEffect(() => {
-        const enable = (e: DragEvent) => {
-            if (!e.dataTransfer?.types.includes(CURVE_DRAG_MIME)) return;
-            if (containerRef.current) containerRef.current.style.pointerEvents = 'none';
-            if (overlayRef.current) overlayRef.current.style.pointerEvents = 'auto';
-        };
-        const disable = () => {
-            if (containerRef.current) containerRef.current.style.pointerEvents = '';
-            if (overlayRef.current) overlayRef.current.style.pointerEvents = 'none';
-        };
-        window.addEventListener('dragstart', enable);
-        window.addEventListener('dragend', disable);
-        window.addEventListener('drop', disable);
-        return () => {
-            window.removeEventListener('dragstart', enable);
-            window.removeEventListener('dragend', disable);
-            window.removeEventListener('drop', disable);
-        };
-    }, []);
 
     const selectedCurveData = selectedCurveContext
         ? curveDataMapRef.current.get(selectedCurveContext.curve.curveId) ?? null
@@ -1659,6 +1672,9 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
                 ref={surfaceRef}
                 className="flex-1 relative overflow-hidden"
                 tabIndex={0}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
                 onContextMenu={handleCanvasContextMenu}
                 onKeyDown={handleCanvasKeyDown}
                 onWheel={(event) => {
@@ -2147,36 +2163,6 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
                     />
                 )}
 
-                {/* Transparent drag-and-drop overlay — sits on top of Pixi canvas */}
-                <div
-                    ref={overlayRef}
-                    className="absolute inset-0 z-10"
-                    style={{ pointerEvents: 'none' }}
-                    onDragOver={(e) => {
-                        if (!e.dataTransfer.types.includes(CURVE_DRAG_MIME)) return;
-                        e.preventDefault();
-                        e.dataTransfer.dropEffect = 'copy';
-                        setIsDragOver(true);
-                    }}
-                    onDragLeave={() => setIsDragOver(false)}
-                    onDrop={(e) => {
-                        e.preventDefault();
-                        setIsDragOver(false);
-                        const raw = e.dataTransfer.getData(CURVE_DRAG_MIME);
-                        if (!raw) return;
-                        try {
-                            const payload = JSON.parse(raw) as CurveDragPayload;
-                            const rect = surfaceRef.current?.getBoundingClientRect();
-                            const scrollLeft = scrollRef.current?.scrollLeft ?? 0;
-                            const localX = rect ? e.clientX - rect.left + scrollLeft : e.clientX;
-                            void handleDropCurve(payload, localX).catch(
-                                (err: unknown) => setError(err instanceof Error ? err.message : 'Failed to add curve')
-                            );
-                        } catch {
-                            setError('Could not read dropped curve');
-                        }
-                    }}
-                />
             </div>
         </div>
     );
