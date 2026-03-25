@@ -96,33 +96,33 @@ async def get_wells() -> Dict[str, Any]:
     try:
         from database.connection import get_db
         conn = get_db.get_connection()
-        
+
         # 1. Fetch Wells with corrected metadata
         well_query = """
-        SELECT 
+        SELECT
             w.well_id,
             w.well_name,
             (
-                SELECT COUNT(DISTINCT c.curve_id) 
-                FROM curves c 
+                SELECT COUNT(DISTINCT c.curve_id)
+                FROM curves c
                 JOIN datasets d2 ON d2.dataset_id = c.dataset_id
                 WHERE d2.well_id = w.well_id AND c.point_count > 0
             ) as curve_count,
             (
-                SELECT MIN(c.depth_from) 
-                FROM curves c 
+                SELECT MIN(c.depth_from)
+                FROM curves c
                 JOIN datasets d2 ON d2.dataset_id = c.dataset_id
                 WHERE d2.well_id = w.well_id AND c.point_count > 0
             ) as depth_from,
             (
-                SELECT MAX(c.depth_to) 
-                FROM curves c 
+                SELECT MAX(c.depth_to)
+                FROM curves c
                 JOIN datasets d2 ON d2.dataset_id = c.dataset_id
                 WHERE d2.well_id = w.well_id AND c.point_count > 0
             ) as depth_to,
             (
-                SELECT MAX(d.date_loaded) 
-                FROM datasets d 
+                SELECT MAX(d.date_loaded)
+                FROM datasets d
                 WHERE d.well_id = w.well_id
             ) as date_loaded
         FROM wells w
@@ -130,47 +130,47 @@ async def get_wells() -> Dict[str, Any]:
         ORDER BY date_loaded DESC NULLS LAST
         """
         well_rows = conn.execute(well_query).fetchall()
-        
+
         # Get the global unit system for the project
         project = conn.execute("SELECT unit_system FROM projects LIMIT 1").fetchone()
         unit_system = project[0].upper() if project else "M"
-        
+
         wells = []
         for wr in well_rows:
             well_id = wr[0]
-            
+
             # 2. Fetch Datasets for this well (filtered for content)
             ds_query = """
-            SELECT d.dataset_id, d.dataset_name 
+            SELECT d.dataset_id, d.dataset_name, d.dataset_type
             FROM datasets d
             WHERE d.well_id = ?
             AND EXISTS (
-                SELECT 1 FROM curves c 
-                WHERE c.dataset_id = d.dataset_id 
+                SELECT 1 FROM curves c
+                WHERE c.dataset_id = d.dataset_id
                 AND c.point_count > 0
             )
             ORDER BY d.dataset_name
             """
             ds_rows = conn.execute(ds_query, [well_id]).fetchall()
-            
+
             datasets = []
             for dr in ds_rows:
                 ds_id = dr[0]
-                
+
                 # 3. Fetch Curves for this dataset
                 curve_query = """
-                SELECT 
+                SELECT
                     curve_id,
-                    curve_name, 
-                    unit_original, 
-                    curve_type, 
+                    curve_name,
+                    unit_original,
+                    curve_type,
                     point_count
                 FROM curves
                 WHERE dataset_id = ? AND point_count > 0
                 ORDER BY curve_name
                 """
                 c_rows = conn.execute(curve_query, [ds_id]).fetchall()
-                
+
                 curves = []
                 for cr in c_rows:
                     curves.append({
@@ -180,43 +180,25 @@ async def get_wells() -> Dict[str, Any]:
                         "category": cr[3],
                         "point_count": cr[4]
                     })
-                
-            datasets.append({
-                "id": ds_id,
-                "name": dr[1],
-                "curves": curves
+
+                datasets.append({
+                    "id": ds_id,
+                    "name": dr[1],
+                    "dataset_type": dr[2],
+                    "curves": curves
+                })
+
+            wells.append({
+                "well_id": well_id,
+                "well_name": wr[1],
+                "curve_count": wr[2],
+                "depth_from": round(wr[3], 2) if wr[3] is not None else 0.0,
+                "depth_to": round(wr[4], 2) if wr[4] is not None else 0.0,
+                "unit_system": unit_system,
+                "date_loaded": wr[5].isoformat() if wr[5] else None,
+                "datasets": datasets
             })
 
-        # 4. Fetch Formation Tops for this well
-        tops_query = """
-        SELECT top_id, formation_name, top_depth_md, base_depth_md
-        FROM formation_tops
-        WHERE well_id = ? AND is_active = TRUE
-        ORDER BY top_depth_md ASC
-        """
-        tops_rows = conn.execute(tops_query, [well_id]).fetchall()
-
-        formationTops = []
-        for tr in tops_rows:
-            formationTops.append({
-                "top_id": tr[0],
-                "formation_name": tr[1],
-                "top_depth_md": tr[2],
-                "base_depth_md": tr[3]
-            })
-
-        wells.append({
-            "well_id": well_id,
-            "well_name": wr[1],
-            "curve_count": wr[2],
-            "depth_from": round(wr[3], 2) if wr[3] is not None else 0.0,
-            "depth_to": round(wr[4], 2) if wr[4] is not None else 0.0,
-            "unit_system": unit_system,
-            "date_loaded": wr[5].isoformat() if wr[5] else None,
-            "datasets": datasets,
-            "formationTops": formationTops
-        })
-            
         return {"status": "success", "wells": wells}
     except Exception as e:
         import traceback
