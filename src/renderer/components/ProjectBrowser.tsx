@@ -369,7 +369,7 @@ const ProjectBrowser: React.FC = () => {
     }
   };
 
-  const renderCurve = (curve: Curve, dataset: Dataset, well: Well) => {
+  const CurveNode: React.FC<{ curve: Curve; dataset: Dataset; well: Well }> = ({ curve, dataset, well }) => {
     const id = `curve-${dataset.id}-${curve.name}`;
     const isSelected = selectedNode === id;
     const isDepth = curve.name.toUpperCase() === 'DEPT' || curve.name.toUpperCase() === 'DEPTH';
@@ -377,15 +377,13 @@ const ProjectBrowser: React.FC = () => {
     const color = isText ? '#8B5CF6' : '#22C55E';
     const isExpanded = expandedNodes[id];
     const isTopsCurve = isText && curve.name === 'TOPS';
+    const tops = formationTops[curve.curve_id] || [];
 
-    // Fetch formation tops when TOPS curve is expanded
     useEffect(() => {
       if (isExpanded && isTopsCurve && !formationTops[curve.curve_id]) {
         fetchFormationTops(well.well_id, curve.curve_id);
       }
     }, [isExpanded, isTopsCurve, curve.curve_id, well.well_id]);
-
-    const tops = formationTops[curve.curve_id] || [];
 
     return (
       <div key={id}>
@@ -448,7 +446,9 @@ const ProjectBrowser: React.FC = () => {
           <DatasetIcon size={14} className="text-[#64748B] mr-2 flex-shrink-0" />
           <span className="text-[11px] text-[#94A3B8] font-inter truncate">{dataset.name}</span>
         </div>
-        {isExpanded && dataset.curves.map((curve) => renderCurve(curve, dataset, well))}
+        {isExpanded && dataset.curves.map((curve) => (
+          <CurveNode key={curve.curve_id} curve={curve} dataset={dataset} well={well} />
+        ))}
       </div>
     );
   };

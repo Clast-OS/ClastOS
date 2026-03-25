@@ -50,6 +50,11 @@ Completed:
   - Confirm message: "Remove {name} at {depth} {unit}?"
   - Uses DELETE /text-curve-data/{curve_id}/{depth}
 
+- FIX: React hooks violation in renderCurve
+  - Converted renderCurve function to CurveNode component
+  - useEffect now legally called inside React component
+  - Fixed "Rendered more hooks" error
+
 Previous work (TASK-025 series):
 - 025A: Created text_curve_data table in schema
 - 025B: Created migrate_formation_tops.py script
