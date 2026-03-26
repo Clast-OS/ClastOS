@@ -1,4 +1,4 @@
-import type { CurveData, CurveOnTrack, CanvasDocument } from '../../../canvas/models';
+import type { CurveData, CurveOnTrack, CanvasDocument } from '../../canvas-engine/models';
 
 interface UseCurveFillParams {
     activeCanvasId: string | null;

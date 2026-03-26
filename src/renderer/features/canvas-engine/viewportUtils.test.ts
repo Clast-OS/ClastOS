@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { clampViewport, calculateTickInterval, depthToPixel, findNearestDepth, pixelToDepth, zoomViewport } from './viewportUtils';
-import type { ViewportState } from '../stores/canvasStore';
+import type { ViewportState } from '../../stores/canvasStore';
 
 describe('viewportUtils', () => {
     it('depthToPixel and pixelToDepth are inverse operations', () => {

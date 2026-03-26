@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import type { CurveOnTrack } from '../../../canvas/models';
+import type { CurveOnTrack } from '../../canvas-engine/models';
 
 interface UseTrackResizeParams {
     activeCanvasId: string | null;

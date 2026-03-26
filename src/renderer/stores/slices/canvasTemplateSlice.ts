@@ -1,11 +1,11 @@
 import type { StateCreator } from 'zustand';
-import type { CanvasDocument, CurveOnTrack, Panel } from '../../canvas/models';
+import type { CanvasDocument, CurveOnTrack, Panel } from '../../features/canvas-engine/models';
 import {
     CANVAS_LAYOUT_TEMPLATES,
     type CanvasLayoutTemplateId,
     type CurveSelector,
     type PanelTemplateDefinition,
-} from '../../canvas/layoutTemplates';
+} from '../../features/canvas-engine/layoutTemplates';
 import { fetchBackendJson } from '../../lib/backendClient';
 import type { CanvasState } from './canvasStore.types';
 import {

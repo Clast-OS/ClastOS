@@ -21,7 +21,7 @@ import {
 interface CanvasApiResponse {
     canvas_id: string;
     name: string;
-    canvas_json: import('../../canvas/models').CanvasDocument;
+    canvas_json: import('../../features/canvas-engine/models').CanvasDocument;
 }
 
 export type PersistenceSlice = Pick<

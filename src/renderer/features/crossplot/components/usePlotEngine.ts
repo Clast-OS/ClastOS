@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { CrossplotEngine } from '../../../canvas/CrossplotEngine';
+import { CrossplotEngine } from '../../canvas-engine/CrossplotEngine';
 import { useAppStore } from '../../../shared/stores/appStore';
 import type { CanvasTheme, CrossplotConfig, CrossplotData, CrossplotSelectionTool } from '../types';
 

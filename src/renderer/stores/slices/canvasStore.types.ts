@@ -1,5 +1,5 @@
-import type { CanvasDocument, CurveOnTrack, PanelViewport, Track, TrackType } from '../../canvas/models';
-import type { CanvasLayoutTemplateId } from '../../canvas/layoutTemplates';
+import type { CanvasDocument, CurveOnTrack, PanelViewport, Track, TrackType } from '../../features/canvas-engine/models';
+import type { CanvasLayoutTemplateId } from '../../features/canvas-engine/layoutTemplates';
 
 export interface ViewportState {
     depthFrom: number;

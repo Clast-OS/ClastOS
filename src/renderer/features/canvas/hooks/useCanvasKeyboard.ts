@@ -1,5 +1,5 @@
 import React from 'react';
-import type { CurveOnTrack } from '../../../canvas/models';
+import type { CurveOnTrack } from '../../canvas-engine/models';
 import { useCanvasStore } from '../../../stores/canvasStore';
 
 interface CanvasLike {

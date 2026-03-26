@@ -1,4 +1,4 @@
-import type { CanvasDocument, Panel } from '../../canvas/models';
+import type { CanvasDocument, Panel } from '../../features/canvas-engine/models';
 import { fetchBackendJson } from '../../lib/backendClient';
 import type { CanvasState } from './canvasStore.types';
 

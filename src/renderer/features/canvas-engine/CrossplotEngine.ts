@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import type { CrossplotConfig, CrossplotData, CrossplotPoint, CrossplotTrendline, MineralLine, DistributionStats, CrossplotSelectionTool } from '../features/crossplot/types';
+import type { CrossplotConfig, CrossplotData, CrossplotPoint, CrossplotTrendline, MineralLine, DistributionStats, CrossplotSelectionTool } from '../crossplot/types';
 import {
     hexToTint,
     interpolateColor,

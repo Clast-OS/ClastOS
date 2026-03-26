@@ -1,4 +1,4 @@
-import type { ViewportState } from '../stores/canvasStore';
+import type { ViewportState } from '../../stores/canvasStore';
 
 export interface DepthTick {
     depth: number;

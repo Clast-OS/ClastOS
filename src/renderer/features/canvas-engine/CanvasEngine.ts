@@ -3,7 +3,7 @@ import type { CanvasDocument, CurveData } from './models';
 import { CurveTrack } from './CurveTrack';
 import { DepthTrack, DEPTH_TRACK_WIDTH, HEADER_HEIGHT } from './DepthTrack';
 import type { RenderTrack, ViewportState } from './types';
-import type { FormationTop } from '../lib/formationTopsApi';
+import type { FormationTop } from '../../lib/formationTopsApi';
 
 interface CanvasEngineOptions {
     onCurveSelect?: (instanceId: string | null, subItem?: 'curve' | 'shading' | null, additive?: boolean) => void;

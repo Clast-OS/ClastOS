@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
-import type { CanvasEngine } from '../../../canvas/CanvasEngine';
-import type { CurveOnTrack } from '../../../canvas/models';
-import { DEPTH_TRACK_WIDTH, HEADER_HEIGHT } from '../../../canvas/DepthTrack';
+import type { CanvasEngine } from '../../canvas-engine/CanvasEngine';
+import type { CurveOnTrack } from '../../canvas-engine/models';
+import { DEPTH_TRACK_WIDTH, HEADER_HEIGHT } from '../../canvas-engine/DepthTrack';
 
 interface TrackLayoutItem {
     panelId: string;

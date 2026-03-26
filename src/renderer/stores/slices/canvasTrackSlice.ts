@@ -1,5 +1,5 @@
 import type { StateCreator } from 'zustand';
-import type { Track } from '../../canvas/models';
+import type { Track } from '../../features/canvas-engine/models';
 import type { CanvasState } from './canvasStore.types';
 import {
     DEFAULT_TRACK_WIDTH,
