@@ -1,7 +1,7 @@
 Last agent: Claude Opus 4.6
 Completed:
 
-## Full Frontend Restructure (Phases 1-3)
+## Full Frontend Restructure (Phases 1-5 DONE)
 
 ### Phase 1: Infrastructure — lint, tests, selectors
 - Fixed broken test script (`npm run test` now runs vitest)
@@ -41,25 +41,31 @@ Completed:
   - useBaselineDrag.ts (109 lines) — reference baseline drag
 - Commit: aef38ab
 
-## Remaining restructure phases (NOT started)
-
-### Phase 4: Move remaining files into features/
-- Move canvas/ engine files → features/canvas-engine/
-- Move components/loading/ + loadingStore → features/loading/
-- Move App.tsx + shell components → features/app/
-- Move dragPayload.ts → shared/types/drag.ts
-- Move projectStore.ts → shared/stores/projectStore.ts
-- See plan file: .claude/plans/synchronous-greeting-bird.md
+### Phase 4: Move files into feature directories
+- Moved components/loading/*.tsx → features/loading/components/
+- Moved stores/loadingStore.ts → features/loading/store/
+- Moved canvas/dragPayload.ts → shared/types/drag.ts
+- Created features/loading/index.ts and shared/types/index.ts
+- Commit: cde1caa
 
 ### Phase 5: Escalate lint + pre-commit hook
-- Escalate ESLint Zustand rule from warn → error
-- Install simple-git-hooks + lint-staged
+- ESLint Zustand rule escalated from warn → error
+- Installed simple-git-hooks + lint-staged
+- Pre-commit runs: lint-staged (ESLint --max-warnings 0) + typecheck
+- Commit: c31db8e
+
+## Remaining (NOT started)
 
 ### Phase 6: Split remaining large files
 - PropertiesPanel.tsx (819 lines)
 - CrossplotEngine.ts (1,700 lines)
 - SettingsView.tsx (579 lines)
 - canvasDocumentSlice.ts (514 lines)
+
+### Additional moves (lower priority)
+- Move canvas/ engine files → features/canvas-engine/
+- Move App.tsx + shell components → features/app/
+- Move projectStore.ts → shared/stores/projectStore.ts
 
 ## Previous work (TASK-025 series)
 - 025A-G: Formation tops migration (text_curve_data table, CSV importer, etc.)
