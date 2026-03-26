@@ -54,13 +54,22 @@ Completed:
 - Pre-commit runs: lint-staged (ESLint --max-warnings 0) + typecheck
 - Commit: c31db8e
 
+### Phase 6: Split remaining large files (DONE)
+- PropertiesPanel.tsx (819 → 167 lines): extracted CurvePropertiesSection, TrackPropertiesSection, ShadingPropertiesSection, ProjectInspectorSection, propertiesFields
+- SettingsView.tsx (579 → 33 lines): extracted ProjectSettingsSection, WorkspaceSettingsSection, DeveloperSettingsSection, DevCurveDefaultsPanel, DevAutoLayoutPanel, DevPwlsSyncPanel, settingsTypes
+- canvasDocumentSlice.ts (514 → 97 lines): extracted canvasTemplateSlice, canvasPersistenceSlice
+- Commit: 3017889
+
+### Phase 6d: Extract WellCanvasView sub-components (DONE)
+- WellCanvasView went from 1,714 → 1,578 lines
+- Extracted CanvasContextMenu.tsx (139 lines) — right-click context menu with track/zoom/fill actions
+- Extracted JumpDepthDialog.tsx (35 lines) — jump-to-depth form
+
 ## Remaining (NOT started)
 
-### Phase 6: Split remaining large files
-- PropertiesPanel.tsx (819 lines)
-- CrossplotEngine.ts (1,700 lines)
-- SettingsView.tsx (579 lines)
-- canvasDocumentSlice.ts (514 lines)
+### Additional splits
+- CrossplotEngine.ts (1,700 lines) — rendering, interaction, data processing
+- WellCanvasView.tsx (1,578 lines) — more hooks/logic can still be extracted
 
 ### Additional moves (lower priority)
 - Move canvas/ engine files → features/canvas-engine/
@@ -77,5 +86,5 @@ Completed:
 
 ## Warnings
 - test_crossplot.py (722 lines) remains over 80-line cap as tech debt
-- canvasDocumentSlice.ts (514 lines) should be further split
-- WellCanvasView.tsx (1,714 lines) still large — more hooks/components can be extracted
+- WellCanvasView.tsx (1,578 lines) still large — more hooks/logic can be extracted
+- CrossplotEngine.ts (1,700 lines) needs splitting

@@ -1,20 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-    ArrowLeftToLine,
-    ArrowRightToLine,
-    Crosshair,
-    Layers,
-    PaintBucket,
-    Plus,
-    RefreshCw,
-    Ruler,
-    Save,
-    ZoomIn,
-    ZoomOut,
-} from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { CanvasEngine } from '../canvas/CanvasEngine';
 import type { CurveDropTarget } from '../canvas/CanvasEngine';
 import CanvasTabBar from '../canvas/CanvasTabBar';
+import CanvasContextMenu from './CanvasContextMenu';
+import JumpDepthDialog from './JumpDepthDialog';
 import CurveValueTooltip from '../canvas/CurveValueTooltip';
 import type { CanvasLayoutTemplateId } from '../canvas/layoutTemplates';
 import PropertiesPanel from '../canvas/PropertiesPanel';
@@ -1360,232 +1350,106 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
                 />
 
                 {canvasContextMenu && (
-                    <div
-                        className="fixed z-[120] bg-[#1C2128] border border-[#30363D] rounded-[6px] shadow-2xl p-1 flex flex-col gap-1"
-                        style={{ left: canvasContextMenu.x, top: canvasContextMenu.y }}
-                        onClick={(event) => event.stopPropagation()}
-                    >
-                        <button
-                            type="button"
-                            title="Add track"
-                            onClick={() => {
-                                let canvasId = activeCanvasId;
-                                if (!canvasId) {
-                                    canvasId = createCanvas(nextCanvasName);
-                                    setActiveCanvas(canvasId);
+                    <CanvasContextMenu
+                        x={canvasContextMenu.x}
+                        y={canvasContextMenu.y}
+                        crosshairEnabled={crosshairEnabled}
+                        showCurveFillActions={selectedCurveContexts.length === 1}
+                        showBetweenFillAction={selectedCurvePairForBetween !== null}
+                        onAddTrack={() => {
+                            let canvasId = activeCanvasId;
+                            if (!canvasId) {
+                                canvasId = createCanvas(nextCanvasName);
+                                setActiveCanvas(canvasId);
+                            }
+                            if (!canvasId) {
+                                return;
+                            }
+                            const canvas = useCanvasStore.getState().canvases.find((item) => item.canvasId === canvasId) ?? null;
+                            if (!canvas || canvas.panels.length === 0) {
+                                setError('Well Canvas is missing its primary panel');
+                                return;
+                            }
+                            const primaryPanel = canvas.panels[0];
+                            const dropTarget = canvasContextMenu.dropTarget;
+                            const targetPanelId = dropTarget?.panelId ?? primaryPanel.panelId;
+                            let insertIndex: number | undefined;
+                            if (dropTarget?.type === 'insert') {
+                                insertIndex = dropTarget.insertIndex;
+                            } else if (dropTarget?.type === 'track') {
+                                const targetPanel = canvas.panels.find((panel) => panel.panelId === targetPanelId);
+                                const trackIndex = targetPanel?.tracks.findIndex((track) => track.trackId === dropTarget.trackId) ?? -1;
+                                if (trackIndex >= 0) {
+                                    insertIndex = trackIndex + 1;
                                 }
-                                if (!canvasId) {
-                                    return;
+                            }
+                            const createdTrackId = addTrack(canvasId, targetPanelId, insertIndex);
+                            if (!createdTrackId && targetPanelId !== primaryPanel.panelId) {
+                                addTrack(canvasId, primaryPanel.panelId);
+                            }
+                        }}
+                        onSave={() => {
+                            if (activeCanvasId) {
+                                void saveCanvasesToDB();
+                            }
+                        }}
+                        onAddDepthTrack={() => {
+                            let canvasId = activeCanvasId;
+                            if (!canvasId) {
+                                canvasId = createCanvas(nextCanvasName);
+                                setActiveCanvas(canvasId);
+                            }
+                            if (!canvasId) {
+                                return;
+                            }
+                            const canvas = useCanvasStore.getState().canvases.find((item) => item.canvasId === canvasId) ?? null;
+                            if (!canvas || canvas.panels.length === 0) {
+                                setError('Well Canvas is missing its primary panel');
+                                return;
+                            }
+                            const primaryPanel = canvas.panels[0];
+                            const dropTarget = canvasContextMenu.dropTarget;
+                            const targetPanelId = dropTarget?.panelId ?? primaryPanel.panelId;
+                            let insertIndex: number | undefined;
+                            if (dropTarget?.type === 'insert') {
+                                insertIndex = dropTarget.insertIndex;
+                            } else if (dropTarget?.type === 'track') {
+                                const targetPanel = canvas.panels.find((panel) => panel.panelId === targetPanelId);
+                                const trackIndex = targetPanel?.tracks.findIndex((track) => track.trackId === dropTarget.trackId) ?? -1;
+                                if (trackIndex >= 0) {
+                                    insertIndex = trackIndex + 1;
                                 }
-                                const canvas = useCanvasStore.getState().canvases.find((item) => item.canvasId === canvasId) ?? null;
-                                if (!canvas || canvas.panels.length === 0) {
-                                    setError('Well Canvas is missing its primary panel');
-                                    return;
-                                }
-                                const primaryPanel = canvas.panels[0];
-                                const dropTarget = canvasContextMenu.dropTarget;
-                                const targetPanelId = dropTarget?.panelId ?? primaryPanel.panelId;
-                                let insertIndex: number | undefined;
-                                if (dropTarget?.type === 'insert') {
-                                    insertIndex = dropTarget.insertIndex;
-                                } else if (dropTarget?.type === 'track') {
-                                    const targetPanel = canvas.panels.find((panel) => panel.panelId === targetPanelId);
-                                    const trackIndex = targetPanel?.tracks.findIndex((track) => track.trackId === dropTarget.trackId) ?? -1;
-                                    if (trackIndex >= 0) {
-                                        insertIndex = trackIndex + 1;
-                                    }
-                                }
-                                const createdTrackId = addTrack(canvasId, targetPanelId, insertIndex);
-                                if (!createdTrackId && targetPanelId !== primaryPanel.panelId) {
-                                    addTrack(canvasId, primaryPanel.panelId);
-                                }
-                                clearCanvasContextMenu();
-                            }}
-                            className="w-8 h-8 flex items-center justify-center rounded-[6px] text-[#C9D1D9] hover:bg-[#21262D]"
-                        >
-                            <Plus size={16} />
-                        </button>
-                        <button
-                            type="button"
-                            title="Save canvas"
-                            onClick={() => {
-                                if (activeCanvasId) {
-                                    void saveCanvasesToDB();
-                                }
-                                clearCanvasContextMenu();
-                            }}
-                            className="w-8 h-8 flex items-center justify-center rounded-[6px] text-[#C9D1D9] hover:bg-[#21262D]"
-                        >
-                            <Save size={16} />
-                        </button>
-                        <button
-                            type="button"
-                            title="Add depth track"
-                            onClick={() => {
-                                let canvasId = activeCanvasId;
-                                if (!canvasId) {
-                                    canvasId = createCanvas(nextCanvasName);
-                                    setActiveCanvas(canvasId);
-                                }
-                                if (!canvasId) {
-                                    return;
-                                }
-                                const canvas = useCanvasStore.getState().canvases.find((item) => item.canvasId === canvasId) ?? null;
-                                if (!canvas || canvas.panels.length === 0) {
-                                    setError('Well Canvas is missing its primary panel');
-                                    return;
-                                }
-                                const primaryPanel = canvas.panels[0];
-                                const dropTarget = canvasContextMenu.dropTarget;
-                                const targetPanelId = dropTarget?.panelId ?? primaryPanel.panelId;
-                                let insertIndex: number | undefined;
-                                if (dropTarget?.type === 'insert') {
-                                    insertIndex = dropTarget.insertIndex;
-                                } else if (dropTarget?.type === 'track') {
-                                    const targetPanel = canvas.panels.find((panel) => panel.panelId === targetPanelId);
-                                    const trackIndex = targetPanel?.tracks.findIndex((track) => track.trackId === dropTarget.trackId) ?? -1;
-                                    if (trackIndex >= 0) {
-                                        insertIndex = trackIndex + 1;
-                                    }
-                                }
-                                const createdTrackId = addTrack(canvasId, targetPanelId, insertIndex, 'depth');
-                                if (!createdTrackId && targetPanelId !== primaryPanel.panelId) {
-                                    addTrack(canvasId, primaryPanel.panelId, undefined, 'depth');
-                                }
-                                clearCanvasContextMenu();
-                            }}
-                            className="w-8 h-8 flex items-center justify-center rounded-[6px] text-[#C9D1D9] hover:bg-[#21262D]"
-                        >
-                            <Ruler size={16} />
-                        </button>
-                        <button
-                            type="button"
-                            title={crosshairEnabled ? 'Disable crosshair' : 'Enable crosshair'}
-                            onClick={() => {
-                                toggleCrosshair();
-                                clearCanvasContextMenu();
-                            }}
-                            className="w-8 h-8 flex items-center justify-center rounded-[6px] text-[#C9D1D9] hover:bg-[#21262D]"
-                        >
-                            <Crosshair size={16} />
-                        </button>
-                        <button
-                            type="button"
-                            title="Zoom in"
-                            onClick={() => {
-                                zoomWithFactor(0.8);
-                                clearCanvasContextMenu();
-                            }}
-                            className="w-8 h-8 flex items-center justify-center rounded-[6px] text-[#C9D1D9] hover:bg-[#21262D]"
-                        >
-                            <ZoomIn size={16} />
-                        </button>
-                        <button
-                            type="button"
-                            title="Zoom out"
-                            onClick={() => {
-                                zoomWithFactor(1.25);
-                                clearCanvasContextMenu();
-                            }}
-                            className="w-8 h-8 flex items-center justify-center rounded-[6px] text-[#C9D1D9] hover:bg-[#21262D]"
-                        >
-                            <ZoomOut size={16} />
-                        </button>
-                        <button
-                            type="button"
-                            title="Reset zoom"
-                            onClick={() => {
-                                if (!activeCanvas) {
-                                    return;
-                                }
-                                const fullDepthFrom = activeDepthRange?.depthFrom ?? activeCanvas.masterViewport.depthFrom;
-                                const fullDepthTo = activeDepthRange?.depthTo ?? activeCanvas.masterViewport.depthTo;
-                                updatePrimaryViewport(fullDepthFrom, fullDepthTo);
-                                clearCanvasContextMenu();
-                            }}
-                            className="w-8 h-8 flex items-center justify-center rounded-[6px] text-[#C9D1D9] hover:bg-[#21262D]"
-                        >
-                            <RefreshCw size={16} />
-                        </button>
-                        {selectedCurveContexts.length === 1 && (
-                            <>
-                                <button
-                                    type="button"
-                                    title="Shade to left limit"
-                                    onClick={() => {
-                                        applyCurveFill(selectedCurveContexts[0], 'left');
-                                        clearCanvasContextMenu();
-                                    }}
-                                    className="w-8 h-8 flex items-center justify-center rounded-[6px] text-[#C9D1D9] hover:bg-[#21262D]"
-                                >
-                                    <ArrowLeftToLine size={16} />
-                                </button>
-                                <button
-                                    type="button"
-                                    title="Shade to right limit"
-                                    onClick={() => {
-                                        applyCurveFill(selectedCurveContexts[0], 'right');
-                                        clearCanvasContextMenu();
-                                    }}
-                                    className="w-8 h-8 flex items-center justify-center rounded-[6px] text-[#C9D1D9] hover:bg-[#21262D]"
-                                >
-                                    <ArrowRightToLine size={16} />
-                                </button>
-                                <button
-                                    type="button"
-                                    title="Set baseline (median)"
-                                    onClick={() => {
-                                        applyReferenceBaseline(selectedCurveContexts[0]);
-                                        clearCanvasContextMenu();
-                                    }}
-                                    className="w-8 h-8 flex items-center justify-center rounded-[6px] text-[#C9D1D9] hover:bg-[#21262D]"
-                                >
-                                    <PaintBucket size={16} />
-                                </button>
-                            </>
-                        )}
-                        {selectedCurvePairForBetween && (
-                            <>
-                                <button
-                                    type="button"
-                                    title="Shade between curves"
-                                    onClick={() => {
-                                        applyBetweenFill(selectedCurvePairForBetween);
-                                        clearCanvasContextMenu();
-                                    }}
-                                    className="w-8 h-8 flex items-center justify-center rounded-[6px] text-[#C9D1D9] hover:bg-[#21262D]"
-                                >
-                                    <Layers size={16} />
-                                </button>
-                            </>
-                        )}
-                    </div>
+                            }
+                            const createdTrackId = addTrack(canvasId, targetPanelId, insertIndex, 'depth');
+                            if (!createdTrackId && targetPanelId !== primaryPanel.panelId) {
+                                addTrack(canvasId, primaryPanel.panelId, undefined, 'depth');
+                            }
+                        }}
+                        onToggleCrosshair={() => toggleCrosshair()}
+                        onZoomIn={() => zoomWithFactor(0.8)}
+                        onZoomOut={() => zoomWithFactor(1.25)}
+                        onResetZoom={() => {
+                            if (!activeCanvas) {
+                                return;
+                            }
+                            const fullDepthFrom = activeDepthRange?.depthFrom ?? activeCanvas.masterViewport.depthFrom;
+                            const fullDepthTo = activeDepthRange?.depthTo ?? activeCanvas.masterViewport.depthTo;
+                            updatePrimaryViewport(fullDepthFrom, fullDepthTo);
+                        }}
+                        onShadeLeft={selectedCurveContexts.length === 1 ? () => applyCurveFill(selectedCurveContexts[0], 'left') : undefined}
+                        onShadeRight={selectedCurveContexts.length === 1 ? () => applyCurveFill(selectedCurveContexts[0], 'right') : undefined}
+                        onSetBaseline={selectedCurveContexts.length === 1 ? () => applyReferenceBaseline(selectedCurveContexts[0]) : undefined}
+                        onShadeBetween={selectedCurvePairForBetween ? () => applyBetweenFill(selectedCurvePairForBetween) : undefined}
+                        onClose={clearCanvasContextMenu}
+                    />
                 )}
 
                 {isJumpDepthOpen && activeCanvas && (
-                    <form
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            submitJumpToDepth();
-                        }}
-                        className="absolute top-16 left-1/2 -translate-x-1/2 z-20 w-[280px] bg-[#161B22]/95 backdrop-blur-sm border border-[#2D3748] rounded-[6px] p-3 shadow-xl"
-                    >
-                        <div className="text-[11px] font-inter text-[#E5E7EB] mb-2">Jump to depth</div>
-                        <div className="flex items-center gap-2">
-                            <input
-                                autoFocus
-                                value={jumpDepthDraft}
-                                onChange={(event) => setJumpDepthDraft(event.target.value)}
-                                className="flex-1 bg-[#0D1117] border border-[#2D3748] rounded-[6px] px-3 py-2 text-sm text-white font-jetbrains outline-none focus:border-[#3B82F6]"
-                            />
-                            <button
-                                type="submit"
-                                className="px-3 py-2 bg-[#1D4ED8] text-white text-xs font-inter rounded-[6px]"
-                            >
-                                Go
-                            </button>
-                        </div>
-                    </form>
+                    <JumpDepthDialog
+                        value={jumpDepthDraft}
+                        onChange={setJumpDepthDraft}
+                        onSubmit={submitJumpToDepth}
+                    />
                 )}
 
                 {isPropertiesPanelOpen && (
