@@ -71,18 +71,30 @@ Completed:
 - WellCanvasView.tsx (1,578 → 1,432 lines): extracted useCurveFill.ts hook (195 lines) — fill/shading logic
 - Commit: b1e81fa
 
-## Remaining (lower priority — deferred)
+### Phase 6f: Directory moves (DONE)
+- Moved appStore.ts → shared/stores/appStore.ts (12+ cross-feature consumers)
+- Moved projectStore.ts → shared/stores/projectStore.ts
+- Moved App.tsx + shell components → features/app/components/ (MainLayout, SidePanel, StatusBar, Toolbar)
+- Moved canvas/ (20 files) → features/canvas-engine/ (~30 import path updates)
+- Commits: 8f0ecb8, 2326203
 
-### Additional moves
-These are pure directory renames with many import path updates (50+ files). Deferred because:
-- High churn, low functional value — stores/appStore.ts and stores/projectStore.ts are already effectively shared
-- canvas/ files cross-reference each other heavily (20 files, ~50 import paths)
-- Risk of merge conflicts for other agents working in parallel
+### Phase 6g: Split CurveTrack.ts (DONE)
+- CurveTrack.ts (895 → 731 lines): extracted curveTrackUtils.ts (183 lines) — constants, text styles, formatting, geometry helpers
+- Commit: a584227
 
-If doing these later:
-- Move canvas/ engine files → features/canvas-engine/
-- Move App.tsx + shell components → features/app/
-- Move projectStore.ts → shared/stores/projectStore.ts
+### Phase 6h: Extract useCanvasData hook (DONE)
+- WellCanvasView.tsx (1,432 → 1,198 lines): extracted useCanvasData.ts (282 lines) — curve data fetching, metadata caching, missing curve/well cleanup
+- Commit: 34aa344
+
+## Remaining (lower priority)
+
+| Task | Lines saved | Notes |
+|------|-------------|-------|
+| Extract useCanvasEngine hook from WellCanvasView | ~80 | Pixi init/destroy/rebuild |
+| Extract useCanvasViewport hook from WellCanvasView | ~60 | Zoom/scroll/depth range |
+| Split CrossplotEngine.ts rendering methods | ~300 | Class methods still large at 1,625 lines |
+| Split AnalyzedState.tsx | ~150 | 371 lines |
+| test_crossplot.py | — | 722 lines, over 80-line cap |
 
 ## Previous work (TASK-025 series)
 - 025A-G: Formation tops migration (text_curve_data table, CSV importer, etc.)
@@ -95,7 +107,7 @@ If doing these later:
 ## Current file sizes
 | File | Lines | Status |
 |------|-------|--------|
-| WellCanvasView.tsx | 1,432 | 6 hooks extracted, could extract more |
+| WellCanvasView.tsx | 1,198 | 7 hooks extracted, further extraction possible |
 | CrossplotEngine.ts | 1,625 | Utils extracted, class methods still large |
-| CurveTrack.ts | 895 | Candidate for split |
+| CurveTrack.ts | 731 | Helpers extracted to curveTrackUtils.ts |
 | test_crossplot.py | 722 | Tech debt — over 80-line cap |
