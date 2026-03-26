@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { createDocumentSlice } from './slices/canvasDocumentSlice';
+import { createTemplateSlice } from './slices/canvasTemplateSlice';
+import { createPersistenceSlice } from './slices/canvasPersistenceSlice';
 import { createSelectionSlice } from './slices/canvasSelectionSlice';
 import { createInspectorSlice } from './slices/canvasInspectorSlice';
 import { createTrackSlice } from './slices/canvasTrackSlice';
@@ -18,6 +20,8 @@ export type {
 
 // Re-export slice types for consumers that may need them
 export type { DocumentSlice } from './slices/canvasDocumentSlice';
+export type { TemplateSlice } from './slices/canvasTemplateSlice';
+export type { PersistenceSlice } from './slices/canvasPersistenceSlice';
 export type { SelectionSlice } from './slices/canvasSelectionSlice';
 export type { InspectorSlice } from './slices/canvasInspectorSlice';
 export type { TrackSlice } from './slices/canvasTrackSlice';
@@ -27,6 +31,8 @@ import type { CanvasState } from './slices/canvasStore.types';
 
 export const useCanvasStore = create<CanvasState>()((...a) => ({
     ...createDocumentSlice(...a),
+    ...createTemplateSlice(...a),
+    ...createPersistenceSlice(...a),
     ...createSelectionSlice(...a),
     ...createInspectorSlice(...a),
     ...createTrackSlice(...a),
