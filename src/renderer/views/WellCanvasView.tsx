@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { CanvasEngine } from '../features/canvas-engine/CanvasEngine';
 import type { CurveDropTarget } from '../features/canvas-engine/CanvasEngine';
 import CanvasTabBar from '../features/canvas-engine/CanvasTabBar';
 import CanvasContextMenu from './CanvasContextMenu';
@@ -12,14 +11,15 @@ import { getCurvePreset, type CurvePresetId } from '../features/canvas-engine/cu
 import { useAppStore } from '../shared/stores/appStore';
 import type { CurveOnTrack } from '../features/canvas-engine/models';
 import { useCanvasDragDrop } from '../features/canvas/hooks/useCanvasDragDrop';
-import { useCanvasKeyboard } from '../features/canvas/hooks/useCanvasKeyboard';
-import { useBaselineDrag } from '../features/canvas/hooks/useBaselineDrag';
 import { useCanvasData } from '../features/canvas/hooks/useCanvasData';
+import { useCanvasEngine } from '../features/canvas/hooks/useCanvasEngine';
+import { useCanvasKeyboard } from '../features/canvas/hooks/useCanvasKeyboard';
+import { useCanvasViewport } from '../features/canvas/hooks/useCanvasViewport';
+import { useBaselineDrag } from '../features/canvas/hooks/useBaselineDrag';
 import { useCurveFill, resolveReferenceFillDefaults, pixelToCurveValue, resolveReferenceValue } from '../features/canvas/hooks/useCurveFill';
 import { useTrackReorder } from '../features/canvas/hooks/useTrackReorder';
 import { useTrackResize } from '../features/canvas/hooks/useTrackResize';
 import { DEPTH_TRACK_WIDTH, HEADER_HEIGHT } from '../features/canvas-engine/DepthTrack';
-import { formationTopsApi } from '../lib/formationTopsApi';
 import { findNearestDepth, valueToPixel } from '../features/canvas-engine/viewportUtils';
 import { useShallow } from 'zustand/react/shallow';
 import { useCanvasStore } from '../stores/canvasStore';
@@ -34,8 +34,6 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
     const surfaceRef = useRef<HTMLDivElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
-    const engineRef = useRef<CanvasEngine | null>(null);
-    const linkedSelectionSignatureRef = useRef('');
     const [cursorPosition, setCursorPosition] = useState<{ x: number; y: number } | null>(null);
     const [surfaceSize, setSurfaceSize] = useState({ width: 0, height: 0 });
     const [isJumpDepthOpen, setIsJumpDepthOpen] = useState(false);
@@ -138,6 +136,43 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         activeCanvas,
         currentProjectPath,
         removeCurveFromTrack,
+    });
+
+    const {
+        primaryWellId,
+        primaryWellName,
+        activeDepthRange,
+        updatePrimaryViewport,
+    } = useCanvasViewport({
+        activeCanvas,
+        activeCanvasId,
+        activeWellId,
+        curveDataMapRef,
+        curveDataVersion,
+        wellDepthRangeByWellRef,
+        updatePanelViewport,
+    });
+
+    const { engineRef } = useCanvasEngine({
+        containerRef,
+        pendingAdditiveSelectRef,
+        setCursorPosition,
+        activeTheme,
+        activeWellId,
+        activeCanvas,
+        activeDepthRange,
+        curveDataMapRef,
+        curveDataVersion,
+        selectedTrackId,
+        selectedCurveInstanceId,
+        selectedCurveInstanceIds,
+        unitSystem: activeProject?.unit_system ?? null,
+        crosshairEnabled,
+        isVisible,
+        selectedDepths,
+        selectionColor,
+        activeCanvasId,
+        cursorDepth,
     });
 
     const trackLayout = useMemo(() => {
@@ -264,88 +299,6 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         return `Well Canvas ${nextIndex}`;
     }, [canvases]);
 
-    const primaryWellId = useMemo(() => {
-        if (activeWellId) {
-            return activeWellId;
-        }
-
-        if (!activeCanvas) {
-            return null;
-        }
-
-        for (const panel of activeCanvas.panels) {
-            for (const track of panel.tracks) {
-                const curve = track.curves[0];
-                if (curve) {
-                    return curve.wellId;
-                }
-            }
-        }
-
-        return null;
-    }, [activeCanvas, activeWellId]);
-
-    const plottedDepthRange = useMemo(() => {
-        if (!activeCanvas) {
-            return null;
-        }
-
-        let minDepth = Number.POSITIVE_INFINITY;
-        let maxDepth = Number.NEGATIVE_INFINITY;
-
-        activeCanvas.panels.forEach((panel) => {
-            panel.tracks.forEach((track) => {
-                track.curves.forEach((curve) => {
-                    const data = curveDataMapRef.current.get(curve.curveId);
-                    if (!data) {
-                        return;
-                    }
-
-                    if (Number.isFinite(data.depthFrom) && Number.isFinite(data.depthTo) && data.depthFrom <= data.depthTo) {
-                        minDepth = Math.min(minDepth, data.depthFrom);
-                        maxDepth = Math.max(maxDepth, data.depthTo);
-                        return;
-                    }
-
-                    for (let index = 0; index < data.depth.length; index += 1) {
-                        const depth = data.depth[index];
-                        if (!Number.isFinite(depth)) {
-                            continue;
-                        }
-                        minDepth = Math.min(minDepth, depth);
-                        maxDepth = Math.max(maxDepth, depth);
-                    }
-                });
-            });
-        });
-
-        if (!Number.isFinite(minDepth) || !Number.isFinite(maxDepth)) {
-            return null;
-        }
-
-        if (minDepth === maxDepth) {
-            return { depthFrom: minDepth - 1, depthTo: maxDepth + 1 };
-        }
-
-        return { depthFrom: minDepth, depthTo: maxDepth };
-    }, [activeCanvas, curveDataVersion]);
-
-    const activeDepthRange = plottedDepthRange
-        ?? (primaryWellId ? wellDepthRangeByWellRef.current[primaryWellId] ?? null : null);
-    const primaryWellName = useMemo(() => {
-        if (activeCanvas && activeWellId) {
-            for (const panel of activeCanvas.panels) {
-                for (const track of panel.tracks) {
-                    const curve = track.curves.find((item) => item.wellId === activeWellId);
-                    if (curve) {
-                        return curve.wellName;
-                    }
-                }
-            }
-        }
-        return null;
-    }, [activeCanvas, activeWellId]);
-
     const { isDragOver, handleDragOver, handleDragLeave, handleDrop } = useCanvasDragDrop({
         surfaceRef,
         scrollRef,
@@ -433,88 +386,6 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         setJumpDepthDraft('');
     }, [currentProjectPath]);
 
-    useEffect(() => {
-        if (!containerRef.current) {
-            return;
-        }
-
-        const engine = new CanvasEngine(containerRef.current, {
-            onCurveSelect: (instanceId, subItem, additive) => {
-                const state = useCanvasStore.getState();
-                const shouldAdd =
-                    !!additive
-                    || (pendingAdditiveSelectRef.current && instanceId !== null);
-                pendingAdditiveSelectRef.current = !!additive;
-                state.selectCurve(instanceId, subItem as any, shouldAdd);
-                if (instanceId) {
-                    state.openPropertiesPanel();
-                } else {
-                    pendingAdditiveSelectRef.current = false;
-                }
-            },
-            onTrackSelect: (trackId) => {
-                const state = useCanvasStore.getState();
-                state.selectTrack(trackId);
-                if (trackId) {
-                    state.openPropertiesPanel();
-                }
-                pendingAdditiveSelectRef.current = false;
-            },
-            onViewportChange: (panelId, viewport) => {
-                const state = useCanvasStore.getState();
-                if (state.activeCanvasId) {
-                    state.updatePanelViewport(state.activeCanvasId, panelId, viewport);
-                }
-            },
-            onCursorDepthChange: (depth) => useCanvasStore.getState().setCursorDepth(depth),
-            onCursorPositionChange: setCursorPosition,
-        });
-
-        engineRef.current = engine;
-        return () => {
-            engine.destroy();
-            engineRef.current = null;
-        };
-    }, []);
-
-    useEffect(() => {
-        if (engineRef.current && activeTheme) {
-            engineRef.current.setTheme(activeTheme);
-        }
-    }, [activeTheme]);
-
-    // Load formation tops when active well changes
-    useEffect(() => {
-        if (!engineRef.current || !activeWellId) {
-            return;
-        }
-
-        let mounted = true;
-        formationTopsApi.getFormationTops(activeWellId).then((response) => {
-            if (mounted && engineRef.current) {
-                const tops = (response.formation_tops ?? []).map((top) => ({
-                    top_id: '',
-                    formation_name: top.formation_name,
-                    top_depth_md: top.depth,
-                    base_depth_md: null,
-                    group_name: null,
-                    lithology: null,
-                    confidence: 'medium' as const,
-                    method: null,
-                    notes: null,
-                    interpretation_date: new Date().toISOString().split('T')[0],
-                }));
-                engineRef.current.setFormationTops(tops);
-            }
-        }).catch((err) => {
-            console.error('Failed to load formation tops:', err);
-        });
-
-        return () => {
-            mounted = false;
-        };
-    }, [activeWellId]);
-
     useTrackReorder({
         engineRef,
         surfaceRef,
@@ -524,34 +395,6 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         trackLayoutItems: trackLayout.items,
         reorderTrack,
     });
-
-    useEffect(() => {
-        engineRef.current?.setCrosshairEnabled(crosshairEnabled);
-    }, [crosshairEnabled]);
-
-    useEffect(() => {
-        if (!engineRef.current) {
-            return;
-        }
-
-        engineRef.current.setCanvas(
-            activeCanvas,
-            curveDataMapRef.current,
-            activeDepthRange,
-            selectedTrackId,
-            selectedCurveInstanceId,
-            selectedCurveInstanceIds,
-            activeProject?.unit_system ?? null,
-        );
-    }, [
-        activeCanvas,
-        activeDepthRange,
-        curveDataVersion,
-        selectedTrackId,
-        selectedCurveInstanceId,
-        selectedCurveInstanceIds,
-        activeProject?.unit_system,
-    ]);
 
     useEffect(() => {
         if (!activeCanvasId || !activeCanvas) {
@@ -582,47 +425,6 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         fillOrderSeedRef.current = Math.max(fillOrderSeedRef.current, maxOrder + 1);
     }, [activeCanvasId, activeCanvas, updateCurveProperties]);
 
-    useEffect(() => {
-        engineRef.current?.setRenderingEnabled(isVisible);
-    }, [isVisible]);
-
-    useEffect(() => {
-        engineRef.current?.setSelectedDepths(selectedDepths || [], selectionColor);
-    }, [selectedDepths, selectionColor]);
-
-    useEffect(() => {
-        if (!activeCanvasId || !activeCanvas || cursorDepth === null) {
-            if (linkedSelectionSignatureRef.current !== '') {
-                useCanvasStore.getState().clearLinkedSelection();
-                linkedSelectionSignatureRef.current = '';
-            }
-            return;
-        }
-
-        const visibleCurveInstanceIds = activeCanvas.panels.flatMap((panel) =>
-            panel.tracks.flatMap((track) =>
-                track.curves.filter((curve) => curve.visible).map((curve) => curve.instanceId),
-            ),
-        );
-        const selectionDepth = Number(cursorDepth.toFixed(2));
-        const signature = `${activeCanvasId}|${selectionDepth}|${visibleCurveInstanceIds.join(',')}`;
-        if (signature === linkedSelectionSignatureRef.current) {
-            return;
-        }
-
-        linkedSelectionSignatureRef.current = signature;
-        useCanvasStore.getState().setLinkedSelection({
-            sourceCanvasId: activeCanvasId,
-            depthFrom: selectionDepth,
-            depthTo: selectionDepth,
-            curveInstanceIds: visibleCurveInstanceIds,
-        });
-    }, [
-        activeCanvas,
-        activeCanvasId,
-        cursorDepth,
-    ]);
-
     const handleCreateCanvas = (templateId: CanvasLayoutTemplateId) => {
         if (templateId === 'empty') {
             const canvasId = createCanvas(nextCanvasName);
@@ -645,47 +447,6 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
                 setError(err instanceof Error ? err.message : 'Failed to create template canvas');
             });
     };
-
-    const updatePrimaryViewport = (depthFrom: number, depthTo: number) => {
-        if (!activeCanvas) {
-            return;
-        }
-
-        const primaryPanel = activeCanvas.panels[0];
-        if (!primaryPanel) {
-            return;
-        }
-
-        updatePanelViewport(activeCanvas.canvasId, primaryPanel.panelId, {
-            depthFrom,
-            depthTo,
-        });
-    };
-
-    useEffect(() => {
-        if (!activeCanvas || !activeCanvasId || !plottedDepthRange) {
-            return;
-        }
-
-        const currentFrom = activeCanvas.masterViewport.depthFrom;
-        const currentTo = activeCanvas.masterViewport.depthTo;
-        const fullFrom = plottedDepthRange.depthFrom;
-        const fullTo = plottedDepthRange.depthTo;
-        const fullSpan = Math.max(fullTo - fullFrom, 1);
-        const currentSpan = Math.max(currentTo - currentFrom, 1);
-        const nextSpan = Math.min(currentSpan, fullSpan);
-
-        if (
-            currentFrom < fullFrom
-            || currentTo > fullTo
-            || !Number.isFinite(currentFrom)
-            || !Number.isFinite(currentTo)
-        ) {
-            const maxDepthFrom = Math.max(fullFrom, fullTo - nextSpan);
-            const nextFrom = Math.min(Math.max(currentFrom, fullFrom), maxDepthFrom);
-            updatePrimaryViewport(nextFrom, nextFrom + nextSpan);
-        }
-    }, [activeCanvas, activeCanvasId, plottedDepthRange]);
 
     const handleCanvasContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
         event.preventDefault();
