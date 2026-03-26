@@ -64,14 +64,22 @@ Completed:
 - WellCanvasView went from 1,714 → 1,578 lines
 - Extracted CanvasContextMenu.tsx (139 lines) — right-click context menu with track/zoom/fill actions
 - Extracted JumpDepthDialog.tsx (35 lines) — jump-to-depth form
+- Commit: d71960d
 
-## Remaining (NOT started)
+### Phase 6e: Extract CrossplotEngine utils + useCurveFill (DONE)
+- CrossplotEngine.ts (1,700 → 1,625 lines): extracted crossplotUtils.ts (112 lines) — color utils, geometry helpers, tick generation, theme colors
+- WellCanvasView.tsx (1,578 → 1,432 lines): extracted useCurveFill.ts hook (195 lines) — fill/shading logic
+- Commit: b1e81fa
 
-### Additional splits
-- CrossplotEngine.ts (1,700 lines) — rendering, interaction, data processing
-- WellCanvasView.tsx (1,578 lines) — more hooks/logic can still be extracted
+## Remaining (lower priority — deferred)
 
-### Additional moves (lower priority)
+### Additional moves
+These are pure directory renames with many import path updates (50+ files). Deferred because:
+- High churn, low functional value — stores/appStore.ts and stores/projectStore.ts are already effectively shared
+- canvas/ files cross-reference each other heavily (20 files, ~50 import paths)
+- Risk of merge conflicts for other agents working in parallel
+
+If doing these later:
 - Move canvas/ engine files → features/canvas-engine/
 - Move App.tsx + shell components → features/app/
 - Move projectStore.ts → shared/stores/projectStore.ts
@@ -84,7 +92,10 @@ Completed:
 2. **Never define components inside other components** — causes unmount during drag
 3. **Run before every commit:** `npm run typecheck && npm run lint && npm run test`
 
-## Warnings
-- test_crossplot.py (722 lines) remains over 80-line cap as tech debt
-- WellCanvasView.tsx (1,578 lines) still large — more hooks/logic can be extracted
-- CrossplotEngine.ts (1,700 lines) needs splitting
+## Current file sizes
+| File | Lines | Status |
+|------|-------|--------|
+| WellCanvasView.tsx | 1,432 | 6 hooks extracted, could extract more |
+| CrossplotEngine.ts | 1,625 | Utils extracted, class methods still large |
+| CurveTrack.ts | 895 | Candidate for split |
+| test_crossplot.py | 722 | Tech debt — over 80-line cap |
