@@ -11,7 +11,7 @@ export default tseslint.config(
             // Every Zustand store hook must receive a selector to prevent
             // unnecessary re-renders that break interactive flows (drag-drop, resize).
             'no-restricted-syntax': [
-                'warn',
+                'error',
                 {
                     selector: 'CallExpression[callee.name=/^use\\w*Store$/][arguments.length=0]',
                     message:
