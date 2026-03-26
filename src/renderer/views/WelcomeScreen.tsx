@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import NewProjectPanel from '../components/NewProjectPanel';
 import { Folder, Plus, Database, FlaskConical, PlayCircle, AlertCircle, Clock, MapPin, Loader2 } from 'lucide-react';
-import { useProjectStore } from '../stores/projectStore';
+import { useProjectStore } from '../shared/stores/projectStore';
 
 interface Project {
     name: string;

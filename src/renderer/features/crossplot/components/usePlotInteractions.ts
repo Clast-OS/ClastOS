@@ -2,7 +2,7 @@ import debounce from 'lodash/debounce';
 import { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
-import { useAppStore } from '../../../stores/appStore';
+import { useAppStore } from '../../../shared/stores/appStore';
 import type { CrossplotConfig, CrossplotSelectionTool } from '../types';
 
 export function usePlotInteractions(params: {

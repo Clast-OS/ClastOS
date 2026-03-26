@@ -11,7 +11,7 @@ import PlotCanvas from './PlotCanvas';
 import LeftPanel from './LeftPanel';
 import RightPanel from './RightPanel';
 import BottomBar from './BottomBar';
-import { useAppStore } from '../../../stores/appStore';
+import { useAppStore } from '../../../shared/stores/appStore';
 
 
 type CrossplotLayout = 'standalone' | 'split' | 'overlay' | 'floating';

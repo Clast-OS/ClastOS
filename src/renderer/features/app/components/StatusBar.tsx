@@ -1,8 +1,8 @@
 import React from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { useAuthStore } from '../stores/authStore';
-import { useProjectStore } from '../stores/projectStore';
-import { useAppStore } from '../stores/appStore';
+import { useAuthStore } from '../../../stores/authStore';
+import { useProjectStore } from '../../../shared/stores/projectStore';
+import { useAppStore } from '../../../shared/stores/appStore';
 
 interface StatusBarProps {
     isWelcome?: boolean;

@@ -1,7 +1,7 @@
 import Toolbar from './Toolbar';
 import SidePanel from './SidePanel';
 import StatusBar from './StatusBar';
-import { LoadingPanel } from '../features/loading/components/LoadingPanel';
+import { LoadingPanel } from '../../loading/components/LoadingPanel';
 
 interface MainLayoutProps {
     children: React.ReactNode;

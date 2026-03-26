@@ -9,7 +9,7 @@ import CurveValueTooltip from '../canvas/CurveValueTooltip';
 import type { CanvasLayoutTemplateId } from '../canvas/layoutTemplates';
 import PropertiesPanel from '../canvas/PropertiesPanel';
 import { getCurvePreset, type CurvePresetId } from '../canvas/curvePresets';
-import { useAppStore } from '../stores/appStore';
+import { useAppStore } from '../shared/stores/appStore';
 import type { CurveData, CurveOnTrack } from '../canvas/models';
 import { useCanvasDragDrop } from '../features/canvas/hooks/useCanvasDragDrop';
 import { useCanvasKeyboard } from '../features/canvas/hooks/useCanvasKeyboard';
@@ -23,7 +23,7 @@ import { formationTopsApi } from '../lib/formationTopsApi';
 import { findNearestDepth, valueToPixel } from '../canvas/viewportUtils';
 import { useShallow } from 'zustand/react/shallow';
 import { useCanvasStore } from '../stores/canvasStore';
-import { useProjectStore } from '../stores/projectStore';
+import { useProjectStore } from '../shared/stores/projectStore';
 
 interface CurveMetadata {
     curve_id: string;

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { fetchBackendJson } from '../lib/backendClient';
+import { fetchBackendJson } from '../../lib/backendClient';
 
 interface Project {
     project_id: string;

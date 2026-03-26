@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { Droplet, ChevronDown, ChevronRight, Eye, Folder, Layers, Trash2, Database, FlaskConical, GitBranch, Cpu } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
-import { useProjectStore } from '../stores/projectStore';
+import { useProjectStore } from '../shared/stores/projectStore';
 import { useCanvasStore } from '../stores/canvasStore';
-import { useAppStore } from '../stores/appStore';
+import { useAppStore } from '../shared/stores/appStore';
 import { CURVE_DRAG_MIME, DATASET_DRAG_MIME, WELL_DRAG_MIME, type CurveDragPayload, type DatasetDragPayload, type WellDragPayload } from '../shared/types/drag';
 import { fetchBackendJson } from '../lib/backendClient';
 import CurveNode from '../features/project-browser/components/CurveNode';

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
-import { useProjectStore } from '../stores/projectStore';
+import { useProjectStore } from '../shared/stores/projectStore';
 import DevCurveDefaultsPanel from './DevCurveDefaultsPanel';
 import DevAutoLayoutPanel from './DevAutoLayoutPanel';
 import DevPwlsSyncPanel from './DevPwlsSyncPanel';

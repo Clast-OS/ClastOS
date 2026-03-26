@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { CanvasTheme } from '../features/crossplot/types';
+import type { CanvasTheme } from '../../features/crossplot/types';
 
 export type AppView = 'home' | 'wellCanvas' | 'analysis' | 'workflow' | 'settings';
 

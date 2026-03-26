@@ -1,6 +1,6 @@
 import type { StateCreator } from 'zustand';
 
-import { useAppStore } from '../../stores/appStore';
+import { useAppStore } from '../../shared/stores/appStore';
 
 import { buildCrossplotUrls } from './crossplotStore.fetchUrls';
 import type { CrossplotState } from './crossplotStore.types';

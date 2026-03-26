@@ -1,6 +1,6 @@
 import { useShallow } from 'zustand/react/shallow';
 import { useCrossplotStore } from '../crossplotStore';
-import { useAppStore } from '../../../stores/appStore';
+import { useAppStore } from '../../../shared/stores/appStore';
 import { PlotCanvasContextMenu } from './PlotCanvasContextMenu';
 import { PlotCanvasEmptyState } from './PlotCanvasEmptyState';
 import { PlotCanvasLegend } from './PlotCanvasLegend';

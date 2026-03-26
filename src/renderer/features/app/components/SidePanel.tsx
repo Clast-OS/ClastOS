@@ -1,9 +1,9 @@
 import React from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Layers, BarChart2, FlaskConical, GitBranch, Settings } from 'lucide-react';
-import { useAppStore, type AppView } from '../stores/appStore';
-import { useProjectStore } from '../stores/projectStore';
-import ProjectBrowser from './ProjectBrowser';
+import { useAppStore, type AppView } from '../../../shared/stores/appStore';
+import { useProjectStore } from '../../../shared/stores/projectStore';
+import ProjectBrowser from '../../../components/ProjectBrowser';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 

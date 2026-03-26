@@ -1,6 +1,6 @@
 import React from 'react';
 import { Plus, Save, Sparkles, Settings } from 'lucide-react';
-import { useAppStore } from '../stores/appStore';
+import { useAppStore } from '../../../shared/stores/appStore';
 
 const Toolbar: React.FC = () => {
     const setCurrentView = useAppStore((s) => s.setCurrentView);

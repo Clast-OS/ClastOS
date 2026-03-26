@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { useProjectStore } from '../stores/projectStore';
+import { useProjectStore } from '../shared/stores/projectStore';
 import { useAuthStore } from '../stores/authStore';
 import EPSGDropdown from '../components/EPSGDropdown';
 

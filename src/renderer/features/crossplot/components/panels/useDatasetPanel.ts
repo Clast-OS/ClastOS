@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
-import { useProjectStore } from '../../../../stores/projectStore';
+import { useProjectStore } from '../../../../shared/stores/projectStore';
 import { useCrossplotStore } from '../../crossplotStore';
 import type { CrossplotConfig } from '../../types';
 

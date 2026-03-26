@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import { fetchBackendJson } from '../../../../lib/backendClient';
-import { useAppStore } from '../../../../stores/appStore';
+import { useAppStore } from '../../../../shared/stores/appStore';
 import { useCrossplotStore } from '../../crossplotStore';
 import type { CrossplotConfig, CrossplotTrendline } from '../../types';
 
