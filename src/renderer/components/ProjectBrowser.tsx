@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useProjectStore } from '../stores/projectStore';
 import { useCanvasStore } from '../stores/canvasStore';
 import { useAppStore } from '../stores/appStore';
-import { CURVE_DRAG_MIME, DATASET_DRAG_MIME, WELL_DRAG_MIME, type CurveDragPayload, type DatasetDragPayload, type WellDragPayload } from '../canvas/dragPayload';
+import { CURVE_DRAG_MIME, DATASET_DRAG_MIME, WELL_DRAG_MIME, type CurveDragPayload, type DatasetDragPayload, type WellDragPayload } from '../shared/types/drag';
 import { fetchBackendJson } from '../lib/backendClient';
 import CurveNode from '../features/project-browser/components/CurveNode';
 import type { Curve, Dataset, Well, ContextMenuState, DeleteConfirm } from '../features/project-browser/types';

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { useLoadingStore } from '../../stores/loadingStore';
+import { useLoadingStore } from '../store/loadingStore';
 import {
     ChevronRight,
     AlertCircle,

@@ -12,7 +12,7 @@ import MainLayout from './components/MainLayout';
 import { useProjectStore } from './stores/projectStore';
 import { useAppStore, AppView } from './stores/appStore';
 import { useCanvasStore } from './stores/canvasStore';
-import { useLoadingStore } from './stores/loadingStore';
+import { useLoadingStore } from './features/loading/store/loadingStore';
 import ProjectsHomeSetup from './components/ProjectsHomeSetup';
 
 // Declare IPC types

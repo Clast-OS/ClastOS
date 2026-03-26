@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import {
   CURVE_DRAG_MIME, DATASET_DRAG_MIME, type CurveDragPayload, type DatasetDragPayload, type WellDragPayload, WELL_DRAG_MIME,
-} from '../../../canvas/dragPayload';
+} from '../../../shared/types/drag';
 import { useCrossplotStore } from '../crossplotStore';
 import type { CrossplotConfig } from '../types';
 

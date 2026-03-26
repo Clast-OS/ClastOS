@@ -1,5 +1,5 @@
 import React from 'react';
-import { useLoadingStore } from '../../stores/loadingStore';
+import { useLoadingStore } from '../store/loadingStore';
 import { Loader2, FileCode } from 'lucide-react';
 
 export const ReceivedState: React.FC = () => {

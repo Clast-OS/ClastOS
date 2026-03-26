@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { useLoadingStore } from '../../stores/loadingStore';
-import { useProjectStore } from '../../stores/projectStore';
+import { useLoadingStore } from '../store/loadingStore';
+import { useProjectStore } from '../../../stores/projectStore';
 import { Check } from 'lucide-react';
 
 const UNIT_PATTERNS = [

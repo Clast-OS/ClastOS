@@ -1,6 +1,6 @@
 import React from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { useLoadingStore } from '../../stores/loadingStore';
+import { useLoadingStore } from '../store/loadingStore';
 import { ReceivedState } from './ReceivedState';
 import { AnalyzedState } from './AnalyzedState';
 import { ConfirmedState } from './ConfirmedState';

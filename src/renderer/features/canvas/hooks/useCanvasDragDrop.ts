@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CanvasEngine } from '../../../canvas/CanvasEngine';
-import { CURVE_DRAG_MIME, type CurveDragPayload } from '../../../canvas/dragPayload';
+import { CURVE_DRAG_MIME, type CurveDragPayload } from '../../../shared/types/drag';
 import type { CurveOnTrack } from '../../../canvas/models';
 import { fetchBackendJson } from '../../../lib/backendClient';
 import { useCanvasStore } from '../../../stores/canvasStore';

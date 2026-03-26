@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Upload, FileText, AlertCircle, CheckCircle, Settings } from 'lucide-react';
 import { formationTopsApi, type ImportResult } from '../lib/formationTopsApi';
-import { useLoadingStore } from '../stores/loadingStore';
+import { useLoadingStore } from '../features/loading/store/loadingStore';
 
 interface CsvColumn {
     name: string;

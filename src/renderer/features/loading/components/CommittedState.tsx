@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { useLoadingStore } from '../../stores/loadingStore';
-import { useProjectStore } from '../../stores/projectStore';
+import { useLoadingStore } from '../store/loadingStore';
+import { useProjectStore } from '../../../stores/projectStore';
 import { Loader2, CheckCircle2 } from 'lucide-react';
 
 export const CommittedState: React.FC = () => {
