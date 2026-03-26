@@ -1,40 +1,75 @@
 Last agent: Claude Opus 4.6
 Completed:
-- FIX: Revert drag-drop to original event-bubbling approach
-  - Root cause: commits ad99f88..7018684 progressively broke drag-drop by
-    removing working surfaceRef handlers and replacing them with an overlay
-    that could never receive events through the GPU-composited Pixi canvas.
-  - WellCanvasView.tsx: restored handleDragOver/handleDragLeave/handleDrop
-    as React handlers on surfaceRef (drag events bubble from Pixi canvas).
-    Removed overlay div, overlayRef, window dragstart/dragend/drop listeners,
-    and containerRef pointer-events manipulation.
-  - appStore.ts: removed isDragging/setIsDragging (no longer needed).
-  - Kept CurveNode <div> → <> fragment change from ad99f88 (benign).
 
-- FIX: Drag cancelled instantly because CurveNode DOM element was unmounted
-  - Root cause: CurveNode is an inner function component inside ProjectBrowser.
-    Any state change that re-rendered ProjectBrowser created a new CurveNode
-    function reference → React unmounted the old DOM → browser cancelled drag.
-    setCurrentView('wellCanvas') in handleCurveDragStart triggered this via
-    useAppStore() without a selector (subscribed to entire store).
-  - Fix 1: removed setCurrentView('wellCanvas') from handleCurveDragStart
-    (user must already be on wellCanvas to see the drop target — it was a no-op
-    that only caused harm)
-  - Fix 2: changed useAppStore() to useAppStore((s) => s.setCurrentView) so
-    ProjectBrowser only re-renders when the setter itself changes (never).
-  - TypeScript typecheck clean.
+## Full Frontend Restructure (Phases 1-3)
 
-Previous work (TASK-025 series):
-- 025A: Created text_curve_data table in schema
-- 025B: Created migrate_formation_tops.py script
-- 025C: CSV importer writes to dataset+curves model
-- 025D: GET /wells returns all dataset types
-- 025E: Frontend project browser uses dataset model
-- 025F: Removed formation_tops table
-- 025G: Formation tops datasets now visible in Project Browser
+### Phase 1: Infrastructure — lint, tests, selectors
+- Fixed broken test script (`npm run test` now runs vitest)
+- Created `vitest.config.ts` and `eslint.config.mjs`
+- ESLint rule bans bare `useXxxStore()` calls (must use selectors)
+- Converted all 50 bare store calls across 25 files to use `useShallow` selectors
+- Updated AGENTS.md with mandatory Zustand selector rules
+- Commit: 061b724
 
-Next:
-- Continue with other features
+### Phase 2: Extract CurveNode from ProjectBrowser
+- Extracted CurveNode to `features/project-browser/components/CurveNode.tsx`
+- Wrapped with `React.memo` for render stability
+- Wrapped callbacks with `useCallback` to stabilize prop references
+- Created `features/project-browser/` directory (types.ts, index.ts)
+- Added `dragStart.test.tsx` — verifies CurveNode is a stable, memoized export
+- Commit: 08e64f5
 
-Warnings:
+### Phase 3a: Split canvasStore into Zustand slices
+- canvasStore.ts went from 1,192 lines → 34 lines (thin combiner)
+- 5 slices in `stores/slices/`:
+  - canvasDocumentSlice.ts (514 lines) — CRUD, templates, persistence
+  - canvasSelectionSlice.ts (112 lines) — active canvas/well/track/curve
+  - canvasInspectorSlice.ts (66 lines) — properties panel
+  - canvasTrackSlice.ts (259 lines) — track/curve operations
+  - canvasViewportSlice.ts (28 lines) — crosshair, cursor
+- Plus canvasStore.types.ts (159 lines) and canvasHelpers.ts (223 lines)
+- Public API unchanged — `useCanvasStore` hook + all types still exported
+- Commit: bf1fcb5
+
+### Phase 3b: Extract WellCanvasView hooks
+- WellCanvasView went from 2,170 → 1,714 lines
+- 5 hooks extracted to `features/canvas/hooks/`:
+  - useCanvasDragDrop.ts (200 lines) — drag-over/drop/handleDropCurve
+  - useCanvasKeyboard.ts (275 lines) — all keyboard shortcuts
+  - useTrackResize.ts (71 lines) — track column resize
+  - useTrackReorder.ts (150 lines) — track drag reorder
+  - useBaselineDrag.ts (109 lines) — reference baseline drag
+- Commit: aef38ab
+
+## Remaining restructure phases (NOT started)
+
+### Phase 4: Move remaining files into features/
+- Move canvas/ engine files → features/canvas-engine/
+- Move components/loading/ + loadingStore → features/loading/
+- Move App.tsx + shell components → features/app/
+- Move dragPayload.ts → shared/types/drag.ts
+- Move projectStore.ts → shared/stores/projectStore.ts
+- See plan file: .claude/plans/synchronous-greeting-bird.md
+
+### Phase 5: Escalate lint + pre-commit hook
+- Escalate ESLint Zustand rule from warn → error
+- Install simple-git-hooks + lint-staged
+
+### Phase 6: Split remaining large files
+- PropertiesPanel.tsx (819 lines)
+- CrossplotEngine.ts (1,700 lines)
+- SettingsView.tsx (579 lines)
+- canvasDocumentSlice.ts (514 lines)
+
+## Previous work (TASK-025 series)
+- 025A-G: Formation tops migration (text_curve_data table, CSV importer, etc.)
+
+## Key architectural rules (enforced)
+1. **Never call useXxxStore() without a selector** — ESLint rule enforces this
+2. **Never define components inside other components** — causes unmount during drag
+3. **Run before every commit:** `npm run typecheck && npm run lint && npm run test`
+
+## Warnings
 - test_crossplot.py (722 lines) remains over 80-line cap as tech debt
+- canvasDocumentSlice.ts (514 lines) should be further split
+- WellCanvasView.tsx (1,714 lines) still large — more hooks/components can be extracted
