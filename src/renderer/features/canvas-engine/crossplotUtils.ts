@@ -1,4 +1,5 @@
 import type * as PIXI from 'pixi.js';
+import type { CrossplotConfig, CrossplotPoint } from '../crossplot/types';
 
 /** Convert hex color string to PIXI tint number */
 export function hexToTint(hex: string): number {
@@ -109,4 +110,126 @@ export function getTicks(min: number, max: number, logScale: boolean, maxTicks: 
 
     if (ticks.length === 0) return [min, max];
     return ticks;
+}
+
+/** Evaluate client-side filters on crossplot points (mutates passes_filters) */
+export function evaluateLocalFilters(
+    points: CrossplotPoint[],
+    config: CrossplotConfig,
+): void {
+    const filters = config.filters.filter((f) => f.enabled);
+    if (filters.length === 0) {
+        points.forEach((p) => { p.passes_filters = true; });
+        return;
+    }
+
+    const xCurveId = config.xCurve?.curveId;
+    const yCurveId = config.yCurve?.curveId;
+    const cCurveId = config.colorCurve?.curveId;
+
+    points.forEach((point) => {
+        let passes = true;
+
+        for (const filter of filters) {
+            if (filter.type === 'curve_expression') {
+                const filterCurveId = filter.expressionCurveId;
+
+                let val: number | null = null;
+                if (filterCurveId === xCurveId) val = point.x;
+                else if (filterCurveId === yCurveId) val = point.y;
+                else if (filterCurveId === cCurveId) val = point.c;
+
+                if (val !== null) {
+                    const conditions = filter.conditions || [];
+                    let filterMatched = true;
+
+                    for (const cond of conditions) {
+                        const { operator, value, value2 } = cond;
+                        let condPass = false;
+
+                        if (operator === '<') condPass = val < value;
+                        else if (operator === '>') condPass = val > value;
+                        else if (operator === '=') condPass = Math.abs(val - value) < 1e-6;
+                        else if (operator === '<=') condPass = val <= value;
+                        else if (operator === '>=') condPass = val >= value;
+                        else if (operator === 'between' && value2 !== undefined) {
+                            condPass = val >= value && val <= value2;
+                        }
+
+                        if (!condPass) {
+                            filterMatched = false;
+                            break;
+                        }
+                    }
+
+                    if (!filterMatched) {
+                        passes = false;
+                        break;
+                    }
+                } else {
+                    if (!point.matched_filters.includes(filter.filterId)) {
+                        passes = false;
+                        break;
+                    }
+                }
+            } else {
+                if (!point.matched_filters.includes(filter.filterId)) {
+                    passes = false;
+                    break;
+                }
+            }
+        }
+
+        point.passes_filters = passes;
+    });
+}
+
+/** Get the filter color for a point based on matched filters */
+export function getFilterColor(point: CrossplotPoint, filterColorMap: Map<string, string>): string | null {
+    let color: string | null = null;
+    point.matched_filters.forEach((filterId) => {
+        const match = filterColorMap.get(filterId);
+        if (match) {
+            color = match;
+        }
+    });
+    return color;
+}
+
+/** Resolve point tint and alpha based on filters, groups, color-by mode */
+export function resolvePointAppearance(
+    point: CrossplotPoint,
+    wellColor: string,
+    filterColor: string | null,
+    groupColor: string | null,
+    config: CrossplotConfig,
+    depthRange: { min: number; max: number } | null,
+    cRange: { min: number; max: number } | null,
+): { tint: number; alpha: number } {
+    const filteredAlpha = (config.filteredOpacity ?? 10) / 100;
+    let alpha = point.passes_filters ? 1 : filteredAlpha;
+    let color = wellColor;
+
+    if (groupColor) {
+        color = groupColor;
+    } else if (filterColor) {
+        color = filterColor;
+    } else if (config.colorBy === 'depth') {
+        const min = depthRange?.min ?? point.depth;
+        const max = depthRange?.max ?? point.depth;
+        const t = max === min ? 0 : (point.depth - min) / (max - min);
+        color = interpolateColor('#3B82F6', '#EF4444', t);
+    } else if (config.colorBy === 'curve' && cRange && point.c !== null) {
+        const min = config.colorMin ?? cRange.min ?? 0;
+        const max = config.colorMax ?? cRange.max ?? 1;
+        const t = max === min ? 0 : (point.c - min) / (max - min);
+        color = interpolateColor('#3B82F6', '#EF4444', Math.min(Math.max(t, 0), 1));
+        if (point.c < min || point.c > max) {
+            alpha = filteredAlpha;
+        }
+    } else if (config.colorBy === 'quality') {
+        color = point.passes_filters ? '#10B981' : '#F59E0B';
+    }
+
+    return { tint: hexToTint(color), alpha };
 }

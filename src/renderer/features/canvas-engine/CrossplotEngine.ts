@@ -2,11 +2,13 @@ import * as PIXI from 'pixi.js';
 import type { CrossplotConfig, CrossplotData, CrossplotPoint, CrossplotTrendline, MineralLine, DistributionStats, CrossplotSelectionTool } from '../crossplot/types';
 import {
     hexToTint,
-    interpolateColor,
     isPointInPolygon,
     drawDashedLine,
     getThemeColors,
     getTicks,
+    evaluateLocalFilters,
+    getFilterColor,
+    resolvePointAppearance,
 } from './crossplotUtils';
 
 interface CrossplotEngineOptions {
@@ -1210,123 +1212,22 @@ export class CrossplotEngine {
 
     private evaluateLocalFilters(): void {
         if (!this.config || !this.points.length) return;
-
-        const filters = this.config.filters.filter(f => f.enabled);
-        if (filters.length === 0) {
-            this.points.forEach(p => p.passes_filters = true);
-            return;
-        }
-
-        const xCurveId = this.config.xCurve?.curveId;
-        const yCurveId = this.config.yCurve?.curveId;
-        const cCurveId = this.config.colorCurve?.curveId;
-
-        this.points.forEach(point => {
-            let passes = true;
-
-            for (const filter of filters) {
-                if (filter.type === 'curve_expression') {
-                    const filterCurveId = filter.expressionCurveId;
-                    
-                    // Check if we can evaluate this locally
-                    let val: number | null = null;
-                    if (filterCurveId === xCurveId) val = point.x;
-                    else if (filterCurveId === yCurveId) val = point.y;
-                    else if (filterCurveId === cCurveId) val = point.c;
-
-                    if (val !== null) {
-                        const conditions = filter.conditions || [];
-                        let filterMatched = true;
-                        
-                        // Evaluate conditions (default to AND between conditions in one filter)
-                        for (const cond of conditions) {
-                            const { operator, value, value2 } = cond;
-                            let condPass = false;
-                            
-                            if (operator === '<') condPass = val < value;
-                            else if (operator === '>') condPass = val > value;
-                            else if (operator === '=') condPass = Math.abs(val - value) < 1e-6;
-                            else if (operator === '<=') condPass = val <= value;
-                            else if (operator === '>=') condPass = val >= value;
-                            else if (operator === 'between' && value2 !== undefined) {
-                                condPass = val >= value && val <= value2;
-                            }
-
-                            if (!condPass) {
-                                filterMatched = false;
-                                break;
-                            }
-                        }
-
-                        if (!filterMatched) {
-                            passes = false;
-                            break;
-                        }
-                    } else {
-                        // Not a local curve, rely on backend baked-in match
-                        if (!point.matched_filters.includes(filter.filterId)) {
-                            passes = false;
-                            break;
-                        }
-                    }
-                } else {
-                    // Not a curve expression filter, rely on backend baked-in match
-                    if (!point.matched_filters.includes(filter.filterId)) {
-                        passes = false;
-                        break;
-                    }
-                }
-            }
-
-            point.passes_filters = passes;
-        });
+        evaluateLocalFilters(this.points, this.config);
     }
 
     private getFilterColor(point: CrossplotPoint, filterColorMap: Map<string, string>): string | null {
-        let color: string | null = null;
-        point.matched_filters.forEach((filterId) => {
-            const match = filterColorMap.get(filterId);
-            if (match) {
-                color = match;
-            }
-        });
-        return color;
+        return getFilterColor(point, filterColorMap);
     }
 
     private resolvePointAppearance(point: CrossplotPoint, wellColor: string, filterColor: string | null, groupColor: string | null) {
         if (!this.config || !this.data) {
             return { tint: 0x94A3B8, alpha: 1 };
         }
-        const filteredAlpha = (this.config.filteredOpacity ?? 10) / 100;
-        let alpha = point.passes_filters ? 1 : filteredAlpha;
-        let color = wellColor;
-
-        if (groupColor) {
-            color = groupColor;
-        } else if (filterColor) {
-            color = filterColor;
-        } else if (this.config.colorBy === 'depth') {
-            const min = this.depthRange?.min ?? point.depth;
-            const max = this.depthRange?.max ?? point.depth;
-            const t = max === min ? 0 : (point.depth - min) / (max - min);
-            color = this.interpolateColor('#3B82F6', '#EF4444', t);
-        } else if (this.config.colorBy === 'curve' && this.data.c_range && point.c !== null) {
-            const min = this.config.colorMin ?? this.data.c_range.min ?? 0;
-            const max = this.config.colorMax ?? this.data.c_range.max ?? 1;
-            const t = max === min ? 0 : (point.c - min) / (max - min);
-            color = this.interpolateColor('#3B82F6', '#EF4444', Math.min(Math.max(t, 0), 1));
-            if (point.c < min || point.c > max) {
-                alpha = filteredAlpha;
-            }
-        } else if (this.config.colorBy === 'quality') {
-            color = point.passes_filters ? '#10B981' : '#F59E0B';
-        }
-
-        return { tint: this.hexToTint(color), alpha };
-    }
-
-    private interpolateColor(start: string, end: string, t: number): string {
-        return interpolateColor(start, end, t);
+        return resolvePointAppearance(
+            point, wellColor, filterColor, groupColor,
+            this.config, this.depthRange,
+            this.data.c_range ? { min: this.data.c_range.min ?? 0, max: this.data.c_range.max ?? 1 } : null,
+        );
     }
 
     private hexToTint(hex: string): number {
