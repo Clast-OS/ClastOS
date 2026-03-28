@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(python3 *)",
+      "Bash(find *)",
+      "Bash(curl *)",
+      "Bash(python *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(/opt/homebrew/caskroom/miniforge/base/bin/python *)",
+      "Bash(mkdir *)"
+    ]
+  }
+}

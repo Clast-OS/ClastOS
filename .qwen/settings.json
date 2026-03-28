@@ -9,7 +9,11 @@
       "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(/opt/homebrew/caskroom/miniforge/base/bin/python *)",
-      "Bash(mkdir *)"
+      "Bash(mkdir *)",
+      "Bash(git diff *)",
+      "Bash(git stash)",
+      "Bash(git stash *)"
     ]
-  }
+  },
+  "$version": 3
 }
