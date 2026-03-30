@@ -5,22 +5,29 @@ Completed:
 
 ### Changes Made
 - **Delegated fitToData()** to viewportHelper.fitToData() - reduced 22 lines to 2
+- **Kept xToPixel/yToPixel** for internal rendering use (required by drawAxes, drawPoints, drawTrendlines)
 
 ### Results
-- CrossplotEngine.ts: 1518 → 1389 lines (-129 lines, -8.5%)
+- CrossplotEngine.ts: 1518 → 1391 lines (-127 lines, -8.4%)
 - TypeScript compilation: ✅ passes
 - Backend tests: ✅ 102 passing
+
+### Delegated Methods Summary
+1. zoom() → viewportHelper.zoom()
+2. pan() → viewportHelper.pan()
+3. fitToData() → viewportHelper.fitToData()
+4. resetViewport() → viewportHelper.resetViewport()
+5. applyConfigAxisOverrides() → viewportHelper.applyConfigAxisOverrides()
 
 ### Still Pending (P0 files)
 - WellCanvasView.tsx (959 lines) - Large React component with many hooks
 - CurveTrack.ts (731 lines) - Already has modular helpers
 - CanvasEngine.ts (619 lines) - Well-structured
 - backend/api/curves.py (442 lines) - Has helper functions, route bodies long
-- backend/api/loading.py (522 lines) - Already split
 
 ### Next Session Priority
-- Continue delegating event handlers to CrossplotInteraction
-- Or split WellCanvasView.tsx into sub-components
+- Split WellCanvasView.tsx into sub-components
+- Or move logic from backend/api/curves.py to services layer
 
 ## Previous Sessions (Qwen Code)
 
