@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { useAuthStore } from './stores/authStore';
+import { useBackendAuth } from './hooks/useBackendAuth';
+import { useFileDragDrop, useProjectsHomeSetup } from './hooks/useFileDragDrop';
+
 import StatusBar from './features/app/components/StatusBar';
 import WelcomeScreen from './views/WelcomeScreen';
 import ProjectHome from './views/ProjectHome';
@@ -12,7 +14,7 @@ import MainLayout from './features/app/components/MainLayout';
 import { useProjectStore } from './shared/stores/projectStore';
 import { useAppStore, AppView } from './shared/stores/appStore';
 import { useCanvasStore } from './stores/canvasStore';
-import { useLoadingStore } from './features/loading/store/loadingStore';
+
 import ProjectsHomeSetup from './components/ProjectsHomeSetup';
 
 // Declare IPC types
@@ -30,11 +32,11 @@ declare global {
 }
 
 export default function App() {
-    const [backendStatus, setBackendStatus] = useState<string>('Connecting...');
+    const { backendStatus } = useBackendAuth();
     const { currentView, setCurrentView } = useAppStore(useShallow((s) => ({ currentView: s.currentView, setCurrentView: s.setCurrentView })));
-    const { setUser, setIsLoading, setError } = useAuthStore(useShallow((s) => ({ setUser: s.setUser, setIsLoading: s.setIsLoading, setError: s.setError })));
     const currentProject = useProjectStore((s) => s.currentProject);
     const { canvases, createCanvas, resetCanvasState } = useCanvasStore(useShallow((s) => ({ canvases: s.canvases, createCanvas: s.createCanvas, resetCanvasState: s.resetCanvasState })));
+    const { showHomeSetup, handleHomeSetupComplete } = useProjectsHomeSetup();
 
     const getNextCanvasName = () => {
         const usedIndexes = canvases
@@ -86,81 +88,9 @@ export default function App() {
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [createCanvas, currentProject, currentView, setCurrentView, canvases]);
 
-    useEffect(() => {
-        const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-        const waitForBackendHealth = async (port: number): Promise<boolean> => {
-            for (let attempt = 0; attempt < 20; attempt += 1) {
-                try {
-                    const healthRes = await fetch(`http://127.0.0.1:${port}/health`);
-                    if (healthRes.ok) {
-                        const healthData = await healthRes.json() as { status?: string };
-                        if (healthData.status === 'ok') {
-                            return true;
-                        }
-                    }
-                } catch {
-                    // Backend is still starting up.
-                }
-
-                await delay(250);
-            }
-
-            return false;
-        };
-
-        const checkBackendAndAuth = async () => {
-            try {
-                const port = await window.electronAPI.getBackendPort();
-                const isHealthy = await waitForBackendHealth(port);
-
-                if (!isHealthy) {
-                    setBackendStatus('Backend unavailable');
-                    return;
-                }
-
-                setBackendStatus('Backend connected');
-                void useAppStore.getState().refreshBackendPort();
-
-                try {
-                    setIsLoading(true);
-                    const authRes = await fetch(`http://127.0.0.1:${port}/auth/current-user`);
-                    if (!authRes.ok) throw new Error('Authentication failed');
-                    const userData = await authRes.json();
-                    setUser(userData);
-                } catch (authErr: unknown) {
-                    const message = authErr instanceof Error ? authErr.message : 'Authentication failed';
-                    console.error('Auth error:', authErr);
-                    setError(message);
-                } finally {
-                    setIsLoading(false);
-                }
-            } catch (err: unknown) {
-                const message = err instanceof Error ? err.message : String(err);
-                setBackendStatus(`Failed to connect: ${message}`);
-            }
-        };
-
-        void checkBackendAndAuth();
-    }, [setUser, setIsLoading, setError]);
-
-    const { setFiles, updateFile, setState, reset } = useLoadingStore(useShallow((s) => ({ setFiles: s.setFiles, updateFile: s.updateFile, setState: s.setState, reset: s.reset })));
     const loadCanvasesFromDB = useCanvasStore((s) => s.loadCanvasesFromDB);
-    const [isDragging, setIsDragging] = useState(false);
-    const [showHomeSetup, setShowHomeSetup] = useState(false);
-
-    useEffect(() => {
-        const checkHomePath = async () => {
-            const homePath = await window.electronAPI.storeGet('projectsHomePath');
-            if (!homePath) setShowHomeSetup(true);
-        };
-        checkHomePath();
-    }, []);
-
-    const handleHomeSetupComplete = async (path: string) => {
-        await window.electronAPI.storeSet('projectsHomePath', path);
-        setShowHomeSetup(false);
-    };
+    const { isDragging, handleDragOver, handleDragLeave, handleDrop } = useFileDragDrop(currentProject);
 
     useEffect(() => {
         if (!currentProject) {
@@ -173,76 +103,6 @@ export default function App() {
             console.error('Failed to load Well Canvases:', error);
         });
     }, [currentProject, loadCanvasesFromDB, resetCanvasState]);
-
-    const handleDragOver = (e: React.DragEvent) => {
-        // Only show file-drop UI for real file drags, not in-app curve drags
-        if (!e.dataTransfer.types.includes('Files')) return;
-        e.preventDefault();
-        if (currentProject) setIsDragging(true);
-    };
-
-    const handleDragLeave = () => setIsDragging(false);
-
-    const handleDrop = async (e: React.DragEvent) => {
-        e.preventDefault();
-        setIsDragging(false);
-        // Ignore in-app curve/well/dataset drags — only process file drops
-        if (!currentProject || !e.dataTransfer.types.includes('Files')) return;
-
-        const droppedFiles = Array.from(e.dataTransfer.files);
-        if (droppedFiles.length === 0) return;
-
-        reset();
-        setState('RECEIVED');
-
-        const initialFiles = await Promise.all(
-            droppedFiles.map(async (f) => {
-                let rawContent: string | undefined;
-                if (f.name.toLowerCase().endsWith('.csv')) {
-                    rawContent = await f.text();
-                }
-                return {
-                    id: Math.random().toString(36).substring(7),
-                    name: f.name,
-                    size: f.size,
-                    status: 'reading' as const,
-                    rawContent,
-                };
-            })
-        );
-        setFiles(initialFiles);
-
-        const port = await window.electronAPI.getBackendPort();
-
-        for (const file of droppedFiles) {
-            const fileId = initialFiles[droppedFiles.indexOf(file)].id;
-            try {
-                const filePath = await window.electronAPI.getFilePath(file);
-                const vaultRes = await fetch(`http://127.0.0.1:${port}/vault/store`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        project_path: currentProject.location,
-                        source_file_path: filePath,
-                        well_id: null
-                    })
-                });
-
-                if (!vaultRes.ok) throw new Error('Vault storage failed');
-                const vaultData = await vaultRes.json();
-
-                updateFile(fileId, {
-                    status: 'reading',
-                    vaultPath: vaultData.file_path
-                });
-
-            } catch (err: any) {
-                updateFile(fileId, { status: 'failed', error: err.message });
-            }
-        }
-
-        setState('CONFIRMED');
-    };
 
     // If no project is open, show Welcome Screen
     if (!currentProject) {

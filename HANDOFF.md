@@ -1,6 +1,21 @@
-Last agent: Antigravity (Codex continuation)
+Last agent: Codex (continuing Antigravity)
 
 Completed:
+
+## App.tsx Hook Refactoring
+
+### Changes Made
+- **Extracted** backend auth logic to `useBackendAuth` hook
+- **Extracted** file drag/drop logic to `useFileDragDrop` hook
+- **Extracted** projects home setup to `useProjectsHomeSetup` hook
+- **Removed** duplicate inline code (~140 lines removed)
+
+### Results
+- App.tsx: 309 → 169 lines (**-45%**)
+- TypeScript compilation: ✅ Clean
+- All 77 backend tests: ✅ Pass
+
+---
 
 ## CrossplotEngine.ts Viewport Synchronization Fix (CRITICAL)
 
