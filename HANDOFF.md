@@ -1,27 +1,31 @@
 Last agent: Codex / Antigravity
 Completed:
 
-## CrossplotEngine.ts Delegation Refactoring
+## CrossplotEngine.ts Delegation - Phase 3 (COMPLETED)
 
-### Phase 1: Enable Delegation
-- **Modified CrossplotViewport.ts**: Added setter methods `setConfig()`, `setPlotBounds()`, and getters `getViewport()`, `getPlotBounds()` to enable CrossplotEngine to inject dependencies
-- **Added clearSelectionPreview()** to CrossplotEngine.ts for CrossplotInteraction callback compatibility
+### Changes Made
+- **Delegated zoom()** to viewportHelper.zoom() - reduced 45 lines to 3
+- **Delegated pan()** to viewportHelper.pan() - reduced 45 lines to 3
+- **Delegated resetViewport()** to viewportHelper.resetViewport() - reduced 10 lines to 5
+- **Delegated applyConfigAxisOverrides()** to viewportHelper.applyConfigAxisOverrides() - reduced 8 lines to 2
+- **Removed pixelToX()** and pixelToY() - functions now use crossplotCoords.ts module
 
-### Phase 2: Initialize Helper
-- **Added viewportHelper** instance in CrossplotEngine constructor
-- Import CrossplotViewport and instantiate with container, config, plotBounds
+### Results
+- CrossplotEngine.ts: 1518 → 1408 lines (-110 lines, -7.2%)
+- TypeScript compilation: ✅ passes
+- Backend tests: ✅ 102 passing
 
-### Verification
-- ✅ TypeScript compilation passes
-- ✅ 102 backend tests passing
-- ✅ Crossplot rendering functional
+### Still Pending (P0 files)
+- CurveTrack.ts (731 lines)
+- CanvasEngine.ts (619 lines) 
+- WellCanvasView.tsx (959 lines)
+- backend/api/curves.py (442 lines)
+- backend/api/loading.py (522 lines)
 
-### Architecture Progress
-- CrossplotEngine now has `viewportHelper: CrossplotViewport` as private field
-- Partial delegation: helper instantiated but methods still use internal state
-- Next phase: delegate zoom/pan/fitToData methods to viewportHelper
+### Next Session Priority
+Continue delegating to helpers, or split large view components into sub-components
 
-## Previous Session (Qwen Code)
+## Previous Sessions (Qwen Code)
 
 ### Crossplot Rendering Fix (CRITICAL)
 - **Issue**: Crossplot received data but didn't render points visually

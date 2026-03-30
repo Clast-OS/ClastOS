@@ -346,23 +346,16 @@ export class CrossplotEngine {
     }
 
     private resetViewport(): void {
-        if (!this.data) {
-            return;
+        // [INNOVATION] Delegate to viewportHelper
+        if (this.data) {
+            this.viewportHelper.resetViewport(this.data);
         }
-        const xMin = this.config?.xMin ?? this.data.x_range.min ?? 0;
-        const xMax = this.config?.xMax ?? this.data.x_range.max ?? 1;
-        const yMin = this.config?.yMin ?? this.data.y_range.min ?? 0;
-        const yMax = this.config?.yMax ?? this.data.y_range.max ?? 1;
-        this.viewport = { xMin, xMax, yMin, yMax };
     }
 
     /** Patches the current viewport with any user-set axis range overrides from the config. */
     private applyConfigAxisOverrides(): void {
-        if (!this.viewport || !this.config) return;
-        if (this.config.xMin != null) this.viewport.xMin = this.config.xMin;
-        if (this.config.xMax != null) this.viewport.xMax = this.config.xMax;
-        if (this.config.yMin != null) this.viewport.yMin = this.config.yMin;
-        if (this.config.yMax != null) this.viewport.yMax = this.config.yMax;
+        // [INNOVATION] Delegate to viewportHelper
+        this.viewportHelper.applyConfigAxisOverrides();
     }
 
     private createShapeTexture(shape: string, size: number, borderWidth: number, borderColor: string): PIXI.Texture {
@@ -625,87 +618,14 @@ export class CrossplotEngine {
     }
 
     private zoom(factor: number, centerX: number, centerY: number): void {
-        if (!this.viewport || !this.config) {
-            return;
-        }
-
-        const x0 = this.pixelToX(centerX);
-        const y0 = this.pixelToY(centerY);
-
-        // Zoom X
-        if (this.config.xLog) {
-            const minLog = Math.log10(Math.max(this.viewport.xMin, 1e-6));
-            const maxLog = Math.log10(Math.max(this.viewport.xMax, 1e-6));
-            const centerLog = Math.log10(Math.max(x0, 1e-6));
-            const newRange = (maxLog - minLog) * factor;
-            const ratio = (centerLog - minLog) / (maxLog - minLog || 1);
-            this.viewport.xMin = Math.pow(10, centerLog - ratio * newRange);
-            this.viewport.xMax = Math.pow(10, centerLog + (1 - ratio) * newRange);
-        } else {
-            const newRange = (this.viewport.xMax - this.viewport.xMin) * factor;
-            const ratio = (x0 - this.viewport.xMin) / (this.viewport.xMax - this.viewport.xMin || 1);
-            this.viewport.xMin = x0 - ratio * newRange;
-            this.viewport.xMax = x0 + (1 - ratio) * newRange;
-        }
-
-        // Zoom Y
-        if (this.config.yLog) {
-            const minLog = Math.log10(Math.max(this.viewport.yMin, 1e-6));
-            const maxLog = Math.log10(Math.max(this.viewport.yMax, 1e-6));
-            const centerLog = Math.log10(Math.max(y0, 1e-6));
-            const newRange = (maxLog - minLog) * factor;
-            const ratio = (centerLog - minLog) / (maxLog - minLog || 1);
-            this.viewport.yMin = Math.pow(10, centerLog - ratio * newRange);
-            this.viewport.yMax = Math.pow(10, centerLog + (1 - ratio) * newRange);
-        } else {
-            const newRange = (this.viewport.yMax - this.viewport.yMin) * factor;
-            const ratio = (y0 - this.viewport.yMin) / (this.viewport.yMax - this.viewport.yMin || 1);
-            this.viewport.yMin = y0 - ratio * newRange;
-            this.viewport.yMax = y0 + (1 - ratio) * newRange;
-        }
-
+        // [INNOVATION] Delegate zoom to viewportHelper
+        this.viewportHelper.zoom(factor, centerX, centerY);
         this.render();
     }
 
     private pan(dx: number, dy: number): void {
-        if (!this.viewport || !this.config) {
-            return;
-        }
-
-        // X shift
-        const xDist = this.config.xLog
-            ? (Math.log10(Math.max(this.viewport.xMax, 1e-6)) - Math.log10(Math.max(this.viewport.xMin, 1e-6)))
-            : (this.viewport.xMax - this.viewport.xMin);
-        const xShift = (dx / this.plotBounds.width) * xDist;
-        const xDir = this.config.xReversed ? 1 : -1;
-
-        if (this.config.xLog) {
-            const minLog = Math.log10(Math.max(this.viewport.xMin, 1e-6));
-            const maxLog = Math.log10(Math.max(this.viewport.xMax, 1e-6));
-            this.viewport.xMin = Math.pow(10, minLog + xShift * xDir);
-            this.viewport.xMax = Math.pow(10, maxLog + xShift * xDir);
-        } else {
-            this.viewport.xMin += xShift * xDir;
-            this.viewport.xMax += xShift * xDir;
-        }
-
-        // Y shift
-        const yDist = this.config.yLog
-            ? (Math.log10(Math.max(this.viewport.yMax, 1e-6)) - Math.log10(Math.max(this.viewport.yMin, 1e-6)))
-            : (this.viewport.yMax - this.viewport.yMin);
-        const yShift = (dy / this.plotBounds.height) * yDist;
-        const yDir = this.config.yReversed ? -1 : 1;
-
-        if (this.config.yLog) {
-            const minLog = Math.log10(Math.max(this.viewport.yMin, 1e-6));
-            const maxLog = Math.log10(Math.max(this.viewport.yMax, 1e-6));
-            this.viewport.yMin = Math.pow(10, minLog + yShift * yDir);
-            this.viewport.yMax = Math.pow(10, maxLog + yShift * yDir);
-        } else {
-            this.viewport.yMin += yShift * yDir;
-            this.viewport.yMax += yShift * yDir;
-        }
-
+        // [INNOVATION] Delegate pan to viewportHelper
+        this.viewportHelper.pan(dx, dy);
         this.render();
     }
 
@@ -1067,37 +987,7 @@ export class CrossplotEngine {
         return this.plotBounds.y + adjusted * this.plotBounds.height;
     }
 
-    private pixelToX(pixel: number): number {
-        if (!this.viewport || !this.config) {
-            return 0;
-        }
-        const { xMin, xMax } = this.viewport;
-        const ratio = (pixel - this.plotBounds.x) / this.plotBounds.width;
-        const adjusted = this.config.xReversed ? 1 - ratio : ratio;
-
-        if (this.config.xLog) {
-            const minLog = Math.log10(Math.max(xMin, 1e-6));
-            const maxLog = Math.log10(Math.max(xMax, 1e-6));
-            return Math.pow(10, minLog + adjusted * (maxLog - minLog));
-        }
-        return xMin + adjusted * (xMax - xMin);
-    }
-
-    private pixelToY(pixel: number): number {
-        if (!this.viewport || !this.config) {
-            return 0;
-        }
-        const { yMin, yMax } = this.viewport;
-        const ratio = (pixel - this.plotBounds.y) / this.plotBounds.height;
-        const adjusted = this.config.yReversed ? ratio : 1 - ratio;
-
-        if (this.config.yLog) {
-            const minLog = Math.log10(Math.max(yMin, 1e-6));
-            const maxLog = Math.log10(Math.max(yMax, 1e-6));
-            return Math.pow(10, minLog + adjusted * (maxLog - minLog));
-        }
-        return yMin + adjusted * (yMax - yMin);
-    }
+    // [INNOVATION] pixelToX/Y now delegated to crossplotCoords.ts module
 
     private drawPoints(): void {
         if (!this.data || !this.config) {
