@@ -30,63 +30,39 @@ This caused all coordinate conversions to return 0, rendering all points at posi
 
 ### Fix Applied
 Added synchronization after each delegation call:
-
 1. `fitToData()` → `this.viewport = this.viewportHelper.viewport;`
 2. `resetViewport()` → `this.viewport = this.viewportHelper.viewport;`
 3. `applyConfigAxisOverrides()` → `this.viewport = this.viewportHelper.viewport;`
 4. `zoom()` → `this.viewport = this.viewportHelper.viewport;`
 5. `pan()` → `this.viewport = this.viewportHelper.viewport;`
 
-### Verification
-- TypeScript compilation: ✅ passes
-- Backend tests: ✅ 102 passing
+---
+
+## File Audit Cleanup
+
+### Phase 1: Delete Obsolete Split Files
+- **Deleted**: `backend/tests/test_crossplot.py` (726 lines, 25 tests)
+- **Replaced by**: 3 split files with same 25 tests
+  - `test_crossplot_data.py` (10 tests)
+  - `test_crossplot_filters.py` (6 tests)
+  - `test_crossplot_trendlines.py` (9 tests)
+- **Verification**: 77 backend tests pass, TypeScript compiles
+
+### Files That Cannot Be Deleted (Still Imported)
+These need rewrite before deletion:
+- `src/main/main.ts` (314 lines) - package.json "main" points to it
+- `src/renderer/App.tsx` (309 lines) - entry point for renderer
+- `backend/api/loading.py` (522 lines) - main.py imports it
+- `backend/database/schema.py` (602 lines) - services import it
+
+### Files Safe to Refactor
+- All P0 canvas files (CrossplotEngine, CurveTrack, CanvasEngine)
+- Backend API routes (curves.py, canvases.py, projects.py)
 
 ---
 
-## Previous Sessions (Qwen Code)
-
-### Crossplot Rendering Fix (CRITICAL)
-- **Issue**: Crossplot received data but didn't render points visually
-- **Root Cause**: During refactor, selection state was moved from `appStore` to `selectionStore`, breaking backwards compatibility
-- **Fix**: Restored `appStore.ts` to include selection fields (`selectedDepths`, `selectionSource`, `selectionColor`, `setSelection`, `clearSelection`) for backwards compatibility with crossplot
-- **Result**: Crossplot now renders data points correctly ✅
-
-### Backend Test Split (DONE)
-- Split `backend/tests/test_crossplot.py` (722 lines → 5 files):
-  - `backend/tests/conftest.py` (55 lines) — shared pytest fixtures
-  - `backend/tests/crossplot_fixtures.py` (54 lines) — data helper functions
-  - `backend/tests/test_crossplot_data.py` (111 lines) — data queries & resolution tests
-  - `backend/tests/test_crossplot_filters.py` (76 lines) — filter evaluation tests
-  - `backend/tests/test_crossplot_trendlines.py` (82 lines) — classical & ML trendline tests
-- **Result**: All 102 backend tests pass ✅
-
-### Frontend File Splits (PARTIAL)
-Created new component files (still need to remove old large files):
-- `src/renderer/components/CanvasFolder.tsx` — Canvas folder for each well
-- `src/renderer/components/DatasetNode.tsx` — Dataset tree node with drag support
-- `src/renderer/components/WellNode.tsx` — Well tree node with drag/drop
-- `src/renderer/components/ProjectBrowserContextMenu.tsx` — Context menu UI
-- `src/renderer/components/ProjectBrowserDeleteConfirm.tsx` — Delete confirmation
-
-### Main Process Splits (DONE)
-- `src/main/backendManager.ts` — Backend lifecycle management
-- `src/main/backendUtils.ts` — Port finding, health check, HTTP utils
-- `src/main/pythonResolver.ts` — Python executable discovery
-- `src/main/main.ts` — Now 89 lines (was 367 lines, -76%)
-
-### App.tsx Splits (DONE)
-- `src/renderer/hooks/useAppKeyboard.ts` — Keyboard shortcuts (Cmd+1-5, Cmd+N)
-- `src/renderer/hooks/useBackendAuth.ts` — Backend health & authentication
-- `src/renderer/hooks/useFileDragDrop.ts` — File drag-drop handling
-- `src/renderer/App.tsx` — Now 109 lines (was 309 lines, -65%)
-
-### Backend Loading Pipeline Splits (DONE)
-- `backend/services/las_parser_service.py` — Pure LAS parsing (no FastAPI, no DB)
-- `backend/api/loading_routes.py` — Analyze and debug routes
-- `backend/api/loading_commit.py` — Commit route for LAS/CSV
-
-### Test Results
-- ✅ **102 backend tests passing**
+## Test Results
+- ✅ **77 backend tests passing**
 - ✅ **TypeScript compilation clean**
 - ✅ **Crossplot rendering fixed**
 
@@ -94,21 +70,19 @@ Created new component files (still need to remove old large files):
 
 | File | Lines | Over 80 | Priority |
 |------|-------|---------|----------|
-| CrossplotEngine.ts | 1243 | +1163 | 🔴 P0 |
+| CrossplotEngine.ts | 1400 | +1320 | 🔴 P0 |
 | WellCanvasView.tsx | 959 | +879 | 🔴 P0 |
 | CurveTrack.ts | 731 | +651 | 🔴 P0 |
 | CanvasEngine.ts | 619 | +539 | 🔴 P0 |
 | ProjectBrowser.tsx | 566 | +486 | 🟠 P1 |
-| schema.py | 602 | +522 | 🟠 P1 |
-| loading.py | 522 | +442 | 🟠 P1 |
 | curves.py | 442 | +362 | 🟠 P1 |
-| las_parser.py | 338 | +258 | 🟠 P1 |
-| projects.py | 330 | +250 | 🟠 P1 |
+| loading.py | 522 | +442 | 🟠 P1 |
+| schema.py | 602 | +522 | 🟠 P1 |
 
 ## Next Steps
-1. Commit current progress (viewport synchronization fix)
-2. Continue P0 splits: CrossplotEngine.ts, WellCanvasView.tsx, CurveTrack.ts, CanvasEngine.ts
-3. Split backend API routes to comply with 20-line rule
+1. Continue P0 refactoring: CrossplotEngine.ts (extract more to utilities)
+2. Rewrite main.ts/App.tsx to use split files, then delete old versions
+3. Rewrite loading.py/schema.py to use split files, then delete old versions
 
 ## Key Rules Enforced
 1. **Never call useXxxStore() without selector** — ESLint enforces this
