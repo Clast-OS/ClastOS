@@ -205,6 +205,7 @@ export class CrossplotEngine {
     public fitToData(points: CrossplotPoint[]): void {
         // [INNOVATION] Delegate fitToData to viewportHelper
         this.viewportHelper.fitToData(points);
+        this.viewport = this.viewportHelper.viewport;
     }
 
     public resetFit(): void {
@@ -336,6 +337,7 @@ export class CrossplotEngine {
         // [INNOVATION] Delegate to viewportHelper
         if (this.data) {
             this.viewportHelper.resetViewport(this.data);
+            this.viewport = this.viewportHelper.viewport;
         }
     }
 
@@ -343,6 +345,7 @@ export class CrossplotEngine {
     private applyConfigAxisOverrides(): void {
         // [INNOVATION] Delegate to viewportHelper
         this.viewportHelper.applyConfigAxisOverrides();
+        this.viewport = this.viewportHelper.viewport;
     }
 
     private createShapeTexture(shape: string, size: number, borderWidth: number, borderColor: string): PIXI.Texture {
@@ -607,12 +610,14 @@ export class CrossplotEngine {
     private zoom(factor: number, centerX: number, centerY: number): void {
         // [INNOVATION] Delegate zoom to viewportHelper
         this.viewportHelper.zoom(factor, centerX, centerY);
+        this.viewport = this.viewportHelper.viewport;
         this.render();
     }
 
     private pan(dx: number, dy: number): void {
         // [INNOVATION] Delegate pan to viewportHelper
         this.viewportHelper.pan(dx, dy);
+        this.viewport = this.viewportHelper.viewport;
         this.render();
     }
 

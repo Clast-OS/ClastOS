@@ -2,42 +2,46 @@ Last agent: Antigravity (Codex continuation)
 
 Completed:
 
-## CrossplotEngine.ts Delegation - Phase 5 (COMPLETED)
+## CrossplotEngine.ts Viewport Synchronization Fix (CRITICAL)
 
-### Changes Made
-- **Delegated xToPixel()** to crossplotCoords.xToPixel() utility
-- **Delegated yToPixel()** to crossplotCoords.yToPixel() utility  
-- **Delegated drawAxes()** to crossplotAxisRenderer.drawAxes() utility
-- **Removed unused methods**: getThemeColors, getTicks, drawDashedLine (empty stubs)
+### Issue
+Crossplot received data but points were not rendering visually. All points appeared stacked at position (0, 0).
 
-### Results
-- CrossplotEngine.ts: 1391 → 1243 lines (-148 lines, -10.6%)
+### Root Cause
+During the viewport delegation refactor, `CrossplotEngine.viewport` was not being synchronized with `viewportHelper.viewport`.
+
+When viewport operations were delegated to `viewportHelper`:
+- `fitToData()` → `viewportHelper.fitToData()` ✅
+- `resetViewport()` → `viewportHelper.resetViewport()` ✅  
+- `applyConfigAxisOverrides()` → `viewportHelper.applyConfigAxisOverrides()` ✅
+- `zoom()` → `viewportHelper.zoom()` ✅
+- `pan()` → `viewportHelper.pan()` ✅
+
+The `viewportHelper.viewport` was updated correctly, but `CrossplotEngine.viewport` remained `null`.
+
+All rendering methods (`xToPixel()`, `yToPixel()`, `drawGrid()`, etc.) checked `this.viewport` directly:
+```typescript
+if (!this.viewport || !this.config) {
+    return 0;
+}
+```
+
+This caused all coordinate conversions to return 0, rendering all points at position (0,0).
+
+### Fix Applied
+Added synchronization after each delegation call:
+
+1. `fitToData()` → `this.viewport = this.viewportHelper.viewport;`
+2. `resetViewport()` → `this.viewport = this.viewportHelper.viewport;`
+3. `applyConfigAxisOverrides()` → `this.viewport = this.viewportHelper.viewport;`
+4. `zoom()` → `this.viewport = this.viewportHelper.viewport;`
+5. `pan()` → `this.viewport = this.viewportHelper.viewport;`
+
+### Verification
 - TypeScript compilation: ✅ passes
 - Backend tests: ✅ 102 passing
 
-### Delegated Methods Summary (All Phases)
-1. zoom() → viewportHelper.zoom()
-2. pan() → viewportHelper.pan()
-3. fitToData() → viewportHelper.fitToData()
-4. resetViewport() → viewportHelper.resetViewport()
-5. applyConfigAxisOverrides() → viewportHelper.applyConfigAxisOverrides()
-6. xToPixel() → xToPixelUtil()
-7. yToPixel() → yToPixelUtil()
-8. drawAxes() → drawAxesUtil()
-
-### Total Reduction
-- Original: 1526 lines
-- Current: 1243 lines  
-- Total removed: 283 lines (-18.5%)
-
-### Still Pending
-- WellCanvasView.tsx (959 lines)
-- CurveTrack.ts (731 lines)
-- CanvasEngine.ts (619 lines)
-
-### Next Session Priority
-- Continue delegating more methods to existing utilities
-- Or extract additional helpers (render, data, interaction)
+---
 
 ## Previous Sessions (Qwen Code)
 
@@ -102,7 +106,7 @@ Created new component files (still need to remove old large files):
 | projects.py | 330 | +250 | 🟠 P1 |
 
 ## Next Steps
-1. Commit current progress (76 files changed)
+1. Commit current progress (viewport synchronization fix)
 2. Continue P0 splits: CrossplotEngine.ts, WellCanvasView.tsx, CurveTrack.ts, CanvasEngine.ts
 3. Split backend API routes to comply with 20-line rule
 
