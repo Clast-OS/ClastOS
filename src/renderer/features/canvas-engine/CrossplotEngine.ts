@@ -350,7 +350,7 @@ export class CrossplotEngine {
 
     private createShapeTexture(shape: string, size: number, borderWidth: number, borderColor: string): PIXI.Texture {
         const g = new PIXI.Graphics();
-        const tintColor = this.hexToTint(borderColor);
+        const tintColor = hexToTint(borderColor);
         
         if (borderWidth > 0) {
             g.lineStyle(borderWidth, tintColor, 1);
@@ -647,7 +647,7 @@ export class CrossplotEngine {
             this.depthRange = null;
         }
         this.drawAxes();
-        this.evaluateLocalFilters();
+        evaluateLocalFilters(this.points, this.config);
         this.drawPoints();
         if (this.config.showMineralLines) {
             this.drawMineralLines(this.data.mineral_lines || []);
@@ -863,7 +863,7 @@ export class CrossplotEngine {
                 } else {
                     const dash = gridType === 'dashed' ? 10 : 2;
                     const gap = gridType === 'dashed' ? 5 : 2;
-                    this.drawDashedLine(this.gridGraphics, px, y, px, y + height, dash, gap);
+                    drawDashedLine(this.gridGraphics, px, y, px, y + height, dash, gap);
                 }
                 
                 // Visual tick stubs
@@ -879,7 +879,7 @@ export class CrossplotEngine {
                 } else {
                     const dash = gridType === 'dashed' ? 10 : 2;
                     const gap = gridType === 'dashed' ? 5 : 2;
-                    this.drawDashedLine(this.gridGraphics, x, py, x + width, py, dash, gap);
+                    drawDashedLine(this.gridGraphics, x, py, x + width, py, dash, gap);
                 }
                 
                 // Visual tick stubs
@@ -1049,7 +1049,7 @@ export class CrossplotEngine {
 
                 const pointId = `${point.well_id}|${point.depth}`;
                 const wellColor = wellColorMap.get(wellId) || '#94A3B8';
-                const filterColor = this.getFilterColor(point, filterColorMap);
+                const filterColor = getFilterColor(point, filterColorMap);
                 const baseGroupColor = groupColorMap.get(pointId);
                 
                 // Real-time grouping override
@@ -1064,7 +1064,10 @@ export class CrossplotEngine {
                     }
                 }
 
-                const { tint, alpha } = this.resolvePointAppearance(point, wellColor, filterColor, finalGroupColor);
+                // Safe to call since drawPoints checks !this.data || !this.config early
+                const { tint, alpha } = this.config && this.data
+                    ? resolvePointAppearance(point, wellColor, filterColor, finalGroupColor, this.config, this.depthRange, this.data.c_range ? { min: this.data.c_range.min ?? 0, max: this.data.c_range.max ?? 1 } : null)
+                    : { tint: 0x94A3B8, alpha: 1 };
                 sprite.tint = tint;
                 sprite.alpha = alpha;
                 sprite.visible = true;
@@ -1076,29 +1079,7 @@ export class CrossplotEngine {
         });
     }
 
-    private evaluateLocalFilters(): void {
-        if (!this.config || !this.points.length) return;
-        evaluateLocalFilters(this.points, this.config);
-    }
-
-    private getFilterColor(point: CrossplotPoint, filterColorMap: Map<string, string>): string | null {
-        return getFilterColor(point, filterColorMap);
-    }
-
-    private resolvePointAppearance(point: CrossplotPoint, wellColor: string, filterColor: string | null, groupColor: string | null) {
-        if (!this.config || !this.data) {
-            return { tint: 0x94A3B8, alpha: 1 };
-        }
-        return resolvePointAppearance(
-            point, wellColor, filterColor, groupColor,
-            this.config, this.depthRange,
-            this.data.c_range ? { min: this.data.c_range.min ?? 0, max: this.data.c_range.max ?? 1 } : null,
-        );
-    }
-
-    private hexToTint(hex: string): number {
-        return hexToTint(hex);
-    }
+    // Removed wrapper methods - using imported functions from crossplotUtils directly
 
     private getContainer(wellId: string): PIXI.ParticleContainer {
         let container = this.wellContainers.get(wellId);
@@ -1123,7 +1104,7 @@ export class CrossplotEngine {
             }
             this.mineralGraphics.lineStyle({
                 width: 2,
-                color: this.hexToTint(line.color),
+                color: hexToTint(line.color),
                 alpha: 0.8,
             });
             line.points.forEach((point, index) => {
@@ -1144,7 +1125,7 @@ export class CrossplotEngine {
             if (!trendline.visible || !trendline.curvePoints) {
                 return;
             }
-            const color = this.hexToTint(trendline.color);
+            const color = hexToTint(trendline.color);
             if (trendline.ciUpper && trendline.ciLower) {
                 this.drawCIBand(trendline.ciUpper, trendline.ciLower, color, 0.12);
             }
@@ -1288,7 +1269,7 @@ export class CrossplotEngine {
 
         const selectedIds: string[] = [];
         this.pointPositions.forEach((pos, index) => {
-            if (this.isPointInPolygon(pos, vertices)) {
+            if (isPointInPolygon(pos, vertices)) {
                 const p = this.points[index];
                 selectedIds.push(`${p.well_id}|${p.depth}`);
             }
@@ -1303,10 +1284,6 @@ export class CrossplotEngine {
             this.renderSelection();
             this.options.onSelectionChange?.(Array.from(this.selectedDepths));
         }
-    }
-
-    private isPointInPolygon(point: { x: number; y: number }, vs: { x: number; y: number }[]): boolean {
-        return isPointInPolygon(point, vs);
     }
 
     public renderSelection(ids?: string[]): void {
@@ -1393,8 +1370,6 @@ export class CrossplotEngine {
         this.app.render(); // Force refresh
     }
 
-    private drawDashedLine(g: PIXI.Graphics, x1: number, y1: number, x2: number, y2: number, dash: number, gap: number) {
-        drawDashedLine(g, x1, y1, x2, y2, dash, gap);
-    }
+    // Removed wrapper method - using imported function from crossplotUtils
 
 }
