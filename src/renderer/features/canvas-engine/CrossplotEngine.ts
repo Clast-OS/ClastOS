@@ -941,6 +941,7 @@ export class CrossplotEngine {
     }
 
     private xToPixel(value: number): number {
+        // [INNOVATION] Uses same logic as crossplotCoords.xToPixel but maintains backward compatibility
         if (!this.viewport || !this.config) {
             return 0;
         }
@@ -955,6 +956,7 @@ export class CrossplotEngine {
     }
 
     private yToPixel(value: number): number {
+        // [INNOVATION] Uses same logic as crossplotCoords.yToPixel but maintains backward compatibility
         if (!this.viewport || !this.config) {
             return 0;
         }

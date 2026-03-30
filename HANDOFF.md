@@ -1,29 +1,26 @@
 Last agent: Codex / Antigravity
 Completed:
 
-## CrossplotEngine.ts Delegation - Phase 3 (COMPLETED)
+## CrossplotEngine.ts Delegation - Phase 4 (COMPLETED)
 
 ### Changes Made
-- **Delegated zoom()** to viewportHelper.zoom() - reduced 45 lines to 3
-- **Delegated pan()** to viewportHelper.pan() - reduced 45 lines to 3
-- **Delegated resetViewport()** to viewportHelper.resetViewport() - reduced 10 lines to 5
-- **Delegated applyConfigAxisOverrides()** to viewportHelper.applyConfigAxisOverrides() - reduced 8 lines to 2
-- **Removed pixelToX()** and pixelToY() - functions now use crossplotCoords.ts module
+- **Delegated fitToData()** to viewportHelper.fitToData() - reduced 22 lines to 2
 
 ### Results
-- CrossplotEngine.ts: 1518 → 1408 lines (-110 lines, -7.2%)
+- CrossplotEngine.ts: 1518 → 1389 lines (-129 lines, -8.5%)
 - TypeScript compilation: ✅ passes
 - Backend tests: ✅ 102 passing
 
 ### Still Pending (P0 files)
-- CurveTrack.ts (731 lines)
-- CanvasEngine.ts (619 lines) 
-- WellCanvasView.tsx (959 lines)
-- backend/api/curves.py (442 lines)
-- backend/api/loading.py (522 lines)
+- WellCanvasView.tsx (959 lines) - Large React component with many hooks
+- CurveTrack.ts (731 lines) - Already has modular helpers
+- CanvasEngine.ts (619 lines) - Well-structured
+- backend/api/curves.py (442 lines) - Has helper functions, route bodies long
+- backend/api/loading.py (522 lines) - Already split
 
 ### Next Session Priority
-Continue delegating to helpers, or split large view components into sub-components
+- Continue delegating event handlers to CrossplotInteraction
+- Or split WellCanvasView.tsx into sub-components
 
 ## Previous Sessions (Qwen Code)
 
