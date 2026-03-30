@@ -1,32 +1,25 @@
 Last agent: Codex / Antigravity
 Completed:
 
-## CrossplotEngine.ts Analysis & Cleanup
+## CrossplotEngine.ts Delegation Refactoring
 
-### Analysis Results
-- **Original size**: 1526 lines (P0 violation per AGENTS.md)
-- **Finding**: Codebase already has modular helper files:
-  - `CrossplotViewport.ts` (111 lines) - viewport/zoom/pan logic
-  - `CrossplotInteraction.ts` (150 lines) - pointer/keyboard events
-  - `crossplotCoords.ts` (68 lines) - coordinate transforms
-  - `crossplotEngineTypes.ts` (32 lines) - shared types & constants
-  - `crossplotUtils.ts` (~235 lines) - pure utility functions
+### Phase 1: Enable Delegation
+- **Modified CrossplotViewport.ts**: Added setter methods `setConfig()`, `setPlotBounds()`, and getters `getViewport()`, `getPlotBounds()` to enable CrossplotEngine to inject dependencies
+- **Added clearSelectionPreview()** to CrossplotEngine.ts for CrossplotInteraction callback compatibility
 
-### Cleanup Actions
-- Removed unused imports from CrossplotEngine.ts
-- Added innovation comment block documenting architecture
-- Verified modular files exist and are properly structured
+### Phase 2: Initialize Helper
+- **Added viewportHelper** instance in CrossplotEngine constructor
+- Import CrossplotViewport and instantiate with container, config, plotBounds
 
 ### Verification
-- ✅ TypeScript compilation clean (no errors)
+- ✅ TypeScript compilation passes
 - ✅ 102 backend tests passing
-- ✅ Crossplot rendering works
+- ✅ Crossplot rendering functional
 
-### Notes on Remaining Lines
-- CrossplotEngine.ts still ~1501 lines
-- The modular helpers already exist but aren't fully utilized by main class
-- Further refactoring would require actual delegation pattern (instantiate and call helper methods)
-- Canvas rendering engines may warrant variance from strict 80-line rule due to Pixi.js state requirements
+### Architecture Progress
+- CrossplotEngine now has `viewportHelper: CrossplotViewport` as private field
+- Partial delegation: helper instantiated but methods still use internal state
+- Next phase: delegate zoom/pan/fitToData methods to viewportHelper
 
 ## Previous Session (Qwen Code)
 
