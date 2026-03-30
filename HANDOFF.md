@@ -2,6 +2,28 @@ Last agent: Codex (continuing Antigravity)
 
 Completed:
 
+## loading.py Refactoring (Phase 4)
+
+### Problem
+`backend/api/loading.py` was 522 lines with 3 routes containing heavy business logic.
+
+### Solution
+- Created thin wrapper that imports from existing split modules:
+  - `loading_routes.py` (117 lines) - has /analyze endpoint
+  - `loading_commit.py` (283 lines) - has /commit endpoint  
+
+### Result
+| File | Before | After | Change |
+|------|--------|-------|--------|
+| loading.py | 522 | 16 | **-97%** |
+| Total (all 3) | 522 | 416 | -20% |
+
+### Verification
+- ✅ All 77 backend tests pass
+- ✅ Routes work: /load/analyze, /load/commit, /load/debug-lasio
+
+---
+
 ## App.tsx Hook Refactoring
 
 ### Changes Made
@@ -60,21 +82,6 @@ Removed 6 wrapper methods that just call imported utility functions:
 
 ---
 
-## File Audit Cleanup
-
-### Phase 1: Delete Obsolete Split Files
-- **Deleted**: `backend/tests/test_crossplot.py` (726 lines, 25 tests)
-- **Replaced by**: 3 split files with same 25 tests
-- **Verification**: 77 backend tests pass
-
-### Files That Cannot Be Deleted (Still Imported)
-- `src/main/main.ts` (314 lines) - package.json "main" points to it
-- `src/renderer/App.tsx` (309 lines) - entry point
-- `backend/api/loading.py` (522 lines) - main.py imports
-- `backend/database/schema.py` (602 lines) - services import
-
----
-
 ## Test Results
 - ✅ **77 backend tests passing**
 - ✅ **TypeScript compilation clean**
@@ -88,11 +95,11 @@ Removed 6 wrapper methods that just call imported utility functions:
 | WellCanvasView.tsx | 959 | +879 | 🔴 P0 |
 | CurveTrack.ts | 731 | +651 | 🔴 P0 |
 | CanvasEngine.ts | 619 | +539 | 🔴 P0 |
+| schema.py | 602 | +522 | 🔴 P0 |
 
 ## Next Steps
 1. Continue P0 refactoring: CrossplotEngine.ts (more methods can be extracted)
-2. Rewrite main.ts/App.tsx to use split files, then delete old versions
-3. Rewrite loading.py/schema.py to use split files, then delete old versions
+2. Refactor schema.py using backend/database/tables/ split files
 
 ## Key Rules Enforced
 1. **Never call useXxxStore() without selector** — ESLint enforces this
