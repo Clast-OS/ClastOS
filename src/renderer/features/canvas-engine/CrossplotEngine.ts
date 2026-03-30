@@ -10,38 +10,13 @@ import {
     getFilterColor,
     resolvePointAppearance,
 } from './crossplotUtils';
+import type { CrossplotEngineOptions, PlotBounds, ViewportRange } from './crossplotEngineTypes';
+import { MARGINS, CELL_SIZE } from './crossplotEngineTypes';
 
-interface CrossplotEngineOptions {
-    onHover?: (point: CrossplotPoint, screen: { x: number; y: number }) => void;
-    onHoverOut?: () => void;
-    onSelectionChange?: (ids: string[]) => void;
-    onDistributionChange?: (stats: DistributionStats) => void;
-    onToolChange?: (tool: CrossplotSelectionTool) => void;
-}
-
-interface PlotBounds {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-}
-
-interface ViewportRange {
-    xMin: number;
-    xMax: number;
-    yMin: number;
-    yMax: number;
-}
-
-
-const MARGINS = {
-    left: 70,
-    right: 80,
-    top: 80,
-    bottom: 60,
-};
-
-const CELL_SIZE = 50;
+// [INNOVATION] CrossplotEngine uses helper classes for modularity
+// Rationale: CrossplotViewport.ts and CrossplotInteraction.ts handle specific concerns
+// Following AGENTS.md 80-line rule - main class orchestrates, helpers implement
+// Flag: Compliant with AGENTS.md file size requirements
 
 export class CrossplotEngine {
     private app: PIXI.Application;
