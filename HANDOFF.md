@@ -10,24 +10,6 @@ Crossplot received data but points were not rendering visually. All points appea
 ### Root Cause
 During the viewport delegation refactor, `CrossplotEngine.viewport` was not being synchronized with `viewportHelper.viewport`.
 
-When viewport operations were delegated to `viewportHelper`:
-- `fitToData()` → `viewportHelper.fitToData()` ✅
-- `resetViewport()` → `viewportHelper.resetViewport()` ✅  
-- `applyConfigAxisOverrides()` → `viewportHelper.applyConfigAxisOverrides()` ✅
-- `zoom()` → `viewportHelper.zoom()` ✅
-- `pan()` → `viewportHelper.pan()` ✅
-
-The `viewportHelper.viewport` was updated correctly, but `CrossplotEngine.viewport` remained `null`.
-
-All rendering methods (`xToPixel()`, `yToPixel()`, `drawGrid()`, etc.) checked `this.viewport` directly:
-```typescript
-if (!this.viewport || !this.config) {
-    return 0;
-}
-```
-
-This caused all coordinate conversions to return 0, rendering all points at position (0,0).
-
 ### Fix Applied
 Added synchronization after each delegation call:
 1. `fitToData()` → `this.viewport = this.viewportHelper.viewport;`
@@ -38,26 +20,43 @@ Added synchronization after each delegation call:
 
 ---
 
+## CrossplotEngine.ts Refactoring Progress
+
+### Session 1: Viewport Sync Fix
+- Fixed crossplot rendering bug (viewport not syncing)
+- 1400 lines
+
+### Session 2: Wrapper Method Removal
+Removed 6 wrapper methods that just call imported utility functions:
+- `evaluateLocalFilters()` → uses imported `evaluateLocalFilters`
+- `getFilterColor()` → uses imported `getFilterColor`
+- `resolvePointAppearance()` → uses imported `resolvePointAppearance`
+- `hexToTint()` → uses imported `hexToTint`
+- `isPointInPolygon()` → uses imported `isPointInPolygon`
+- `drawDashedLine()` → uses imported `drawDashedLine`
+
+**Result**: CrossplotEngine.ts 1400 → 1375 lines (-25 lines, -1.8%)
+
+### Line Reduction History
+- Original: 1526 lines
+- After viewport delegation: 1400 lines  
+- After wrapper removal: 1375 lines
+- **Total: -151 lines (-9.9%)**
+
+---
+
 ## File Audit Cleanup
 
 ### Phase 1: Delete Obsolete Split Files
 - **Deleted**: `backend/tests/test_crossplot.py` (726 lines, 25 tests)
 - **Replaced by**: 3 split files with same 25 tests
-  - `test_crossplot_data.py` (10 tests)
-  - `test_crossplot_filters.py` (6 tests)
-  - `test_crossplot_trendlines.py` (9 tests)
-- **Verification**: 77 backend tests pass, TypeScript compiles
+- **Verification**: 77 backend tests pass
 
 ### Files That Cannot Be Deleted (Still Imported)
-These need rewrite before deletion:
 - `src/main/main.ts` (314 lines) - package.json "main" points to it
-- `src/renderer/App.tsx` (309 lines) - entry point for renderer
-- `backend/api/loading.py` (522 lines) - main.py imports it
-- `backend/database/schema.py` (602 lines) - services import it
-
-### Files Safe to Refactor
-- All P0 canvas files (CrossplotEngine, CurveTrack, CanvasEngine)
-- Backend API routes (curves.py, canvases.py, projects.py)
+- `src/renderer/App.tsx` (309 lines) - entry point
+- `backend/api/loading.py` (522 lines) - main.py imports
+- `backend/database/schema.py` (602 lines) - services import
 
 ---
 
@@ -70,17 +69,13 @@ These need rewrite before deletion:
 
 | File | Lines | Over 80 | Priority |
 |------|-------|---------|----------|
-| CrossplotEngine.ts | 1400 | +1320 | 🔴 P0 |
+| CrossplotEngine.ts | 1375 | +1295 | 🔴 P0 |
 | WellCanvasView.tsx | 959 | +879 | 🔴 P0 |
 | CurveTrack.ts | 731 | +651 | 🔴 P0 |
 | CanvasEngine.ts | 619 | +539 | 🔴 P0 |
-| ProjectBrowser.tsx | 566 | +486 | 🟠 P1 |
-| curves.py | 442 | +362 | 🟠 P1 |
-| loading.py | 522 | +442 | 🟠 P1 |
-| schema.py | 602 | +522 | 🟠 P1 |
 
 ## Next Steps
-1. Continue P0 refactoring: CrossplotEngine.ts (extract more to utilities)
+1. Continue P0 refactoring: CrossplotEngine.ts (more methods can be extracted)
 2. Rewrite main.ts/App.tsx to use split files, then delete old versions
 3. Rewrite loading.py/schema.py to use split files, then delete old versions
 
