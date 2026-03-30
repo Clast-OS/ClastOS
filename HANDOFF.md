@@ -1,33 +1,43 @@
-Last agent: Codex / Antigravity
+Last agent: Antigravity (Codex continuation)
+
 Completed:
 
-## CrossplotEngine.ts Delegation - Phase 4 (COMPLETED)
+## CrossplotEngine.ts Delegation - Phase 5 (COMPLETED)
 
 ### Changes Made
-- **Delegated fitToData()** to viewportHelper.fitToData() - reduced 22 lines to 2
-- **Kept xToPixel/yToPixel** for internal rendering use (required by drawAxes, drawPoints, drawTrendlines)
+- **Delegated xToPixel()** to crossplotCoords.xToPixel() utility
+- **Delegated yToPixel()** to crossplotCoords.yToPixel() utility  
+- **Delegated drawAxes()** to crossplotAxisRenderer.drawAxes() utility
+- **Removed unused methods**: getThemeColors, getTicks, drawDashedLine (empty stubs)
 
 ### Results
-- CrossplotEngine.ts: 1518 → 1391 lines (-127 lines, -8.4%)
+- CrossplotEngine.ts: 1391 → 1243 lines (-148 lines, -10.6%)
 - TypeScript compilation: ✅ passes
 - Backend tests: ✅ 102 passing
 
-### Delegated Methods Summary
+### Delegated Methods Summary (All Phases)
 1. zoom() → viewportHelper.zoom()
 2. pan() → viewportHelper.pan()
 3. fitToData() → viewportHelper.fitToData()
 4. resetViewport() → viewportHelper.resetViewport()
 5. applyConfigAxisOverrides() → viewportHelper.applyConfigAxisOverrides()
+6. xToPixel() → xToPixelUtil()
+7. yToPixel() → yToPixelUtil()
+8. drawAxes() → drawAxesUtil()
 
-### Still Pending (P0 files)
-- WellCanvasView.tsx (959 lines) - Large React component with many hooks
-- CurveTrack.ts (731 lines) - Already has modular helpers
-- CanvasEngine.ts (619 lines) - Well-structured
-- backend/api/curves.py (442 lines) - Has helper functions, route bodies long
+### Total Reduction
+- Original: 1526 lines
+- Current: 1243 lines  
+- Total removed: 283 lines (-18.5%)
+
+### Still Pending
+- WellCanvasView.tsx (959 lines)
+- CurveTrack.ts (731 lines)
+- CanvasEngine.ts (619 lines)
 
 ### Next Session Priority
-- Split WellCanvasView.tsx into sub-components
-- Or move logic from backend/api/curves.py to services layer
+- Continue delegating more methods to existing utilities
+- Or extract additional helpers (render, data, interaction)
 
 ## Previous Sessions (Qwen Code)
 
@@ -80,7 +90,7 @@ Created new component files (still need to remove old large files):
 
 | File | Lines | Over 80 | Priority |
 |------|-------|---------|----------|
-| CrossplotEngine.ts | 1526 | +1446 | 🔴 P0 |
+| CrossplotEngine.ts | 1243 | +1163 | 🔴 P0 |
 | WellCanvasView.tsx | 959 | +879 | 🔴 P0 |
 | CurveTrack.ts | 731 | +651 | 🔴 P0 |
 | CanvasEngine.ts | 619 | +539 | 🔴 P0 |

@@ -3,14 +3,13 @@ import type { CrossplotConfig, CrossplotData, CrossplotPoint, CrossplotTrendline
 import {
     hexToTint,
     isPointInPolygon,
-    drawDashedLine,
-    getThemeColors,
-    getTicks,
     evaluateLocalFilters,
     getFilterColor,
     resolvePointAppearance,
 } from './crossplotUtils';
 import { CrossplotViewport } from './CrossplotViewport';
+import { drawAxes as drawAxesUtil } from './crossplotAxisRenderer';
+import { xToPixel as xToPixelUtil, yToPixel as yToPixelUtil } from './crossplotCoords';
 import type { CrossplotEngineOptions, PlotBounds, ViewportRange } from './crossplotEngineTypes';
 import { MARGINS, CELL_SIZE } from './crossplotEngineTypes';
 
@@ -166,10 +165,6 @@ export class CrossplotEngine {
             console.error('CrossplotEngine: Failed to apply theme background', e);
         }
         this.render();
-    }
-
-    private getThemeColors() {
-        return getThemeColors(this.config?.lightMode ?? false);
     }
 
     public setData(data: CrossplotData, config: CrossplotConfig, shouldResetViewport = false): void {
@@ -815,162 +810,22 @@ export class CrossplotEngine {
     }
 
     private drawAxes(): void {
-        if (!this.config || !this.viewport) {
-            return;
-        }
-        
-        const colors = this.getThemeColors();
-        this.app.renderer.background.color = colors.background;
-
-        // Clear everything
-        this.gridGraphics.clear();
-        this.axisGraphics.clear();
-        this.axisGraphics.removeChildren(); // CRITICAL: Stop text labels from stacking every frame
-
-        const { x, y, width, height } = this.plotBounds;
-        this.axisGraphics.lineStyle({ width: 1, color: colors.axis, alpha: 0.7 });
-        this.axisGraphics.drawRect(x, y, width, height);
-
-        const gridLines = this.config.gridLines || 10;
-        const xTicks = this.getTicks(this.viewport.xMin, this.viewport.xMax, this.config.xLog, gridLines);
-        const yTicks = this.getTicks(this.viewport.yMin, this.viewport.yMax, this.config.yLog, gridLines);
-
-        const gridColor = this.hexToTint(this.config.gridColor || '#334155');
-        const gridOpacity = 0.3;
-        const gridWidth = this.config.gridWidth || 1;
-        const gridType = this.config.gridType || 'solid';
-
-        if (gridType !== 'none') {
-            this.gridGraphics.lineStyle({ width: gridWidth, color: gridColor, alpha: gridOpacity });
-            
-            xTicks.forEach((tick) => {
-                const px = this.xToPixel(tick);
-                if (gridType === 'solid') {
-                    this.gridGraphics.moveTo(px, y);
-                    this.gridGraphics.lineTo(px, y + height);
-                } else {
-                    const dash = gridType === 'dashed' ? 10 : 2;
-                    const gap = gridType === 'dashed' ? 5 : 2;
-                    this.drawDashedLine(this.gridGraphics, px, y, px, y + height, dash, gap);
-                }
-                
-                // Visual tick stubs
-                this.axisGraphics.moveTo(px, y + height);
-                this.axisGraphics.lineTo(px, y + height + 2);
-            });
-
-            yTicks.forEach((tick) => {
-                const py = this.yToPixel(tick);
-                if (gridType === 'solid') {
-                    this.gridGraphics.moveTo(x, py);
-                    this.gridGraphics.lineTo(x + width, py);
-                } else {
-                    const dash = gridType === 'dashed' ? 10 : 2;
-                    const gap = gridType === 'dashed' ? 5 : 2;
-                    this.drawDashedLine(this.gridGraphics, x, py, x + width, py, dash, gap);
-                }
-                
-                // Visual tick stubs
-                this.axisGraphics.moveTo(x, py);
-                this.axisGraphics.lineTo(x - 2, py);
-            });
-        }
-
-        // X Ticks & Labels
-        xTicks.forEach((tick) => {
-            const px = this.xToPixel(tick);
-            const textStr = Number.isInteger(tick) ? tick.toString() : parseFloat(tick.toPrecision(4)).toString();
-            const label = new PIXI.Text(textStr, {
-                fontFamily: 'JetBrains Mono',
-                fontSize: 10,
-                fill: colors.tickLabel,
-            });
-            label.x = px - label.width / 2;
-            label.y = y + height + 4; // Ticks are 2px, so 4px is a nice gap
-            this.axisGraphics.addChild(label);
-        });
-
-        // Y Ticks & Labels
-        yTicks.forEach((tick) => {
-            const py = this.yToPixel(tick);
-            const textStr = Number.isInteger(tick) ? tick.toString() : parseFloat(tick.toPrecision(4)).toString();
-            const label = new PIXI.Text(textStr, {
-                fontFamily: 'JetBrains Mono',
-                fontSize: 10,
-                fill: colors.tickLabel,
-            });
-            label.x = x - label.width - 6; // Ticks are 2px, so 6px is a nice gap
-            label.y = py - label.height / 2;
-            this.axisGraphics.addChild(label);
-        });
-
-        // X Axis Title
-        if (this.config.xCurve) {
-            const unit = this.config.xCurve.curveName === 'NEU' ? 'V/V' : (this.config.xCurve.curveName === 'DEN' ? 'G/CC' : 'UNIT');
-            const xTitle = new PIXI.Text(`${this.config.xCurve.curveName} (${unit})`.toUpperCase(), {
-                fontFamily: 'Inter',
-                fontSize: 11,
-                fontWeight: '600',
-                fill: colors.title,
-                letterSpacing: 1,
-            });
-            xTitle.x = x + width / 2 - xTitle.width / 2;
-            xTitle.y = y + height + 35;
-            this.axisGraphics.addChild(xTitle);
-        }
-
-        // Y Axis Title
-        if (this.config.yCurve) {
-            const unit = this.config.yCurve.curveName === 'DEN' ? 'G/CC' : (this.config.yCurve.curveName === 'NEU' ? 'V/V' : 'UNIT');
-            const yTitle = new PIXI.Text(`${this.config.yCurve.curveName} (${unit})`.toUpperCase(), {
-                fontFamily: 'Inter',
-                fontSize: 11,
-                fontWeight: '600',
-                fill: colors.title,
-                letterSpacing: 1,
-            });
-            yTitle.rotation = -Math.PI / 2;
-            yTitle.x = x - 45;
-            yTitle.y = y + height / 2 + yTitle.width / 2;
-            this.axisGraphics.addChild(yTitle);
-        }
-    }
-
-    private getTicks(min: number, max: number, logScale: boolean, maxTicks: number = 10): number[] {
-        return getTicks(min, max, logScale, maxTicks);
+        // [INNOVATION] Delegated to crossplotAxisRenderer.ts utility
+        if (!this.config || !this.viewport) return;
+        drawAxesUtil(this.axisGraphics, this.gridGraphics, this.app, this.viewport, this.config, this.plotBounds);
     }
 
     private xToPixel(value: number): number {
-        // [INNOVATION] Uses same logic as crossplotCoords.xToPixel but maintains backward compatibility
-        if (!this.viewport || !this.config) {
-            return 0;
-        }
-        const { xMin, xMax } = this.viewport;
-        const logScale = this.config.xLog;
-        const min = logScale ? Math.log10(Math.max(xMin, 1e-6)) : xMin;
-        const max = logScale ? Math.log10(Math.max(xMax, 1e-6)) : xMax;
-        const v = logScale ? Math.log10(Math.max(value, 1e-6)) : value;
-        const ratio = (v - min) / (max - min || 1);
-        const adjusted = this.config.xReversed ? 1 - ratio : ratio;
-        return this.plotBounds.x + adjusted * this.plotBounds.width;
+        if (!this.viewport || !this.config) return 0;
+        return xToPixelUtil(value, this.viewport, this.config, this.plotBounds);
     }
 
     private yToPixel(value: number): number {
-        // [INNOVATION] Uses same logic as crossplotCoords.yToPixel but maintains backward compatibility
-        if (!this.viewport || !this.config) {
-            return 0;
-        }
-        const { yMin, yMax } = this.viewport;
-        const logScale = this.config.yLog;
-        const min = logScale ? Math.log10(Math.max(yMin, 1e-6)) : yMin;
-        const max = logScale ? Math.log10(Math.max(yMax, 1e-6)) : yMax;
-        const v = logScale ? Math.log10(Math.max(value, 1e-6)) : value;
-        const ratio = (v - min) / (max - min || 1);
-        const adjusted = this.config.yReversed ? ratio : 1 - ratio;
-        return this.plotBounds.y + adjusted * this.plotBounds.height;
+        if (!this.viewport || !this.config) return 0;
+        return yToPixelUtil(value, this.viewport, this.config, this.plotBounds);
     }
 
-    // [INNOVATION] pixelToX/Y now delegated to crossplotCoords.ts module
+    // [INNOVATION] pixelToX/Y delegated to crossplotCoords.ts module
 
     private drawPoints(): void {
         if (!this.data || !this.config) {
@@ -1385,7 +1240,4 @@ export class CrossplotEngine {
         this.app.render(); // Force refresh
     }
 
-    private drawDashedLine(g: PIXI.Graphics, x1: number, y1: number, x2: number, y2: number, dash: number, gap: number) {
-        drawDashedLine(g, x1, y1, x2, y2, dash, gap);
-    }
 }
