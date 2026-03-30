@@ -63,10 +63,12 @@ export class CrossplotEngine {
     private activeTool: CrossplotSelectionTool = 'pan';
     private brushRadius = 30;
     private polygonVertices: { x: number; y: number }[] = [];
-    private selectedDepths: Set<string> = new Set();
+    private selectedDepths: Set<string> = new Set<string>();
     private boundKeyDown = (e: KeyboardEvent) => this.handleKeyDown(e);
 
-    // [INNOVATION] Delegation helpers - delegate viewport and interaction logic
+    // ============================================================================
+    // SECTION: DELEGATION HELPERS
+    // ============================================================================
     private viewportHelper!: CrossplotViewport;
 
     constructor(container: HTMLDivElement, options: CrossplotEngineOptions = {}) {
@@ -146,6 +148,10 @@ export class CrossplotEngine {
         this.setupInteraction();
         this.setupResizeObserver();
     }
+
+    // ============================================================================
+    // SECTION: PUBLIC API
+    // ============================================================================
 
     public destroy(): void {
         window.removeEventListener('keydown', this.boundKeyDown);
@@ -273,6 +279,10 @@ export class CrossplotEngine {
             this.drawBrushCursor(this.lastPointer);
         }
     }
+
+    // ============================================================================
+    // SECTION: PRIVATE HELPERS (MASK, BOUNDS, INIT)
+    // ============================================================================
 
     private updateMask(): void {
         this.plotMask.clear();
