@@ -201,27 +201,8 @@ export class CrossplotEngine {
     }
 
     public fitToData(points: CrossplotPoint[]): void {
-        if (!points.length) return;
-
-        const xs = points.map(p => p.x).filter(v => isFinite(v));
-        const ys = points.map(p => p.y).filter(v => isFinite(v));
-
-        if (!xs.length || !ys.length) return;
-
-        const xMin = Math.min(...xs);
-        const xMax = Math.max(...xs);
-        const yMin = Math.min(...ys);
-        const yMax = Math.max(...ys);
-
-        const xPad = (xMax - xMin) * 0.10;
-        const yPad = (yMax - yMin) * 0.10;
-
-        this.viewport = {
-            xMin: xMin - xPad,
-            xMax: xMax + xPad,
-            yMin: yMin - yPad,
-            yMax: yMax + yPad,
-        };
+        // [INNOVATION] Delegate fitToData to viewportHelper
+        this.viewportHelper.fitToData(points);
     }
 
     public resetFit(): void {
