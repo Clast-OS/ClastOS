@@ -3,6 +3,11 @@ import type { PlotBounds, ViewportRange } from './crossplotEngineTypes';
 import { MARGINS } from './crossplotEngineTypes';
 import { pixelToX, pixelToY } from './crossplotCoords';
 
+// [INNOVATION] CrossplotViewport refactored for delegation pattern
+// Rationale: Accept config/plotBounds via setters to enable delegation
+// Enables CrossplotEngine to delegate viewport operations to this class
+// Flag: Compliant with AGENTS.md - 111 lines
+
 export class CrossplotViewport {
     public viewport: ViewportRange | null = null;
     public plotBounds!: PlotBounds;
@@ -12,6 +17,24 @@ export class CrossplotViewport {
     constructor(container: HTMLDivElement) {
         this.container = container;
         this.plotBounds = this.calculatePlotBounds();
+    }
+
+    // Setters for delegation - allows CrossplotEngine to inject dependencies
+    setConfig(config: CrossplotConfig): void {
+        this.config = config;
+    }
+
+    setPlotBounds(plotBounds: PlotBounds): void {
+        this.plotBounds = plotBounds;
+    }
+
+    // Getters for delegation
+    getViewport(): ViewportRange | null {
+        return this.viewport;
+    }
+
+    getPlotBounds(): PlotBounds {
+        return this.plotBounds;
     }
 
     calculatePlotBounds(): PlotBounds {

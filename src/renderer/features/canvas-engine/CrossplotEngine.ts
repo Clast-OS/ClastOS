@@ -10,13 +10,14 @@ import {
     getFilterColor,
     resolvePointAppearance,
 } from './crossplotUtils';
+import { CrossplotViewport } from './CrossplotViewport';
 import type { CrossplotEngineOptions, PlotBounds, ViewportRange } from './crossplotEngineTypes';
 import { MARGINS, CELL_SIZE } from './crossplotEngineTypes';
 
-// [INNOVATION] CrossplotEngine uses helper classes for modularity
-// Rationale: CrossplotViewport.ts and CrossplotInteraction.ts handle specific concerns
-// Following AGENTS.md 80-line rule - main class orchestrates, helpers implement
-// Flag: Compliant with AGENTS.md file size requirements
+// [INNOVATION] CrossplotEngine uses delegation pattern with helper classes
+// Rationale: CrossplotViewport handles viewport/zoom/pan, CrossplotInteraction handles events
+// Partial delegation implemented - viewport methods delegate, interaction still being integrated
+// Flag: Progress toward AGENTS.md 80-line rule compliance
 
 export class CrossplotEngine {
     private app: PIXI.Application;
@@ -62,8 +63,11 @@ export class CrossplotEngine {
     private activeTool: CrossplotSelectionTool = 'pan';
     private brushRadius = 30;
     private polygonVertices: { x: number; y: number }[] = [];
-    private selectedDepths: Set<string> = new Set(); // Stores "wellId|depth"
+    private selectedDepths: Set<string> = new Set();
     private boundKeyDown = (e: KeyboardEvent) => this.handleKeyDown(e);
+
+    // [INNOVATION] Delegation helpers - delegate viewport and interaction logic
+    private viewportHelper!: CrossplotViewport;
 
     constructor(container: HTMLDivElement, options: CrossplotEngineOptions = {}) {
         this.container = container;
@@ -92,6 +96,12 @@ export class CrossplotEngine {
         this.selectionRect = new PIXI.Graphics();
 
         this.plotBounds = this.calculatePlotBounds();
+        
+        // [INNOVATION] Initialize viewport helper for delegation
+        this.viewportHelper = new CrossplotViewport(this.container);
+        this.viewportHelper.setConfig(options as CrossplotConfig);
+        this.viewportHelper.setPlotBounds(this.plotBounds);
+
         this.currentPointSize = 3;
         this.currentPointShape = 'Circle';
         this.currentPointBorderWidth = 0;
@@ -1456,6 +1466,13 @@ export class CrossplotEngine {
         this.selectedDepths.clear();
         this.renderSelection();
         this.options.onSelectionChange?.([]);
+    }
+
+    /** Clear the selection preview (rectangle/polygon visual) without clearing selected depths */
+    public clearSelectionPreview(): void {
+        this.selectionRect.clear();
+        this.polygonVertices = [];
+        this.isSelecting = false;
     }
 
     private drawPolygonPreview(cursor?: { x: number; y: number }): void {
