@@ -1,7 +1,7 @@
 import type { CrossplotConfig, CrossplotData, CrossplotPoint } from '../crossplot/types';
 import type { PlotBounds, ViewportRange } from './crossplotEngineTypes';
 import { MARGINS } from './crossplotEngineTypes';
-import { pixelToX, pixelToY } from './crossplotCoords';
+import { pixelToX, pixelToY } from './crossplotCoordTransform';
 
 // [INNOVATION] CrossplotViewport refactored for delegation pattern
 // Rationale: Accept config/plotBounds via setters to enable delegation
@@ -80,8 +80,8 @@ export class CrossplotViewport {
 
     zoom(factor: number, centerX: number, centerY: number): void {
         if (!this.viewport || !this.config) return;
-        const x0 = pixelToX(centerX, this.viewport, this.config, this.plotBounds);
-        const y0 = pixelToY(centerY, this.viewport, this.config, this.plotBounds);
+        const x0 = pixelToX(centerX, this.viewport, this.config.xLog, this.config.xReversed ?? false, this.plotBounds);
+        const y0 = pixelToY(centerY, this.viewport, this.config.yLog, this.config.yReversed ?? false, this.plotBounds);
         this.zoomAxis('x', x0, factor);
         this.zoomAxis('y', y0, factor);
     }
