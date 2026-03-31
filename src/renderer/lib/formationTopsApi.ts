@@ -52,8 +52,8 @@ export const formationTopsApi = {
         });
     },
 
-    getFormationTops: async (wellId: string): Promise<FormationTopsResponse> => {
-        return fetchBackendJson<FormationTopsResponse>(`/formation-tops/${encodeURIComponent(wellId)}`);
+    getFormationTops: async (wellId: string, signal?: AbortSignal): Promise<FormationTopsResponse> => {
+        return fetchBackendJson<FormationTopsResponse>(`/formation-tops/${encodeURIComponent(wellId)}`, { signal });
     },
 
     getAllFormations: async (): Promise<FormationSummary[]> => {

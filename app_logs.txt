@@ -98,3 +98,32 @@
 [1] INFO:     Finished server process [13835]
 [1] Python process exited with code null
 [1] wait-on tcp:5173 && ./node_modules/.bin/electron . exited with code 0
+npm error Missing script: "dev"
+npm error
+npm error To see a list of scripts, run:
+npm error   npm run
+npm error A complete log of this run can be found in: /Users/evaristo_ariza/.npm/_logs/2026-03-31T13_31_59_664Z-debug-0.log
+
+> clastos@1.0.0 start
+> tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && concurrently "vite" "wait-on tcp:5173 && ./node_modules/.bin/electron ."
+
+[0] 
+[0]   VITE v4.5.14  ready in 176 ms
+[0] 
+[0]   ➜  Local:   http://localhost:5173/
+[0]   ➜  Network: use --host to expose
+[1] Starting Python backend on port 57091 using /Users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11...
+[1] [Python API]: INFO:     Started server process [72527]
+[1] INFO:     Waiting for application startup.
+[1] [Python API]: INFO:     Application startup complete.
+[1] [Python API]: INFO:     Uvicorn running on http://127.0.0.1:57091 (Press CTRL+C to quit)
+[1] [Python]: [DB] Initializing connection to: :memory:
+[1] [DB] Calling duckdb.connect()...
+[1] [DB] ✓ Connection established.
+[1] [DB] Initializing schema...
+[1] [DB] ✓ Schema initialized.
+[1] INFO:     127.0.0.1:57096 - "GET /health HTTP/1.1" 200 OK
+[1] Python backend is ready on port 57091
+[1] [Python]: INFO:     127.0.0.1:57104 - "GET /health HTTP/1.1" 200 OK
+[1] [Python]: INFO:     127.0.0.1:57104 - "GET /projects/discover?path=%2FUsers%2Fevaristo_ariza%2Ftest%2FProjectsFolder HTTP/1.1" 200 OK
+[1] [Python]: INFO:     127.0.0.1:57105 - "GET /auth/current-user HTTP/1.1" 200 OK

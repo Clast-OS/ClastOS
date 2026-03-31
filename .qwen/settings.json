@@ -12,7 +12,27 @@
       "Bash(mkdir *)",
       "Bash(git diff *)",
       "Bash(git stash)",
-      "Bash(git stash *)"
+      "Bash(git stash *)",
+      "Bash(npm install *)",
+      "Bash(grep *)",
+      "Bash(git checkout *)",
+      "Bash(git reset *)",
+      "Bash(xargs *)",
+      "Bash(git show *)",
+      "Bash(wc *)",
+      "Bash(ls *)",
+      "Bash(kill *)",
+      "Bash(lsof *)",
+      "Bash(pkill *)",
+      "Bash(sleep *)",
+      "Bash(rm *)",
+      "Bash(lsof)",
+      "Bash(tee *)",
+      "Bash(fuser *)",
+      "Bash(npm run)",
+      "Bash(npm start)",
+      "Bash(/users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 *)",
+      "Bash(cat *)"
     ]
   },
   "$version": 3

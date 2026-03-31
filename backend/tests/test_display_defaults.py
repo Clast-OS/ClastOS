@@ -3,7 +3,8 @@ import uuid
 import duckdb
 import pytest
 
-from database.color_engine import get_auto_layout, get_display_defaults
+from database.display_defaults import get_display_defaults
+from database.auto_layout import get_auto_layout
 from database.schema import init_schema
 
 

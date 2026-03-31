@@ -110,9 +110,9 @@ export function useCanvasEngine({
             return;
         }
 
-        let mounted = true;
-        formationTopsApi.getFormationTops(activeWellId).then((response) => {
-            if (mounted && engineRef.current) {
+        const controller = new AbortController();
+        formationTopsApi.getFormationTops(activeWellId, controller.signal).then((response) => {
+            if (!controller.signal.aborted && engineRef.current) {
                 const tops = (response.formation_tops ?? []).map((top) => ({
                     top_id: '',
                     formation_name: top.formation_name,
@@ -128,12 +128,12 @@ export function useCanvasEngine({
                 engineRef.current.setFormationTops(tops);
             }
         }).catch((err) => {
-            console.error('Failed to load formation tops:', err);
+            if (err instanceof Error && err.name !== 'AbortError') {
+                console.error('Failed to load formation tops:', err);
+            }
         });
 
-        return () => {
-            mounted = false;
-        };
+        return () => controller.abort();
     }, [activeWellId]);
 
     // Crosshair toggle

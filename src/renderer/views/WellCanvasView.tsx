@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import type { CurveDropTarget } from '../features/canvas-engine/CanvasEngine';
 import CanvasTabBar from '../features/canvas-engine/CanvasTabBar';
@@ -19,11 +19,12 @@ import { useBaselineDrag } from '../features/canvas/hooks/useBaselineDrag';
 import { useCurveFill, resolveReferenceFillDefaults, pixelToCurveValue, resolveReferenceValue } from '../features/canvas/hooks/useCurveFill';
 import { useTrackReorder } from '../features/canvas/hooks/useTrackReorder';
 import { useTrackResize } from '../features/canvas/hooks/useTrackResize';
-import { DEPTH_TRACK_WIDTH, HEADER_HEIGHT } from '../features/canvas-engine/DepthTrack';
-import { findNearestDepth, valueToPixel } from '../features/canvas-engine/viewportUtils';
+import { HEADER_HEIGHT } from '../features/canvas-engine/DepthTrack';
+import { valueToPixel } from '../features/canvas-engine/viewportUtils';
 import { useShallow } from 'zustand/react/shallow';
 import { useCanvasStore } from '../stores/canvasStore';
 import { useProjectStore } from '../shared/stores/projectStore';
+import { useTrackLayout, useSelectedTrack, useSelectedTrackContext, useSelectedCurveContext, useSelectedCurveContexts, useSelectedCurvePairForBetween, useNextCanvasName, useTooltipValues } from './useCanvasViewSelectors';
 
 interface WellCanvasViewProps {
     isVisible?: boolean;
@@ -118,10 +119,7 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
 
     const { selectedDepths, selectionColor } = useAppStore(useShallow((s) => ({ selectedDepths: s.selectedDepths, selectionColor: s.selectionColor })));
 
-    const activeCanvas = useMemo(
-        () => canvases.find((canvas) => canvas.canvasId === activeCanvasId) ?? null,
-        [activeCanvasId, canvases],
-    );
+    const activeCanvas = canvases.find((canvas) => canvas.canvasId === activeCanvasId) ?? null;
 
     const {
         curveDataMapRef,
@@ -175,129 +173,13 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         cursorDepth,
     });
 
-    const trackLayout = useMemo(() => {
-        const items: Array<{ panelId: string; trackId: string; x: number; width: number }> = [];
-        let currentX = DEPTH_TRACK_WIDTH;
-
-        if (activeCanvas) {
-            activeCanvas.panels.forEach((panel) => {
-                panel.tracks.forEach((track) => {
-                    items.push({
-                        panelId: panel.panelId,
-                        trackId: track.trackId,
-                        x: currentX,
-                        width: track.width,
-                    });
-                    currentX += track.width;
-                });
-            });
-        }
-
-        return {
-            items,
-            totalWidth: currentX,
-        };
-    }, [activeCanvas]);
-
-    const selectedTrack = useMemo(() => {
-        if (!activeCanvas || !selectedTrackId) {
-            return null;
-        }
-
-        for (const panel of activeCanvas.panels) {
-            const track = panel.tracks.find((item) => item.trackId === selectedTrackId);
-            if (track) {
-                return track;
-            }
-        }
-
-        return null;
-    }, [activeCanvas, selectedTrackId]);
-
-    const selectedTrackContext = useMemo(() => {
-        if (!activeCanvas || !selectedTrackId) {
-            return null;
-        }
-
-        for (const panel of activeCanvas.panels) {
-            const index = panel.tracks.findIndex((item) => item.trackId === selectedTrackId);
-            if (index >= 0) {
-                return {
-                    panelId: panel.panelId,
-                    index,
-                    track: panel.tracks[index],
-                };
-            }
-        }
-
-        return null;
-    }, [activeCanvas, selectedTrackId]);
-
-    const selectedCurveContext = useMemo(() => {
-        if (!activeCanvas || !selectedCurveInstanceId) {
-            return null;
-        }
-
-        for (const panel of activeCanvas.panels) {
-            for (const track of panel.tracks) {
-                const curve = track.curves.find((item) => item.instanceId === selectedCurveInstanceId);
-                if (curve) {
-                    return { panelId: panel.panelId, track, curve };
-                }
-            }
-        }
-
-        return null;
-    }, [activeCanvas, selectedCurveInstanceId]);
-
-    const selectedCurveContexts = useMemo(() => {
-        if (!activeCanvas || selectedCurveInstanceIds.length === 0) {
-            return [] as Array<{ panelId: string; trackId: string; curve: CurveOnTrack }>;
-        }
-        const contexts: Array<{ panelId: string; trackId: string; curve: CurveOnTrack }> = [];
-        activeCanvas.panels.forEach((panel) => {
-            panel.tracks.forEach((track) => {
-                track.curves.forEach((curve) => {
-                    if (selectedCurveInstanceIds.includes(curve.instanceId)) {
-                        contexts.push({ panelId: panel.panelId, trackId: track.trackId, curve });
-                    }
-                });
-            });
-        });
-        return contexts;
-    }, [activeCanvas, selectedCurveInstanceIds]);
-
-    const selectedCurvePairForBetween = useMemo(() => {
-        if (selectedCurveContexts.length < 2) {
-            return null;
-        }
-        const grouped = new Map<string, Array<{ panelId: string; trackId: string; curve: CurveOnTrack }>>();
-        selectedCurveContexts.forEach((context) => {
-            const key = `${context.panelId}:${context.trackId}`;
-            if (!grouped.has(key)) {
-                grouped.set(key, []);
-            }
-            grouped.get(key)?.push(context);
-        });
-        for (const group of grouped.values()) {
-            if (group.length >= 2) {
-                return group.slice(0, 2);
-            }
-        }
-        return null;
-    }, [selectedCurveContexts]);
-
-    const nextCanvasName = useMemo(() => {
-        const usedIndexes = canvases
-            .map((canvas) => {
-                const match = canvas.name.match(/^Well Canvas (\d+)$/);
-                return match ? Number.parseInt(match[1], 10) : 0;
-            })
-            .filter((index) => index > 0);
-
-        const nextIndex = usedIndexes.length > 0 ? Math.max(...usedIndexes) + 1 : 1;
-        return `Well Canvas ${nextIndex}`;
-    }, [canvases]);
+    const trackLayout = useTrackLayout(activeCanvas);
+    const selectedTrack = useSelectedTrack(activeCanvas, selectedTrackId);
+    const selectedTrackContext = useSelectedTrackContext(activeCanvas, selectedTrackId);
+    const selectedCurveContext = useSelectedCurveContext(activeCanvas, selectedCurveInstanceId);
+    const selectedCurveContexts = useSelectedCurveContexts(activeCanvas, selectedCurveInstanceIds);
+    const selectedCurvePairForBetween = useSelectedCurvePairForBetween(selectedCurveContexts);
+    const nextCanvasName = useNextCanvasName(canvases);
 
     const { isDragOver, handleDragOver, handleDragLeave, handleDrop } = useCanvasDragDrop({
         surfaceRef,
@@ -314,44 +196,7 @@ const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => 
         setError,
     });
 
-    const tooltipValues = useMemo(() => {
-        if (!activeCanvas || cursorDepth === null || !crosshairEnabled) {
-            return [];
-        }
-
-        const values: Array<{ instanceId: string; curveName: string; value: number | null; unit?: string; color: string }> = [];
-        const seenCurves = new Set<string>();
-        activeCanvas.panels.forEach((panel) => {
-            panel.tracks.forEach((track) => {
-                track.curves.forEach((curve) => {
-                    if (!curve.visible) {
-                        return;
-                    }
-
-                    if (seenCurves.has(curve.curveId)) {
-                        return;
-                    }
-
-                    const data = curveDataMapRef.current.get(curve.curveId);
-                    if (!data || data.depth.length === 0) {
-                        return;
-                    }
-
-                    const index = findNearestDepth(data.depth, cursorDepth);
-                    seenCurves.add(curve.curveId);
-                    values.push({
-                        instanceId: curve.instanceId,
-                        curveName: curve.curveName,
-                        value: index >= 0 ? data.value[index] ?? null : null,
-                        unit: curve.unit ?? data.unit,
-                        color: curve.color,
-                    });
-                });
-            });
-        });
-
-        return values;
-    }, [activeCanvas, cursorDepth, curveDataVersion, crosshairEnabled]);
+    const tooltipValues = useTooltipValues(activeCanvas, cursorDepth, crosshairEnabled, curveDataMapRef, curveDataVersion);
 
     useEffect(() => {
         if (!surfaceRef.current) {

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import duckdb
 
-from database.color_engine import get_display_defaults
+from database.display_defaults import get_display_defaults
 from petrophysics import crossplot_templates
 
 from .crossplot_resolution import resolve_term_matches

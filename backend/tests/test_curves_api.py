@@ -235,7 +235,7 @@ def test_get_admin_pwls_status(client):
 
 
 def test_post_admin_pwls_sync(client, monkeypatch):
-    from api import curves as curves_module
+    from services import curve_service as curve_service_module
 
     def fake_sync_pwls_properties(conn):
         conn.execute(
@@ -249,7 +249,7 @@ def test_post_admin_pwls_sync(client, monkeypatch):
         )
         return {"synced": 1, "failed": False, "error": None}
 
-    monkeypatch.setattr(curves_module, "sync_pwls_properties", fake_sync_pwls_properties)
+    monkeypatch.setattr(curve_service_module, "sync_pwls_properties", fake_sync_pwls_properties)
 
     response = client.post("/admin/pwls-sync")
 

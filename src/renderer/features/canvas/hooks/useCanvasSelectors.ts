@@ -148,7 +148,6 @@ export function useCanvasSelectors(params: UseCanvasSelectorsParams) {
         });
         return values;
         // curveDataVersion is intentionally included to recompute when curve data changes
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeCanvas, cursorDepth, curveDataVersion, crosshairEnabled]);
 
     return {

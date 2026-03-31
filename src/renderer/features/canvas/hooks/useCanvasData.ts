@@ -146,6 +146,9 @@ export function useCanvasData({
             return;
         }
 
+        const controller = new AbortController();
+        const signal = controller.signal;
+
         const loadCurveData = async () => {
             setLoading(true);
             setError(null);
@@ -158,7 +161,7 @@ export function useCanvasData({
                     try {
                         if (curveMetadataByWellRef.current[wellId]) {
                             if (!wellDepthRangeByWellRef.current[wellId]) {
-                                const depthPayload = await fetchBackendJson<DepthRangeResponse>(`/wells/${wellId}/depth-range`);
+                                const depthPayload = await fetchBackendJson<DepthRangeResponse>(`/wells/${wellId}/depth-range`, { signal });
                                 wellDepthRangeByWellRef.current[wellId] = {
                                     depthFrom: depthPayload.depth_from,
                                     depthTo: depthPayload.depth_to,
@@ -168,8 +171,8 @@ export function useCanvasData({
                         }
 
                         const [curvesPayload, depthPayload] = await Promise.all([
-                            fetchBackendJson<CurveMetadata[]>(`/curves?well_id=${wellId}`),
-                            fetchBackendJson<DepthRangeResponse>(`/wells/${wellId}/depth-range`),
+                            fetchBackendJson<CurveMetadata[]>(`/curves?well_id=${wellId}`, { signal }),
+                            fetchBackendJson<DepthRangeResponse>(`/wells/${wellId}/depth-range`, { signal }),
                         ]);
 
                         curveMetadataByWellRef.current[wellId] = curvesPayload;
@@ -224,7 +227,7 @@ export function useCanvasData({
 
                     let payload: CurveDataResponse;
                     try {
-                        payload = await fetchBackendJson<CurveDataResponse>(`/curve-data/${curveId}?max_points=20000`);
+                        payload = await fetchBackendJson<CurveDataResponse>(`/curve-data/${curveId}?max_points=20000`, { signal });
                     } catch (error) {
                         if (error instanceof BackendRequestError && error.status === 404) {
                             missingCurveIdsRef.current.add(curveId);
@@ -261,13 +264,15 @@ export function useCanvasData({
 
                 setCurveDataVersion((version) => version + 1);
             } catch (err: unknown) {
+                if (err instanceof Error && err.name === 'AbortError') return;
                 setError(err instanceof Error ? err.message : 'Failed to load Well Canvas data');
             } finally {
-                setLoading(false);
+                if (!signal.aborted) setLoading(false);
             }
         };
 
         void loadCurveData();
+        return () => controller.abort();
     }, [activeCanvasId, requiredCurveKey]);
 
     return {

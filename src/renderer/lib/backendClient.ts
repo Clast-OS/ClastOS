@@ -36,7 +36,7 @@ const extractErrorMessage = async (response: Response): Promise<string> => {
 export const fetchBackend = async (
     path: string,
     init?: RequestInit,
-    attempts = 8,
+    attempts = 3,
 ): Promise<Response> => {
     let lastError: unknown = null;
 
@@ -50,17 +50,21 @@ export const fetchBackend = async (
             }
 
             if (RETRYABLE_STATUS_CODES.has(response.status) && attempt < attempts - 1) {
-                await delay(300 * (attempt + 1));
+                await delay(1000 * (attempt + 1));
                 continue;
             }
 
             throw new BackendRequestError(await extractErrorMessage(response), response.status);
         } catch (error) {
+            // Never retry aborted requests or explicit HTTP errors
+            if (error instanceof Error && error.name === 'AbortError') throw error;
+            if (error instanceof BackendRequestError) throw error;
+            // Network errors (ERR_CONNECTION_REFUSED): retry up to attempts with backoff
             lastError = error;
             if (attempt === attempts - 1) {
                 break;
             }
-            await delay(300 * (attempt + 1));
+            await delay(1000 * (attempt + 1));
         }
     }
 
