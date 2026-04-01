@@ -1,0 +1,75 @@
+import { useEffect } from 'react';
+import type React from 'react';
+import type { Well, DeleteConfirm } from '../types';
+
+interface Params {
+    containerRef: React.RefObject<HTMLDivElement | null>;
+    activeProject: unknown;
+    wells: Well[];
+    expandedNodes: Record<string, boolean>;
+    selectedNode: string | null;
+    deleteConfirm: DeleteConfirm | null;
+    setLoading: (v: boolean) => void;
+    setExpandedNodes: (v: Record<string, boolean>) => void;
+    setContextMenu: (v: null) => void;
+    setDeleteConfirm: (v: null) => void;
+    refreshProjectBrowser: () => Promise<void>;
+}
+
+export function useProjectBrowserEffects({ containerRef, activeProject, wells, expandedNodes, selectedNode, deleteConfirm, setLoading, setExpandedNodes, setContextMenu, setDeleteConfirm, refreshProjectBrowser }: Params) {
+    useEffect(() => {
+        if (activeProject && wells.length === 0) {
+            setLoading(true);
+            refreshProjectBrowser().finally(() => setLoading(false));
+        }
+    }, [activeProject]);
+
+    useEffect(() => {
+        if (wells.length > 0 && Object.keys(expandedNodes).length === 0) {
+            const initial: Record<string, boolean> = {};
+            wells.forEach((well) => {
+                initial[`well-${well.well_id}`] = true;
+                well.datasets.forEach((ds) => { initial[`dataset-${ds.id}`] = true; });
+                initial[`canvas-folder-${well.well_id}`] = true;
+            });
+            setExpandedNodes(initial);
+        }
+    }, [wells]);
+
+    useEffect(() => {
+        const handleClick = () => setContextMenu(null);
+        document.addEventListener('click', handleClick);
+        return () => document.removeEventListener('click', handleClick);
+    }, []);
+
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (!containerRef.current?.contains(document.activeElement)) return;
+            if (e.key === 'Escape') { setDeleteConfirm(null); setContextMenu(null); return; }
+            if ((e.key !== 'Delete' && e.key !== 'Backspace') || !selectedNode || deleteConfirm || (e.target as HTMLElement).tagName === 'INPUT') return;
+            if (selectedNode.startsWith('well-')) {
+                const well = wells.find((w) => `well-${w.well_id}` === selectedNode);
+                if (well) { e.preventDefault(); setDeleteConfirm({ type: 'well', name: well.well_name, id: well.well_id, nodeId: selectedNode } as any); }
+            } else if (selectedNode.startsWith('dataset-')) {
+                const dsId = selectedNode.replace('dataset-', '');
+                for (const well of wells) {
+                    const ds = well.datasets.find((d) => d.id === dsId);
+                    if (ds) { e.preventDefault(); setDeleteConfirm({ type: 'dataset', name: ds.name, id: dsId, nodeId: selectedNode } as any); break; }
+                }
+            } else if (selectedNode.startsWith('curve-')) {
+                const parts = selectedNode.split('-');
+                const dsId = parts[1]; const curveName = parts.slice(2).join('-');
+                for (const well of wells) {
+                    for (const ds of well.datasets) {
+                        if (ds.id === dsId) {
+                            const curve = ds.curves.find((c) => c.name === curveName);
+                            if (curve) { e.preventDefault(); setDeleteConfirm({ type: 'curve', name: curveName, id: curve.curve_id, nodeId: selectedNode } as any); }
+                        }
+                    }
+                }
+            }
+        };
+        document.addEventListener('keydown', handleKeyDown);
+        return () => document.removeEventListener('keydown', handleKeyDown);
+    }, [selectedNode, deleteConfirm, wells]);
+}

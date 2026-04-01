@@ -1,0 +1,55 @@
+// INVARIANT: Must be a module-level component (not defined inside another component).
+// Inner function components break native drag—see CurveNode.tsx for details.
+import React from 'react';
+import { ChevronDown, ChevronRight, Database, FlaskConical, GitBranch, Cpu, Layers } from 'lucide-react';
+import type { Curve, Dataset, Well } from '../types';
+import CurveNode from './CurveNode';
+
+function getDatasetIcon(type: string) {
+    switch (type) {
+        case 'formation_tops': return Layers;
+        case 'core': return FlaskConical;
+        case 'interpreted': return GitBranch;
+        case 'synthetic': return Cpu;
+        default: return Database;
+    }
+}
+
+interface Props {
+    dataset: Dataset;
+    well: Well;
+    selectedNode: string | null;
+    expandedNodes: Record<string, boolean>;
+    formationTops: Record<string, { depth: number; value: string }[]>;
+    projectUnit: string;
+    onDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well, dataset: Dataset) => void;
+    onInspect: (dataset: Dataset, well: Well, nodeId: string) => void;
+    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top', node: any, nodeId: string) => void;
+    onToggleNode: (id: string, e: React.MouseEvent) => void;
+    onCurveDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well, curve: Curve) => void;
+    onCurveInspect: (curve: Curve, dataset: Dataset, well: Well, nodeId: string) => void;
+    onSelectNode: (id: string) => void;
+    fetchFormationTops: (wellId: string, curveId: string) => void;
+}
+
+const DatasetNode: React.FC<Props> = ({ dataset, well, selectedNode, expandedNodes, formationTops, projectUnit, onDragStart, onInspect, onContextMenu, onToggleNode, onCurveDragStart, onCurveInspect, onSelectNode, fetchFormationTops }) => {
+    const id = `dataset-${dataset.id}`;
+    const isExpanded = expandedNodes[id];
+    const isSelected = selectedNode === id;
+    const DatasetIcon = getDatasetIcon(dataset.dataset_type);
+    return (
+        <div>
+            <div draggable onDragStart={(e) => onDragStart(e, well, dataset)} onClick={() => onInspect(dataset, well, id)} onContextMenu={(e) => onContextMenu(e, 'dataset', dataset, id)} className={`flex items-center h-[28px] cursor-pointer select-none transition-colors ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`} style={{ paddingLeft: '16px', paddingRight: '8px' }}>
+                {isSelected && <div className="absolute left-0 w-[2px] h-[28px] bg-[#3B82F6]" />}
+                <div onClick={(e) => onToggleNode(id, e)} className="mr-1 text-[#4B5563] hover:text-[#94A3B8] cursor-pointer">{isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}</div>
+                <DatasetIcon size={14} className="text-[#64748B] mr-2 flex-shrink-0" />
+                <span className="text-[11px] text-[#94A3B8] font-inter truncate">{dataset.name}</span>
+            </div>
+            {isExpanded && dataset.curves.map((curve) => (
+                <CurveNode key={curve.curve_id} curve={curve} dataset={dataset} well={well} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onDragStart={onCurveDragStart} onInspect={onCurveInspect} onContextMenu={onContextMenu} onToggleNode={onToggleNode} onSelectNode={onSelectNode} fetchFormationTops={fetchFormationTops} />
+            ))}
+        </div>
+    );
+};
+
+export default React.memo(DatasetNode);

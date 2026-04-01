@@ -1,15 +1,10 @@
 import React from 'react';
 import type { CurveOnTrack } from '../../canvas-engine/models';
 import { useCanvasStore } from '../../../stores/canvasStore';
-
-interface CanvasLike {
-    canvasId: string;
-    masterViewport: { depthFrom: number; depthTo: number };
-    panels: Array<{ panelId: string; tracks: Array<{ trackId: string; curves: CurveOnTrack[] }> }>;
-}
+import { handleViewportKey } from './canvasViewportKeys';
 
 interface UseCanvasKeyboardParams {
-    activeCanvas: CanvasLike | null;
+    activeCanvas: { canvasId: string; masterViewport: { depthFrom: number; depthTo: number }; panels: Array<{ panelId: string; tracks: Array<{ trackId: string; curves: CurveOnTrack[] }> }> } | null;
     activeCanvasId: string | null;
     activeDepthRange: { depthFrom: number; depthTo: number } | null;
     canvases: Array<{ canvasId: string; name: string }>;
@@ -32,243 +27,63 @@ interface UseCanvasKeyboardParams {
     updatePrimaryViewport: (depthFrom: number, depthTo: number) => void;
     setIsJumpDepthOpen: (open: boolean) => void;
     setJumpDepthDraft: (draft: string) => void;
-    applyCurveFill: (
-        context: { panelId: string; trackId: string; curve: CurveOnTrack },
-        mode: 'left' | 'right' | 'reference' | 'none',
-    ) => void;
+    applyCurveFill: (context: { panelId: string; trackId: string; curve: CurveOnTrack }, mode: 'left' | 'right' | 'reference' | 'none') => void;
 }
 
 export function useCanvasKeyboard(params: UseCanvasKeyboardParams) {
-    const {
-        activeCanvas,
-        activeCanvasId,
-        activeDepthRange,
-        canvases,
-        selectedTrackId,
-        selectedTrack,
-        selectedCurveContext,
-        selectedCurveSubItem,
-        cursorDepth,
-        nextCanvasName,
-        pendingAdditiveSelectRef,
-        createCanvas,
-        setActiveCanvas,
-        addTrack,
-        addCurveToTrack,
-        removeCurveFromTrack,
-        removeTrack,
-        selectCurve,
-        selectTrack,
-        closePropertiesPanel,
-        updatePrimaryViewport,
-        setIsJumpDepthOpen,
-        setJumpDepthDraft,
-        applyCurveFill,
-    } = params;
+    const { activeCanvas, activeCanvasId, activeDepthRange, canvases, selectedTrackId, selectedTrack, selectedCurveContext, selectedCurveSubItem, cursorDepth, nextCanvasName, pendingAdditiveSelectRef, createCanvas, setActiveCanvas, addTrack, addCurveToTrack, removeCurveFromTrack, removeTrack, selectCurve, selectTrack, closePropertiesPanel, updatePrimaryViewport, setIsJumpDepthOpen, setJumpDepthDraft, applyCurveFill } = params;
 
     const handleCanvasKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-        if (!activeCanvas) {
-            return;
-        }
-
+        if (!activeCanvas) return;
         const target = event.target as HTMLElement;
-        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
-            return;
-        }
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
 
-        const primaryPanel = activeCanvas.panels[0];
-        const visibleSpan = activeCanvas.masterViewport.depthTo - activeCanvas.masterViewport.depthFrom;
-        const fullDepthFrom = activeDepthRange?.depthFrom ?? activeCanvas.masterViewport.depthFrom;
-        const fullDepthTo = activeDepthRange?.depthTo ?? activeCanvas.masterViewport.depthTo;
-        const fullSpan = fullDepthTo - fullDepthFrom;
-        const scrollIncrement = Math.max(1, visibleSpan * 0.05);
-
-        const scrollByDepth = (delta: number) => {
-            const maxDepthFrom = Math.max(fullDepthFrom, fullDepthTo - visibleSpan);
-            const nextFrom = Math.min(Math.max(activeCanvas.masterViewport.depthFrom + delta, fullDepthFrom), maxDepthFrom);
-            updatePrimaryViewport(nextFrom, nextFrom + visibleSpan);
-        };
-
-        const cycleTrackSelection = (direction: -1 | 1) => {
-            const tracks = activeCanvas.panels.flatMap((panel) => panel.tracks);
-            if (tracks.length === 0) {
-                return;
-            }
-
-            const currentIndex = tracks.findIndex((track) => track.trackId === selectedTrackId);
-            const nextIndex = currentIndex === -1
-                ? 0
-                : (currentIndex + direction + tracks.length) % tracks.length;
-            selectTrack(tracks[nextIndex].trackId);
-        };
+        const { masterViewport } = activeCanvas;
+        const visibleSpan = masterViewport.depthTo - masterViewport.depthFrom;
+        const fullDepthFrom = activeDepthRange?.depthFrom ?? masterViewport.depthFrom;
+        const fullDepthTo = activeDepthRange?.depthTo ?? masterViewport.depthTo;
 
         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'n') {
             event.preventDefault();
-            const canvasId = createCanvas(nextCanvasName);
-            setActiveCanvas(canvasId);
+            setActiveCanvas(createCanvas(nextCanvasName));
             return;
         }
-
-        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'd') {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'd' && selectedCurveContext && activeCanvas) {
             event.preventDefault();
-            if (!selectedCurveContext || !activeCanvas) {
-                return;
-            }
-
             const { panelId, track, curve } = selectedCurveContext;
-            const duplicateCurve: Omit<CurveOnTrack, 'instanceId'> = {
-                curveId: curve.curveId,
-                curveName: curve.curveName,
-                wellId: curve.wellId,
-                wellName: curve.wellName,
-                color: curve.color,
-                lineWidth: curve.lineWidth,
-                opacity: curve.opacity,
-                scaleMin: curve.scaleMin,
-                scaleMax: curve.scaleMax,
-                scaleType: curve.scaleType,
-                scaleReversed: curve.scaleReversed,
-                visible: curve.visible,
-                unit: curve.unit,
-            };
-            addCurveToTrack(activeCanvas.canvasId, panelId, track.trackId, duplicateCurve);
+            const dup: Omit<CurveOnTrack, 'instanceId'> = { curveId: curve.curveId, curveName: curve.curveName, wellId: curve.wellId, wellName: curve.wellName, color: curve.color, lineWidth: curve.lineWidth, opacity: curve.opacity, scaleMin: curve.scaleMin, scaleMax: curve.scaleMax, scaleType: curve.scaleType, scaleReversed: curve.scaleReversed, visible: curve.visible, unit: curve.unit };
+            addCurveToTrack(activeCanvas.canvasId, panelId, track.trackId, dup);
+            return;
+        }
+        if ((event.metaKey || event.ctrlKey) && event.key === 'Tab' && canvases.length > 1 && activeCanvasId) {
+            event.preventDefault();
+            const idx = canvases.findIndex((c) => c.canvasId === activeCanvasId);
+            setActiveCanvas(canvases[(idx === -1 ? 0 : (idx + 1) % canvases.length)].canvasId);
             return;
         }
 
-        if ((event.metaKey || event.ctrlKey) && event.key === 'Tab') {
-            event.preventDefault();
-            if (canvases.length <= 1 || !activeCanvasId) {
-                return;
-            }
-
-            const activeIndex = canvases.findIndex((canvas) => canvas.canvasId === activeCanvasId);
-            const nextIndex = activeIndex === -1 ? 0 : (activeIndex + 1) % canvases.length;
-            setActiveCanvas(canvases[nextIndex].canvasId);
-            return;
-        }
-
-        switch (event.key) {
-        case 'Escape':
-            event.preventDefault();
-            setIsJumpDepthOpen(false);
-            closePropertiesPanel();
-            selectCurve(null);
-            selectTrack(null);
-            pendingAdditiveSelectRef.current = false;
-            break;
-        case 'Home':
-            event.preventDefault();
-            updatePrimaryViewport(fullDepthFrom, fullDepthFrom + visibleSpan);
-            break;
-        case 'End':
-            event.preventDefault();
-            updatePrimaryViewport(fullDepthTo - visibleSpan, fullDepthTo);
-            break;
-        case '0':
-            event.preventDefault();
-            updatePrimaryViewport(fullDepthFrom, fullDepthTo);
-            break;
-        case '+':
-        case '=': {
-            event.preventDefault();
-            const nextSpan = Math.max(visibleSpan * 0.8, 10);
-            const center = activeCanvas.masterViewport.depthFrom + visibleSpan / 2;
-            updatePrimaryViewport(center - nextSpan / 2, center + nextSpan / 2);
-            break;
-        }
-        case '-': {
-            event.preventDefault();
-            const nextSpan = Math.min(visibleSpan * 1.25, fullSpan);
-            const center = activeCanvas.masterViewport.depthFrom + visibleSpan / 2;
-            const nextFrom = Math.max(fullDepthFrom, center - nextSpan / 2);
-            updatePrimaryViewport(nextFrom, Math.min(fullDepthTo, nextFrom + nextSpan));
-            break;
-        }
-        case 'g':
-        case 'G': {
-            event.preventDefault();
-            setJumpDepthDraft(
-                cursorDepth !== null
-                    ? cursorDepth.toFixed(2)
-                    : activeCanvas.masterViewport.depthFrom.toFixed(2),
-            );
-            setIsJumpDepthOpen(true);
-            break;
-        }
-        case 't':
-        case 'T':
-            event.preventDefault();
-            if (primaryPanel) {
-                addTrack(activeCanvas.canvasId, primaryPanel.panelId);
-            }
-            break;
-        case 'Delete':
-        case 'Backspace':
-            if ((event.target as HTMLElement).tagName === 'INPUT') {
-                return;
-            }
+        if (event.key === 'Escape') { event.preventDefault(); setIsJumpDepthOpen(false); closePropertiesPanel(); selectCurve(null); selectTrack(null); pendingAdditiveSelectRef.current = false; return; }
+        if (event.key === 't' || event.key === 'T') { event.preventDefault(); const p = activeCanvas.panels[0]; if (p) addTrack(activeCanvas.canvasId, p.panelId); return; }
+        if ((event.key === 'Delete' || event.key === 'Backspace') && target.tagName !== 'INPUT') {
             event.preventDefault();
             if (selectedCurveContext) {
-                if (selectedCurveSubItem === 'shading') {
-                    applyCurveFill({
-                        panelId: selectedCurveContext.panelId,
-                        trackId: selectedCurveContext.track.trackId,
-                        curve: selectedCurveContext.curve,
-                    }, 'none');
-                    return;
-                }
-                removeCurveFromTrack(
-                    activeCanvas.canvasId,
-                    selectedCurveContext.panelId,
-                    selectedCurveContext.track.trackId,
-                    selectedCurveContext.curve.instanceId,
-                );
+                if (selectedCurveSubItem === 'shading') { applyCurveFill({ panelId: selectedCurveContext.panelId, trackId: selectedCurveContext.track.trackId, curve: selectedCurveContext.curve }, 'none'); return; }
+                removeCurveFromTrack(activeCanvas.canvasId, selectedCurveContext.panelId, selectedCurveContext.track.trackId, selectedCurveContext.curve.instanceId);
             } else if (selectedTrack) {
-                const owningPanel = activeCanvas.panels.find((panel) => panel.tracks.some((track) => track.trackId === selectedTrack.trackId));
-                if (owningPanel) {
-                    removeTrack(activeCanvas.canvasId, owningPanel.panelId, selectedTrack.trackId);
-                }
+                const panel = activeCanvas.panels.find((p) => p.tracks.some((t) => t.trackId === selectedTrack.trackId));
+                if (panel) removeTrack(activeCanvas.canvasId, panel.panelId, selectedTrack.trackId);
             }
-            break;
-        case 'ArrowLeft':
-            event.preventDefault();
-            cycleTrackSelection(-1);
-            break;
-        case 'ArrowRight':
-            event.preventDefault();
-            cycleTrackSelection(1);
-            break;
-        case 'ArrowUp':
-            event.preventDefault();
-            if (selectedCurveContext && activeCanvasId) {
-                useCanvasStore.getState().reorderCurveOnTrack(
-                    activeCanvasId,
-                    selectedCurveContext.panelId,
-                    selectedCurveContext.track.trackId,
-                    selectedCurveContext.curve.instanceId,
-                    -1,
-                );
-            } else {
-                scrollByDepth(-scrollIncrement);
-            }
-            break;
-        case 'ArrowDown':
-            event.preventDefault();
-            if (selectedCurveContext && activeCanvasId) {
-                useCanvasStore.getState().reorderCurveOnTrack(
-                    activeCanvasId,
-                    selectedCurveContext.panelId,
-                    selectedCurveContext.track.trackId,
-                    selectedCurveContext.curve.instanceId,
-                    1,
-                );
-            } else {
-                scrollByDepth(scrollIncrement);
-            }
-            break;
-        default:
-            break;
+            return;
         }
+        const tracks = activeCanvas.panels.flatMap((p) => p.tracks);
+        if (event.key === 'ArrowLeft') { event.preventDefault(); const idx = tracks.findIndex((t) => t.trackId === selectedTrackId); selectTrack(tracks[Math.max(0, idx === -1 ? 0 : (idx - 1 + tracks.length) % tracks.length)]?.trackId ?? null); return; }
+        if (event.key === 'ArrowRight') { event.preventDefault(); const idx = tracks.findIndex((t) => t.trackId === selectedTrackId); selectTrack(tracks[(idx === -1 ? 0 : (idx + 1) % tracks.length)]?.trackId ?? null); return; }
+        if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && selectedCurveContext && activeCanvasId) {
+            event.preventDefault();
+            useCanvasStore.getState().reorderCurveOnTrack(activeCanvasId, selectedCurveContext.panelId, selectedCurveContext.track.trackId, selectedCurveContext.curve.instanceId, event.key === 'ArrowUp' ? -1 : 1);
+            return;
+        }
+        handleViewportKey({ key: event.key, visibleSpan, fullDepthFrom, fullDepthTo, fullSpan: fullDepthTo - fullDepthFrom, masterDepthFrom: masterViewport.depthFrom, cursorDepth, updatePrimaryViewport, setIsJumpDepthOpen, setJumpDepthDraft, preventDefault: () => event.preventDefault() });
     };
 
     return { handleCanvasKeyDown };

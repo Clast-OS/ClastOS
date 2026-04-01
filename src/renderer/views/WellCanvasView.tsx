@@ -1,801 +1,108 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
-import type { CurveDropTarget } from '../features/canvas-engine/CanvasEngine';
+import { useShallow } from 'zustand/react/shallow';
+import { useAppStore } from '../shared/stores/appStore';
+import { useProjectStore } from '../shared/stores/projectStore';
 import CanvasTabBar from '../features/canvas-engine/CanvasTabBar';
 import CanvasContextMenu from './CanvasContextMenu';
 import JumpDepthDialog from './JumpDepthDialog';
 import CurveValueTooltip from '../features/canvas-engine/CurveValueTooltip';
-import type { CanvasLayoutTemplateId } from '../features/canvas-engine/layoutTemplates';
 import PropertiesPanel from '../features/canvas-engine/PropertiesPanel';
-import { getCurvePreset, type CurvePresetId } from '../features/canvas-engine/curvePresets';
-import { useAppStore } from '../shared/stores/appStore';
-import type { CurveOnTrack } from '../features/canvas-engine/models';
-import { useCanvasDragDrop } from '../features/canvas/hooks/useCanvasDragDrop';
+import CanvasEmptyState from './CanvasEmptyState';
+import CanvasStatusOverlay from './CanvasStatusOverlay';
+import { useCanvasStoreSelectors } from '../features/canvas/hooks/useCanvasStoreSelectors';
 import { useCanvasData } from '../features/canvas/hooks/useCanvasData';
-import { useCanvasEngine } from '../features/canvas/hooks/useCanvasEngine';
-import { useCanvasKeyboard } from '../features/canvas/hooks/useCanvasKeyboard';
 import { useCanvasViewport } from '../features/canvas/hooks/useCanvasViewport';
-import { useBaselineDrag } from '../features/canvas/hooks/useBaselineDrag';
-import { useCurveFill, resolveReferenceFillDefaults, pixelToCurveValue, resolveReferenceValue } from '../features/canvas/hooks/useCurveFill';
+import { useCanvasEngine } from '../features/canvas/hooks/useCanvasEngine';
+import { useCanvasEffects } from '../features/canvas/hooks/useCanvasEffects';
+import { useCanvasCallbacks } from '../features/canvas/hooks/useCanvasCallbacks';
+import { useCanvasDragDrop } from '../features/canvas/hooks/useCanvasDragDrop';
+import { useCanvasKeyboard } from '../features/canvas/hooks/useCanvasKeyboard';
+import { useCanvasSurfaceHandlers } from '../features/canvas/hooks/useCanvasSurfaceHandlers';
+import { useContextMenuHandlers } from '../features/canvas/hooks/useContextMenuHandlers';
+import { usePropertiesPanelHandlers } from '../features/canvas/hooks/usePropertiesPanelHandlers';
 import { useTrackReorder } from '../features/canvas/hooks/useTrackReorder';
 import { useTrackResize } from '../features/canvas/hooks/useTrackResize';
-import { HEADER_HEIGHT } from '../features/canvas-engine/DepthTrack';
-import { valueToPixel } from '../features/canvas-engine/viewportUtils';
-import { useShallow } from 'zustand/react/shallow';
-import { useCanvasStore } from '../stores/canvasStore';
-import { useProjectStore } from '../shared/stores/projectStore';
+import { useBaselineDrag } from '../features/canvas/hooks/useBaselineDrag';
+import { useCurveFill, resolveReferenceFillDefaults, pixelToCurveValue } from '../features/canvas/hooks/useCurveFill';
 import { useTrackLayout, useSelectedTrack, useSelectedTrackContext, useSelectedCurveContext, useSelectedCurveContexts, useSelectedCurvePairForBetween, useNextCanvasName, useTooltipValues } from './useCanvasViewSelectors';
+import type { CanvasContextMenuState } from '../features/canvas/hooks/useCanvasCallbacks';
 
-interface WellCanvasViewProps {
-    isVisible?: boolean;
-}
+interface WellCanvasViewProps { isVisible?: boolean; }
 
 const WellCanvasView: React.FC<WellCanvasViewProps> = ({ isVisible = true }) => {
-    const activeTheme = useAppStore((s) => s.activeTheme);
     const surfaceRef = useRef<HTMLDivElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+    const pendingAdditiveSelectRef = useRef(false);
+    const fillOrderSeedRef = useRef(1);
     const [cursorPosition, setCursorPosition] = useState<{ x: number; y: number } | null>(null);
     const [surfaceSize, setSurfaceSize] = useState({ width: 0, height: 0 });
     const [isJumpDepthOpen, setIsJumpDepthOpen] = useState(false);
     const [jumpDepthDraft, setJumpDepthDraft] = useState('');
-    const pendingAdditiveSelectRef = useRef(false);
-    const fillOrderSeedRef = useRef(1);
-    const [canvasContextMenu, setCanvasContextMenu] = useState<{
-        x: number;
-        y: number;
-        localX: number;
-        dropTarget: CurveDropTarget | null;
-    } | null>(null);
-    const { currentProjectPath, activeProject } = useProjectStore(useShallow((s) => ({ currentProjectPath: s.currentProjectPath, activeProject: s.activeProject })));
+    const [canvasContextMenu, setCanvasContextMenu] = useState<CanvasContextMenuState | null>(null);
 
-    const {
-        canvases,
-        activeCanvasId,
-        activeWellId,
-        selectedTrackId,
-        selectedCurveInstanceId,
-        selectedCurveSubItem,
-        selectedCurveInstanceIds,
-        inspectorItem,
-        cursorDepth,
-        isPropertiesPanelOpen,
-        crosshairEnabled,
-        saveStatusByCanvasId,
-        createCanvas,
-        createCanvasFromTemplate,
-        deleteCanvas,
-        renameCanvas,
-        reorderCanvases,
-        setActiveCanvas,
-        setActiveWell,
-        selectCurve,
-        selectTrack,
-        closePropertiesPanel,
-        addTrack,
-        addCurveToTrack,
-        updateCurveProperties,
-        updateTrackProperties,
-        reorderTrack,
-        updatePanelViewport,
-        removeCurveFromTrack,
-        removeTrack,
-        saveCanvasesToDB,
-        toggleCrosshair,
-    } = useCanvasStore(useShallow((s) => ({
-        canvases: s.canvases,
-        activeCanvasId: s.activeCanvasId,
-        activeWellId: s.activeWellId,
-        selectedTrackId: s.selectedTrackId,
-        selectedCurveInstanceId: s.selectedCurveInstanceId,
-        selectedCurveSubItem: s.selectedCurveSubItem,
-        selectedCurveInstanceIds: s.selectedCurveInstanceIds,
-        inspectorItem: s.inspectorItem,
-        cursorDepth: s.cursorDepth,
-        isPropertiesPanelOpen: s.isPropertiesPanelOpen,
-        crosshairEnabled: s.crosshairEnabled,
-        saveStatusByCanvasId: s.saveStatusByCanvasId,
-        createCanvas: s.createCanvas,
-        createCanvasFromTemplate: s.createCanvasFromTemplate,
-        deleteCanvas: s.deleteCanvas,
-        renameCanvas: s.renameCanvas,
-        reorderCanvases: s.reorderCanvases,
-        setActiveCanvas: s.setActiveCanvas,
-        setActiveWell: s.setActiveWell,
-        selectCurve: s.selectCurve,
-        selectTrack: s.selectTrack,
-        closePropertiesPanel: s.closePropertiesPanel,
-        addTrack: s.addTrack,
-        addCurveToTrack: s.addCurveToTrack,
-        updateCurveProperties: s.updateCurveProperties,
-        updateTrackProperties: s.updateTrackProperties,
-        reorderTrack: s.reorderTrack,
-        updatePanelViewport: s.updatePanelViewport,
-        removeCurveFromTrack: s.removeCurveFromTrack,
-        removeTrack: s.removeTrack,
-        saveCanvasesToDB: s.saveCanvasesToDB,
-        toggleCrosshair: s.toggleCrosshair,
-    })));
-
+    const activeTheme = useAppStore((s) => s.activeTheme);
     const { selectedDepths, selectionColor } = useAppStore(useShallow((s) => ({ selectedDepths: s.selectedDepths, selectionColor: s.selectionColor })));
+    const { currentProjectPath, activeProject } = useProjectStore(useShallow((s) => ({ currentProjectPath: s.currentProjectPath, activeProject: s.activeProject })));
+    const store = useCanvasStoreSelectors();
+    const activeCanvas = store.canvases.find((c) => c.canvasId === store.activeCanvasId) ?? null;
 
-    const activeCanvas = canvases.find((canvas) => canvas.canvasId === activeCanvasId) ?? null;
-
-    const {
-        curveDataMapRef,
-        curveMetadataByWellRef,
-        wellDepthRangeByWellRef,
-        loading,
-        error,
-        setError,
-        curveDataVersion,
-    } = useCanvasData({
-        activeCanvasId,
-        activeCanvas,
-        currentProjectPath,
-        removeCurveFromTrack,
-    });
-
-    const {
-        primaryWellId,
-        primaryWellName,
-        activeDepthRange,
-        updatePrimaryViewport,
-    } = useCanvasViewport({
-        activeCanvas,
-        activeCanvasId,
-        activeWellId,
-        curveDataMapRef,
-        curveDataVersion,
-        wellDepthRangeByWellRef,
-        updatePanelViewport,
-    });
-
-    const { engineRef } = useCanvasEngine({
-        containerRef,
-        pendingAdditiveSelectRef,
-        setCursorPosition,
-        activeTheme,
-        activeWellId,
-        activeCanvas,
-        activeDepthRange,
-        curveDataMapRef,
-        curveDataVersion,
-        selectedTrackId,
-        selectedCurveInstanceId,
-        selectedCurveInstanceIds,
-        unitSystem: activeProject?.unit_system ?? null,
-        crosshairEnabled,
-        isVisible,
-        selectedDepths,
-        selectionColor,
-        activeCanvasId,
-        cursorDepth,
-    });
+    const { curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, loading, error, setError, curveDataVersion } = useCanvasData({ activeCanvasId: store.activeCanvasId, activeCanvas, currentProjectPath, removeCurveFromTrack: store.removeCurveFromTrack });
+    const { primaryWellId, primaryWellName, activeDepthRange, updatePrimaryViewport } = useCanvasViewport({ activeCanvas, activeCanvasId: store.activeCanvasId, activeWellId: store.activeWellId, curveDataMapRef, curveDataVersion, wellDepthRangeByWellRef, updatePanelViewport: store.updatePanelViewport });
+    const { engineRef } = useCanvasEngine({ containerRef, pendingAdditiveSelectRef, setCursorPosition, activeTheme, activeWellId: store.activeWellId, activeCanvas, activeDepthRange, curveDataMapRef, curveDataVersion, selectedTrackId: store.selectedTrackId, selectedCurveInstanceId: store.selectedCurveInstanceId, selectedCurveInstanceIds: store.selectedCurveInstanceIds, unitSystem: activeProject?.unit_system ?? null, crosshairEnabled: store.crosshairEnabled, isVisible, selectedDepths, selectionColor, activeCanvasId: store.activeCanvasId, cursorDepth: store.cursorDepth });
 
     const trackLayout = useTrackLayout(activeCanvas);
-    const selectedTrack = useSelectedTrack(activeCanvas, selectedTrackId);
-    const selectedTrackContext = useSelectedTrackContext(activeCanvas, selectedTrackId);
-    const selectedCurveContext = useSelectedCurveContext(activeCanvas, selectedCurveInstanceId);
-    const selectedCurveContexts = useSelectedCurveContexts(activeCanvas, selectedCurveInstanceIds);
+    const selectedTrack = useSelectedTrack(activeCanvas, store.selectedTrackId);
+    const selectedTrackContext = useSelectedTrackContext(activeCanvas, store.selectedTrackId);
+    const selectedCurveContext = useSelectedCurveContext(activeCanvas, store.selectedCurveInstanceId);
+    const selectedCurveContexts = useSelectedCurveContexts(activeCanvas, store.selectedCurveInstanceIds);
     const selectedCurvePairForBetween = useSelectedCurvePairForBetween(selectedCurveContexts);
-    const nextCanvasName = useNextCanvasName(canvases);
+    const nextCanvasName = useNextCanvasName(store.canvases);
+    const tooltipValues = useTooltipValues(activeCanvas, store.cursorDepth, store.crosshairEnabled, curveDataMapRef, curveDataVersion);
 
-    const { isDragOver, handleDragOver, handleDragLeave, handleDrop } = useCanvasDragDrop({
-        surfaceRef,
-        scrollRef,
-        engineRef,
-        curveMetadataByWellRef: curveMetadataByWellRef,
-        activeCanvas,
-        nextCanvasName,
-        createCanvas,
-        setActiveCanvas,
-        setActiveWell,
-        addTrack,
-        addCurveToTrack,
-        setError,
-    });
+    const { isDragOver, handleDragOver, handleDragLeave, handleDrop } = useCanvasDragDrop({ surfaceRef, scrollRef, engineRef, curveMetadataByWellRef, activeCanvas, nextCanvasName, createCanvas: store.createCanvas, setActiveCanvas: store.setActiveCanvas, setActiveWell: store.setActiveWell, addTrack: store.addTrack, addCurveToTrack: store.addCurveToTrack, setError });
+    const { resolveFillOrder, applyReferenceBaseline, zoomWithFactor, applyCurveFill, applyBetweenFill } = useCurveFill({ activeCanvasId: store.activeCanvasId, activeCanvas, activeDepthRange, curveDataMapRef, fillOrderSeedRef, updateCurveProperties: store.updateCurveProperties, updatePrimaryViewport, setError });
+    const { handleBaselineDragStart } = useBaselineDrag({ surfaceRef, scrollRef, activeCanvasId: store.activeCanvasId, trackLayoutItems: trackLayout.items, pixelToCurveValue, resolveReferenceFillDefaults, resolveFillOrder, updateCurveProperties: store.updateCurveProperties });
 
-    const tooltipValues = useTooltipValues(activeCanvas, cursorDepth, crosshairEnabled, curveDataMapRef, curveDataVersion);
+    useCanvasEffects({ surfaceRef, activeCanvasId: store.activeCanvasId, activeCanvas, currentProjectPath, setSurfaceSize, setCanvasContextMenu, setCursorPosition, setIsJumpDepthOpen, setJumpDepthDraft, updateCurveProperties: store.updateCurveProperties, resolveFillOrder, fillOrderSeedRef });
+    useTrackReorder({ engineRef, surfaceRef, scrollRef, activeCanvas, activeCanvasId: store.activeCanvasId, trackLayoutItems: trackLayout.items, reorderTrack: store.reorderTrack });
 
-    useEffect(() => {
-        if (!surfaceRef.current) {
-            return;
-        }
+    const { handleCreateCanvas, handleCanvasContextMenu, clearCanvasContextMenu, moveSelectedTrack, submitJumpToDepth } = useCanvasCallbacks({ activeCanvas, activeCanvasId: store.activeCanvasId, activeDepthRange, primaryWellId, primaryWellName, nextCanvasName, selectedTrackContext, surfaceRef, scrollRef, engineRef, jumpDepthDraft, createCanvas: store.createCanvas, createCanvasFromTemplate: store.createCanvasFromTemplate, setActiveCanvas: store.setActiveCanvas, reorderTrack: store.reorderTrack, updatePrimaryViewport, setError, setCanvasContextMenu, setIsJumpDepthOpen, setJumpDepthDraft });
+    const { handleCanvasKeyDown } = useCanvasKeyboard({ activeCanvas, activeCanvasId: store.activeCanvasId, activeDepthRange, canvases: store.canvases, selectedTrackId: store.selectedTrackId, selectedTrack, selectedCurveContext, selectedCurveSubItem: store.selectedCurveSubItem, cursorDepth: store.cursorDepth, nextCanvasName, pendingAdditiveSelectRef, createCanvas: store.createCanvas, setActiveCanvas: store.setActiveCanvas, addTrack: store.addTrack, addCurveToTrack: store.addCurveToTrack, removeCurveFromTrack: store.removeCurveFromTrack, removeTrack: store.removeTrack, selectCurve: store.selectCurve, selectTrack: store.selectTrack, closePropertiesPanel: store.closePropertiesPanel, updatePrimaryViewport, setIsJumpDepthOpen, setJumpDepthDraft, applyCurveFill });
+    const { handleTrackResizeStart } = useTrackResize({ activeCanvasId: store.activeCanvasId, activeCanvas, updateTrackProperties: store.updateTrackProperties });
+    const { onWheel, onMouseDown } = useCanvasSurfaceHandlers({ surfaceRef, scrollRef, activeCanvas, trackLayoutItems: trackLayout.items, zoomWithFactor, handleBaselineDragStart });
 
-        const observer = new ResizeObserver((entries) => {
-            const entry = entries[0];
-            if (!entry) {
-                return;
-            }
+    const ctxMenuHandlers = useContextMenuHandlers({ activeCanvas, activeCanvasId: store.activeCanvasId, activeDepthRange, nextCanvasName, selectedCurveContexts, selectedCurvePairForBetween, canvasContextMenu, createCanvas: store.createCanvas, setActiveCanvas: store.setActiveCanvas, addTrack: store.addTrack, saveCanvasesToDB: store.saveCanvasesToDB, toggleCrosshair: store.toggleCrosshair, zoomWithFactor, updatePrimaryViewport, applyCurveFill, applyReferenceBaseline, applyBetweenFill, setError, clearCanvasContextMenu });
+    const ppHandlers = usePropertiesPanelHandlers({ activeCanvas, selectedCurveContext, selectedTrack, selectedTrackContext, updateCurveProperties: store.updateCurveProperties, updateTrackProperties: store.updateTrackProperties, removeCurveFromTrack: store.removeCurveFromTrack, removeTrack: store.removeTrack, moveSelectedTrack });
 
-            setSurfaceSize({
-                width: entry.contentRect.width,
-                height: entry.contentRect.height,
-            });
-        });
-
-        observer.observe(surfaceRef.current);
-        return () => observer.disconnect();
-    }, []);
-
-    useEffect(() => {
-        const handleClick = () => setCanvasContextMenu(null);
-        document.addEventListener('click', handleClick);
-        return () => document.removeEventListener('click', handleClick);
-    }, []);
-
-    useEffect(() => {
-        setCursorPosition(null);
-        setIsJumpDepthOpen(false);
-        setJumpDepthDraft('');
-    }, [currentProjectPath]);
-
-    useTrackReorder({
-        engineRef,
-        surfaceRef,
-        scrollRef,
-        activeCanvas,
-        activeCanvasId,
-        trackLayoutItems: trackLayout.items,
-        reorderTrack,
-    });
-
-    useEffect(() => {
-        if (!activeCanvasId || !activeCanvas) {
-            return;
-        }
-        let maxOrder = 0;
-        activeCanvas.panels.forEach((panel) => {
-            panel.tracks.forEach((track) => {
-                track.curves.forEach((curve) => {
-                    if (!curve.fill || curve.fill.mode === 'none') {
-                        return;
-                    }
-                    if (typeof curve.fill.order === 'number') {
-                        maxOrder = Math.max(maxOrder, curve.fill.order);
-                        return;
-                    }
-                    const nextOrder = resolveFillOrder(curve);
-                    maxOrder = Math.max(maxOrder, nextOrder);
-                    updateCurveProperties(activeCanvasId, panel.panelId, track.trackId, curve.instanceId, {
-                        fill: {
-                            ...curve.fill,
-                            order: nextOrder,
-                        },
-                    });
-                });
-            });
-        });
-        fillOrderSeedRef.current = Math.max(fillOrderSeedRef.current, maxOrder + 1);
-    }, [activeCanvasId, activeCanvas, updateCurveProperties]);
-
-    const handleCreateCanvas = (templateId: CanvasLayoutTemplateId) => {
-        if (templateId === 'empty') {
-            const canvasId = createCanvas(nextCanvasName);
-            setActiveCanvas(canvasId);
-            return;
-        }
-
-        if (!primaryWellId) {
-            setError('Open a well before creating a template canvas');
-            return;
-        }
-
-        const effectiveWellName = primaryWellName ?? 'Well';
-        void createCanvasFromTemplate(templateId, primaryWellId, effectiveWellName)
-            .then((canvasId) => {
-                setActiveCanvas(canvasId);
-                setError(null);
-            })
-            .catch((err: unknown) => {
-                setError(err instanceof Error ? err.message : 'Failed to create template canvas');
-            });
-    };
-
-    const handleCanvasContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
-        event.preventDefault();
-        const isRightClick = event.button === 2 || event.buttons === 2;
-        if (!isRightClick || event.ctrlKey || event.metaKey || event.shiftKey) {
-            return;
-        }
-        const surfaceRect = surfaceRef.current?.getBoundingClientRect();
-        const scrollLeft = scrollRef.current?.scrollLeft ?? 0;
-        const localX = surfaceRect ? event.clientX - surfaceRect.left + scrollLeft : event.clientX;
-        const dropTarget = engineRef.current?.getDropTargetAtX(localX) ?? null;
-        setCanvasContextMenu({ x: event.clientX, y: event.clientY, localX, dropTarget });
-    };
-
-    const clearCanvasContextMenu = () => setCanvasContextMenu(null);
-
-    const moveSelectedTrack = (direction: -1 | 1) => {
-        if (!activeCanvas || !activeCanvasId || !selectedTrackContext) {
-            return;
-        }
-        const targetIndex = selectedTrackContext.index + direction;
-        const panel = activeCanvas.panels.find((item) => item.panelId === selectedTrackContext.panelId);
-        const panelTrackCount = panel ? panel.tracks.length : 0;
-        if (targetIndex < 0 || targetIndex >= panelTrackCount) {
-            return;
-        }
-        reorderTrack(activeCanvasId, selectedTrackContext.panelId, selectedTrackContext.index, targetIndex);
-    };
-
-    const {
-        resolveFillOrder,
-        applyReferenceBaseline,
-        zoomWithFactor,
-        applyCurveFill,
-        applyBetweenFill,
-    } = useCurveFill({
-        activeCanvasId,
-        activeCanvas,
-        activeDepthRange,
-        curveDataMapRef,
-        fillOrderSeedRef,
-        updateCurveProperties,
-        updatePrimaryViewport,
-        setError,
-    });
-
-    const submitJumpToDepth = () => {
-        if (!activeCanvas) {
-            return;
-        }
-
-        const visibleSpan = activeCanvas.masterViewport.depthTo - activeCanvas.masterViewport.depthFrom;
-        const fullDepthFrom = activeDepthRange?.depthFrom ?? activeCanvas.masterViewport.depthFrom;
-        const fullDepthTo = activeDepthRange?.depthTo ?? activeCanvas.masterViewport.depthTo;
-        const targetDepth = Number.parseFloat(jumpDepthDraft);
-
-        if (!Number.isFinite(targetDepth)) {
-            setError('Depth must be a valid number');
-            return;
-        }
-
-        const maxDepthFrom = Math.max(fullDepthFrom, fullDepthTo - visibleSpan);
-        const nextFrom = Math.min(Math.max(targetDepth - visibleSpan / 2, fullDepthFrom), maxDepthFrom);
-        updatePrimaryViewport(nextFrom, nextFrom + visibleSpan);
-        setIsJumpDepthOpen(false);
-    };
-
-    const { handleCanvasKeyDown } = useCanvasKeyboard({
-        activeCanvas,
-        activeCanvasId,
-        activeDepthRange,
-        canvases,
-        selectedTrackId,
-        selectedTrack,
-        selectedCurveContext,
-        selectedCurveSubItem,
-        cursorDepth,
-        nextCanvasName,
-        pendingAdditiveSelectRef,
-        createCanvas,
-        setActiveCanvas,
-        addTrack,
-        addCurveToTrack,
-        removeCurveFromTrack,
-        removeTrack,
-        selectCurve,
-        selectTrack,
-        closePropertiesPanel,
-        updatePrimaryViewport,
-        setIsJumpDepthOpen,
-        setJumpDepthDraft,
-        applyCurveFill,
-    });
-
-    const { handleTrackResizeStart } = useTrackResize({
-        activeCanvasId,
-        activeCanvas,
-        updateTrackProperties,
-    });
-
-    const { handleBaselineDragStart } = useBaselineDrag({
-        surfaceRef,
-        scrollRef,
-        activeCanvasId,
-        trackLayoutItems: trackLayout.items,
-        pixelToCurveValue,
-        resolveReferenceFillDefaults,
-        resolveFillOrder,
-        updateCurveProperties,
-    });
-
-    const selectedCurveData = selectedCurveContext
-        ? curveDataMapRef.current.get(selectedCurveContext.curve.curveId) ?? null
-        : null;
-    const selectedCurveMetadata = selectedCurveContext
-        ? curveMetadataByWellRef.current[selectedCurveContext.curve.wellId]?.find((curve) => curve.curve_id === selectedCurveContext.curve.curveId) ?? null
-        : null;
-    const inspectorCurve = inspectorItem?.type === 'projectCurve' ? inspectorItem.curve : null;
-    const inspectorDataset = inspectorItem?.type === 'projectDataset' ? inspectorItem.dataset : null;
-    const inspectorWell = inspectorItem?.type === 'projectWell' ? inspectorItem.well : null;
+    const selectedCurveData = selectedCurveContext ? curveDataMapRef.current.get(selectedCurveContext.curve.curveId) ?? null : null;
+    const selectedCurveMetadata = selectedCurveContext ? curveMetadataByWellRef.current[selectedCurveContext.curve.wellId]?.find((c) => c.curve_id === selectedCurveContext.curve.curveId) ?? null : null;
     const canvasWidth = Math.max(surfaceSize.width, trackLayout.totalWidth);
 
     return (
         <div className="flex flex-col h-full w-full bg-[#0D1117]">
-            <CanvasTabBar
-                canvases={canvases}
-                activeCanvasId={activeCanvasId}
-                saveStatusByCanvasId={saveStatusByCanvasId}
-                onCreateCanvas={handleCreateCanvas}
-                onSelectCanvas={setActiveCanvas}
-                onRenameCanvas={renameCanvas}
-                onDeleteCanvas={deleteCanvas}
-                onReorderCanvases={reorderCanvases}
-                onSaveCanvas={(canvasId) => {
-                    if (canvasId) {
-                        void saveCanvasesToDB();
-                    }
-                }}
-            />
-
-            <div
-                ref={surfaceRef}
-                className="flex-1 relative overflow-hidden"
-                tabIndex={0}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                onContextMenu={handleCanvasContextMenu}
-                onKeyDown={handleCanvasKeyDown}
-                onWheel={(event) => {
-                    if (!activeCanvas) {
-                        return;
-                    }
-                    if (!event.ctrlKey && !event.metaKey) {
-                        return;
-                    }
-                    event.preventDefault();
-                    const factor = event.deltaY > 0 ? 1.2 : 0.85;
-                    zoomWithFactor(factor);
-                }}
-                onMouseDown={(event) => {
-                    surfaceRef.current?.focus();
-                    if (event.button !== 0) {
-                        return;
-                    }
-                    const surfaceRect = surfaceRef.current?.getBoundingClientRect();
-                    if (!surfaceRect) {
-                        return;
-                    }
-                    const scrollLeft = scrollRef.current?.scrollLeft ?? 0;
-                    const localX = event.clientX - surfaceRect.left + scrollLeft;
-                    const localY = event.clientY - surfaceRect.top;
-
-                    if (localY <= HEADER_HEIGHT) {
-                        return;
-                    }
-
-                    if (!activeCanvas) {
-                        return;
-                    }
-
-                    const targetTrackLayout = trackLayout.items.find(
-                        (item) => localX >= item.x && localX <= item.x + item.width,
-                    );
-                    if (!targetTrackLayout) {
-                        return;
-                    }
-
-                    const panel = activeCanvas.panels.find((item) => item.panelId === targetTrackLayout.panelId);
-                    const track = panel?.tracks.find((item) => item.trackId === targetTrackLayout.trackId);
-                    if (!panel || !track) {
-                        return;
-                    }
-
-                    let nearest: { curve: CurveOnTrack; distance: number } | null = null;
-                    for (const curve of track.curves) {
-                        if (curve.fill?.mode !== 'reference') {
-                            continue;
-                        }
-                        const referenceValue = resolveReferenceValue(curve);
-                        const baselineX = targetTrackLayout.x + valueToPixel(
-                            referenceValue,
-                            curve.scaleMin,
-                            curve.scaleMax,
-                            targetTrackLayout.width,
-                            0,
-                            curve.scaleType,
-                            curve.scaleReversed,
-                        );
-                        const distance = Math.abs(localX - baselineX);
-                        if (distance <= 6 && (!nearest || distance < nearest.distance)) {
-                            nearest = { curve, distance };
-                        }
-                    }
-
-                    if (nearest) {
-                        handleBaselineDragStart(panel.panelId, track.trackId, nearest.curve);
-                    }
-                }}
-            >
+            <CanvasTabBar canvases={store.canvases} activeCanvasId={store.activeCanvasId} saveStatusByCanvasId={store.saveStatusByCanvasId} onCreateCanvas={handleCreateCanvas} onSelectCanvas={store.setActiveCanvas} onRenameCanvas={store.renameCanvas} onDeleteCanvas={store.deleteCanvas} onReorderCanvases={store.reorderCanvases} onSaveCanvas={(id) => { if (id) void store.saveCanvasesToDB(); }} />
+            <div ref={surfaceRef} className="flex-1 relative overflow-hidden" tabIndex={0} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop} onContextMenu={handleCanvasContextMenu} onKeyDown={handleCanvasKeyDown} onWheel={onWheel} onMouseDown={onMouseDown}>
                 <div ref={scrollRef} className="absolute inset-0 overflow-x-auto overflow-y-hidden">
                     <div className="relative h-full" style={{ width: `${canvasWidth}px` }}>
                         <div ref={containerRef} className="absolute inset-0" />
                         {activeCanvas && trackLayout.items.map((item) => (
-                            <div
-                                key={`resize-${item.trackId}`}
-                                className="absolute top-0 h-full w-[6px] cursor-col-resize"
-                                style={{ left: item.x + item.width - 3 }}
-                                onMouseDown={(event) => handleTrackResizeStart(item.panelId, item.trackId, event)}
-                            />
+                            <div key={`resize-${item.trackId}`} className="absolute top-0 h-full w-[6px] cursor-col-resize" style={{ left: item.x + item.width - 3 }} onMouseDown={(e) => handleTrackResizeStart(item.panelId, item.trackId, e)} />
                         ))}
                     </div>
                 </div>
-
-                {!activeCanvas && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                        <div className="w-16 h-16 rounded-full bg-[#161B22] flex items-center justify-center mb-4">
-                            <Plus size={32} className="text-[#2D3748]" />
-                        </div>
-                        <h3 className="text-[#64748B] font-inter text-sm mb-1">Create or open a Well Canvas</h3>
-                        <p className="text-[#4B5563] font-inter text-xs">Double-click a well for auto-layout, or create a new empty canvas.</p>
+                {!activeCanvas && <CanvasEmptyState />}
+                {activeCanvas && activeCanvas.panels.every((p) => p.tracks.length === 0) && (
+                    <div className={`absolute inset-0 flex flex-col items-center justify-center transition-colors ${isDragOver ? 'bg-[#3B82F6]/5' : 'bg-transparent'}`}>
+                        <div className="w-14 h-14 rounded-full bg-[#161B22] flex items-center justify-center"><Plus size={28} className={isDragOver ? 'text-[#3B82F6]' : 'text-[#2D3748]'} /></div>
                     </div>
                 )}
-
-                {activeCanvas && activeCanvas.panels.every((panel) => panel.tracks.length === 0) && (
-                    <div className={`absolute inset-0 flex flex-col items-center justify-center text-center transition-colors ${isDragOver ? 'bg-[#3B82F6]/5' : 'bg-transparent'}`}>
-                        <div className="w-14 h-14 rounded-full bg-[#161B22] flex items-center justify-center">
-                            <Plus size={28} className={isDragOver ? 'text-[#3B82F6]' : 'text-[#2D3748]'} />
-                        </div>
-                    </div>
-                )}
-
-                {(loading || error || cursorDepth !== null) && (
-                    <div className="absolute inset-x-0 top-0 px-4 py-3 pointer-events-none flex items-start justify-between">
-                        <div className="space-y-2">
-                            {loading && (
-                                <div className="bg-[#161B22]/80 backdrop-blur-sm border border-[#1E2530] rounded-[6px] px-3 py-1.5 inline-flex items-center gap-2">
-                                    <div className="w-3 h-3 border-2 border-[#3B82F6] border-t-transparent rounded-full animate-spin" />
-                                    <span className="text-[11px] text-[#94A3B8] font-inter">Syncing Well Canvas...</span>
-                                </div>
-                            )}
-                            {error && (
-                                <div className="bg-red-500/10 border border-red-500/20 text-red-400 rounded-[6px] px-3 py-1.5 text-[11px] font-inter inline-block">
-                                    {error}
-                                </div>
-                            )}
-                        </div>
-                        {cursorDepth !== null && (
-                            <div className="bg-[#161B22]/80 backdrop-blur-sm border border-[#1E2530] rounded-[6px] px-3 py-1.5 text-[11px] text-[#E5E7EB] font-jetbrains">
-                                Depth: {cursorDepth.toFixed(2)}
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                <CurveValueTooltip
-                    depth={cursorDepth}
-                    position={cursorPosition}
-                    values={tooltipValues}
-                    containerWidth={surfaceSize.width}
-                    containerHeight={surfaceSize.height}
-                />
-
-                {canvasContextMenu && (
-                    <CanvasContextMenu
-                        x={canvasContextMenu.x}
-                        y={canvasContextMenu.y}
-                        crosshairEnabled={crosshairEnabled}
-                        showCurveFillActions={selectedCurveContexts.length === 1}
-                        showBetweenFillAction={selectedCurvePairForBetween !== null}
-                        onAddTrack={() => {
-                            let canvasId = activeCanvasId;
-                            if (!canvasId) {
-                                canvasId = createCanvas(nextCanvasName);
-                                setActiveCanvas(canvasId);
-                            }
-                            if (!canvasId) {
-                                return;
-                            }
-                            const canvas = useCanvasStore.getState().canvases.find((item) => item.canvasId === canvasId) ?? null;
-                            if (!canvas || canvas.panels.length === 0) {
-                                setError('Well Canvas is missing its primary panel');
-                                return;
-                            }
-                            const primaryPanel = canvas.panels[0];
-                            const dropTarget = canvasContextMenu.dropTarget;
-                            const targetPanelId = dropTarget?.panelId ?? primaryPanel.panelId;
-                            let insertIndex: number | undefined;
-                            if (dropTarget?.type === 'insert') {
-                                insertIndex = dropTarget.insertIndex;
-                            } else if (dropTarget?.type === 'track') {
-                                const targetPanel = canvas.panels.find((panel) => panel.panelId === targetPanelId);
-                                const trackIndex = targetPanel?.tracks.findIndex((track) => track.trackId === dropTarget.trackId) ?? -1;
-                                if (trackIndex >= 0) {
-                                    insertIndex = trackIndex + 1;
-                                }
-                            }
-                            const createdTrackId = addTrack(canvasId, targetPanelId, insertIndex);
-                            if (!createdTrackId && targetPanelId !== primaryPanel.panelId) {
-                                addTrack(canvasId, primaryPanel.panelId);
-                            }
-                        }}
-                        onSave={() => {
-                            if (activeCanvasId) {
-                                void saveCanvasesToDB();
-                            }
-                        }}
-                        onAddDepthTrack={() => {
-                            let canvasId = activeCanvasId;
-                            if (!canvasId) {
-                                canvasId = createCanvas(nextCanvasName);
-                                setActiveCanvas(canvasId);
-                            }
-                            if (!canvasId) {
-                                return;
-                            }
-                            const canvas = useCanvasStore.getState().canvases.find((item) => item.canvasId === canvasId) ?? null;
-                            if (!canvas || canvas.panels.length === 0) {
-                                setError('Well Canvas is missing its primary panel');
-                                return;
-                            }
-                            const primaryPanel = canvas.panels[0];
-                            const dropTarget = canvasContextMenu.dropTarget;
-                            const targetPanelId = dropTarget?.panelId ?? primaryPanel.panelId;
-                            let insertIndex: number | undefined;
-                            if (dropTarget?.type === 'insert') {
-                                insertIndex = dropTarget.insertIndex;
-                            } else if (dropTarget?.type === 'track') {
-                                const targetPanel = canvas.panels.find((panel) => panel.panelId === targetPanelId);
-                                const trackIndex = targetPanel?.tracks.findIndex((track) => track.trackId === dropTarget.trackId) ?? -1;
-                                if (trackIndex >= 0) {
-                                    insertIndex = trackIndex + 1;
-                                }
-                            }
-                            const createdTrackId = addTrack(canvasId, targetPanelId, insertIndex, 'depth');
-                            if (!createdTrackId && targetPanelId !== primaryPanel.panelId) {
-                                addTrack(canvasId, primaryPanel.panelId, undefined, 'depth');
-                            }
-                        }}
-                        onToggleCrosshair={() => toggleCrosshair()}
-                        onZoomIn={() => zoomWithFactor(0.8)}
-                        onZoomOut={() => zoomWithFactor(1.25)}
-                        onResetZoom={() => {
-                            if (!activeCanvas) {
-                                return;
-                            }
-                            const fullDepthFrom = activeDepthRange?.depthFrom ?? activeCanvas.masterViewport.depthFrom;
-                            const fullDepthTo = activeDepthRange?.depthTo ?? activeCanvas.masterViewport.depthTo;
-                            updatePrimaryViewport(fullDepthFrom, fullDepthTo);
-                        }}
-                        onShadeLeft={selectedCurveContexts.length === 1 ? () => applyCurveFill(selectedCurveContexts[0], 'left') : undefined}
-                        onShadeRight={selectedCurveContexts.length === 1 ? () => applyCurveFill(selectedCurveContexts[0], 'right') : undefined}
-                        onSetBaseline={selectedCurveContexts.length === 1 ? () => applyReferenceBaseline(selectedCurveContexts[0]) : undefined}
-                        onShadeBetween={selectedCurvePairForBetween ? () => applyBetweenFill(selectedCurvePairForBetween) : undefined}
-                        onClose={clearCanvasContextMenu}
-                    />
-                )}
-
-                {isJumpDepthOpen && activeCanvas && (
-                    <JumpDepthDialog
-                        value={jumpDepthDraft}
-                        onChange={setJumpDepthDraft}
-                        onSubmit={submitJumpToDepth}
-                    />
-                )}
-
-                {isPropertiesPanelOpen && (
-                    <PropertiesPanel
-                        curve={selectedCurveContext?.curve ?? null}
-                        subItem={selectedCurveSubItem}
-                        track={selectedCurveContext?.track ?? selectedTrack}
-                        curveData={selectedCurveData}
-                        curveMetadata={selectedCurveMetadata ? {
-                            datasetName: selectedCurveMetadata.dataset_name,
-                            pointCount: selectedCurveMetadata.point_count,
-                            depthFrom: selectedCurveMetadata.depth_from,
-                            depthTo: selectedCurveMetadata.depth_to,
-                        } : null}
-                        projectCurve={inspectorCurve}
-                        projectDataset={inspectorDataset}
-                        projectWell={inspectorWell}
-                        onClose={closePropertiesPanel}
-                        onUpdateCurve={(updates) => {
-                            if (!activeCanvas || !selectedCurveContext) {
-                                return;
-                            }
-                            updateCurveProperties(
-                                activeCanvas.canvasId,
-                                selectedCurveContext.panelId,
-                                selectedCurveContext.track.trackId,
-                                selectedCurveContext.curve.instanceId,
-                                updates,
-                            );
-                        }}
-                        onUpdateTrack={(updates) => {
-                            if (!activeCanvas || !selectedTrack) {
-                                return;
-                            }
-                            const owningPanel = activeCanvas.panels.find((panel) => panel.tracks.some((track) => track.trackId === selectedTrack.trackId));
-                            if (!owningPanel) {
-                                return;
-                            }
-                            updateTrackProperties(activeCanvas.canvasId, owningPanel.panelId, selectedTrack.trackId, updates);
-                        }}
-                        onApplyPreset={(presetId: CurvePresetId) => {
-                            if (!activeCanvas || !selectedCurveContext) {
-                                return;
-                            }
-                            const preset = getCurvePreset(presetId);
-                            if (!preset) {
-                                return;
-                            }
-                            updateCurveProperties(
-                                activeCanvas.canvasId,
-                                selectedCurveContext.panelId,
-                                selectedCurveContext.track.trackId,
-                                selectedCurveContext.curve.instanceId,
-                                preset.updates,
-                            );
-                        }}
-                        onRemoveCurve={() => {
-                            if (!activeCanvas || !selectedCurveContext) {
-                                return;
-                            }
-                            removeCurveFromTrack(
-                                activeCanvas.canvasId,
-                                selectedCurveContext.panelId,
-                                selectedCurveContext.track.trackId,
-                                selectedCurveContext.curve.instanceId,
-                            );
-                        }}
-                        onRemoveTrack={() => {
-                            if (!activeCanvas || !selectedTrack) {
-                                return;
-                            }
-                            const owningPanel = activeCanvas.panels.find((panel) => panel.tracks.some((track) => track.trackId === selectedTrack.trackId));
-                            if (!owningPanel) {
-                                return;
-                            }
-                            removeTrack(activeCanvas.canvasId, owningPanel.panelId, selectedTrack.trackId);
-                        }}
-                        onMoveTrackLeft={selectedTrackContext && selectedTrackContext.index > 0 ? () => moveSelectedTrack(-1) : undefined}
-                        onMoveTrackRight={selectedTrackContext && activeCanvas ? (() => {
-                            const panel = activeCanvas.panels.find((item) => item.panelId === selectedTrackContext.panelId);
-                            if (!panel) {
-                                return;
-                            }
-                            if (selectedTrackContext.index < panel.tracks.length - 1) {
-                                moveSelectedTrack(1);
-                            }
-                        }) : undefined}
-                        onSetTrackScaleType={(scaleType) => {
-                            if (!activeCanvas || !selectedTrack) {
-                                return;
-                            }
-                            const owningPanel = activeCanvas.panels.find((panel) => panel.tracks.some((track) => track.trackId === selectedTrack.trackId));
-                            if (!owningPanel) {
-                                return;
-                            }
-                            selectedTrack.curves.forEach((curve) => {
-                                updateCurveProperties(
-                                    activeCanvas.canvasId,
-                                    owningPanel.panelId,
-                                    selectedTrack.trackId,
-                                    curve.instanceId,
-                                    { scaleType },
-                                );
-                            });
-                        }}
-                        onReorderCurve={(direction) => {
-                            if (!activeCanvas || !selectedCurveContext) return;
-                            useCanvasStore.getState().reorderCurveOnTrack(
-                                activeCanvas.canvasId,
-                                selectedCurveContext.panelId,
-                                selectedCurveContext.track.trackId,
-                                selectedCurveContext.curve.instanceId,
-                                direction
-                            );
-                        }}
-                        curveIndex={selectedCurveContext ? selectedCurveContext.track.curves.findIndex(c => c.instanceId === selectedCurveContext.curve.instanceId) : undefined}
-                        totalCurves={selectedCurveContext ? selectedCurveContext.track.curves.length : undefined}
-                    />
-                )}
-
+                <CanvasStatusOverlay loading={loading} error={error} cursorDepth={store.cursorDepth} />
+                <CurveValueTooltip depth={store.cursorDepth} position={cursorPosition} values={tooltipValues} containerWidth={surfaceSize.width} containerHeight={surfaceSize.height} />
+                {canvasContextMenu && <CanvasContextMenu x={canvasContextMenu.x} y={canvasContextMenu.y} crosshairEnabled={store.crosshairEnabled} showCurveFillActions={selectedCurveContexts.length === 1} showBetweenFillAction={selectedCurvePairForBetween !== null} {...ctxMenuHandlers} />}
+                {isJumpDepthOpen && activeCanvas && <JumpDepthDialog value={jumpDepthDraft} onChange={setJumpDepthDraft} onSubmit={submitJumpToDepth} />}
+                {store.isPropertiesPanelOpen && <PropertiesPanel curve={selectedCurveContext?.curve ?? null} subItem={store.selectedCurveSubItem} track={selectedCurveContext?.track ?? selectedTrack} curveData={selectedCurveData} curveMetadata={selectedCurveMetadata ? { datasetName: selectedCurveMetadata.dataset_name, pointCount: selectedCurveMetadata.point_count, depthFrom: selectedCurveMetadata.depth_from, depthTo: selectedCurveMetadata.depth_to } : null} projectCurve={store.inspectorItem?.type === 'projectCurve' ? store.inspectorItem.curve : null} projectDataset={store.inspectorItem?.type === 'projectDataset' ? store.inspectorItem.dataset : null} projectWell={store.inspectorItem?.type === 'projectWell' ? store.inspectorItem.well : null} onClose={store.closePropertiesPanel} {...ppHandlers} curveIndex={selectedCurveContext ? selectedCurveContext.track.curves.findIndex((c) => c.instanceId === selectedCurveContext.curve.instanceId) : undefined} totalCurves={selectedCurveContext?.track.curves.length} />}
             </div>
         </div>
     );

@@ -22,7 +22,7 @@ def get_curves(well_id: UUID) -> List[CurveMetadataResponse]:
 @router.get("/curve-data/{curve_id}", response_model=CurveDataResponse)
 def get_curve_data(curve_id: UUID, depth_from: float = Query(default=None), depth_to: float = Query(default=None), max_points: int = Query(default=10000, ge=1, le=50000)) -> CurveDataResponse:
     try:
-        return get_curve_data_by_id(get_db.get_connection(), str(curve_id), depth_from, depth_to, max_points)
+        return _db(get_curve_data_by_id, str(curve_id), depth_from, depth_to, max_points)
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Curve not found.")
     except ValueError as exc:

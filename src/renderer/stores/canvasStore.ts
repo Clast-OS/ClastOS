@@ -4,7 +4,7 @@ import { createTemplateSlice } from './slices/canvasTemplateSlice';
 import { createPersistenceSlice } from './slices/canvasPersistenceSlice';
 import { createSelectionSlice } from './slices/canvasSelectionSlice';
 import { createInspectorSlice } from './slices/canvasInspectorSlice';
-import { createTrackSlice } from './slices/canvasTrackSlice';
+import { createTrackSlice, createCurveOnTrackSlice, createPropertiesSlice } from './slices/canvasTrackSlice';
 import { createViewportSlice } from './slices/canvasViewportSlice';
 
 // Re-export all types so existing consumer imports remain unchanged
@@ -36,5 +36,7 @@ export const useCanvasStore = create<CanvasState>()((...a) => ({
     ...createSelectionSlice(...a),
     ...createInspectorSlice(...a),
     ...createTrackSlice(...a),
+    ...createCurveOnTrackSlice(...a),
+    ...createPropertiesSlice(...a),
     ...createViewportSlice(...a),
 }));

@@ -1,59 +1,79 @@
-Last agent: Codex
+Last agent: Claude Sonnet 4.6
 
-Completed:
+Completed this session:
 
-## Fix: src/main/main.ts TypeScript and Runtime Errors
+## Full Attack Order: File-Splitting (80-line rule)
 
-### Problem
-The Electron app failed to load due to:
-1. Unused imports causing TypeScript errors
-2. electron-store v11 requiring `projectName` option (undocumented breaking change)
-3. TypeScript not recognizing electron-store methods (.get, .set, .delete)
+### Loading UI trio
+- **CommittedState.tsx** — 157 → ~65 lines using `useCommitEffect` hook
+- **ConfirmedState.tsx** — 231 → ~80 lines using `useCsvColumnDetection` hook (previous session)
+- **AnalyzedState.tsx** — 372 → ~50 lines using extracted sub-components (previous session)
+- New hooks: `useCommitEffect.ts`, `useCsvColumnDetection.ts`
+- New sub-components: `WellMetaBlock`, `CurvesTable`, `DataQualityPanel`, `LoadSummaryCard`, `CurveDrawer`
 
-### Solution
-- Removed unused imports (findOpenPort, tryUsePort, etc.)
-- Added `projectName: 'clastos'` option to electron-store constructor
-- Used `(store as any)` cast for IPC handlers to bypass TypeScript issues
+### Canvas Store Slices
+- **canvasTrackSlice.ts** — 253 → 7-line re-export shim
+  - `canvasTrackMutationSlice.ts` — addTrack, removeTrack, reorderTrack (~75 lines)
+  - `canvasCurveOnTrackSlice.ts` — addCurveToTrack, removeCurveFromTrack, reorderCurveOnTrack, applyCurveFill (~80 lines)
+  - `canvasPropertiesSlice.ts` — updateCurveProperties, updateTrackProperties, updatePanelViewport, updatePrimaryViewport (~65 lines)
+- **canvasTemplateSlice.ts** — 305 → ~50-line coordinator (re-exports helpers)
+  - `canvasLayoutTypes.ts` — interfaces (~45 lines)
+  - `canvasLayoutMatcher.ts` — pickCurveForSelector, pickTrackColor (~45 lines)
+  - `canvasAutoLayoutBuilder.ts` — buildAutoLayoutCanvas (~55 lines)
+  - `canvasTemplateBuilder.ts` — buildTemplateCanvas (~75 lines)
+- `canvasStore.ts` updated to spread 3 track sub-slices
 
-### Result
-- ✅ TypeScript compilation passes
-- ✅ App loads and works correctly
+### Canvas Hooks
+- **useCanvasData.ts** — 293 → ~75 lines (thin hook)
+  - `canvasDataTypes.ts` — interfaces (~45 lines)
+  - `loadCanvasData.ts` — async loading logic (~90 lines)
+- **useCanvasKeyboard.ts** — 276 → ~80 lines (compresses switch into flat ifs)
+  - `canvasViewportKeys.ts` — handleViewportKey pure function (~75 lines)
+- **useCanvasDragDrop.ts** — 201 → ~65 lines (thin hook)
+  - `dropCurveHandler.ts` — handleDropCurve async function (~70 lines)
 
----
+### ProjectBrowser type fixes
+- Fixed TS errors: removed unused `wells`/`setActiveCanvas` from `useProjectBrowserActions` params
+- Fixed `AppView` type mismatch in `WellNode` and `CanvasFolder`
+- Fixed `openWellCanvasForWell` return type `Promise<void>` → `Promise<string>`
+- Fixed canvas name missing from narrow type
 
-## Previous Work
+### Backend: api/projects.py
+- **projects.py** — 170 → ~80 lines (project lifecycle: create, open, close, discover, metadata, wells)
+- **project_items.py** — new ~80-line file (CRUD: delete_well, delete_dataset, delete_curve, text-curve-data)
+- Registered `project_items.router` in `main.py`
+- Moved `discover_projects` from lazy import to top-level import
 
-### Phase 5: schema.py Refactoring
-| File | Before | After | Change |
-|------|--------|-------|--------|
-| schema.py | 602 | 53 | **-91%** |
-
-### Phase 4: loading.py Refactoring
-| File | Before | After | Change |
-|------|--------|-------|--------|
-| loading.py | 522 | 16 | **-97%** |
-
-### Phase 2: App.tsx Hook Refactoring
-- App.tsx: 309 → 169 lines (**-45%**)
-
-### CrossplotEngine.ts Progress
-- Original: 1526 lines → Current: 1375 lines (-10%)
+### LAS Loader Chain
+- **las_section_parser.py** — 148 → 5-line re-export shim
+  - `las_section_splitter.py` — split_sections (~35 lines)
+  - `las_header_utils.py` — parse_header_line (~40 lines)
+  - `las_header_parser.py` — parse_version_section, parse_well_section, parse_curve_section (~60 lines)
+  - `las_ascii_parser.py` — parse_ascii_section (~22 lines)
+- **las_data_processor.py** — 145 → ~35-line re-export + thin orchestrator
+  - `las_db_lookups.py` — get_alias_map, get_common_nulls, get_curve_ranges (~35 lines)
+  - `las_curve_processor.py` — process_single_curve, detect_depth_gaps (~75 lines)
 
 ---
 
 ## Test Results
 - ✅ **77 backend tests passing**
-- ✅ **TypeScript compilation clean**
-- ✅ **App loads correctly**
+- ✅ **TypeScript typecheck clean**
 
-## Remaining P0 Files
+## Remaining Work
 
-| File | Lines | Over 80 | Status |
-|------|-------|---------|--------|
-| CrossplotEngine.ts | 1375 | +1295 | Canvas engine - PIXI.js state prevents full extraction |
-| WellCanvasView.tsx | 959 | +879 | Needs work |
+| File | Lines | Notes |
+|------|-------|-------|
+| CrossplotEngine.ts | ~1375 | PIXI.js canvas engine — skip until dedicated PIXI refactor sprint |
+| canvasHelpers.ts | ~224 | Multiple helpers — split into logical groups |
+| canvasDocumentSlice.ts | unknown | Check if over 80 |
+| canvasPersistenceSlice.ts | unknown | Check if over 80 |
+| canvasSelectionSlice.ts | unknown | Check if over 80 |
+| canvasInspectorSlice.ts | unknown | Check if over 80 |
 
 ## Key Rules
-1. **Maximum 80 lines per file** — AGENTS.md rule
+1. **Maximum 80 lines per file** — AGENTS.md rule, no exceptions
 2. **Maximum 20 lines per route** — Backend architecture
-3. Run before commit: `npm run typecheck && npm run lint && npm run test`
+3. **One export per file** — applies to registry items (equations, templates, nodes, components, slices)
+4. Run before commit: `npm run typecheck && npm run lint && npm run test`
+5. Re-export shims are the correct pattern to avoid updating all import sites
