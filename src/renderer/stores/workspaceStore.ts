@@ -43,17 +43,19 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
       closeDocument: (docId: string, paneId: string) => set((state) => {
         const pane = state.panes[paneId]
-        if (!pane) return state
+        if (!pane) return {}
+        const closedIndex = pane.documents.findIndex((d) => d.id === docId)
         const remaining = pane.documents.filter((d) => d.id !== docId)
         const activeDocumentId = pane.activeDocumentId === docId
-          ? (remaining[remaining.length - 1]?.id ?? null)
+          ? (remaining[Math.max(0, closedIndex - 1)]?.id ?? null)
           : pane.activeDocumentId
         return { panes: { ...state.panes, [paneId]: { documents: remaining, activeDocumentId } } }
       }),
 
-      setActiveDocument: (docId: string, paneId: string) => set((state) => ({
-        panes: { ...state.panes, [paneId]: { ...state.panes[paneId], activeDocumentId: docId } }
-      })),
+      setActiveDocument: (docId: string, paneId: string) => set((state) => {
+        if (!state.panes[paneId]) return state
+        return { panes: { ...state.panes, [paneId]: { ...state.panes[paneId], activeDocumentId: docId } } }
+      }),
 
       setProjectBrowserWidth: (w) => set({ projectBrowserWidth: Math.max(160, Math.min(480, w)) }),
       setPropertiesWidth: (w) => set({ propertiesWidth: Math.max(200, Math.min(520, w)) }),
