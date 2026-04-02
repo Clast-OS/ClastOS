@@ -1,13 +1,20 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 
 interface UseDockResizeOptions {
   onResize: (width: number) => void
+  /** 'right': handle on right edge (left dock). 'left': handle on left edge (right dock). */
   edge: 'right' | 'left'
 }
 
 export function useDockResize({ onResize, edge }: UseDockResizeOptions) {
   const startXRef = useRef(0)
   const startWidthRef = useRef(0)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
 
   const onMouseDown = useCallback(
     (e: React.MouseEvent, currentWidth: number) => {
@@ -16,6 +23,7 @@ export function useDockResize({ onResize, edge }: UseDockResizeOptions) {
       startWidthRef.current = currentWidth
 
       const onMouseMove = (mv: MouseEvent) => {
+        if (!mountedRef.current) return
         const delta = mv.clientX - startXRef.current
         const newWidth = edge === 'right'
           ? startWidthRef.current + delta
