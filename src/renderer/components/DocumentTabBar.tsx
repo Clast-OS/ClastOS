@@ -3,7 +3,6 @@ import { X } from 'lucide-react'
 import type { OpenDocument } from '../stores/workspaceStore.types'
 
 interface Props {
-  paneId: string
   documents: OpenDocument[]
   activeDocumentId: string | null
   onActivate: (id: string) => void

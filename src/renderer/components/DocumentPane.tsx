@@ -1,4 +1,5 @@
 // src/renderer/components/DocumentPane.tsx
+import { useShallow } from 'zustand/react/shallow'
 import { useWorkspaceStore } from '../stores/workspaceStore'
 import DocumentTabBar from './DocumentTabBar'
 import DocumentRenderer from './DocumentRenderer'
@@ -6,9 +7,13 @@ import DocumentRenderer from './DocumentRenderer'
 interface Props { paneId: string }
 
 export default function DocumentPane({ paneId }: Props) {
-  const pane = useWorkspaceStore((s) => s.panes[paneId])
-  const closeDocument = useWorkspaceStore((s) => s.closeDocument)
-  const setActiveDocument = useWorkspaceStore((s) => s.setActiveDocument)
+  const { pane, closeDocument, setActiveDocument } = useWorkspaceStore(
+    useShallow((s) => ({
+      pane: s.panes[paneId],
+      closeDocument: s.closeDocument,
+      setActiveDocument: s.setActiveDocument,
+    }))
+  )
 
   if (!pane || pane.documents.length === 0) {
     return (
@@ -21,7 +26,6 @@ export default function DocumentPane({ paneId }: Props) {
   return (
     <div className="flex flex-col h-full">
       <DocumentTabBar
-        paneId={paneId}
         documents={pane.documents}
         activeDocumentId={pane.activeDocumentId}
         onActivate={(id) => setActiveDocument(id, paneId)}
