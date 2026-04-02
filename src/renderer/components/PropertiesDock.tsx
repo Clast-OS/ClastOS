@@ -1,0 +1,43 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useDockResize } from './useDockResize'
+
+interface Props {
+  width: number
+  collapsed: boolean
+  onToggle: () => void
+  onResize: (w: number) => void
+}
+
+export default function PropertiesDock({ width, collapsed, onToggle, onResize }: Props) {
+  const { onMouseDown } = useDockResize({ onResize, edge: 'left' })
+
+  if (collapsed) {
+    return (
+      <div className="w-8 h-full bg-[#0D1117] border-l border-[#1E2530] flex flex-col items-center pt-2 shrink-0">
+        <button onClick={onToggle} className="p-1 text-slate-500 hover:text-slate-300 transition-colors" title="Expand properties">
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="relative h-full shrink-0 flex" style={{ width }}>
+      <div
+        className="absolute left-0 top-0 w-1 h-full cursor-col-resize hover:bg-[#3B82F6] transition-colors z-10"
+        onMouseDown={(e) => onMouseDown(e, width)}
+      />
+      <div className="flex-1 h-full bg-[#0D1117] border-l border-[#1E2530] overflow-hidden flex flex-col">
+        <div className="flex items-center justify-between px-2 py-1 border-b border-[#1E2530] shrink-0">
+          <span className="text-[11px] text-slate-500 uppercase tracking-widest font-jetbrains">Properties</span>
+          <button onClick={onToggle} className="p-1 text-slate-500 hover:text-slate-300 transition-colors" title="Collapse">
+            <ChevronRight className="w-3 h-3" />
+          </button>
+        </div>
+        <div className="flex-1 flex items-center justify-center text-slate-600 text-xs px-4 text-center">
+          Select a curve or track to see properties.
+        </div>
+      </div>
+    </div>
+  )
+}
