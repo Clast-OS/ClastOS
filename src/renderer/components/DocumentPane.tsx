@@ -1,0 +1,43 @@
+// src/renderer/components/DocumentPane.tsx
+import { useWorkspaceStore } from '../stores/workspaceStore'
+import DocumentTabBar from './DocumentTabBar'
+import DocumentRenderer from './DocumentRenderer'
+
+interface Props { paneId: string }
+
+export default function DocumentPane({ paneId }: Props) {
+  const pane = useWorkspaceStore((s) => s.panes[paneId])
+  const closeDocument = useWorkspaceStore((s) => s.closeDocument)
+  const setActiveDocument = useWorkspaceStore((s) => s.setActiveDocument)
+
+  if (!pane || pane.documents.length === 0) {
+    return (
+      <div className="flex flex-1 h-full items-center justify-center text-slate-500 text-sm">
+        Empty pane — drag a document here
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      <DocumentTabBar
+        paneId={paneId}
+        documents={pane.documents}
+        activeDocumentId={pane.activeDocumentId}
+        onActivate={(id) => setActiveDocument(id, paneId)}
+        onClose={(id) => closeDocument(id, paneId)}
+      />
+      <div className="flex-1 overflow-hidden">
+        {pane.documents.map((doc) => (
+          <div
+            key={doc.id}
+            className="h-full"
+            style={{ display: doc.id === pane.activeDocumentId ? 'flex' : 'none' }}
+          >
+            <DocumentRenderer document={doc} />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
