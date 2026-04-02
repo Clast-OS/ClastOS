@@ -1,6 +1,6 @@
 import { useAppInitialization } from './hooks/useAppInitialization';
 import { useAppKeyboardShortcuts } from './hooks/useAppKeyboardShortcuts';
-import { useAppTheme } from './hooks/useAppTheme';
+import { useAppStore } from './shared/stores/appStore';
 import StatusBar from './features/app/components/StatusBar';
 import WelcomeScreen from './views/WelcomeScreen';
 import ProjectsHomeSetup from './components/ProjectsHomeSetup';
@@ -8,7 +8,7 @@ import AppShell from './components/AppShell';
 
 export default function App() {
     const { backendStatus, currentProject, showHomeSetup, handleHomeSetupComplete, isDragging, handleDragOver, handleDragLeave, handleDrop, getNextCanvasName } = useAppInitialization();
-    const { setCurrentView } = useAppTheme();
+    const setCurrentView = useAppStore((s) => s.setCurrentView);
     useAppKeyboardShortcuts({ getNextCanvasName });
     if (!currentProject) {
         return (
