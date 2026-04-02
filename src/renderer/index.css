@@ -70,6 +70,35 @@
     border-radius: 4px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #475569; 
+    background: #475569;
   }
+}
+
+/* react-mosaic theme overrides */
+.clastos-mosaic .mosaic-window {
+  background: #0F1117;
+  border: 1px solid #1E2530;
+  border-radius: 0;
+}
+
+.clastos-mosaic .mosaic-window-toolbar {
+  display: none;
+}
+
+.clastos-mosaic .mosaic-split {
+  background: #1E2530;
+  width: 4px;
+}
+
+.clastos-mosaic .mosaic-split:hover,
+.clastos-mosaic .mosaic-split.-dragging {
+  background: #3B82F6;
+}
+
+.clastos-mosaic .mosaic-tile {
+  margin: 0;
+}
+
+.clastos-mosaic .mosaic-root {
+  background: #0D1117;
 }
