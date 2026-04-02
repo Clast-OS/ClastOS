@@ -1,10 +1,11 @@
 import React from 'react';
+import type { LasCurve } from '../types';
 import { ChevronRight } from 'lucide-react';
 import { MetaRow } from './MetaRow';
 import { getCategoryLabel } from '../utils/curveCategory';
 
 interface Props {
-    curve: any;
+    curve: LasCurve;
     onClose: () => void;
 }
 
@@ -28,7 +29,7 @@ const CurveDrawer: React.FC<Props> = ({ curve, onClose }) => (
                 <h6 className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.08em] mb-3">Statistics</h6>
                 <div className="space-y-2">
                     <MetaRow label="Points" value={curve.data.quality_flags.length.toLocaleString()} isMono />
-                    <MetaRow label="Flagged" value={curve.data.quality_flags.filter((f: any) => f > 0).length.toLocaleString()} isMono />
+                    <MetaRow label="Flagged" value={curve.data.quality_flags.filter((f: number) => f > 0).length.toLocaleString()} isMono />
                     <MetaRow label="Min" value={curve.data.min?.toFixed(2) || '—'} isMono />
                     <MetaRow label="Max" value={curve.data.max?.toFixed(2) || '—'} isMono />
                     <MetaRow label="Mean" value={curve.data.mean?.toFixed(2) || '—'} isMono />

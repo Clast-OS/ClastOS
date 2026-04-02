@@ -36,10 +36,12 @@
 - POST /close — backend/api/projects.py:79
 - GET /metadata — backend/api/projects.py:86
 - GET /wells — backend/api/projects.py:94
-- POST /admin/cleanup-empty-curves — backend/api/projects.py:207
-- DELETE /wells/{well_id} — backend/api/projects.py:220
-- DELETE /datasets/{dataset_id} — backend/api/projects.py:242
-- DELETE /curves/{curve_id} — backend/api/projects.py:267
+- POST /admin/cleanup-empty-curves — backend/api/project_items.py:14
+- DELETE /wells/{well_id} — backend/api/project_items.py:23
+- DELETE /datasets/{dataset_id} — backend/api/project_items.py:39
+- DELETE /curves/{curve_id} — backend/api/project_items.py:55
+- DELETE /text-curve-data/{curve_id}/{depth} — backend/api/project_text_curves.py:14
+- GET /text-curve-data/{curve_id} — backend/api/project_text_curves.py:25
 
 ## Database Tables
 Tables now split into `backend/database/tables/` directory:
@@ -63,10 +65,10 @@ Tables now split into `backend/database/tables/` directory:
 - **selectionStore** (SelectionState): selectedDepths, selectedWellId, selectionSource, selectionColor — shared/stores/selectionStore.ts
 
 ## Canvas Classes (features/canvas-engine/)
-- **DepthTrack**: container, render — DepthTrack.ts
-- **CrossplotEngine**: destroy, setData, resize, getHistograms, fitToData, resetFit, updateMask, setTool, renderSelection, clearSelection — CrossplotEngine.ts (1526 lines, needs split)
-- **CurveTrack**: container, setTrack, hitTest, render — CurveTrack.ts (731 lines, needs split)
-- **CanvasEngine**: setCanvas, setDirty, getTrackAtX, getDropTargetAtX, destroy, getView, setRenderingEnabled, setCrosshairEnabled, setFormationTops — CanvasEngine.ts (619 lines, needs split)
+- **DepthTrack**: container, render — DepthTrack.ts (+ DepthTrackBackground.ts, DepthTrackConstants.ts, DepthTrackLabels.ts, DepthTrackMinimap.ts, DepthTrackRenderer.ts)
+- **CrossplotEngine**: destroy, setData, resize, getHistograms, fitToData, resetFit, setTool, renderSelection, clearSelection — CrossplotEngine.ts (+ crossplotEngineInit.ts, crossplotEngineEvents.ts, crossplotEngineRenderCore.ts, crossplotEngineSelections.ts, crossplotEnginePointerEvents.ts, crossplotEngineKeyboardEvents.ts, crossplotEngineWheelEvents.ts, crossplotEngineTypes.ts)
+- **CurveTrack**: container, setTrack, hitTest, render — CurveTrack.ts (+ curveTrackBuildRefSegments.ts, curveTrackGridPositions.ts, curveTrackHitTest.ts, curveTrackRenderCurve.ts, curveTrackRenderDepth.ts, curveTrackRenderFill.ts, curveTrackRenderFillBetween.ts, curveTrackRenderGrid.ts, curveTrackRenderHeader.ts, curveTrackRenderShadingHeader.ts, curveTrackTypes.ts, curveTrackUtils.ts)
+- **CanvasEngine**: setCanvas, setDirty, getTrackAtX, getDropTargetAtX, destroy, getView, setRenderingEnabled, setCrosshairEnabled, setFormationTops — CanvasEngine.ts (+ CanvasEngineCore.ts, CanvasEngineEvents.ts, CanvasEngineHelpers.ts, CanvasEngineSetup.ts, CanvasEngineState.ts, CanvasInteractions.ts, CanvasRenderer.ts, canvasEngineInternals.ts, canvasEngineTypes.ts, canvasHandleMouseLeave.ts, canvasHandleMouseMove.ts, canvasHandlePointerDown.ts, canvasHandleWheel.ts)
 
 ## Canvas Hooks (features/canvas/hooks/)
 - **useCanvasEngine** — initializes CanvasEngine, manages lifecycle
@@ -107,9 +109,14 @@ Tables now split into `backend/database/tables/` directory:
 - **backend/tests/test_schema.py**: test_tables_created, test_idempotency, test_audit_log_structure, test_null_value_registry_seed, test_curve_type_ranges_seed, test_curve_data_pk_constraint
 - **backend/tests/test_las_parser.py**: test_parse_minimal_las, test_parse_las_20, test_parse_null_values, test_parse_unit_conversion_ft_to_m, test_parse_unit_conversion_m_to_ft, test_parse_non_standard_mnemonic, test_parse_out_of_range, test_parse_flat_line, test_parse_missing_well_section, test_parse_wrap_yes
 - **backend/tests/test_canvases_api.py**: test_canvas_crud_round_trip, test_get_canvases_sanitizes_stale_curve_references
-- **backend/tests/test_crossplot_data.py**: test_single_well_returns_all_points_no_limit, test_multi_well_points_tagged_with_well_id, test_curve_resolved_by_exact_name, test_curve_resolved_by_alias, test_curve_resolved_by_pwls_property_name, test_ambiguous_returns_candidates_not_error, test_null_quality_points_excluded, test_color_curve_joined_at_matching_depths
+- **backend/tests/test_crossplot_data_single_well.py**: test_single_well_returns_all_points_no_limit, test_curve_resolved_by_exact_name, test_curve_resolved_by_alias, test_curve_resolved_by_pwls_property_name
+- **backend/tests/test_crossplot_data_multi_well.py**: test_multi_well_points_tagged_with_well_id, test_ambiguous_returns_candidates_not_error, test_null_quality_points_excluded, test_color_curve_joined_at_matching_depths, test_mineral_lines_for_density_neutron_only, test_resolve_curve_empty_term
 - **backend/tests/test_crossplot_filters.py**: test_mineral_lines_for_density_neutron_only, test_depth_range_filter, test_curve_expression_filter_single_condition, test_curve_expression_filter_compound_and, test_formation_filter_no_tops_passes_all, test_formation_filter_with_tops_filters_correctly, test_cluster_filter
-- **backend/tests/test_crossplot_trendlines.py**: test_linear_trendline_returns_r2_and_equation, test_polynomial_degree2, test_power_law_fit, test_pickett_only_for_rt_phi_axes, test_ml_trendline_random_forest_with_cv, test_ml_trendline_saves_workflow_instance, test_gaussian_process_returns_confidence_interval, test_custom_equation_safe_eval, test_trendline_applied_to_filtered_points_only
+- **backend/tests/test_crossplot_trendlines_classical.py**: test_linear_trendline_returns_r2_and_equation, test_polynomial_degree2, test_power_law_fit, test_pickett_only_for_rt_phi_axes
+- **backend/tests/test_crossplot_trendlines_ml.py**: test_ml_trendline_random_forest_with_cv, test_ml_trendline_saves_workflow_instance, test_gaussian_process_returns_confidence_interval, test_custom_equation_safe_eval, test_trendline_applied_to_filtered_points_only
+- **backend/tests/test_multi_well_trendline.py**: test_trendline_strict_multi_well_filtering
+- **backend/tests/test_las_parser_basic.py**: test_parse_minimal_las, test_parse_las_20
+- **backend/tests/test_las_parser_edge_cases.py**: test_parse_missing_well_section, test_parse_wrap_yes
 - **backend/tests/test_project_creation.py**: test_project_creation_folders, test_project_record_inserted, test_project_lock_content
 - **backend/tests/test_vault.py**: 4 tests
 
@@ -120,14 +127,14 @@ Tables now split into `backend/database/tables/` directory:
 - **shared/__tests__/events.test.ts**: typed event bus emit/on/cleanup
 - **shared/__tests__/selectionStore.test.ts**: selectionStore setSelection, clearSelection, setSelectionColor
 - **features/canvas-engine/viewportUtils.test.ts**: depthToPixel, pixelToDepth, valueToPixel
-- **backend/api/**: __init__.py, auth.py, canvases.py, crossplot.py, crossplot_models.py, curves.py, loading.py, projects.py, vault.py
-- **backend/database/**: __init__.py, audit.py, auth_service.py, color_engine.py, connection.py, project_service.py, pwls_sync.py, schema.py
+- **backend/api/**: __init__.py, auth.py, canvases.py, crossplot.py, crossplot_models.py, curve_models.py, curves.py, formation_tops_compat.py, loading.py, loading_commit.py, loading_routes.py, project_items.py, project_text_curves.py, projects.py, projects_models.py, vault.py
+- **backend/database/**: __init__.py, audit.py, auth_service.py, color_engine.py, connection.py, connection_project.py, project_service.py, pwls_sync.py, schema.py
 - **backend/loaders/**: __init__.py, las_parser.py
 - **backend/petrophysics/**: __init__.py
 - **backend/petrophysics/crossplot_templates/**: __init__.py, neutron_density_generic.py
 - **backend/petrophysics/equations/**: __init__.py, linear.py, polynomial.py, power_law.py, exponential.py, logarithmic.py, pickett.py
 - **backend/petrophysics/trendlines/**: __init__.py, classical.py, classical_custom.py, classical_exponential.py, classical_linear.py, classical_logarithmic.py, classical_pickett.py, classical_polynomial.py, classical_power_law.py, ml.py, ml_fallback.py, ml_support.py, trendline_metrics.py
-- **backend/services/**: crossplot_classical.py, crossplot_data.py, crossplot_filters_eval.py, crossplot_filters_query.py, crossplot_lookup.py, crossplot_ml.py, crossplot_queries.py, crossplot_resolution.py, crossplot_service.py, crossplot_trendline_data.py, crossplot_types.py, crossplot_utils.py, crossplot_workflow.py, dataset_import_service.py
+- **backend/services/**: canvas_sanitizer.py, canvas_service.py, commit_csv_service.py, commit_helpers.py, commit_las_service.py, crossplot_classical.py, crossplot_data.py, crossplot_filters_eval.py, crossplot_filters_query.py, crossplot_lookup.py, crossplot_ml.py, crossplot_queries.py, crossplot_resolution.py, crossplot_service.py, crossplot_trendline_data.py, crossplot_types.py, crossplot_utils.py, crossplot_workflow.py, csv_parser.py, curve_data.py, curve_downsampling.py, curve_metadata.py, curve_normalization.py, curve_service.py, dataset_import_service.py, dataset_naming.py, formation_tops_service.py, las_parser_service.py, las_parser_service_detect.py, las_parser_service_parse.py, loading_service.py, vault_service.py
 - **backend/tests/**: test_auth.py, test_canvases_api.py, test_crossplot.py, test_curves_api.py, test_display_defaults.py, test_las_parser.py, test_loading_pipeline.py, test_project_creation.py, test_schema.py, test_vault.py
 - **backend/vault/**: vault.py
 - **docs/**: AUDIT_CROSSPLOT.md, AUDIT_CROSSPLOT_V2.md, ProductBible.md, CODEMAP.md, HANDOFF.md

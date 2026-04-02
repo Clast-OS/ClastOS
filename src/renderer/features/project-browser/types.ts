@@ -23,7 +23,7 @@ export interface ContextMenuState {
     x: number;
     y: number;
     type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top';
-    node: any;
+    node: Curve | Dataset | Well | { name: string; curveId: string; depth: number } | { name: string; canvasId: string };
     nodeId: string;
 }
 

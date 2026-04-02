@@ -3,11 +3,10 @@ import * as path from 'path';
 import Store from 'electron-store';
 import { createBackendManager } from './backendManager';
 import { resolvePythonExecutable } from './pythonResolver';
+import type { ElectronStore } from './backendManagerTypes';
 
 // electron-store v11 requires projectName option from underlying conf package
-const store = new Store({
-    projectName: 'clastos',
-} as any);
+const store = new Store({ projectName: 'clastos' }) as unknown as ElectronStore;
 
 let mainWindow: BrowserWindow | null = null;
 let backendManager: ReturnType<typeof createBackendManager> | null = null;
@@ -34,10 +33,9 @@ const createMainWindow = () => {
         return result.filePaths[0];
     });
 
-    // Use (store as any) to bypass TypeScript issues with electron-store v11
-    ipcMain.handle('store:get', (_event, key) => (store as any).get(key));
-    ipcMain.handle('store:set', (_event, key, value) => (store as any).set(key, value));
-    ipcMain.handle('store:delete', (_event, key) => (store as any).delete(key));
+    ipcMain.handle('store:get', (_event, key) => store.get(key));
+    ipcMain.handle('store:set', (_event, key, value) => store.set(key, value));
+    ipcMain.handle('store:delete', (_event, key) => store.delete(key));
 
     // Depending on whether we are in dev or prod, load the correct URL
     if (!app.isPackaged && process.env.NODE_ENV !== 'production') {

@@ -5,7 +5,7 @@ import { useProjectStore } from '../shared/stores/projectStore';
 import DevCurveDefaultsPanel from './DevCurveDefaultsPanel';
 import DevAutoLayoutPanel from './DevAutoLayoutPanel';
 import DevPwlsSyncPanel from './DevPwlsSyncPanel';
-import type { WellSummary } from './settingsTypes';
+import type { WellSummary } from './projectSettingsTypes';
 
 const DeveloperSettingsSection: React.FC = () => {
     const { activeProject, wells } = useProjectStore(useShallow((s) => ({ activeProject: s.activeProject, wells: s.wells })));

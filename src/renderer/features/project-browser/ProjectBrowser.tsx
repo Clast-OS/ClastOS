@@ -7,7 +7,7 @@ import WellNode from './components/WellNode';
 import ProjectContextMenu from './components/ProjectContextMenu';
 import DeleteConfirmBox from './components/DeleteConfirmBox';
 import { useProjectBrowserEffects } from './hooks/useProjectBrowserEffects';
-import { useProjectBrowserActions } from './hooks/useProjectBrowserActions';
+import { useProjectBrowserInspectActions, useProjectBrowserDeleteActions, useProjectBrowserOpenActions } from './hooks/useProjectBrowserActions';
 import type { ContextMenuState, DeleteConfirm, Well } from './types';
 
 const ProjectBrowser: React.FC = () => {
@@ -26,7 +26,9 @@ const ProjectBrowser: React.FC = () => {
 
     useProjectBrowserEffects({ containerRef, activeProject, wells, expandedNodes, selectedNode, deleteConfirm, setLoading, setExpandedNodes, setContextMenu, setDeleteConfirm, refreshProjectBrowser });
 
-    const { handleDelete, handleOpenWell, handleCurveDragStart, handleDatasetDragStart, handleWellDragStart, toggleNode, toggleNodeById, handleNodeClick, handleCurveInspect, handleDatasetInspect, handleWellInspect, handleContextMenu, fetchFormationTops, canvasesForWell } = useProjectBrowserActions({ canvases, projectUnit, activeProject, setActiveWell, openWellCanvasForWell, setCurrentView, inspectProjectCurve, inspectProjectDataset, inspectProjectWell, setContextMenu, setDeleteConfirm, setSelectedNode, setExpandedNodes, setFormationTops, refreshProjectBrowser });
+    const { handleDelete } = useProjectBrowserDeleteActions(setDeleteConfirm, setSelectedNode, refreshProjectBrowser);
+    const { handleOpenWell, handleCurveDragStart, handleDatasetDragStart, handleWellDragStart, toggleNode, toggleNodeById, handleNodeClick, handleContextMenu, fetchFormationTops, canvasesForWell } = useProjectBrowserOpenActions(projectUnit, setActiveWell, openWellCanvasForWell, setCurrentView, setContextMenu, setSelectedNode, setDeleteConfirm, setExpandedNodes, setFormationTops, canvases);
+    const { handleCurveInspect, handleDatasetInspect, handleWellInspect } = useProjectBrowserInspectActions(projectUnit, setActiveWell, setCurrentView, inspectProjectCurve, inspectProjectDataset, inspectProjectWell, activeProject);
 
     return (
         <div ref={containerRef} className="flex flex-col h-full w-[240px] bg-[#0D1117] border-r border-[#1E2530] relative" tabIndex={0} onMouseDown={() => containerRef.current?.focus()}>

@@ -1,0 +1,27 @@
+"""Tests for canvas sanitization: stale curve reference cleanup."""
+import uuid
+
+from database.connection import get_db
+
+
+def test_get_canvases_sanitizes_stale_curve_references(canvas_client, seeded_canvas_project):
+    conn = get_db.get_connection()
+    well_id = str(uuid.uuid4())
+    dataset_id = str(uuid.uuid4())
+    curve_id = str(uuid.uuid4())
+    user_id = conn.execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
+    conn.execute("INSERT INTO wells (well_id, project_id, well_name, loaded_by) VALUES (?, ?, 'Well A', ?)", [well_id, seeded_canvas_project["project_id"], user_id])
+    conn.execute("INSERT INTO datasets (dataset_id, well_id, dataset_name, dataset_type, depth_from, depth_to, depth_type, loaded_by) VALUES (?, ?, 'A.las', 'raw', 1000, 1100, 'MD', ?)", [dataset_id, well_id, user_id])
+    conn.execute("INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_name_original, curve_type, unit_original, unit, depth_from, depth_to, point_count, min_value, max_value, mean_value, loaded_by) VALUES (?, ?, ?, 'GR', 'GR', 'raw', 'GAPI', 'GAPI', 1000, 1100, 2, 10, 20, 15, ?)", [curve_id, dataset_id, well_id, user_id])
+    stale_curve_id = str(uuid.uuid4())
+    canvas_id = str(uuid.uuid4())
+    conn.execute(
+        "INSERT INTO canvas_documents (canvas_id, project_id, name, canvas_json, is_active) VALUES (?, ?, 'Stale Canvas', ?, TRUE)",
+        [canvas_id, seeded_canvas_project["project_id"], '{"canvasId": "%s", "name": "Stale Canvas", "panels": [{"panelId": "panel-1", "name": "Panel 1", "depthTrack": {"width": 80}, "viewport": {"depthFrom": 1000, "depthTo": 1100}, "linkedToMaster": true, "tracks": [{"trackId": "track-1", "width": 180, "curves": [{"instanceId": "curve-valid", "curveId": "%s", "curveName": "GR", "wellId": "%s", "wellName": "Well A", "color": "#10B981", "lineWidth": 2, "opacity": 1, "scaleMin": 0, "scaleMax": 150, "scaleType": "linear", "scaleReversed": false, "visible": true}, {"instanceId": "curve-stale", "curveId": "%s", "curveName": "OLD", "wellId": "%s", "wellName": "Well A", "color": "#EF4444", "lineWidth": 2, "opacity": 1, "scaleMin": 0, "scaleMax": 150, "scaleType": "linear", "scaleReversed": false, "visible": true}]}]}], "masterViewport": {"depthFrom": 1000, "depthTo": 1100}, "createdAt": "2026-03-07T10:00:00", "updatedAt": "2026-03-07T10:00:00"}' % (canvas_id, curve_id, well_id, stale_curve_id, well_id)],
+    )
+    response = canvas_client.get("/canvases")
+    assert response.status_code == 200
+    canvases = response.json()
+    assert len(canvases) == 1
+    curves = canvases[0]["canvas_json"]["panels"][0]["tracks"][0]["curves"]
+    assert [curve["curveId"] for curve in curves] == [curve_id]

@@ -5,7 +5,7 @@ from uuid import uuid4
 import duckdb
 import numpy as np
 
-from database.connection import get_active_project
+from database.connection_project import get_active_project
 from petrophysics.trendlines import ml
 
 from .crossplot_trendline_data import collect_trendline_points

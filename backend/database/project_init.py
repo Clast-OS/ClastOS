@@ -4,7 +4,8 @@ import uuid
 import json
 from datetime import datetime
 from typing import Dict, Any
-from .connection import get_db, set_active_project
+from .connection import get_db
+from .connection_project import set_active_project
 from .schema import init_schema
 from .auth_service import get_current_os_user, get_current_machine_name
 

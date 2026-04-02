@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { HardDrive, Info } from 'lucide-react';
+import { WorkspaceConfirmButton } from './WorkspaceConfirmButton';
 
 interface ProjectsHomeSetupProps {
     onComplete: (path: string) => void;
@@ -35,13 +36,11 @@ export default function ProjectsHomeSetup({ onComplete }: ProjectsHomeSetupProps
                         </div>
                         <h2 className="text-xl font-bold text-[#F0F4F8]">Project Workspace</h2>
                     </div>
-
                     <div className="space-y-4">
                         <p className="text-[#94A3B8] text-sm leading-relaxed">
                             Where should ClastOS store your projects?
                             Choose a folder on your computer where all ClastOS projects will be created.
                         </p>
-
                         <div className="space-y-2">
                             <div className="flex items-center gap-2">
                                 <input
@@ -60,7 +59,6 @@ export default function ProjectsHomeSetup({ onComplete }: ProjectsHomeSetupProps
                             </div>
                             {error && <p className="text-[#EF4444] text-xs px-1">{error}</p>}
                         </div>
-
                         <div className="flex items-start gap-2 p-3 bg-[#3B82F6]/5 border border-[#3B82F6]/10 rounded-lg">
                             <Info className="w-4 h-4 text-[#3B82F6] mt-0.5 flex-shrink-0" />
                             <p className="text-[#94A3B8] text-[11px] leading-normal italic">
@@ -69,15 +67,7 @@ export default function ProjectsHomeSetup({ onComplete }: ProjectsHomeSetupProps
                         </div>
                     </div>
                 </div>
-
-                <div className="px-6 py-4 bg-[#0D1117] flex justify-end">
-                    <button
-                        onClick={handleConfirm}
-                        className="px-6 py-2 bg-[#3B82F6] hover:bg-[#2563EB] disabled:opacity-50 disabled:hover:bg-[#3B82F6] text-white rounded-lg text-sm font-semibold transition-all shadow-lg shadow-blue-500/10"
-                    >
-                        Set Workspace
-                    </button>
-                </div>
+                <WorkspaceConfirmButton onClick={handleConfirm} />
             </div>
         </div>
     );

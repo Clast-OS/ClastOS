@@ -7,7 +7,8 @@ from services.las_parser_service import detect_file_type
 from services.commit_las_service import commit_las
 from services.commit_csv_service import commit_formation_csv
 from services.commit_helpers import get_commit_context
-from database.connection import get_db, get_active_project
+from database.connection import get_db
+from database.connection_project import get_active_project
 
 router = APIRouter(tags=["loading"])
 

@@ -1,40 +1,26 @@
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
 from database.project_service import (
     initialize_project_folder, update_project_settings, open_project,
     get_project_metadata, get_wells_with_datasets, discover_projects,
     get_project_id_and_name,
 )
 from database.pwls_sync import sync_pwls_in_background
-from database.connection import get_db, set_active_project
+from database.connection import get_db
+from database.connection_project import set_active_project
 from typing import Dict, Any
+from .projects_models import (
+    ProjectCreateRequest, ProjectSettingsUpdateRequest, ProjectOpenRequest,
+)
 
 router = APIRouter(prefix="/projects", tags=["projects"])
-
-
-class ProjectCreateRequest(BaseModel):
-    name: str
-    location: str
-    coordinate_system: str
-    unit_system: str
-    user_id: str
-
-
-class ProjectSettingsUpdateRequest(BaseModel):
-    project_id: str
-    user_id: str
-    coordinate_system: str
-
-
-class ProjectOpenRequest(BaseModel):
-    project_path: str
 
 
 @router.post("/create")
 async def create_project(req: ProjectCreateRequest) -> Dict[str, Any]:
     try:
-        project_id = initialize_project_folder(req.location, req.name, req.coordinate_system, req.unit_system, req.user_id)
-        return {"project_id": project_id, "status": "success"}
+        pid = initialize_project_folder(
+            req.location, req.name, req.coordinate_system, req.unit_system, req.user_id)
+        return {"project_id": pid, "status": "success"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -53,10 +39,7 @@ async def update_settings(req: ProjectSettingsUpdateRequest) -> Dict[str, Any]:
 
 @router.get("/discover")
 async def discover(path: str) -> list[Dict[str, Any]]:
-    try:
-        return discover_projects(path)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    return discover_projects(path)
 
 
 @router.post("/open")
@@ -85,15 +68,9 @@ async def close_proj() -> Dict[str, Any]:
 
 @router.get("/metadata")
 async def get_meta(path: str) -> Dict[str, Any]:
-    try:
-        return get_project_metadata(path)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    return get_project_metadata(path)
 
 
 @router.get("/wells")
 async def get_wells() -> Dict[str, Any]:
-    try:
-        return {"status": "success", "wells": get_wells_with_datasets(get_db.get_connection())}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    return {"status": "success", "wells": get_wells_with_datasets(get_db.get_connection())}

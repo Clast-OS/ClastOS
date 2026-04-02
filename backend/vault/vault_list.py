@@ -1,0 +1,22 @@
+"""Vault file listing and path resolution operations."""
+import os
+from typing import Dict, Any, List
+from database.connection import get_db
+
+
+def get_file_path(project_path: str, identifier: str) -> str:
+    conn = get_db.get_connection()
+    record = conn.execute("SELECT file_path FROM vault_files WHERE file_id = ? OR file_path = ?", [identifier, identifier]).fetchone()
+    if not record:
+        raise ValueError(f"File identifier {identifier} not found in vault_files")
+    abs_path = os.path.join(project_path, record[0])
+    if not os.path.exists(abs_path):
+        raise FileNotFoundError(f"Vault file missing at: {abs_path}")
+    return abs_path
+
+
+def list_vault_files() -> List[Dict[str, Any]]:
+    conn = get_db.get_connection()
+    rows = conn.execute("SELECT * FROM vault_files ORDER BY date_loaded DESC").fetchall()
+    cols = [desc[0] for desc in conn.description]
+    return [dict(zip(cols, row)) for row in rows]

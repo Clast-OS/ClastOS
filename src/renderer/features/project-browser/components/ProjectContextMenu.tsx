@@ -1,6 +1,10 @@
 import React from 'react';
 import { Eye, Trash2 } from 'lucide-react';
 import type { ContextMenuState, DeleteConfirm } from '../types';
+import type { Well, Dataset, Curve } from '../types';
+
+interface TopNode { value: string; curveId: string; depth: number; }
+interface CanvasNode { name: string; canvasId: string; }
 
 interface Props {
     contextMenu: ContextMenuState | null;
@@ -16,16 +20,21 @@ const ProjectContextMenu: React.FC<Props> = ({ contextMenu, onOpenWell, onSetDel
     const items: { icon: React.ReactNode; title: string; action: () => void; danger?: boolean }[] = [];
 
     if (type === 'well') {
-        items.push({ icon: <Eye size={14} />, title: 'Open in Viewer', action: () => onOpenWell(node.well_id, node.well_name) });
-        items.push({ icon: <Trash2 size={14} />, title: 'Delete Well', danger: true, action: () => close({ type: 'well', name: node.well_name, id: node.well_id, nodeId }) });
+        const wellNode = node as Well;
+        items.push({ icon: <Eye size={14} />, title: 'Open in Viewer', action: () => onOpenWell(wellNode.well_id, wellNode.well_name) });
+        items.push({ icon: <Trash2 size={14} />, title: 'Delete Well', danger: true, action: () => close({ type: 'well', name: wellNode.well_name, id: wellNode.well_id, nodeId }) });
     } else if (type === 'dataset') {
-        items.push({ icon: <Trash2 size={14} />, title: 'Remove Dataset', danger: true, action: () => close({ type: 'dataset', name: node.name, id: node.id, nodeId }) });
+        const datasetNode = node as Dataset;
+        items.push({ icon: <Trash2 size={14} />, title: 'Remove Dataset', danger: true, action: () => close({ type: 'dataset', name: datasetNode.name, id: datasetNode.id, nodeId }) });
     } else if (type === 'curve') {
-        items.push({ icon: <Trash2 size={14} />, title: 'Remove Curve', danger: true, action: () => close({ type: 'curve', name: node.name, id: node.curve_id, nodeId }) });
+        const curveNode = node as Curve;
+        items.push({ icon: <Trash2 size={14} />, title: 'Remove Curve', danger: true, action: () => close({ type: 'curve', name: curveNode.name, id: curveNode.curve_id, nodeId }) });
     } else if (type === 'top') {
-        items.push({ icon: <Trash2 size={14} />, title: 'Delete top', danger: true, action: () => close({ type: 'top', name: node.value, id: node.curveId, nodeId, depth: node.depth }) });
+        const topNode = node as unknown as TopNode;
+        items.push({ icon: <Trash2 size={14} />, title: 'Delete top', danger: true, action: () => close({ type: 'top', name: topNode.value, id: topNode.curveId, nodeId, depth: topNode.depth }) });
     } else if (type === 'canvas') {
-        items.push({ icon: <Trash2 size={14} />, title: 'Delete Canvas', danger: true, action: () => close({ type: 'canvas', name: node.name, id: node.canvasId, nodeId }) });
+        const canvasNode = node as CanvasNode;
+        items.push({ icon: <Trash2 size={14} />, title: 'Delete Canvas', danger: true, action: () => close({ type: 'canvas', name: canvasNode.name, id: canvasNode.canvasId, nodeId }) });
     }
 
     return (

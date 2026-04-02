@@ -11,6 +11,7 @@ export function usePlotEngine(params: {
   setSelectionTool: (tool: CrossplotSelectionTool) => void; updateDistributionStats: (chartId: string, stats: { visible: number; filtered: number; outLeft: number; outRight: number; outTop: number; outBottom: number; }) => void;
 }) {
   const canvasRef = useRef<HTMLDivElement>(null), engineRef = useRef<CrossplotEngine | null>(null);
+  const isDestroyedRef = useRef(false);
   const prevX = useRef<string | null>(null), prevY = useRef<string | null>(null), chartRef = useRef(params.chart);
   chartRef.current = params.chart;
   useEffect(() => {
@@ -23,19 +24,43 @@ export function usePlotEngine(params: {
       onDistributionChange: (stats) => params.activeChartId && params.updateDistributionStats(params.activeChartId, stats),
       onToolChange: params.setSelectionTool,
     });
-    return () => { engineRef.current?.destroy(); engineRef.current = null; };
+    return () => {
+      isDestroyedRef.current = true;
+      if (engineRef.current) {
+        engineRef.current.destroy();
+        engineRef.current = null;
+      }
+    };
   }, []);
   useEffect(() => {
+    if (isDestroyedRef.current) return;
     const data = params.activeChartId ? params.crossplotData.get(params.activeChartId) : null;
     if (!engineRef.current || !params.activeChartId || !params.chart || !data?.points?.length) return;
     const reset = params.chart.xCurve?.curveId !== prevX.current || params.chart.yCurve?.curveId !== prevY.current;
     prevX.current = params.chart.xCurve?.curveId || null; prevY.current = params.chart.yCurve?.curveId || null;
     engineRef.current.setData(data, params.chart, reset);
   }, [params.activeChartId, params.activeTheme, params.chart, params.crossplotData]);
-  useEffect(() => { if (!engineRef.current || !params.chart) return; if (params.chart.groups.length === 0) engineRef.current.clearPaintingBuffer(); engineRef.current.refreshPoints(params.chart); }, [params.chart?.groups]);
-  useEffect(() => void engineRef.current?.setTool(params.selectionTool), [params.selectionTool]);
-  useEffect(() => void engineRef.current?.setSelectionColor(params.selectionColor), [params.selectionColor]);
-  useEffect(() => void engineRef.current?.setSelectionAction(params.selectionAction), [params.selectionAction]);
-  useEffect(() => { if (engineRef.current && params.selectionSource !== 'crossplot') engineRef.current.renderSelection(params.selectedDepths); }, [params.selectedDepths, params.selectionSource]);
+  useEffect(() => {
+    if (isDestroyedRef.current) return;
+    if (!engineRef.current || !params.chart) return;
+    if (params.chart.groups.length === 0) engineRef.current.clearPaintingBuffer();
+    engineRef.current.refreshPoints(params.chart);
+  }, [params.chart?.groups]);
+  useEffect(() => {
+    if (isDestroyedRef.current) return;
+    void engineRef.current?.setTool(params.selectionTool);
+  }, [params.selectionTool]);
+  useEffect(() => {
+    if (isDestroyedRef.current) return;
+    void engineRef.current?.setSelectionColor(params.selectionColor);
+  }, [params.selectionColor]);
+  useEffect(() => {
+    if (isDestroyedRef.current) return;
+    void engineRef.current?.setSelectionAction(params.selectionAction);
+  }, [params.selectionAction]);
+  useEffect(() => {
+    if (isDestroyedRef.current) return;
+    if (engineRef.current && params.selectionSource !== 'crossplot') engineRef.current.renderSelection(params.selectedDepths);
+  }, [params.selectedDepths, params.selectionSource]);
   return { canvasRef, engineRef };
 }

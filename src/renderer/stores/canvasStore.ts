@@ -27,9 +27,9 @@ export type { InspectorSlice } from './slices/canvasInspectorSlice';
 export type { TrackSlice } from './slices/canvasTrackSlice';
 export type { ViewportSlice } from './slices/canvasViewportSlice';
 
-import type { CanvasState } from './slices/canvasStore.types';
+import type { CanvasStateWithMethods } from './slices/canvasStore.types';
 
-export const useCanvasStore = create<CanvasState>()((...a) => ({
+export const useCanvasStore = create<CanvasStateWithMethods>()((...a) => ({
     ...createDocumentSlice(...a),
     ...createTemplateSlice(...a),
     ...createPersistenceSlice(...a),
@@ -39,4 +39,4 @@ export const useCanvasStore = create<CanvasState>()((...a) => ({
     ...createCurveOnTrackSlice(...a),
     ...createPropertiesSlice(...a),
     ...createViewportSlice(...a),
-}));
+}) as CanvasStateWithMethods);

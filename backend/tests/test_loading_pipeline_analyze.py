@@ -1,0 +1,56 @@
+"""Tests for LAS loading pipeline: analyze phase."""
+import os
+import uuid
+import pytest
+from fastapi.testclient import TestClient
+from database.connection import get_db
+from main import app
+
+client = TestClient(app)
+
+
+@pytest.fixture
+def test_project(tmp_path):
+    project_path = str(tmp_path / "test_project")
+    os.makedirs(project_path)
+    db_path = os.path.join(project_path, "project.duckdb")
+    import duckdb
+    from database.schema import init_schema
+    conn = duckdb.connect(db_path)
+    init_schema(conn)
+    get_db.initialize(db_path)
+    user_id = str(uuid.uuid4())
+    conn.execute("INSERT INTO users (user_id, username, machine_name, role) VALUES (?, 'tester', 'test-machine', 'admin')", [user_id])
+    conn.execute("INSERT INTO projects (project_id, project_name, coordinate_system, depth_reference, unit_system, created_by, software_version) VALUES (?, 'Test Project', 'EPSG:4326', 'KB', 'ft', ?, '0.1.0')", [str(uuid.uuid4()), user_id])
+    return project_path
+
+
+def test_analyze_valid_las(test_project):
+    vault_dir = os.path.join(test_project, "vault")
+    os.makedirs(vault_dir, exist_ok=True)
+    las_content = """~V
+VERS. 2.0:
+WRAP. NO:
+~W
+WELL. TEST WELL:
+UWI. 12345:
+~C
+DEPT.M:
+GR.GAPI:
+~A
+100.0 50.0
+101.0 60.0
+"""
+    file_name = "test.las"
+    file_path = os.path.join(vault_dir, file_name)
+    with open(file_path, "w") as f:
+        f.write(las_content)
+    conn = get_db.get_connection()
+    user_id = conn.execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
+    conn.execute("INSERT INTO vault_files (file_id, file_name, file_path, file_type, file_size_bytes, checksum_sha256, loaded_by) VALUES (?, ?, ?, 'LAS', 100, 'mock-hash', ?)", ["test.las", "test.las", "vault/test.las", user_id])
+    response = client.post("/load/analyze", json={"vault_file_path": "test.las", "project_path": test_project})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["parser_result"]["well_metadata"]["WELL"] == "TEST WELL"
+    assert len(data["parser_result"]["curves"]) == 2
+    assert data["duplicate_well"] is None

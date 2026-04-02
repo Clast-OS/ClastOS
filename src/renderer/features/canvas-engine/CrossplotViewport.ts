@@ -1,12 +1,8 @@
-import type { CrossplotConfig, CrossplotData, CrossplotPoint } from '../crossplot/types';
+import type { CrossplotConfig, CrossplotData } from '../crossplot/types';
 import type { PlotBounds, ViewportRange } from './crossplotEngineTypes';
 import { MARGINS } from './crossplotEngineTypes';
 import { pixelToX, pixelToY } from './crossplotCoordTransform';
-
-// [INNOVATION] CrossplotViewport refactored for delegation pattern
-// Rationale: Accept config/plotBounds via setters to enable delegation
-// Enables CrossplotEngine to delegate viewport operations to this class
-// Flag: Compliant with AGENTS.md - 111 lines
+import { zoomAxis, panAxis } from './crossplotViewportZoomPan';
 
 export class CrossplotViewport {
     public viewport: ViewportRange | null = null;
@@ -19,23 +15,10 @@ export class CrossplotViewport {
         this.plotBounds = this.calculatePlotBounds();
     }
 
-    // Setters for delegation - allows CrossplotEngine to inject dependencies
-    setConfig(config: CrossplotConfig): void {
-        this.config = config;
-    }
-
-    setPlotBounds(plotBounds: PlotBounds): void {
-        this.plotBounds = plotBounds;
-    }
-
-    // Getters for delegation
-    getViewport(): ViewportRange | null {
-        return this.viewport;
-    }
-
-    getPlotBounds(): PlotBounds {
-        return this.plotBounds;
-    }
+    setConfig(config: CrossplotConfig): void { this.config = config; }
+    setPlotBounds(plotBounds: PlotBounds): void { this.plotBounds = plotBounds; }
+    getViewport(): ViewportRange | null { return this.viewport; }
+    getPlotBounds(): PlotBounds { return this.plotBounds; }
 
     calculatePlotBounds(): PlotBounds {
         const w = Math.max(this.container.clientWidth, 1);
@@ -66,7 +49,7 @@ export class CrossplotViewport {
         if (this.config.yMax != null) this.viewport.yMax = this.config.yMax;
     }
 
-    fitToData(points: CrossplotPoint[]): void {
+    fitToData(points: { x: number; y: number }[]): void {
         const xs = points.map(p => p.x).filter(v => isFinite(v));
         const ys = points.map(p => p.y).filter(v => isFinite(v));
         if (!xs.length || !ys.length) return;
@@ -82,53 +65,13 @@ export class CrossplotViewport {
         if (!this.viewport || !this.config) return;
         const x0 = pixelToX(centerX, this.viewport, this.config.xLog, this.config.xReversed ?? false, this.plotBounds);
         const y0 = pixelToY(centerY, this.viewport, this.config.yLog, this.config.yReversed ?? false, this.plotBounds);
-        this.zoomAxis('x', x0, factor);
-        this.zoomAxis('y', y0, factor);
-    }
-
-    private zoomAxis(axis: 'x' | 'y', center: number, factor: number): void {
-        if (!this.viewport || !this.config) return;
-        const isLog = axis === 'x' ? this.config.xLog : this.config.yLog;
-        const minKey = (axis === 'x' ? 'xMin' : 'yMin') as keyof ViewportRange;
-        const maxKey = (axis === 'x' ? 'xMax' : 'yMax') as keyof ViewportRange;
-        const min = this.viewport[minKey]; const max = this.viewport[maxKey];
-        const nr = isLog
-            ? (Math.log10(Math.max(max, 1e-6)) - Math.log10(Math.max(min, 1e-6))) * factor
-            : (max - min) * factor;
-        const lc = isLog ? Math.log10(Math.max(center, 1e-6)) : center;
-        const lMin = isLog ? Math.log10(Math.max(min, 1e-6)) : min;
-        const lMax = isLog ? Math.log10(Math.max(max, 1e-6)) : max;
-        const ratio = (lc - lMin) / (lMax - lMin || 1);
-        const newMin = isLog ? Math.pow(10, lc - ratio * nr) : center - ratio * nr;
-        const newMax = isLog ? Math.pow(10, lc + (1 - ratio) * nr) : center + (1 - ratio) * nr;
-        (this.viewport as unknown as Record<string, number>)[minKey] = newMin;
-        (this.viewport as unknown as Record<string, number>)[maxKey] = newMax;
+        zoomAxis(this.viewport, this.config, 'x', x0, factor);
+        zoomAxis(this.viewport, this.config, 'y', y0, factor);
     }
 
     pan(dx: number, dy: number): void {
         if (!this.viewport || !this.config) return;
-        this.panAxis('x', dx, this.plotBounds.width);
-        this.panAxis('y', dy, this.plotBounds.height);
-    }
-
-    private panAxis(axis: 'x' | 'y', delta: number, size: number): void {
-        if (!this.viewport || !this.config) return;
-        const isLog = axis === 'x' ? this.config.xLog : this.config.yLog;
-        const isRev = axis === 'x' ? this.config.xReversed : this.config.yReversed;
-        const minKey = (axis === 'x' ? 'xMin' : 'yMin') as keyof ViewportRange;
-        const maxKey = (axis === 'x' ? 'xMax' : 'yMax') as keyof ViewportRange;
-        const min = this.viewport[minKey]; const max = this.viewport[maxKey];
-        const dir = axis === 'x' ? (isRev ? 1 : -1) : (isRev ? -1 : 1);
-        if (isLog) {
-            const lMin = Math.log10(Math.max(min, 1e-6));
-            const lMax = Math.log10(Math.max(max, 1e-6));
-            const shift = (delta / size) * (lMax - lMin) * dir;
-            (this.viewport as unknown as Record<string, number>)[minKey] = Math.pow(10, lMin + shift);
-            (this.viewport as unknown as Record<string, number>)[maxKey] = Math.pow(10, lMax + shift);
-        } else {
-            const shift = (delta / size) * (max - min) * dir;
-            (this.viewport as unknown as Record<string, number>)[minKey] = min + shift;
-            (this.viewport as unknown as Record<string, number>)[maxKey] = max + shift;
-        }
+        panAxis(this.viewport, this.config, 'x', dx, this.plotBounds.width);
+        panAxis(this.viewport, this.config, 'y', dy, this.plotBounds.height);
     }
 }

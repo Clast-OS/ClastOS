@@ -8,8 +8,8 @@ export type CurveOnTrackSlice = Pick<CanvasState,
 >;
 
 export const createCurveOnTrackSlice: StateCreator<CanvasState, [], [], CurveOnTrackSlice> = (set, get) => ({
-    addCurveToTrack: (canvasId, panelId, trackId, curve) => {
-        const curveWithInstance = { ...curve, instanceId: crypto.randomUUID() };
+    addCurveToTrack: (canvasId, panelId, trackId, curve: Omit<CurveOnTrack, 'instanceId'>) => {
+        const curveWithInstance: CurveOnTrack = { ...curve, instanceId: crypto.randomUUID() };
         set((state) => ({
             canvases: updateCanvasDocument(state.canvases, canvasId, (canvas) => withUpdatedTimestamp({
                 ...canvas,

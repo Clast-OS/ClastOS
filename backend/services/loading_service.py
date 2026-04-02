@@ -1,6 +1,7 @@
 """Loading service — project resolution and duplicate well detection."""
 from typing import Optional
-from database.connection import get_db, get_active_project
+from database.connection import get_db
+from database.connection_project import get_active_project
 
 
 def resolve_project(request_path: Optional[str]) -> str:

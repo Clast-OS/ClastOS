@@ -8,7 +8,16 @@
       "Bash(sed -i '' 's/pixelToX\\(centerX, this.viewport, this.config, this.plotBounds\\)/pixelToX\\(centerX, this.viewport, this.config.xLog, this.config.xReversed ?? false, this.plotBounds\\)/' /Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/CrossplotViewport.ts)",
       "Bash(sed -i '' 's/pixelToY\\(centerY, this.viewport, this.config, this.plotBounds\\)/pixelToY\\(centerY, this.viewport, this.config.yLog, this.config.yReversed ?? false, this.plotBounds\\)/' /Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/CrossplotViewport.ts)",
       "Bash(python -m pytest tests/ -v -q)",
-      "Bash(wc -l /Users/evaristo_ariza/ClastOS/backend/loaders/*.py)"
+      "Bash(wc -l /Users/evaristo_ariza/ClastOS/backend/loaders/*.py)",
+      "Bash(ls /Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/crossplot*.ts)",
+      "Bash(sort -t: -k2 -rn)",
+      "Bash(find /Users/evaristo_ariza/ClastOS -type f \\\\\\(-name *.ts -o -name *.tsx -o -name *.py \\\\\\) ! -path */node_modules/* ! -path */.git/* ! -path */dist/* -print0)",
+      "Bash(find /Users/evaristo_ariza/ClastOS/src /Users/evaristo_ariza/ClastOS/backend -type f \\\\\\(-name *.ts -o -name *.tsx -o -name *.py \\\\\\) -print0)",
+      "Bash(grep -l \"\\\\.execute\\(\" /Users/evaristo_ariza/ClastOS/backend/api/*.py)",
+      "Bash(grep -E \"^export\\\\s+\\(default\\\\s+\\)?\\(function|class|const|interface|type\\)\" /Users/evaristo_ariza/ClastOS/src/renderer/stores/*.ts)",
+      "Bash(find /Users/evaristo_ariza/ClastOS/src -type f \\\\\\(-name *.ts -o -name *.tsx \\\\\\) -exec wc -l {} +)",
+      "Bash(find /Users/evaristo_ariza/ClastOS/backend -type f -name *.py ! -name __init__.py ! -path */tests/* -exec wc -l {} +)",
+      "Bash(python -m pytest backend/tests/ -x -q)"
     ]
   }
 }

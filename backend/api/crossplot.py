@@ -4,7 +4,8 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 
 from api.crossplot_models import ResolveCurveRequest, TrendlineClassicalRequest, TrendlineMLRequest
-from database.connection import get_active_project, get_db
+from database.connection import get_db
+from database.connection_project import get_active_project
 from services import crossplot_service
 
 router = APIRouter(tags=["crossplot"])

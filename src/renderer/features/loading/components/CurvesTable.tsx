@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
+import type { LasCurve } from '../types';
 import { getCategoryLabel, CATEGORY_COLORS } from '../utils/curveCategory';
 
 interface Props {
-    curves: any[];
-    groups: Record<string, any[]>;
+    curves: LasCurve[];
+    groups: Record<string, LasCurve[]>;
 }
 
-const CurvesTable: React.FC<Props & { onSelectCurve: (c: any) => void }> = ({ curves, groups, onSelectCurve }) => {
+const CurvesTable: React.FC<Props & { onSelectCurve: (c: LasCurve) => void }> = ({ curves, groups, onSelectCurve }) => {
     const [showDetails, setShowDetails] = useState(false);
     return (
         <div className="flex-grow flex flex-col min-h-0 pt-2">
@@ -45,7 +46,7 @@ const CurvesTable: React.FC<Props & { onSelectCurve: (c: any) => void }> = ({ cu
                                     <td className="px-2 py-1 text-right"><span className="text-[#94A3B8] text-[12px] font-inter font-normal">{cat}</span></td>
                                     {showDetails && <>
                                         <td className="px-2 py-1 text-right font-jetbrains text-[#64748B] text-[11px]">{c.data.quality_flags.length.toLocaleString()}</td>
-                                        <td className="px-2 py-1 text-right">{c.data.quality_flags.some((f: any) => f > 0) ? <span className="text-[#F59E0B] font-jetbrains text-[11px]">⚠ {c.data.quality_flags.filter((f: any) => f > 0).length}</span> : <span className="text-[#10B981] font-jetbrains text-[11px]">✓</span>}</td>
+                                        <td className="px-2 py-1 text-right">{c.data.quality_flags.some((f: number) => f > 0) ? <span className="text-[#F59E0B] font-jetbrains text-[11px]">⚠ {c.data.quality_flags.filter((f: number) => f > 0).length}</span> : <span className="text-[#10B981] font-jetbrains text-[11px]">✓</span>}</td>
                                         <td className="px-2 py-1 text-right font-jetbrains text-[#64748B] text-[11px] italic truncate max-w-[100px]">{c.mnemonic_original}</td>
                                     </>}
                                 </tr>

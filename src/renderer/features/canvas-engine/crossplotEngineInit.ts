@@ -1,3 +1,4 @@
+import * as PIXI from 'pixi.js';
 import type { CrossplotConfig } from '../crossplot/types';
 import type { CrossplotEngineOptions } from './crossplotEngineTypes';
 import { CrossplotViewport } from './CrossplotViewport';
@@ -7,7 +8,7 @@ import type { CrossplotEngine } from './CrossplotEngine';
 export function initCrossplotEngine(e: CrossplotEngine, container: HTMLDivElement, options: CrossplotEngineOptions): void {
     e.container = container;
     e.options = options;
-    e.app = new (window as any).PIXI.Application({
+    e.app = new PIXI.Application({
         width: container.clientWidth, height: container.clientHeight,
         backgroundColor: 0x0F1117, antialias: true,
         resolution: window.devicePixelRatio || 1, autoDensity: true,

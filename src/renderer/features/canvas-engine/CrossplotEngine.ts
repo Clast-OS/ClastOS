@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import type { CrossplotConfig, CrossplotData, CrossplotPoint, CrossplotSelectionTool } from '../crossplot/types';
+import type { CrossplotConfig, CrossplotData, CrossplotPoint, CrossplotSelectionTool, CanvasTheme } from '../crossplot/types';
 import type { CrossplotEngineOptions, PlotBounds, ViewportRange } from './crossplotEngineTypes';
 import { CrossplotViewport } from './CrossplotViewport';
 import { renderSelectionHighlights } from './crossplotSelectionTools';
@@ -39,7 +39,7 @@ export class CrossplotEngine {
 
     // ── Public API ────────────────────────────────────────────────────────────
     public destroy(): void { window.removeEventListener('keydown', this.onKeyDown); this.app.destroy(true, { children: true, texture: true, baseTexture: true }); }
-    public setTheme(theme: any): void { if (!theme?.background) return; try { const bg = parseInt(theme.background.replace('#', '0x'), 16); if (this.app?.renderer?.background) this.app.renderer.background.color = bg; } catch { /**/ } this.render(); }
+    public setTheme(theme: CanvasTheme | null): void { if (!theme?.background) return; try { const bg = parseInt(theme.background.replace('#', '0x'), 16); if (this.app?.renderer?.background) this.app.renderer.background.color = bg; } catch { /**/ } this.render(); }
     public setData(data: CrossplotData, config: CrossplotConfig, reset = false): void { this.data = data; this.config = config; this.points = data.points; if (reset) this.hasAutoFit = false; this.applyConfigAxisOverrides(); this.render(); }
     public refreshPoints(config: CrossplotConfig): void { this.config = config; this.drawPoints(); }
     public clearPaintingBuffer(): void { this.selectedDepths.clear(); this.drawPoints(); }
@@ -53,11 +53,19 @@ export class CrossplotEngine {
     public renderSelection(ids?: string[]): void { if (ids) this.selectedDepths = new Set(ids); this.drawPoints(); renderSelectionHighlights(this.selectionGraphics, this.points, this.pointPositions, this.selectedDepths, this.selectionAction, this.selectionHexColor, this.currentPointSize); if (ids) this.options.onSelectionChange?.(Array.from(this.selectedDepths)); this.app.render(); }
     public clearSelection(): void { this.selectedDepths.clear(); this.renderSelection(); this.options.onSelectionChange?.([]); }
     public clearSelectionPreview(): void { this.selectionRect.clear(); this.polygonVertices = []; this.isSelecting = false; }
+    public getViewport() { return this.viewport; }
 
     // ── Internal helpers (used by sibling modules) ────────────────────────────
     applyConfigAxisOverrides(): void { this.viewportHelper.applyConfigAxisOverrides(); this.viewport = this.viewportHelper.viewport; }
     engZoom(factor: number, cx: number, cy: number): void { this.viewportHelper.zoom(factor, cx, cy); this.viewport = this.viewportHelper.viewport; this.render(); }
-    engPan(dx: number, dy: number): void { this.viewportHelper.pan(dx, dy); this.viewport = this.viewportHelper.viewport; this.render(); }
+    engPan(dx: number, dy: number): void { 
+        if (!this.viewport || !this.config) return;
+        this.viewportHelper.pan(dx, dy); 
+        if (this.viewportHelper.viewport) {
+            this.viewport = this.viewportHelper.viewport;
+        }
+        this.render(); 
+    }
     render(): void { renderEngine(this); }
     drawPoints(): void { drawEnginePoints(this); }
     getPos(ev: MouseEvent): P { const r = this.container.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; }

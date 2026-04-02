@@ -15,7 +15,7 @@ interface Props {
     onSetActiveWell: (wellId: string, wellName: string) => void;
     onSetActiveCanvas: (canvasId: string) => void;
     onSetCurrentView: (view: AppView) => void;
-    onContextMenu: (e: React.MouseEvent, type: 'canvas', node: CanvasItem, nodeId: string) => void;
+    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top', node: CanvasItem, nodeId: string) => void;
 }
 
 const CanvasFolder: React.FC<Props> = ({ wellId, wellName, canvases, expandedNodes, selectedNode, onToggleById, onNodeClick, onSetActiveWell, onSetActiveCanvas, onSetCurrentView, onContextMenu }) => {

@@ -68,8 +68,8 @@ export function useCommitEffect({ state, files, formationColumn, depthColumn, fo
                 const { useProjectStore } = await import('../../../shared/stores/projectStore');
                 useProjectStore.getState().refreshProjectBrowser();
                 reset();
-            } catch (err: any) {
-                const msg = err.name === 'AbortError' ? 'Request timed out' : (err.message || 'Unknown error');
+            } catch (err: unknown) {
+                const msg = err instanceof Error && err.name === 'AbortError' ? 'Request timed out' : (err instanceof Error ? err.message : 'Unknown error');
                 addStep(`Failed: ${msg}`);
             }
         })();

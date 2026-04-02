@@ -5,7 +5,8 @@ import json
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from database.connection import get_active_project, get_db
+from database.connection import get_db
+from database.connection_project import get_active_project
 from services.canvas_sanitizer import sanitize_canvas_json
 
 
@@ -42,6 +43,23 @@ def get_canvases_for_project() -> List[Dict[str, Any]]:
                 conn.execute("UPDATE canvas_documents SET canvas_json = ?, updated_at = ? WHERE canvas_id = ? AND project_id = ?", [json.dumps(canvas_json), datetime.utcnow(), row[0], project_id])
             responses.append({"canvas_id": row[0], "project_id": row[1], "name": row[2], "canvas_json": canvas_json, "created_at": serialize_timestamp(row[4]), "updated_at": serialize_timestamp(row[5])})
         return responses
+
+
+def get_canvas_by_id(canvas_id: str) -> Dict[str, Any]:
+    """Get a single canvas document by ID, sanitized."""
+    project_id = get_active_project_id()
+    with get_db.locked_connection() as conn:
+        row = conn.execute(
+            "SELECT canvas_id, project_id, name, canvas_json, created_at, updated_at FROM canvas_documents WHERE canvas_id = ? AND project_id = ? AND is_active = TRUE", [canvas_id, project_id],
+        ).fetchone()
+        if row is None:
+            from fastapi import HTTPException
+            raise HTTPException(status_code=404, detail="Canvas not found.")
+        raw_json = json.loads(row[3])
+        canvas_json = sanitize_canvas_json(conn, project_id, raw_json)
+        if canvas_json != raw_json:
+            conn.execute("UPDATE canvas_documents SET canvas_json = ?, updated_at = ? WHERE canvas_id = ? AND project_id = ?", [json.dumps(canvas_json), datetime.utcnow(), row[0], project_id])
+        return {"canvas_id": row[0], "project_id": row[1], "name": row[2], "canvas_json": canvas_json, "created_at": serialize_timestamp(row[4]), "updated_at": serialize_timestamp(row[5])}
 
 
 def create_canvas_record(canvas_id: str, name: str, canvas_json: Dict[str, Any]) -> Dict[str, Any]:

@@ -2,7 +2,15 @@ import { useState, useCallback } from 'react';
 import { useFileDragHandlers } from './useFileDragHandlers';
 import { useFileDropHandlers } from './useFileDropHandlers';
 
-export const useFileDragDrop = (currentProject: any) => {
+interface Project {
+    project_id: string;
+    project_name: string;
+    location: string;
+    coordinate_system: string;
+    unit_system: 'ft' | 'm';
+}
+
+export const useFileDragDrop = (currentProject: Project | null) => {
     const [isDragging, setIsDragging] = useState(false);
     const { handleDragOver, handleDragLeave } = useFileDragHandlers(currentProject);
     const { handleDrop } = useFileDropHandlers(currentProject);

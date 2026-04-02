@@ -7,6 +7,14 @@ import type { AppView } from '../../../shared/stores/appStore';
 import DatasetNode from './DatasetNode';
 import CanvasFolder from './CanvasFolder';
 
+interface FormationTopNode {
+    depth: number;
+    value: string;
+    curveId: string;
+}
+
+type ContextMenuNode = Curve | FormationTopNode;
+
 interface CanvasItem { canvasId: string; name: string; }
 
 interface Props {
@@ -22,7 +30,7 @@ interface Props {
     onWellDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well) => void;
     onWellInspect: (well: Well, nodeId: string) => void;
     onOpenWell: (wellId: string, wellName: string) => void;
-    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top', node: any, nodeId: string) => void;
+    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top', node: Well | Dataset | ContextMenuNode | CanvasItem, nodeId: string) => void;
     onDatasetDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well, dataset: Dataset) => void;
     onDatasetInspect: (dataset: Dataset, well: Well, nodeId: string) => void;
     onCurveDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well, curve: Curve) => void;

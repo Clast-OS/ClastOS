@@ -1,5 +1,7 @@
 import type { StateCreator } from 'zustand';
 import type { CanvasState, LinkedSelectionState } from './canvasStore.types';
+import { createSelectCurve } from './canvasSelectionCurve';
+import { createSetActiveCanvas, createSetActiveWell, createSelectTrack } from './canvasSelectionCore';
 
 export type SelectionSlice = Pick<
     CanvasState,
@@ -37,65 +39,10 @@ export const createSelectionSlice: StateCreator<CanvasState, [], [], SelectionSl
     selectedCurveSubItem: null,
     linkedSelection: createEmptyLinkedSelection(),
 
-    setActiveCanvas: (canvasId) => {
-        set({
-            activeCanvasId: canvasId,
-            selectedTrackId: null,
-            selectedCurveInstanceId: null,
-            selectedCurveInstanceIds: [],
-            isPropertiesPanelOpen: false,
-        });
-    },
-
-    setActiveWell: (wellId, wellName) => {
-        set({ activeWellId: wellId, activeWellName: wellName });
-    },
-
-    selectCurve: (instanceId: string | null, subItem: 'curve' | 'shading' | null = null, additive = false) => {
-        set((state) => {
-            if (!instanceId) {
-                return {
-                    selectedCurveInstanceId: null,
-                    selectedCurveInstanceIds: [],
-                    selectedCurveSubItem: null,
-                    inspectorItem: state.inspectorItem,
-                    isPropertiesPanelOpen: state.selectedTrackId !== null,
-                };
-            }
-
-            if (additive) {
-                const nextIds = state.selectedCurveInstanceIds.includes(instanceId)
-                    ? state.selectedCurveInstanceIds.filter((id) => id !== instanceId)
-                    : [...state.selectedCurveInstanceIds, instanceId];
-                const trimmed = nextIds.slice(-2);
-                return {
-                    selectedCurveInstanceId: instanceId,
-                    selectedCurveInstanceIds: trimmed.length > 0 ? trimmed : [instanceId],
-                    selectedCurveSubItem: subItem,
-                    inspectorItem: null,
-                    isPropertiesPanelOpen: true,
-                };
-            }
-
-            return {
-                selectedCurveInstanceId: instanceId,
-                selectedCurveInstanceIds: [instanceId],
-                selectedCurveSubItem: subItem,
-                inspectorItem: null,
-                isPropertiesPanelOpen: true,
-            };
-        });
-    },
-
-    selectTrack: (trackId) => {
-        set({
-            selectedTrackId: trackId,
-            selectedCurveInstanceId: null,
-            selectedCurveInstanceIds: [],
-            inspectorItem: trackId ? null : get().inspectorItem,
-            isPropertiesPanelOpen: trackId !== null,
-        });
-    },
+    setActiveCanvas: createSetActiveCanvas(set),
+    setActiveWell: createSetActiveWell(set),
+    selectCurve: createSelectCurve(set),
+    selectTrack: createSelectTrack(set, get),
 
     setLinkedSelection: (selection) => {
         set({

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from services.canvas_service import (
     get_canvases_for_project,
+    get_canvas_by_id,
     create_canvas_record,
     update_canvas_record,
     delete_canvas_record,
@@ -41,6 +42,16 @@ class CanvasDocumentResponse(BaseModel):
 def get_canvases() -> List[CanvasDocumentResponse]:
     try:
         return [CanvasDocumentResponse(**c) for c in get_canvases_for_project()]
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.get("/canvases/{canvas_id}", response_model=CanvasDocumentResponse)
+def get_canvas(canvas_id: UUID) -> CanvasDocumentResponse:
+    try:
+        return CanvasDocumentResponse(**get_canvas_by_id(str(canvas_id)))
     except HTTPException:
         raise
     except Exception as exc:

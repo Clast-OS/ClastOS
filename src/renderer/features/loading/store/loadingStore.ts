@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { FileAnalysis, DuplicateWellInfo } from '../types';
 
 export type LoadingState = 'IDLE' | 'RECEIVED' | 'ANALYZED' | 'CONFIRMED' | 'COMMITTED' | 'INDEXED';
 
@@ -9,9 +10,9 @@ export interface FileLoadStatus {
     status: 'reading' | 'analyzing' | 'ready' | 'committing' | 'completed' | 'failed';
     error?: string;
     vaultPath?: string;
-    analysis?: any;
-    duplicateWell?: any;
-    rawContent?: string;  // Raw content for CSV files
+    analysis?: FileAnalysis;
+    duplicateWell?: DuplicateWellInfo;
+    rawContent?: string;
 }
 
 interface LoadingStore {

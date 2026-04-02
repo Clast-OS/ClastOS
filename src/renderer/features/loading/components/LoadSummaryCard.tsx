@@ -1,28 +1,19 @@
 import React from 'react';
+import type { FileLoadStatus } from '../store/loadingStore';
+import { FileList } from './FileList';
 
-interface Props {
-    wellName: string;
-    curveCount: number;
-    pointCount: number;
-    depthFrom: number | undefined;
-    depthTo: number | undefined;
-    depthUnit: string;
-    onLoad: () => void;
-    onCancel: () => void;
+interface LoadSummaryCardProps {
+    files: FileLoadStatus[];
 }
 
-const LoadSummaryCard: React.FC<Props> = ({ wellName, curveCount, pointCount, depthFrom, depthTo, depthUnit, onLoad, onCancel }) => (
-    <div className="px-[20px] pt-[16px] pb-[20px] flex-shrink-0 bg-[#0F1117]">
-        <span className="block text-[11px] font-inter font-medium text-[#64748B] uppercase tracking-[0.08em] mb-2">Ready to load</span>
-        <h4 className="text-[16px] font-inter font-semibold text-[#F0F4F8] mb-1">{wellName || 'Unknown'}</h4>
-        <p className="text-[12px] text-[#94A3B8] font-inter font-normal mb-[12px]">
-            {curveCount} curves · {pointCount.toLocaleString()} points · {depthFrom?.toFixed(1) || '—'}–{depthTo?.toFixed(1) || '—'} {depthUnit}
+export const LoadSummaryCard: React.FC<LoadSummaryCardProps> = ({ files }) => (
+    <div className="bg-[#1E2530] w-full p-6 rounded-md border border-[#30363D] text-left space-y-4">
+        <p className="text-sm text-gray-300">
+            Will be added to <span className="font-bold text-white tracking-widest uppercase">PROJECT HOME</span>:
         </p>
-        <div className="space-y-[6px]">
-            <button onClick={onLoad} className="w-full h-[40px] bg-[#3B82F6] hover:bg-[#2563EB] text-white rounded-[6px] font-inter font-semibold text-[14px] transition-all">Load Now</button>
-            <button onClick={onCancel} className="w-full h-[36px] bg-transparent hover:bg-[#1A2030] border border-[#2D3748] text-[#94A3B8] hover:text-[#F0F4F8] rounded-[6px] font-inter font-normal text-[13px] transition-all">Cancel</button>
+        <FileList files={files} />
+        <div className="pt-4 border-t border-[#30363D] text-xs text-gray-500">
+            <p>Original files are preserved in the immutable vault.</p>
         </div>
     </div>
 );
-
-export default LoadSummaryCard;

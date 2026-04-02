@@ -5,6 +5,8 @@ import { ChevronDown, ChevronRight, Database, FlaskConical, GitBranch, Cpu, Laye
 import type { Curve, Dataset, Well } from '../types';
 import CurveNode from './CurveNode';
 
+interface CanvasItem { canvasId: string; name: string; }
+
 function getDatasetIcon(type: string) {
     switch (type) {
         case 'formation_tops': return Layers;
@@ -15,6 +17,14 @@ function getDatasetIcon(type: string) {
     }
 }
 
+interface FormationTopNode {
+    depth: number;
+    value: string;
+    curveId: string;
+}
+
+type ContextMenuNode = Curve | FormationTopNode;
+
 interface Props {
     dataset: Dataset;
     well: Well;
@@ -24,7 +34,7 @@ interface Props {
     projectUnit: string;
     onDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well, dataset: Dataset) => void;
     onInspect: (dataset: Dataset, well: Well, nodeId: string) => void;
-    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top', node: any, nodeId: string) => void;
+    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top', node: Well | Dataset | ContextMenuNode | CanvasItem, nodeId: string) => void;
     onToggleNode: (id: string, e: React.MouseEvent) => void;
     onCurveDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well, curve: Curve) => void;
     onCurveInspect: (curve: Curve, dataset: Dataset, well: Well, nodeId: string) => void;

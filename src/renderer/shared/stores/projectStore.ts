@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { fetchBackendJson } from '../../lib/backendClient';
+import type { Well } from '../../features/project-browser/types';
 
 interface Project {
     project_id: string;
@@ -19,8 +20,8 @@ interface ProjectState {
     setIsLoading: (loading: boolean) => void;
 
     // Data State
-    wells: any[];
-    setWells: (wells: any[]) => void;
+    wells: Well[];
+    setWells: (wells: Well[]) => void;
     refreshWells: () => Promise<void>;
     refreshProjectBrowser: () => Promise<void>;
 
@@ -54,7 +55,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     },
     refreshProjectBrowser: async () => {
         try {
-            const data = await fetchBackendJson<{ wells?: any[] }>('/projects/wells');
+            const data = await fetchBackendJson<{ wells?: Well[] }>('/projects/wells');
             set({ wells: data.wells || [] });
             window.dispatchEvent(new Event('clastos:well-loaded'));
         } catch (err) {

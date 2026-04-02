@@ -3,7 +3,8 @@ from __future__ import annotations
 from typing import Any, Dict, List
 import duckdb
 import os
-from database.connection import get_active_project, get_db
+from database.connection import get_db
+from database.connection_project import get_active_project
 from database.display_defaults import get_display_defaults
 from database.auto_layout import get_auto_layout
 from database.pwls_sync import get_pwls_status, sync_pwls_in_background, sync_pwls_properties
@@ -29,7 +30,7 @@ def set_active_project_from_path(project_path: str) -> tuple[str, str]:
         ).fetchone()
     if project_row is None:
         raise FileNotFoundError("Project metadata not found.")
-    from database.connection import set_active_project
+    from database.connection_project import set_active_project
     set_active_project(project_row[0], project_path, project_row[1])
     sync_pwls_in_background(conn)
     return project_row[0], project_row[1]
