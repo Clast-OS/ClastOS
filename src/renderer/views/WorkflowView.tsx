@@ -1,13 +1,6 @@
-import React, { useEffect } from 'react';
-import { getNodeRegistry } from '../features/workflow/registry';
+import React from 'react';
 
 const WorkflowView: React.FC = () => {
-    useEffect(() => {
-        // Log registered nodes to verify auto-discovery
-        console.log("Registered Workflow Nodes:");
-        console.log(getNodeRegistry());
-    }, []);
-
     return (
         <div className="flex-1 h-full bg-[#0D1117] flex items-center justify-center p-8">
             <div className="max-w-md text-center space-y-4">
