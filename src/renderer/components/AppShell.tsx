@@ -36,13 +36,13 @@ export default function AppShell() {
               <MosaicWindow<string>
                 path={path}
                 title=""
-                renderToolbar={() => <></>}
+                renderToolbar={null}
               >
                 <DocumentPane paneId={paneId} />
               </MosaicWindow>
             )}
             value={mosaicLayout}
-            onChange={(v) => setMosaicLayout(v)}
+            onChange={setMosaicLayout}
             className="clastos-mosaic h-full"
           />
           <LoadingPanel />
