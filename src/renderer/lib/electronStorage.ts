@@ -17,7 +17,7 @@ export const electronStorage: StateStorage = {
   setItem: async (name: string, value: string): Promise<void> => {
     try {
       await window.electronAPI.storeSet(name, JSON.parse(value))
-    } catch {
+    } catch (_e) {
       // fail silently — state will be re-derived
     }
   },
@@ -25,6 +25,8 @@ export const electronStorage: StateStorage = {
   removeItem: async (name: string): Promise<void> => {
     try {
       await window.electronAPI.storeDelete(name)
-    } catch {}
+    } catch (_e) {
+      // fail silently
+    }
   },
 }
