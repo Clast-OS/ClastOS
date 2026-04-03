@@ -1,7 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Save, Sparkles, Settings, BarChart3, LayoutDashboard } from 'lucide-react';
+import { Save, Sparkles, Settings } from 'lucide-react';
 import { useAppStore } from '../../../shared/stores/appStore';
 import { useWorkspaceStore } from '../../../stores/workspaceStore';
+import { getPlotsByGroup } from '../../../plots';
+import type { PlotRegistration } from '../../../plots/types';
 
 const Toolbar: React.FC = () => {
     const setCurrentView = useAppStore((s) => s.setCurrentView);
@@ -20,13 +22,15 @@ const Toolbar: React.FC = () => {
         return () => document.removeEventListener('mousedown', handler);
     }, [plotDropdownOpen]);
 
-    const handleOpenWellCanvas = () => {
-        openDocument({ id: `wc-${Date.now()}`, type: 'well_canvas', title: 'Well Canvas' });
-        setPlotDropdownOpen(false);
-    };
-
-    const handleOpenCrossplot = () => {
-        openDocument({ id: `cp-${Date.now()}`, type: 'crossplot', title: 'Crossplot' });
+    const handleOpenPlot = (r: PlotRegistration) => {
+        openDocument({
+            id: crypto.randomUUID(),
+            type: r.type,
+            title: r.displayName,
+            config: r.defaultConfig(),
+            createdAt: Date.now(),
+            modifiedAt: Date.now(),
+        }, 'pane-main');
         setPlotDropdownOpen(false);
     };
 
@@ -35,9 +39,10 @@ const Toolbar: React.FC = () => {
     };
 
     const handleDashboard = () => {
-        // Placeholder — Coming soon toast
         console.log('Dashboard coming soon');
     };
+
+    const groups = getPlotsByGroup();
 
     return (
         <div className="h-[40px] w-full bg-[#0F1117] border-b border-[#1E2530] flex items-center justify-between px-4 z-50 select-none">
@@ -62,23 +67,28 @@ const Toolbar: React.FC = () => {
                         Plot
                     </button>
                     {plotDropdownOpen && (
-                        <div className="absolute top-full left-0 mt-1 w-48 bg-[#1A1D27] border border-[#30363D] rounded-[6px] shadow-lg py-1 z-50">
-                            <button
-                                type="button"
-                                onClick={handleOpenWellCanvas}
-                                className="flex items-center w-full px-3 py-2 text-[13px] text-[#CBD5E1] hover:bg-[#252D3A] transition-colors"
-                            >
-                                <BarChart3 size={14} className="mr-2 text-[#64748B]" />
-                                Well Canvas
-                            </button>
-                            <button
-                                type="button"
-                                onClick={handleOpenCrossplot}
-                                className="flex items-center w-full px-3 py-2 text-[13px] text-[#CBD5E1] hover:bg-[#252D3A] transition-colors"
-                            >
-                                <LayoutDashboard size={14} className="mr-2 text-[#64748B]" />
-                                Crossplot
-                            </button>
+                        <div className="absolute top-full left-0 mt-1 w-64 bg-[#1A1D27] border border-[#30363D] rounded-[6px] shadow-lg py-1 z-50 max-h-80 overflow-y-auto">
+                            {Object.entries(groups).map(([groupName, plots]) => (
+                                <div key={groupName}>
+                                    <p className="text-[10px] text-slate-500 px-3 py-1 uppercase tracking-wider font-medium">
+                                        {groupName}
+                                    </p>
+                                    {plots.map(plot => (
+                                        <button
+                                            key={plot.type}
+                                            type="button"
+                                            onClick={() => handleOpenPlot(plot)}
+                                            className="flex items-center w-full px-3 py-2 text-[13px] text-[#CBD5E1] hover:bg-[#252D3A] transition-colors"
+                                        >
+                                            <plot.icon size={14} className="mr-2 text-[#64748B] shrink-0" />
+                                            <span>{plot.displayName}</span>
+                                            <span className="ml-auto text-[11px] text-slate-500 truncate max-w-[120px]">
+                                                {plot.description}
+                                            </span>
+                                        </button>
+                                    ))}
+                                </div>
+                            ))}
                         </div>
                     )}
                 </div>

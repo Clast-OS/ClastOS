@@ -52,6 +52,21 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         }
       }),
 
+      updateDocumentConfig: (docId: string, config: unknown) => set((state) => {
+        const updatedPanes = { ...state.panes }
+        for (const paneId in updatedPanes) {
+          const pane = updatedPanes[paneId]
+          const idx = pane.documents.findIndex(d => d.id === docId)
+          if (idx !== -1) {
+            const docs = [...pane.documents]
+            docs[idx] = { ...docs[idx], config, modifiedAt: Date.now() }
+            updatedPanes[paneId] = { ...pane, documents: docs }
+            break
+          }
+        }
+        return { panes: updatedPanes }
+      }),
+
       setFocusedDocumentType: (t) => set({ focusedDocumentType: t }),
       setProjectBrowserWidth: (w) => set({ projectBrowserWidth: Math.max(160, Math.min(480, w)) }),
       setPropertiesWidth: (w) => set({ propertiesWidth: Math.max(200, Math.min(520, w)) }),

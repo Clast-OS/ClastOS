@@ -1,26 +1,27 @@
-// src/renderer/components/DocumentRenderer.tsx
-import React from 'react'
+import { getPlotRegistration } from '../plots'
 import type { OpenDocument } from '../stores/workspaceStore.types'
-import WellCanvasView from '../views/WellCanvasView'
-import AnalysisView from '../views/AnalysisView'
-import WorkflowView from '../views/WorkflowView'
-
-const RENDERERS: Record<string, React.ComponentType<any>> = {
-  well_canvas: WellCanvasView,
-  crossplot: AnalysisView,
-  workflow: WorkflowView,
-}
+import { useWorkspaceStore } from '../stores/workspaceStore'
 
 interface Props { document: OpenDocument }
 
 export default function DocumentRenderer({ document }: Props) {
-  const Renderer = RENDERERS[document.type]
-  if (!Renderer) {
+  const updateConfig = useWorkspaceStore(s => s.updateDocumentConfig)
+  const registration = getPlotRegistration(document.type)
+
+  if (!registration) {
     return (
       <div className="flex items-center justify-center h-full text-slate-500 text-sm">
-        Unknown document type: {document.type}
+        Unknown plot type: {document.type}
       </div>
     )
   }
-  return <Renderer />
+
+  const { component: PlotComponent } = registration
+  return (
+    <PlotComponent
+      documentId={document.id}
+      config={document.config}
+      onConfigChange={(config) => updateConfig(document.id, config)}
+    />
+  )
 }
