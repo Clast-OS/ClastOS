@@ -1,9 +1,11 @@
+import { useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../shared/stores/appStore';
 import { useProjectStore } from '../shared/stores/projectStore';
 import { CanvasViewport } from './CanvasViewport';
 import { CanvasOverlay } from './CanvasOverlay';
 import { useCanvasStoreSelectors } from '../features/canvas/hooks/useCanvasStoreSelectors';
+import { useCanvasStore } from '../stores/canvasStore';
 import { useCanvasData } from '../features/canvas/hooks/useCanvasData';
 import { useCanvasViewport } from '../features/canvas/hooks/useCanvasViewport';
 import { useCanvasEngine } from '../features/canvas/hooks/useCanvasEngine';
@@ -25,13 +27,31 @@ import { usePlotInstance } from '../hooks/usePlotInstance';
 import type { PlotComponentProps } from '../plots/types';
 
 const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = ({ documentId, config, onConfigChange, isVisible = true }) => {
-    const { instance: _instance } = usePlotInstance({ documentId, config, onConfigChange }, 'well_canvas');
-    const canvasId = _instance?.canvasId ?? null;
+    const { instance, updateInstance } = usePlotInstance({ documentId, config, onConfigChange }, 'well_canvas');
+    const canvasId = instance?.canvasId ?? null;
     const s = useWellCanvasViewState();
     const activeTheme = useAppStore((st) => st.activeTheme);
     const { selectedDepths, selectionColor } = useAppStore(useShallow((st) => ({ selectedDepths: st.selectedDepths, selectionColor: st.selectionColor })));
     const { currentProjectPath, activeProject } = useProjectStore(useShallow((st) => ({ currentProjectPath: st.currentProjectPath, activeProject: st.activeProject })));
     const store = useCanvasStoreSelectors();
+
+    // Auto-load first canvas if none selected
+    useEffect(() => {
+        if (!instance) return
+        if (instance.canvasId) return
+        if (store.canvases.length > 0) {
+            updateInstance({ canvasId: store.canvases[0].canvasId })
+            return
+        }
+        // No canvases in store yet — load from DB
+        useCanvasStore.getState().loadCanvasesFromDB().then(() => {
+            const canvases = useCanvasStore.getState().canvases
+            if (canvases.length > 0) {
+                updateInstance({ canvasId: canvases[0].canvasId })
+            }
+        })
+    }, [instance?.documentId, store.canvases.length])
+
     const activeCanvas = store.canvases.find((c) => c.canvasId === canvasId) ?? null;
 
     const { curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, loading, error, setError, curveDataVersion } = useCanvasData({ activeCanvasId: canvasId, activeCanvas, currentProjectPath, removeCurveFromTrack: store.removeCurveFromTrack });
