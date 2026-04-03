@@ -50,6 +50,9 @@ const createMainWindow = () => {
 };
 
 app.whenReady().then(async () => {
+    // Reset persisted workspace layout — old two-pane state is invalid
+    store.delete('clastos-workspace');
+
     try {
         const pythonExecutable = resolvePythonExecutable();
         const backendPath = path.join(app.getPath('home'), 'ClastOS/backend');

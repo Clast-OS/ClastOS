@@ -75,6 +75,24 @@
 }
 
 /* react-mosaic theme overrides */
+.mosaic,
+.mosaic-root,
+.mosaic-tile,
+.mosaic-window,
+.mosaic-window-body,
+.mosaic-drop-target,
+.mosaic-preview {
+  background: #0F1117 !important;
+}
+
+.mosaic-split {
+  background: #1E2530 !important;
+}
+
+.mosaic * {
+  border-color: #1E2530;
+}
+
 .clastos-mosaic .mosaic-window {
   background: #0F1117;
   border: 1px solid #1E2530;

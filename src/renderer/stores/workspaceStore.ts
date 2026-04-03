@@ -59,6 +59,21 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
     }),
     {
       name: 'clastos-workspace',
+      version: 2,
+      migrate: (persisted: unknown, version: number) => {
+        // Reset on schema change — old two-pane layout is no longer valid
+        if (version < 2) {
+          return {
+            mosaicLayout: DEFAULT_LAYOUT,
+            panes: DEFAULT_PANES,
+            projectBrowserWidth: 220,
+            propertiesWidth: 280,
+            projectBrowserCollapsed: false,
+            propertiesCollapsed: false,
+          }
+        }
+        return persisted as Record<string, unknown>
+      },
       partialize: (s) => ({
         mosaicLayout: s.mosaicLayout,
         // panes intentionally excluded — documents open fresh each session
