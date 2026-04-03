@@ -1,10 +1,10 @@
-# ClastOS Handoff — flexlayout-react Docking Workspace
+# ClastOS Handoff — Canvas Loading After Instance Isolation
 
-**Last agent:** opencode (workspace tabs scoped to center column)
+**Last agent:** opencode (canvas loading fix after instance isolation)
 **Date:** 2026-04-03
 
 ## Completed (latest session)
-- **WorkspaceTabs scoped to center column only:** Moved from full-width row to inside the center column flex container, directly above DockingLayout. No longer spans Explorer or Properties docks. Layout: toolbar → [Explorer | [WorkspaceTabs + DockingLayout] | Properties] → status bar.
+- **Canvas loading after instance isolation:** WellCanvasView now auto-loads the first available canvas from DB when `canvasId` is null (new instance). Uses `useCanvasStore.getState().loadCanvasesFromDB()` to fetch, then sets `canvasId` to the first canvas found. CrossplotEngine resize null guard already in place.
 
 ## Completed (previous sessions)
 - **Absolute container for flexlayout:** DockingLayout wrapper uses `position: absolute; inset: 0` as required by flexlayout-react for proper sizing.
