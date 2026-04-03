@@ -6,23 +6,29 @@ import { Model, Actions, DockLocation } from 'flexlayout-react'
 import { electronStorage } from '../lib/electronStorage'
 import { getPlotRegistration } from '../plots'
 
-function defaultLayout(): IJsonModel {
-  return {
-    global: {
-      tabEnableClose: true,
-      tabSetEnableMaximize: false,
-      splitterSize: 4,
-      tabSetEnableTabStrip: true,
-      tabEnableDrag: true,
-      tabEnableRename: true,
-    },
-    borders: [],
-    layout: {
-      type: 'row',
+const DEFAULT_PANE_ID = 'pane-default'
+
+const DEFAULT_LAYOUT: IJsonModel = {
+  global: {
+    tabEnableClose: true,
+    tabSetEnableMaximize: false,
+    splitterSize: 4,
+    tabSetEnableTabStrip: true,
+    tabEnableDrag: true,
+    tabEnableRename: true,
+  },
+  borders: [],
+  layout: {
+    type: 'row',
+    weight: 100,
+    children: [{
+      type: 'tabset',
+      id: 'tabset-default',
       weight: 100,
-      children: [{ type: 'tabset', weight: 100, children: [] }],
-    },
-  }
+      active: true,
+      children: [],
+    }],
+  },
 }
 
 export interface Workspace {
@@ -53,21 +59,31 @@ export interface WorkspaceState {
   openPlotInWorkspace: (plotType: string, workspaceId?: string) => void
 }
 
+const defaultState = () => ({
+  workspaces: [{
+    id: DEFAULT_PANE_ID,
+    name: 'Pane 1',
+    layout: DEFAULT_LAYOUT,
+    createdAt: Date.now(),
+    modifiedAt: Date.now(),
+  }],
+  activeWorkspaceId: DEFAULT_PANE_ID,
+  explorerWidth: 220,
+  propertiesWidth: 280,
+  explorerCollapsed: false,
+  propertiesCollapsed: false,
+})
+
 export const useWorkspaceStore = create<WorkspaceState>()(
   persist(
     (set, get) => ({
-      workspaces: [],
-      activeWorkspaceId: null,
-      explorerWidth: 220,
-      propertiesWidth: 280,
-      explorerCollapsed: false,
-      propertiesCollapsed: false,
+      ...defaultState(),
 
       createWorkspace: (name: string) => set((state) => {
         const ws: Workspace = {
           id: `ws-${Date.now()}`,
           name,
-          layout: defaultLayout(),
+          layout: DEFAULT_LAYOUT,
           createdAt: Date.now(),
           modifiedAt: Date.now(),
         }
@@ -189,7 +205,8 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     {
       name: 'clastos-workspace-v2',
       storage: createJSONStorage(() => electronStorage),
-      version: 1,
+      version: 5,
+      migrate: () => defaultState(),
       partialize: (s) => ({
         workspaces: s.workspaces,
         activeWorkspaceId: s.activeWorkspaceId,
@@ -201,3 +218,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     }
   )
 )
+
+if (typeof window !== 'undefined') {
+  ;(window as any).__workspaceStore = useWorkspaceStore
+}
