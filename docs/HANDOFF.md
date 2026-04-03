@@ -1,13 +1,16 @@
 # ClastOS Handoff — flexlayout-react Docking Workspace
 
-**Last agent:** opencode (DockingLayout hooks order fix)
+**Last agent:** opencode (removed classNameMapper breaking flexlayout CSS)
 **Date:** 2026-04-03
 
 ## Completed (latest session)
-- **DockingLayout hooks order and model rebuild:** Rewrote DockingLayout.tsx to follow React Rules of Hooks (all hooks before conditional returns). Model only rebuilds when tab structure changes (`modelKey` ref), not on every splitter drag. Switched from `light.css` to `dark.css`. Added `classNameMapper` to avoid CSS conflicts.
+- **Removed classNameMapper from DockingLayout:** The `classNameMapper` prop was renaming `flexlayout__` to `fl__`, breaking all flexlayout-react CSS selectors including height/layout calculations. Removed it entirely.
 
 ## Completed (previous sessions)
-- **Default pane on startup:** Store initializes with one workspace (`pane-default`, named "Pane 1") and `activeWorkspaceId` set to it. Persist version 5 with `migrate` that resets to defaults. `window.__workspaceStore` for DevTools debugging.
+- **Absolute container for flexlayout:** DockingLayout wrapper uses `position: absolute; inset: 0` as required by flexlayout-react for proper sizing.
+- **Persist version → 6:** Clears all stale tabs from previous test clicks, resets to empty "Pane 1" workspace.
+- **DockingLayout hooks order and model rebuild:** All hooks before conditional returns. Model only rebuilds when tab structure changes (`modelKey` ref), not on every splitter drag. Switched from `light.css` to `dark.css`.
+- **Default pane on startup:** Store initializes with one workspace (`pane-default`, named "Pane 1") and `activeWorkspaceId` set to it. Persist version 6 with `migrate` that resets to defaults. `window.__workspaceStore` for DevTools debugging.
 - **Replaced react-mosaic-component with flexlayout-react:** Full docking workspace with drag-to-split, tabs within panels, resizable splitters, and JSON serialization.
 - **workspaceStore rewrite:** New store with `Workspace[]` array, `activeWorkspaceId`, `createWorkspace`, `deleteWorkspace`, `renameWorkspace`, `duplicateWorkspace`, `openPlotInWorkspace`. Each workspace has its own `IJsonModel` layout persisted via electron-store.
 - **TopNav.tsx / TopActions.tsx:** Split toolbar into centered nav (Plot/Workflow/Dashboard) and right-aligned action icons (Save/Agent/Settings).
@@ -35,7 +38,7 @@
 - `src/renderer/features/app/components/Toolbar.tsx` — Replaced by TopNav + TopActions
 
 ## Files Modified
-- `src/renderer/stores/workspaceStore.ts` — Default pane on init, version 5, `window.__workspaceStore` debug
+- `src/renderer/stores/workspaceStore.ts` — Default pane on init, version 6, `window.__workspaceStore` debug
 - `src/renderer/components/AppShell.tsx` — TopNav + TopActions layout
 - `src/renderer/components/ProjectBrowserDock.tsx` — 4px absolute resize handle
 - `src/renderer/components/PropertiesDock.tsx` — 4px absolute resize handle
@@ -47,7 +50,7 @@
 - `package.json` — Removed react-mosaic-component, added flexlayout-react
 
 ## Last Committed
-- "fix: DockingLayout hooks order and model rebuild logic"
+- "fix: remove classNameMapper breaking flexlayout CSS"
 
 ## Next Steps
 - **Crossplot state persistence:** Crossplot config lives in flexlayout tab `config` — verify it survives app restart.
@@ -61,4 +64,4 @@
 - **API route split:** Project item deletion routes moved to `api/project_items.py`.
 - **DocumentType is `string`** — loses compile-time exhaustiveness checks.
 - **flexlayout-react uses `dark.css`** — imported in DockingLayout.tsx.
-- **Persist key:** `clastos-workspace-v2` with version 5. Old persisted state will be reset.
+- **Persist key:** `clastos-workspace-v2` with version 6. Old persisted state will be reset.
