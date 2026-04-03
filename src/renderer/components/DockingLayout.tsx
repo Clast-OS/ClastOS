@@ -116,9 +116,6 @@ export default function DockingLayout() {
         model={model}
         factory={factory}
         onModelChange={handleModelChange}
-        classNameMapper={(className) =>
-          className.replace('flexlayout__', 'fl__')
-        }
       />
     </div>
   )
