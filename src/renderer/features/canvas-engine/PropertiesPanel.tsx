@@ -45,7 +45,7 @@ const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
     if (!curve && !track && !projectCurve && !projectDataset && !projectWell) return null;
     const title = curve && subItem === 'shading' ? `${curve.fill?.displayName ?? 'Shading'} Properties` : curve ? `${curve.displayName ?? curve.curveName} Properties` : projectCurve ? `${projectCurve.curveName} Properties` : projectDataset ? `${projectDataset.datasetName} Properties` : projectWell ? `${projectWell.wellName} Properties` : 'Track Properties';
     return (
-        <div className="absolute inset-y-0 right-0 w-[320px] bg-[#0D1117]/95 border-l border-[#2D3748] backdrop-blur-sm z-20 overflow-y-auto">
+        <div className="w-full h-full bg-[#0D1117] overflow-y-auto">
             <div className="flex items-center justify-between px-4 py-3 border-b border-[#2D3748]">
                 <div className="text-white font-semibold font-inter">{title}</div>
                 <button type="button" onClick={onClose} className="text-[#94A3B8] hover:text-white">Close</button>
