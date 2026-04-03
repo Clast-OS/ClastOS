@@ -14,7 +14,7 @@ export default function WorkspaceTabs() {
 
   const handleAdd = () => {
     const n = workspaces.length + 1
-    createWorkspace(`Workspace ${n}`)
+    createWorkspace(`Pane ${n}`)
   }
 
   return (
@@ -61,7 +61,7 @@ export default function WorkspaceTabs() {
           )}
         </div>
       ))}
-      <button onClick={handleAdd} className="px-2 h-full flex items-center text-[#64748B] hover:text-[#94A3B8] transition-colors" title="New workspace">
+      <button onClick={handleAdd} className="px-2 h-full flex items-center text-[#64748B] hover:text-[#94A3B8] transition-colors" title="New pane">
         <Plus size={14} />
       </button>
     </div>

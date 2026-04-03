@@ -8,7 +8,13 @@ export default function PropertiesDockContent() {
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId)
 
   const workspace = workspaces.find(w => w.id === activeWorkspaceId)
-  if (!workspace) {
+
+  const model = useMemo(
+    () => workspace ? Model.fromJson(workspace.layout) : null,
+    [workspace?.id]
+  )
+
+  if (!workspace || !model) {
     return (
       <div className="flex items-center justify-center h-full text-slate-600 text-xs px-4 text-center">
         Select a curve or track to see properties.
@@ -16,7 +22,6 @@ export default function PropertiesDockContent() {
     )
   }
 
-  const model = useMemo(() => Model.fromJson(workspace.layout), [workspace.layout])
   const activeTabset = model.getActiveTabset()
   if (!activeTabset) {
     return (

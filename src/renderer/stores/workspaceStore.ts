@@ -2,7 +2,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import type { IJsonModel } from 'flexlayout-react'
-import { Model, Actions, DockLocation } from 'flexlayout-react'
+import { Model, Actions, DockLocation, TabSetNode } from 'flexlayout-react'
 import { electronStorage } from '../lib/electronStorage'
 import { getPlotRegistration } from '../plots'
 
@@ -116,33 +116,72 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       })),
 
       openPlotInWorkspace: (plotType: string, workspaceId?: string) => {
+        console.log('[plot] openPlotInWorkspace called', plotType)
         const store = get()
+        console.log('[plot] activeWorkspaceId:', store.activeWorkspaceId)
+        console.log('[plot] workspaces count:', store.workspaces.length)
+
         const targetId = workspaceId ?? store.activeWorkspaceId
-        if (!targetId) return
+        if (!targetId) { console.error('[plot] NO TARGET ID — abort'); return }
         const workspace = store.workspaces.find(w => w.id === targetId)
-        if (!workspace) return
+        console.log('[plot] found workspace:', workspace?.name)
+        if (!workspace) { console.error('[plot] NO WORKSPACE FOUND — abort'); return }
         const registration = getPlotRegistration(plotType)
-        if (!registration) return
+        console.log('[plot] registration:', registration?.displayName)
+        if (!registration) { console.error('[plot] NO REGISTRATION — abort'); return }
 
-        const model = Model.fromJson(workspace.layout)
-        const activeTabset = model.getActiveTabset()
-          ?? model.getRoot().getChildren()[0]
-        if (!activeTabset) return
+        try {
+          const model = Model.fromJson(workspace.layout)
+          console.log('[plot] model created OK')
 
-        model.doAction(Actions.addNode({
-          type: 'tab',
-          name: registration.displayName,
-          component: plotType,
-          config: registration.defaultConfig(),
-        }, activeTabset.getId(), DockLocation.CENTER, -1))
+          let targetTabset = model.getActiveTabset()
+          console.log('[plot] activeTabset:', targetTabset?.getId())
 
-        set((state) => ({
-          workspaces: state.workspaces.map(w =>
-            w.id === targetId
-              ? { ...w, layout: model.toJson(), modifiedAt: Date.now() }
-              : w
-          ),
-        }))
+          if (!targetTabset) {
+            model.visitNodes((node) => {
+              if (node.getType() === 'tabset' && !targetTabset) {
+                targetTabset = node as TabSetNode
+              }
+            })
+            console.log('[plot] found tabset by scan:', (targetTabset as TabSetNode | undefined)?.getId())
+          }
+
+          const newTabJson = {
+            type: 'tab',
+            name: registration.displayName,
+            component: plotType,
+            config: registration.defaultConfig(),
+          }
+
+          if (targetTabset) {
+            model.doAction(Actions.addNode(newTabJson, targetTabset.getId(), DockLocation.CENTER, -1))
+            console.log('[plot] tab added to existing tabset')
+          } else {
+            const root = model.getRoot()
+            const children = root.getChildren()
+            if (children.length > 0) {
+              const firstRow = children[0]
+              model.doAction(Actions.addNode({ type: 'tabset', children: [newTabJson] }, firstRow.getId(), DockLocation.CENTER, -1))
+              console.log('[plot] tabset+tab added to root row')
+            } else {
+              console.error('[plot] NO ROOT ROW — cannot add')
+            }
+          }
+
+          const newLayout = model.toJson()
+          console.log('[plot] new layout computed, updating store')
+
+          set((state) => ({
+            workspaces: state.workspaces.map(w =>
+              w.id === workspace.id
+                ? { ...w, layout: newLayout, modifiedAt: Date.now() }
+                : w
+            ),
+          }))
+          console.log('[plot] store updated')
+        } catch (err) {
+          console.error('[plot] ERROR in openPlotInWorkspace:', err)
+        }
       },
 
       setExplorerWidth: (w: number) => set({ explorerWidth: Math.max(160, Math.min(480, w)) }),
