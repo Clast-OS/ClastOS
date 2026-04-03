@@ -1,13 +1,10 @@
 # ClastOS Handoff — flexlayout-react Docking Workspace
 
-**Last agent:** opencode (visual hierarchy: pane tabs vs plot tabs)
+**Last agent:** opencode (workspace tabs scoped to center column)
 **Date:** 2026-04-03
 
 ## Completed (latest session)
-- **Visual hierarchy between pane tabs and plot tabs:**
-  - **Pane tabs (WorkspaceTabs):** 36px height, darker background (#0B0F14), 12px semibold font, LayoutGrid icon, 2px blue active underline — feels like primary navigation
-  - **Plot tabs (flexlayout):** 28px height, transparent background, 11px regular font, 1px subtle active underline, lighter colors — feels local to content
-  - Structural separation via distinct backgrounds: pane tabs on #0B0F14, plot tabs on #0F1117 with subtle divider
+- **WorkspaceTabs scoped to center column only:** Moved from full-width row to inside the center column flex container, directly above DockingLayout. No longer spans Explorer or Properties docks. Layout: toolbar → [Explorer | [WorkspaceTabs + DockingLayout] | Properties] → status bar.
 
 ## Completed (previous sessions)
 - **Absolute container for flexlayout:** DockingLayout wrapper uses `position: absolute; inset: 0` as required by flexlayout-react for proper sizing.
