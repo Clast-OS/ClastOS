@@ -1,34 +1,22 @@
 // src/renderer/components/DocumentPane.tsx
 import { useShallow } from 'zustand/react/shallow'
 import { useWorkspaceStore } from '../stores/workspaceStore'
-import { useProjectStore } from '../shared/stores/projectStore'
 import DocumentTabBar from './DocumentTabBar'
 import DocumentRenderer from './DocumentRenderer'
-import DocumentPaneLaunchButtons from './DocumentPaneLaunchButtons'
 
 interface Props { paneId: string }
 
 export default function DocumentPane({ paneId }: Props) {
-  const { pane, closeDocument, setActiveDocument, openDocument } = useWorkspaceStore(
+  const { pane, closeDocument, setActiveDocument } = useWorkspaceStore(
     useShallow((s) => ({
       pane: s.panes[paneId],
       closeDocument: s.closeDocument,
       setActiveDocument: s.setActiveDocument,
-      openDocument: s.openDocument,
     }))
   )
-  const currentProject = useProjectStore((s) => s.currentProject)
-
-  if (!currentProject) {
-    return (
-      <div className="flex flex-1 h-full items-center justify-center text-slate-600 text-sm">
-        Open a project to get started
-      </div>
-    )
-  }
 
   if (!pane || pane.documents.length === 0) {
-    return <DocumentPaneLaunchButtons paneId={paneId} openDocument={openDocument} />
+    return null
   }
 
   return (

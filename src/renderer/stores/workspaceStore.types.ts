@@ -25,7 +25,7 @@ export interface WorkspaceStore {
   projectBrowserCollapsed: boolean
   propertiesCollapsed: boolean
   setMosaicLayout: (l: MosaicNode<string> | null) => void
-  openDocument: (doc: OpenDocument, paneId: string) => void
+  openDocument: (doc: OpenDocument, paneId?: string) => void
   closeDocument: (docId: string, paneId: string) => void
   setActiveDocument: (docId: string, paneId: string) => void
   setFocusedDocumentType: (t: DocumentType | null) => void

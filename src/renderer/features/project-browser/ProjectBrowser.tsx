@@ -27,7 +27,7 @@ const ProjectBrowser: React.FC = () => {
     useProjectBrowserEffects({ containerRef, activeProject, wells, expandedNodes, selectedNode, deleteConfirm, setLoading, setExpandedNodes, setContextMenu, setDeleteConfirm, refreshProjectBrowser });
 
     const { handleDelete } = useProjectBrowserDeleteActions(setDeleteConfirm, setSelectedNode, refreshProjectBrowser);
-    const { handleOpenWell, handleCurveDragStart, handleDatasetDragStart, handleWellDragStart, toggleNode, toggleNodeById, handleNodeClick, handleContextMenu, fetchFormationTops, canvasesForWell } = useProjectBrowserOpenActions(projectUnit, setActiveWell, openWellCanvasForWell, setCurrentView, setContextMenu, setSelectedNode, setDeleteConfirm, setExpandedNodes, setFormationTops, canvases);
+    const { handleOpenWell, handleCurveDragStart, handleDatasetDragStart, handleWellDragStart, handleCanvasDragStart, toggleNode, toggleNodeById, handleNodeClick, handleContextMenu, fetchFormationTops, canvasesForWell } = useProjectBrowserOpenActions(projectUnit, setActiveWell, openWellCanvasForWell, setCurrentView, setContextMenu, setSelectedNode, setDeleteConfirm, setExpandedNodes, setFormationTops, canvases);
     const { handleCurveInspect, handleDatasetInspect, handleWellInspect } = useProjectBrowserInspectActions(projectUnit, setActiveWell, setCurrentView, inspectProjectCurve, inspectProjectDataset, inspectProjectWell, activeProject);
 
     return (
@@ -39,7 +39,7 @@ const ProjectBrowser: React.FC = () => {
                     : wells.length === 0
                         ? <div className="px-4 py-6 text-center italic text-[#4B5563] text-[10px]">No wells loaded</div>
                         : (wells as Well[]).map((well) => (
-                            <WellNode key={well.well_id} well={well} canvases={canvasesForWell(well.well_id)} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onToggleNode={toggleNode} onToggleNodeById={toggleNodeById} onNodeClick={handleNodeClick} onWellDragStart={handleWellDragStart} onWellInspect={handleWellInspect} onOpenWell={handleOpenWell} onContextMenu={handleContextMenu} onDatasetDragStart={handleDatasetDragStart} onDatasetInspect={handleDatasetInspect} onCurveDragStart={handleCurveDragStart} onCurveInspect={handleCurveInspect} onSelectNode={setSelectedNode} fetchFormationTops={fetchFormationTops} onSetActiveWell={setActiveWell} onSetActiveCanvas={setActiveCanvas} onSetCurrentView={setCurrentView} />
+                            <WellNode key={well.well_id} well={well} canvases={canvasesForWell(well.well_id)} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onToggleNode={toggleNode} onToggleNodeById={toggleNodeById} onNodeClick={handleNodeClick} onWellDragStart={handleWellDragStart} onWellInspect={handleWellInspect} onOpenWell={handleOpenWell} onContextMenu={handleContextMenu} onDatasetDragStart={handleDatasetDragStart} onDatasetInspect={handleDatasetInspect} onCurveDragStart={handleCurveDragStart} onCurveInspect={handleCurveInspect} onCanvasDragStart={handleCanvasDragStart} onSelectNode={setSelectedNode} fetchFormationTops={fetchFormationTops} onSetActiveWell={setActiveWell} onSetActiveCanvas={setActiveCanvas} onSetCurrentView={setCurrentView} />
                         ))
                 }
             </div>

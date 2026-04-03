@@ -35,6 +35,7 @@ interface Props {
     onDatasetInspect: (dataset: Dataset, well: Well, nodeId: string) => void;
     onCurveDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well, curve: Curve) => void;
     onCurveInspect: (curve: Curve, dataset: Dataset, well: Well, nodeId: string) => void;
+    onCanvasDragStart: (e: React.DragEvent<HTMLDivElement>, canvas: CanvasItem) => void;
     onSelectNode: (id: string) => void;
     fetchFormationTops: (wellId: string, curveId: string) => void;
     onSetActiveWell: (wellId: string, wellName: string) => void;
@@ -42,7 +43,7 @@ interface Props {
     onSetCurrentView: (view: AppView) => void;
 }
 
-const WellNode: React.FC<Props> = ({ well, canvases, selectedNode, expandedNodes, formationTops, projectUnit, onToggleNode, onToggleNodeById, onNodeClick, onWellDragStart, onWellInspect, onOpenWell, onContextMenu, onDatasetDragStart, onDatasetInspect, onCurveDragStart, onCurveInspect, onSelectNode, fetchFormationTops, onSetActiveWell, onSetActiveCanvas, onSetCurrentView }) => {
+const WellNode: React.FC<Props> = ({ well, canvases, selectedNode, expandedNodes, formationTops, projectUnit, onToggleNode, onToggleNodeById, onNodeClick, onWellDragStart, onWellInspect, onOpenWell, onContextMenu, onDatasetDragStart, onDatasetInspect, onCurveDragStart, onCurveInspect, onCanvasDragStart, onSelectNode, fetchFormationTops, onSetActiveWell, onSetActiveCanvas, onSetCurrentView }) => {
     const id = `well-${well.well_id}`;
     const isExpanded = expandedNodes[id];
     const isSelected = selectedNode === id;
@@ -54,7 +55,7 @@ const WellNode: React.FC<Props> = ({ well, canvases, selectedNode, expandedNodes
                 <Droplet size={14} className="text-[#3B82F6] mr-2 flex-shrink-0" />
                 <span className="text-[12px] text-[#F0F4F8] font-inter font-medium truncate">{well.well_name}</span>
             </div>
-            {isExpanded && <CanvasFolder wellId={well.well_id} wellName={well.well_name} canvases={canvases} expandedNodes={expandedNodes} selectedNode={selectedNode} onToggleById={onToggleNodeById} onNodeClick={onNodeClick} onSetActiveWell={onSetActiveWell} onSetActiveCanvas={onSetActiveCanvas} onSetCurrentView={onSetCurrentView} onContextMenu={onContextMenu} />}
+            {isExpanded && <CanvasFolder wellId={well.well_id} wellName={well.well_name} canvases={canvases} expandedNodes={expandedNodes} selectedNode={selectedNode} onToggleById={onToggleNodeById} onNodeClick={onNodeClick} onSetActiveWell={onSetActiveWell} onSetActiveCanvas={onSetActiveCanvas} onSetCurrentView={onSetCurrentView} onContextMenu={onContextMenu} onCanvasDragStart={onCanvasDragStart} />}
             {isExpanded && well.datasets.map((dataset) => (
                 <DatasetNode key={dataset.id} dataset={dataset} well={well} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onDragStart={onDatasetDragStart} onInspect={onDatasetInspect} onContextMenu={onContextMenu} onToggleNode={onToggleNode} onCurveDragStart={onCurveDragStart} onCurveInspect={onCurveInspect} onSelectNode={onSelectNode} fetchFormationTops={fetchFormationTops} />
             ))}

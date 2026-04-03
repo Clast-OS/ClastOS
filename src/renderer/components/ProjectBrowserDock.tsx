@@ -14,7 +14,7 @@ export default function ProjectBrowserDock({ width, collapsed, onToggle, onResiz
 
   if (collapsed) {
     return (
-      <div className="w-8 h-full bg-[#0D1117] border-r border-[#1E2530] flex flex-col items-center pt-2 shrink-0">
+      <div className="w-8 h-full bg-[#0F1117] border-r border-[#1E2530] flex flex-col items-center pt-2 shrink-0">
         <button type="button" onClick={onToggle} aria-label="Expand project browser"
           className="p-1 text-slate-500 hover:text-slate-300 transition-colors">
           <ChevronRight className="w-4 h-4" />
@@ -25,7 +25,7 @@ export default function ProjectBrowserDock({ width, collapsed, onToggle, onResiz
 
   return (
     <div className="relative h-full shrink-0 flex" style={{ width }}>
-      <div className="flex-1 h-full bg-[#0D1117] border-r border-[#1E2530] overflow-hidden flex flex-col">
+      <div className="flex-1 h-full bg-[#0F1117] border-r border-[#1E2530] overflow-hidden flex flex-col">
         <div className="flex items-center justify-between px-2 py-1 border-b border-[#1E2530] shrink-0">
           <span className="text-[11px] text-slate-500 uppercase tracking-widest font-jetbrains">Explorer</span>
           <button type="button" onClick={onToggle} aria-label="Collapse project browser"

@@ -1,7 +1,9 @@
 import { useCallback } from 'react';
 import type { Curve, Dataset, Well, ContextMenuState } from '../types';
-import { CURVE_DRAG_MIME, DATASET_DRAG_MIME, WELL_DRAG_MIME, type CurveDragPayload, type DatasetDragPayload, type WellDragPayload } from '../../../shared/types/drag';
+import { CURVE_DRAG_MIME, DATASET_DRAG_MIME, WELL_DRAG_MIME, CANVAS_DRAG_MIME, type CurveDragPayload, type DatasetDragPayload, type WellDragPayload, type CanvasDragPayload } from '../../../shared/types/drag';
 import type { AppView } from '../../../shared/stores/appStore';
+
+interface CanvasItem { canvasId: string; name: string; }
 
 export function useProjectBrowserOpenActions(projectUnit: string, setActiveWell: (wellId: string, wellName: string) => void, openWellCanvasForWell: (wellId: string, wellName: string) => Promise<string>, setCurrentView: (view: AppView) => void, setContextMenu: (v: ContextMenuState | null) => void, setSelectedNode: (v: string | null) => void, setDeleteConfirm: (v: any) => void, setExpandedNodes: React.Dispatch<React.SetStateAction<Record<string, boolean>>>, setFormationTops: React.Dispatch<React.SetStateAction<Record<string, { depth: number; value: string }[]>>>, canvases: Array<{ canvasId: string; name: string; panels: Array<{ tracks: Array<{ curves: Array<{ wellId: string }> }> }> }>) {
     const handleOpenWell = useCallback(async (wellId: string, wellName: string) => {
@@ -32,6 +34,13 @@ export function useProjectBrowserOpenActions(projectUnit: string, setActiveWell:
         e.dataTransfer.setData('text/plain', well.well_name);
     }, []);
 
+    const handleCanvasDragStart = useCallback((e: React.DragEvent<HTMLDivElement>, canvas: CanvasItem) => {
+        const payload: CanvasDragPayload = { canvasId: canvas.canvasId, canvasName: canvas.name };
+        e.dataTransfer.effectAllowed = 'copy';
+        e.dataTransfer.setData(CANVAS_DRAG_MIME, JSON.stringify(payload));
+        e.dataTransfer.setData('text/plain', canvas.name);
+    }, []);
+
     const toggleNode = useCallback((id: string, e: React.MouseEvent) => { e.stopPropagation(); setExpandedNodes((prev) => ({ ...prev, [id]: !prev[id] })); }, [setExpandedNodes]);
     const toggleNodeById = useCallback((id: string) => setExpandedNodes((prev) => ({ ...prev, [id]: !prev[id] })), [setExpandedNodes]);
     const handleNodeClick = useCallback((id: string) => { setSelectedNode(id); setDeleteConfirm(null); }, [setSelectedNode, setDeleteConfirm]);
@@ -50,5 +59,5 @@ export function useProjectBrowserOpenActions(projectUnit: string, setActiveWell:
 
     const canvasesForWell = useCallback((wellId: string) => canvases.filter((c) => c.panels.some((p) => p.tracks.some((t) => t.curves.some((cv) => cv.wellId === wellId)))), [canvases]);
 
-    return { handleOpenWell, handleCurveDragStart, handleDatasetDragStart, handleWellDragStart, toggleNode, toggleNodeById, handleNodeClick, handleContextMenu, fetchFormationTops, canvasesForWell };
+    return { handleOpenWell, handleCurveDragStart, handleDatasetDragStart, handleWellDragStart, handleCanvasDragStart, toggleNode, toggleNodeById, handleNodeClick, handleContextMenu, fetchFormationTops, canvasesForWell };
 }

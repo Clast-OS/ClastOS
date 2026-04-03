@@ -4,21 +4,17 @@ import { persist } from 'zustand/middleware'
 import type { MosaicNode } from 'react-mosaic-component'
 import type { WorkspaceStore, PaneState, OpenDocument, DocumentType } from './workspaceStore.types'
 
-const DEFAULT_LAYOUT: MosaicNode<string> = {
-  type: 'split', direction: 'row',
-  children: ['pane-left', 'pane-right'], splitPercentages: [60, 40],
-}
+const DEFAULT_LAYOUT: MosaicNode<string> = 'pane-main'
 
-const EMPTY_PANES: Record<string, PaneState> = {
-  'pane-left': { documents: [], activeDocumentId: null },
-  'pane-right': { documents: [], activeDocumentId: null },
+const DEFAULT_PANES: Record<string, PaneState> = {
+  'pane-main': { documents: [], activeDocumentId: null },
 }
 
 export const useWorkspaceStore = create<WorkspaceStore>()(
   persist(
     (set) => ({
       mosaicLayout: DEFAULT_LAYOUT,
-      panes: EMPTY_PANES,
+      panes: DEFAULT_PANES,
       focusedDocumentType: null,
       projectBrowserWidth: 220,
       propertiesWidth: 280,
@@ -27,11 +23,12 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
       setMosaicLayout: (l) => set({ mosaicLayout: l }),
 
-      openDocument: (doc: OpenDocument, paneId: string) => set((state) => {
-        const pane = state.panes[paneId] ?? { documents: [], activeDocumentId: null }
+      openDocument: (doc: OpenDocument, paneId?: string) => set((state) => {
+        const targetPaneId = paneId ?? Object.keys(state.panes)[0] ?? 'pane-main'
+        const pane = state.panes[targetPaneId] ?? { documents: [], activeDocumentId: null }
         const exists = pane.documents.find((d) => d.id === doc.id)
-        if (exists) return { panes: { ...state.panes, [paneId]: { ...pane, activeDocumentId: doc.id } }, focusedDocumentType: doc.type as DocumentType }
-        return { panes: { ...state.panes, [paneId]: { documents: [...pane.documents, doc], activeDocumentId: doc.id } }, focusedDocumentType: doc.type as DocumentType }
+        if (exists) return { panes: { ...state.panes, [targetPaneId]: { ...pane, activeDocumentId: doc.id } }, focusedDocumentType: doc.type as DocumentType }
+        return { panes: { ...state.panes, [targetPaneId]: { documents: [...pane.documents, doc], activeDocumentId: doc.id } }, focusedDocumentType: doc.type as DocumentType }
       }),
 
       closeDocument: (docId: string, paneId: string) => set((state) => {

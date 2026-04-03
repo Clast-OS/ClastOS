@@ -1,20 +1,33 @@
-# ClastOS Handoff — Layout Chrome Cleanup
+# ClastOS Handoff — Clean Workspace + Top Nav Launcher
 
-**Last agent:** Claude Sonnet 4.6 (layout chrome cleanup)
+**Last agent:** opencode (clean workspace + top nav launcher)
 **Date:** 2026-04-03
 
 ## Completed
-- **Layout Chrome Cleanup:**
-  - Removed `CanvasTabBar` from `WellCanvasView` (tab management moved to DocumentPane / workspaceStore)
-  - Removed floating `PropertiesPanel` from `CanvasOverlay` and `WellCanvasView`
-  - Simplified `AnalysisView` to a standalone `CrossplotArea` (no embedded RightPanel)
-  - Removed `RightPanel` from `CrossplotArea` and `BottomBar`
-  - Added launch buttons and project guard to `DocumentPane` empty state (`DocumentPaneLaunchButtons.tsx`)
-  - Changed `PropertiesPanel` CSS to dock-compatible (`w-full h-full`) for right-dock rendering
-  - Created `CrossplotPropertiesPanel.tsx` wrapper (crossplot context for PropertiesPanel)
-  - Created `CanvasPropertiesWrapper.tsx` (reads `canvasStore`, drives `PropertiesPanel` for well canvas context)
-  - Created context-sensitive `PropertiesDock` / `PropertiesDockContent`: `well_canvas` → `CanvasPropertiesWrapper`, `crossplot` → `CrossplotPropertiesPanel`
-  - `workspaceStore`: empty default panes, `focusedDocumentType` tracking, no pane persistence
+- **UX Architecture Reset — Clean Workspace + Top Nav Launcher:**
+  - **Background color:** Changed all `#0D1117` → `#0F1117` in AppShell, Toolbar, ProjectBrowserDock, and mosaic root (index.css)
+  - **Removed placeholder text:** DocumentPane now returns `null` when empty (silent dark space). Removed "Open a project to get started" and `DocumentPaneLaunchButtons` usage
+  - **Single pane default:** `workspaceStore` now defaults to `MosaicNode<string> = 'pane-main'` with one full-width pane instead of two split panes
+  - **Top navigation bar:** Added `Plot`, `Workflow`, `Dashboard` text buttons centered in Toolbar. Active state uses underline. No background pills
+  - **Plot dropdown menu:** Clicking "Plot" shows dropdown with "Well Canvas" and "Crossplot" options (with icons). Clicking opens document in the active pane
+  - **Workflow/Dashboard:** Workflow opens directly. Dashboard shows "Coming soon" in console (placeholder)
+  - **Document opening:** `openDocument()` in workspaceStore now accepts optional `paneId` — defaults to first available pane
+  - **Canvas drag-to-open:** Added `CANVAS_DRAG_MIME` and `CanvasDragPayload` to drag types. CanvasFolder items are draggable. AppShell has drop handler that opens dropped canvas as a Well Canvas document
+  - **Mosaic toolbar hidden:** Already handled via CSS (`.clastos-mosaic .mosaic-window-toolbar { display: none; }`) — verified
+
+## Files Changed
+- `src/renderer/components/AppShell.tsx` — Added canvas drop handler, `#0F1117` bg
+- `src/renderer/components/DocumentPane.tsx` — Removed placeholder/launch buttons, returns null when empty
+- `src/renderer/stores/workspaceStore.ts` — Single pane default, optional paneId in openDocument
+- `src/renderer/stores/workspaceStore.types.ts` — Made paneId optional in openDocument signature
+- `src/renderer/features/app/components/Toolbar.tsx` — Rewritten with Plot/Workflow/Dashboard nav + Plot dropdown
+- `src/renderer/index.css` — Mosaic root bg `#0D1117` → `#0F1117`
+- `src/renderer/components/ProjectBrowserDock.tsx` — `#0D1117` → `#0F1117`
+- `src/renderer/features/project-browser/components/CanvasFolder.tsx` — Added `draggable` + `onCanvasDragStart`
+- `src/renderer/features/project-browser/components/WellNode.tsx` — Added `onCanvasDragStart` prop passthrough
+- `src/renderer/features/project-browser/ProjectBrowser.tsx` — Added `handleCanvasDragStart` wiring
+- `src/renderer/features/project-browser/hooks/useProjectBrowserOpenActions.ts` — Added `handleCanvasDragStart`
+- `src/renderer/shared/types/drag.ts` — Added `CANVAS_DRAG_MIME` and `CanvasDragPayload`
 
 ## Last Committed
 - "Fix backend architecture violations and remove debug logging"
@@ -29,3 +42,4 @@
 - **Depth Precision:** Always use `round(depth, 4)` when parsing or comparing depths between frontend and backend to avoid IEEE 754 precision ghosts.
 - **Composite Key Format:** The format is strictly `well_id|depth`. Do not change the separator without updating both the engine and the API.
 - **API route split:** Project item deletion routes moved from `api/projects.py` to `api/project_items.py`. Update any references accordingly.
+- **DocumentPaneLaunchButtons.tsx** is now orphaned (no imports). Safe to delete on next cleanup pass.
