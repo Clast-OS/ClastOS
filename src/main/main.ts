@@ -5,8 +5,12 @@ import { createBackendManager } from './backendManager';
 import { resolvePythonExecutable } from './pythonResolver';
 import type { ElectronStore } from './backendManagerTypes';
 
-// electron-store v11 requires projectName option from underlying conf package
-const store = new Store({ projectName: 'clastos' }) as unknown as ElectronStore;
+// electron-store v11 requires projectName at runtime but it's missing from types
+type StoreOptions = ConstructorParameters<typeof Store>[0]
+const storeOptions: StoreOptions & { projectName?: string } = {
+    projectName: 'clastos',
+}
+const store = new Store(storeOptions) as unknown as ElectronStore;
 
 let mainWindow: BrowserWindow | null = null;
 let backendManager: ReturnType<typeof createBackendManager> | null = null;
