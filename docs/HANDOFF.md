@@ -21,7 +21,7 @@
 ## Files Changed (latest session)
 - `src/renderer/lib/electronStorage.ts` — NEW: Zustand `StateStorage` adapter using electron-store IPC
 - `src/renderer/stores/workspaceStore.ts` — Uses `electronStorage` instead of localStorage, version 3, persists panes
-- `src/main/main.ts` — Removed `store.delete('clastos-workspace')`, added `backgroundThrottling: false` and `will-navigate` guard
+- `src/main/main.ts` — Removed `store.delete('clastos-workspace')`, added `backgroundThrottling: false` and `will-navigate` guard. Fixed electron-store `projectName` type error via `ConstructorParameters` pattern.
 
 ## Last Committed
 - "fix: single dark pane default, remove white background"
@@ -37,5 +37,4 @@
 - **Composite Key Format:** The format is strictly `well_id|depth`. Do not change the separator without updating both the engine and the API.
 - **API route split:** Project item deletion routes moved from `api/projects.py` to `api/project_items.py`. Update any references accordingly.
 - **DocumentPaneLaunchButtons.tsx** is now orphaned (no imports). Safe to delete on next cleanup pass.
-- **Pre-existing LSP error:** `src/main/main.ts:9` — `projectName` option on electron-store `Store` constructor. This is a type mismatch in electron-store v11 but works at runtime. Do not "fix" unless upgrading the package.
 - **Crossplot state:** Not yet persisted to disk. Currently lives only in memory. If screen saver causes renderer reload, crossplot config will be lost.
