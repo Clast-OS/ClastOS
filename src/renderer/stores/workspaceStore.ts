@@ -205,7 +205,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     {
       name: 'clastos-workspace-v2',
       storage: createJSONStorage(() => electronStorage),
-      version: 5,
+      version: 6,
       migrate: () => defaultState(),
       partialize: (s) => ({
         workspaces: s.workspaces,

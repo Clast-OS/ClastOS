@@ -107,7 +107,11 @@ export default function DockingLayout() {
   }
 
   return (
-    <div className="flex-1 relative bg-[#0F1117] overflow-hidden">
+    <div style={{
+      position: 'absolute',
+      top: 0, left: 0, right: 0, bottom: 0,
+      background: '#0F1117',
+    }}>
       <Layout
         model={model}
         factory={factory}
