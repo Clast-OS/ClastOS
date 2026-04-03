@@ -2,31 +2,24 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { MosaicNode } from 'react-mosaic-component'
-import type { WorkspaceStore, PaneState, OpenDocument } from './workspaceStore.types'
+import type { WorkspaceStore, PaneState, OpenDocument, DocumentType } from './workspaceStore.types'
 
 const DEFAULT_LAYOUT: MosaicNode<string> = {
-  type: 'split',
-  direction: 'row',
-  children: ['pane-left', 'pane-right'],
-  splitPercentages: [60, 40],
+  type: 'split', direction: 'row',
+  children: ['pane-left', 'pane-right'], splitPercentages: [60, 40],
 }
 
-const DEFAULT_PANES: Record<string, PaneState> = {
-  'pane-left': {
-    documents: [{ id: 'well-canvas-default', type: 'well_canvas', title: 'Well Canvas' }],
-    activeDocumentId: 'well-canvas-default',
-  },
-  'pane-right': {
-    documents: [{ id: 'crossplot-default', type: 'crossplot', title: 'Crossplot 1' }],
-    activeDocumentId: 'crossplot-default',
-  },
+const EMPTY_PANES: Record<string, PaneState> = {
+  'pane-left': { documents: [], activeDocumentId: null },
+  'pane-right': { documents: [], activeDocumentId: null },
 }
 
 export const useWorkspaceStore = create<WorkspaceStore>()(
   persist(
     (set) => ({
       mosaicLayout: DEFAULT_LAYOUT,
-      panes: DEFAULT_PANES,
+      panes: EMPTY_PANES,
+      focusedDocumentType: null,
       projectBrowserWidth: 220,
       propertiesWidth: 280,
       projectBrowserCollapsed: false,
@@ -37,8 +30,8 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
       openDocument: (doc: OpenDocument, paneId: string) => set((state) => {
         const pane = state.panes[paneId] ?? { documents: [], activeDocumentId: null }
         const exists = pane.documents.find((d) => d.id === doc.id)
-        if (exists) return { panes: { ...state.panes, [paneId]: { ...pane, activeDocumentId: doc.id } } }
-        return { panes: { ...state.panes, [paneId]: { documents: [...pane.documents, doc], activeDocumentId: doc.id } } }
+        if (exists) return { panes: { ...state.panes, [paneId]: { ...pane, activeDocumentId: doc.id } }, focusedDocumentType: doc.type as DocumentType }
+        return { panes: { ...state.panes, [paneId]: { documents: [...pane.documents, doc], activeDocumentId: doc.id } }, focusedDocumentType: doc.type as DocumentType }
       }),
 
       closeDocument: (docId: string, paneId: string) => set((state) => {
@@ -54,9 +47,14 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
       setActiveDocument: (docId: string, paneId: string) => set((state) => {
         if (!state.panes[paneId]) return state
-        return { panes: { ...state.panes, [paneId]: { ...state.panes[paneId], activeDocumentId: docId } } }
+        const doc = state.panes[paneId].documents.find((d) => d.id === docId)
+        return {
+          panes: { ...state.panes, [paneId]: { ...state.panes[paneId], activeDocumentId: docId } },
+          focusedDocumentType: (doc?.type ?? state.focusedDocumentType) as DocumentType | null,
+        }
       }),
 
+      setFocusedDocumentType: (t) => set({ focusedDocumentType: t }),
       setProjectBrowserWidth: (w) => set({ projectBrowserWidth: Math.max(160, Math.min(480, w)) }),
       setPropertiesWidth: (w) => set({ propertiesWidth: Math.max(200, Math.min(520, w)) }),
       toggleProjectBrowser: () => set((s) => ({ projectBrowserCollapsed: !s.projectBrowserCollapsed })),
@@ -66,7 +64,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
       name: 'clastos-workspace',
       partialize: (s) => ({
         mosaicLayout: s.mosaicLayout,
-        panes: s.panes,
+        // panes intentionally excluded — documents open fresh each session
         projectBrowserWidth: s.projectBrowserWidth,
         propertiesWidth: s.propertiesWidth,
         projectBrowserCollapsed: s.projectBrowserCollapsed,

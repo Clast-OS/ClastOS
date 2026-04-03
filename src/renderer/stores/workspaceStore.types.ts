@@ -19,6 +19,7 @@ export interface PaneState {
 export interface WorkspaceStore {
   mosaicLayout: MosaicNode<string> | null
   panes: Record<string, PaneState>
+  focusedDocumentType: DocumentType | null
   projectBrowserWidth: number
   propertiesWidth: number
   projectBrowserCollapsed: boolean
@@ -27,6 +28,7 @@ export interface WorkspaceStore {
   openDocument: (doc: OpenDocument, paneId: string) => void
   closeDocument: (docId: string, paneId: string) => void
   setActiveDocument: (docId: string, paneId: string) => void
+  setFocusedDocumentType: (t: DocumentType | null) => void
   setProjectBrowserWidth: (w: number) => void
   setPropertiesWidth: (w: number) => void
   toggleProjectBrowser: () => void
