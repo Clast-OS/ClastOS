@@ -27,28 +27,31 @@ export const usePlotInstanceStore = create<PlotInstanceState>((set, get) => ({
 
   initInstance: (documentId, type, config) => {
     if (get().instances[documentId]) return
+    const baseConfig = config as Record<string, unknown> | undefined
+    const newInstance: PlotInstance = {
+      documentId,
+      type,
+      config,
+      mountedAt: Date.now(),
+      ...(type === 'well_canvas'
+        ? { canvasId: (baseConfig?.canvasId as string | null) ?? null, scrollY: 0, zoomLevel: 1, selectedTrackId: null }
+        : {}),
+      ...(type === 'crossplot'
+        ? { chartId: (baseConfig?.chartId as string) ?? crypto.randomUUID(), activeChartTab: 0 }
+        : {}),
+    }
     set(s => ({
       instances: {
         ...s.instances,
-        [documentId]: {
-          documentId,
-          type,
-          config,
-          mountedAt: Date.now(),
-          ...(type === 'well_canvas'
-            ? { canvasId: (config as any)?.canvasId ?? null, scrollY: 0, zoomLevel: 1, selectedTrackId: null }
-            : {}),
-          ...(type === 'crossplot'
-            ? { chartId: (config as any)?.chartId ?? crypto.randomUUID(), activeChartTab: 0 }
-            : {}),
-        },
+        [documentId]: newInstance,
       },
     }))
   },
 
   destroyInstance: (documentId) =>
     set(s => {
-      const { [documentId]: _, ...rest } = s.instances
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { [documentId]: _removed, ...rest } = s.instances
       return { instances: rest }
     }),
 
