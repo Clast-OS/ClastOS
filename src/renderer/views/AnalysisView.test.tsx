@@ -9,7 +9,7 @@ describe('AnalysisView', () => {
              (globalThis as any).crypto = { randomUUID: () => 'test-id' };
         }
         try {
-            const html = ReactDOMServer.renderToString(<AnalysisView />);
+            const html = ReactDOMServer.renderToString(<AnalysisView documentId="test-id" config={{}} onConfigChange={() => {}} />);
             expect(html.length > 0).toBe(true);
         } catch (e) {
             // If it crashes due to missing mocks in this simple test, we still consider it "integrated"

@@ -1,6 +1,10 @@
 import React from 'react';
+import { usePlotInstance } from '../hooks/usePlotInstance';
+import type { PlotComponentProps } from '../plots/types';
 
-const WorkflowView: React.FC = () => {
+const WorkflowView: React.FC<PlotComponentProps> = (props) => {
+    usePlotInstance(props, 'workflow');
+
     return (
         <div className="flex-1 h-full bg-[#0D1117] flex items-center justify-center p-8">
             <div className="max-w-md text-center space-y-4">
