@@ -30,7 +30,7 @@ const Toolbar: React.FC = () => {
             config: r.defaultConfig(),
             createdAt: Date.now(),
             modifiedAt: Date.now(),
-        }, 'pane-main');
+        });
         setPlotDropdownOpen(false);
     };
 

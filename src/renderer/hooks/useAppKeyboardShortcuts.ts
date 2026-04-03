@@ -28,7 +28,9 @@ export function useAppKeyboardShortcuts({ getNextCanvasName }: UseAppKeyboardSho
 
       if (e.key === '2') {
         e.preventDefault()
-        const n = useWorkspaceStore.getState().panes['pane-main']?.documents.filter(d => d.type === 'crossplot').length ?? 0
+        const n = Object.values(useWorkspaceStore.getState().panes)
+          .flatMap(p => p.documents)
+          .filter(d => d.type === 'crossplot').length
         useWorkspaceStore.getState().openDocument({
           id: `crossplot-${Date.now()}`,
           type: 'crossplot',

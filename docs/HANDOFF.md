@@ -1,56 +1,40 @@
-# ClastOS Handoff — PlotRegistry Universal Contract
+# ClastOS Handoff — Single Pane Document Tabs
 
-**Last agent:** opencode (PlotRegistry — universal contract for all plot types)
+**Last agent:** opencode (single pane-main document tabs fix)
 **Date:** 2026-04-03
 
 ## Completed (latest session)
-- **PlotRegistry system:** Created `src/renderer/plots/` — a universal contract (`PlotRegistration`) that every visual tool implements. Drives Plot menu, DocumentRenderer, PropertiesDock, Workflow node palette, and Agent tool catalog.
-- **Core types:** `src/renderer/plots/types.ts` — `PlotRegistration`, `PlotDocument`, `WorkflowPort`, `PortType`, `SelectionType`, `AgentContext`, `ValidationResult`, component props interfaces.
-- **Well Canvas registration:** `src/renderer/plots/well_canvas/` — `WellCanvasPlot` with `BarChart2` icon, `Logs` menu group, `Visualization` node category.
-- **Crossplot registration:** `src/renderer/plots/crossplot/` — `CrossplotPlot` with `ScatterChart` icon, `Analysis` menu group, `Visualization` node category.
-- **Registry index:** `src/renderer/plots/index.tsx` — `PLOT_REGISTRY` array, `getPlotRegistration()`, `getPlotsByGroup()`, `getWorkflowNodes()`, `getAgentTools()`.
-- **DocumentRenderer:** Replaced hardcoded component map with registry lookup via `getPlotRegistration()`.
-- **PropertiesDockContent:** Replaced hardcoded `focusedDocumentType` switch with registry-driven `propertiesComponent` rendering.
-- **Toolbar Plot menu:** Replaced hardcoded Well Canvas/Crossplot buttons with `getPlotsByGroup()` rendering — grouped by `menuGroup` with icons and descriptions.
-- **workspaceStore:** Added `updateDocumentConfig(docId, config)` for config propagation. Added `config`, `createdAt`, `modifiedAt` fields to `OpenDocument`.
-- **DocumentType:** Changed from union literal to `string` to support extensible plot types.
-- **Verified:** No hardcoded `type === 'crossplot'` or `type === 'well_canvas'` checks outside registration files.
+- **Single pane document tabs:** All documents now open as tabs within a single `pane-main` pane instead of separate mosaic panes.
+- **Persist version reset:** Bumped workspaceStore persist version to 4 with unconditional migration that resets to single-pane defaults on any version mismatch.
+- **openDocument forced to pane-main:** `openDocument()` now ignores the `paneId` parameter entirely — always targets `'pane-main'`.
+- **Keyboard shortcuts fixed:** `useAppKeyboardShortcuts.ts` no longer references `pane-left`/`pane-right` — all shortcuts now open in the single pane.
 
-## Files Created
-- `src/renderer/plots/types.ts` — Core types for PlotRegistry contract
-- `src/renderer/plots/index.tsx` — Registry index + helper functions
-- `src/renderer/plots/well_canvas/index.ts` — WellCanvasPlot registration
-- `src/renderer/plots/well_canvas/WellCanvasProperties.tsx` — Properties wrapper
-- `src/renderer/plots/well_canvas/WellCanvasPlotComponent.tsx` — Component wrapper
-- `src/renderer/plots/crossplot/index.ts` — CrossplotPlot registration
-- `src/renderer/plots/crossplot/CrossplotProperties.tsx` — Properties wrapper
-- `src/renderer/plots/crossplot/CrossplotPlotComponent.tsx` — Component wrapper
+## Files Modified (latest session)
+- `src/renderer/stores/workspaceStore.ts` — Version 4, unconditional migrate reset, `openDocument` ignores paneId
+- `src/renderer/hooks/useAppKeyboardShortcuts.ts` — Removed `pane-left`/`pane-right` references
 
-## Files Modified
-- `src/renderer/components/DocumentRenderer.tsx` — Uses registry instead of hardcoded map
-- `src/renderer/components/PropertiesDockContent.tsx` — Uses registry instead of type switch
-- `src/renderer/features/app/components/Toolbar.tsx` — Uses `getPlotsByGroup()` for Plot menu
-- `src/renderer/stores/workspaceStore.ts` — Added `updateDocumentConfig`
-- `src/renderer/stores/workspaceStore.types.ts` — Added `config`, `createdAt`, `modifiedAt` to `OpenDocument`; `DocumentType` → `string`
+## Completed (previous sessions)
+- **PlotRegistry system:** Universal contract (`PlotRegistration`) for all plot types. Drives Plot menu, DocumentRenderer, PropertiesDock, Workflow node palette, Agent tool catalog.
+- **Persistent workspace via electron-store:** Zustand persist uses electron-store (disk file) instead of localStorage. `backgroundThrottling: false` and `will-navigate` guard prevent renderer reload on screen sleep.
+- **Clean workspace + top nav launcher:** Single pane default, Plot/Workflow/Dashboard nav, canvas drag-to-open.
+- **White background → #0F1117:** Nuclear CSS overrides for all mosaic elements.
 
 ## Last Committed
-- "fix: electron-store type error in main.ts"
-- "docs: update HANDOFF after electron-store type fix"
-- "fix: persistent workspace using electron-store, prevent renderer reload"
-- "fix: single dark pane default, remove white background"
-- "feat(frontend): clean workspace, top nav launcher, on-demand document opening"
+- "fix: all documents open in single pane-main"
+- "docs: update CODEMAP for PlotRegistry"
+- "feat(registry): PlotRegistry — universal contract for all plot types including workflow nodes and agent interface"
 
 ## Next Steps
-- **Wire curveData into canvasStore:** So `PropertiesDock` can show data range stats in curve properties (min/max/mean per curve in the properties sidebar)
-- **Crosshair Synchronization:** Implement crosshair (depth line) sync between `WellCanvasView` and `PlotCanvas` so that hovering a point in the crossplot highlights the same depth in the well view (and vice versa).
-- **Advanced Trendline Labels:** Add math-rich labels (R², Slope, Intercept) directly on the trendlines in the HUD.
-- **WorkflowView node palette:** Use `getWorkflowNodes()` to populate visualization nodes (currently hardcoded).
-- **Crossplot state persistence:** Not yet persisted to disk. Currently lives only in memory.
+- **Wire curveData into canvasStore:** So `PropertiesDock` can show data range stats in curve properties
+- **Crosshair Synchronization:** Depth line sync between WellCanvasView and PlotCanvas
+- **Advanced Trendline Labels:** Math-rich labels (R², Slope, Intercept) on trendlines
+- **WorkflowView node palette:** Use `getWorkflowNodes()` to populate visualization nodes
+- **Crossplot state persistence:** Not yet persisted to disk
 
 ## Warnings
-- **Depth Precision:** Always use `round(depth, 4)` when parsing or comparing depths between frontend and backend to avoid IEEE 754 precision ghosts.
-- **Composite Key Format:** The format is strictly `well_id|depth`. Do not change the separator without updating both the engine and the API.
-- **API route split:** Project item deletion routes moved from `api/projects.py` to `api/project_items.py`. Update any references accordingly.
+- **Depth Precision:** Always use `round(depth, 4)` when parsing or comparing depths.
+- **Composite Key Format:** `well_id|depth` — do not change separator.
+- **API route split:** Project item deletion routes moved to `api/project_items.py`.
 - **DocumentPaneLaunchButtons.tsx** is orphaned (no imports). Safe to delete.
-- **CanvasPropertiesWrapper.tsx** and **CrossplotPropertiesPanel.tsx** are orphaned by PropertiesDockContent rewrite. Safe to delete.
-- **DocumentType is now `string`** — no longer a union literal. This enables extensibility but loses compile-time exhaustiveness checks.
+- **CanvasPropertiesWrapper.tsx** and **CrossplotPropertiesPanel.tsx** are orphaned. Safe to delete.
+- **DocumentType is `string`** — loses compile-time exhaustiveness checks.

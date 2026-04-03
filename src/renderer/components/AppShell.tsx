@@ -4,6 +4,7 @@ import { useWorkspaceStore } from '../stores/workspaceStore'
 import ProjectBrowserDock from './ProjectBrowserDock'
 import PropertiesDock from './PropertiesDock'
 import DocumentPane from './DocumentPane'
+import PaneToolbar from './PaneToolbar'
 import Toolbar from '../features/app/components/Toolbar'
 import StatusBar from '../features/app/components/StatusBar'
 import { LoadingPanel } from '../features/loading/components/LoadingPanel'
@@ -69,7 +70,7 @@ export default function AppShell() {
               <MosaicWindow<string>
                 path={path}
                 title=""
-                renderToolbar={null}
+                renderToolbar={() => <PaneToolbar paneId={paneId} path={path} />}
               >
                 <DocumentPane paneId={paneId} />
               </MosaicWindow>

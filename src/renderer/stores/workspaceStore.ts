@@ -5,11 +5,9 @@ import type { MosaicNode } from 'react-mosaic-component'
 import type { WorkspaceStore, PaneState, OpenDocument, DocumentType } from './workspaceStore.types'
 import { electronStorage } from '../lib/electronStorage'
 
-const DEFAULT_LAYOUT: MosaicNode<string> = 'pane-main'
+const DEFAULT_LAYOUT: MosaicNode<string> | null = null
 
-const DEFAULT_PANES: Record<string, PaneState> = {
-  'pane-main': { documents: [], activeDocumentId: null },
-}
+const DEFAULT_PANES: Record<string, PaneState> = {}
 
 export const useWorkspaceStore = create<WorkspaceStore>()(
   persist(
@@ -24,23 +22,45 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
       setMosaicLayout: (l) => set({ mosaicLayout: l }),
 
-      openDocument: (doc: OpenDocument, _paneId?: string) => set((state) => {
-        const targetPaneId = 'pane-main'
-        const pane = state.panes[targetPaneId] ?? { documents: [], activeDocumentId: null }
-        const exists = pane.documents.find((d) => d.id === doc.id)
-        if (exists) return { panes: { ...state.panes, [targetPaneId]: { ...pane, activeDocumentId: doc.id } }, focusedDocumentType: doc.type as DocumentType }
-        return { panes: { ...state.panes, [targetPaneId]: { documents: [...pane.documents, doc], activeDocumentId: doc.id } }, focusedDocumentType: doc.type as DocumentType }
+      openDocument: (doc: OpenDocument) => set((state) => {
+        const activePanes = Object.entries(state.panes)
+          .filter(([, p]) => p.documents.length > 0)
+
+        for (const [, pane] of activePanes) {
+          if (pane.documents.find(d => d.id === doc.id)) return state
+        }
+
+        const newPaneId = `pane-${Date.now()}`
+        const newPaneState = { documents: [doc], activeDocumentId: doc.id }
+
+        if (activePanes.length === 0) {
+          return {
+            mosaicLayout: newPaneId,
+            panes: { [newPaneId]: newPaneState },
+            focusedDocumentType: doc.type as DocumentType,
+          }
+        }
+
+        const newLayout: MosaicNode<string> = {
+          type: 'split',
+          direction: 'row',
+          children: [state.mosaicLayout!, newPaneId],
+          splitPercentages: [
+            Math.round(100 * activePanes.length / (activePanes.length + 1)),
+            Math.round(100 / (activePanes.length + 1)),
+          ],
+        }
+
+        return {
+          mosaicLayout: newLayout,
+          panes: { ...state.panes, [newPaneId]: newPaneState },
+          focusedDocumentType: doc.type as DocumentType,
+        }
       }),
 
-      closeDocument: (docId: string, paneId: string) => set((state) => {
-        const pane = state.panes[paneId]
-        if (!pane) return {}
-        const closedIndex = pane.documents.findIndex((d) => d.id === docId)
-        const remaining = pane.documents.filter((d) => d.id !== docId)
-        const activeDocumentId = pane.activeDocumentId === docId
-          ? (remaining[Math.max(0, closedIndex - 1)]?.id ?? null)
-          : pane.activeDocumentId
-        return { panes: { ...state.panes, [paneId]: { documents: remaining, activeDocumentId } } }
+      closeDocument: (_docId: string, paneId: string) => set((state) => {
+        const { [paneId]: _, ...remainingPanes } = state.panes
+        return { panes: remainingPanes }
       }),
 
       setActiveDocument: (docId: string, paneId: string) => set((state) => {
@@ -76,8 +96,8 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
     {
       name: 'clastos-workspace',
       storage: createJSONStorage(() => electronStorage),
-      version: 4,
-      migrate: (_persisted: unknown, _version: number) => ({
+      version: 5,
+      migrate: () => ({
         mosaicLayout: DEFAULT_LAYOUT,
         panes: DEFAULT_PANES,
         projectBrowserWidth: 220,
