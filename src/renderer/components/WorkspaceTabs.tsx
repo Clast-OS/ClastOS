@@ -3,14 +3,12 @@ import { useWorkspaceStore } from '../stores/workspaceStore'
 import { Plus } from 'lucide-react'
 
 export default function WorkspaceTabs() {
-  const { workspaces, activeWorkspaceId, createWorkspace, setActiveWorkspace, deleteWorkspace, renameWorkspace } = useWorkspaceStore((s) => ({
-    workspaces: s.workspaces,
-    activeWorkspaceId: s.activeWorkspaceId,
-    createWorkspace: s.createWorkspace,
-    setActiveWorkspace: s.setActiveWorkspace,
-    deleteWorkspace: s.deleteWorkspace,
-    renameWorkspace: s.renameWorkspace,
-  }))
+  const workspaces = useWorkspaceStore((s) => s.workspaces)
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId)
+  const createWorkspace = useWorkspaceStore((s) => s.createWorkspace)
+  const setActiveWorkspace = useWorkspaceStore((s) => s.setActiveWorkspace)
+  const deleteWorkspace = useWorkspaceStore((s) => s.deleteWorkspace)
+  const renameWorkspace = useWorkspaceStore((s) => s.renameWorkspace)
 
   const [editingId, setEditingId] = useState<string | null>(null)
 

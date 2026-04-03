@@ -1,11 +1,11 @@
+import { useMemo } from 'react'
+import { Model, TabNode } from 'flexlayout-react'
 import { useWorkspaceStore } from '../stores/workspaceStore'
 import { getPlotRegistration } from '../plots'
 
 export default function PropertiesDockContent() {
-  const { workspaces, activeWorkspaceId } = useWorkspaceStore((s) => ({
-    workspaces: s.workspaces,
-    activeWorkspaceId: s.activeWorkspaceId,
-  }))
+  const workspaces = useWorkspaceStore((s) => s.workspaces)
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId)
 
   const workspace = workspaces.find(w => w.id === activeWorkspaceId)
   if (!workspace) {
@@ -16,8 +16,7 @@ export default function PropertiesDockContent() {
     )
   }
 
-  const { Model: FlexModel } = require('flexlayout-react')
-  const model = FlexModel.fromJson(workspace.layout)
+  const model = useMemo(() => Model.fromJson(workspace.layout), [workspace.layout])
   const activeTabset = model.getActiveTabset()
   if (!activeTabset) {
     return (
@@ -27,7 +26,7 @@ export default function PropertiesDockContent() {
     )
   }
 
-  const selected = activeTabset.getSelectedNode()
+  const selected = activeTabset.getSelectedNode() as TabNode | null
   if (!selected) {
     return (
       <div className="flex items-center justify-center h-full text-slate-600 text-xs px-4 text-center">
