@@ -24,8 +24,8 @@ export default function ProjectBrowserDock({ width, collapsed, onToggle, onResiz
   }
 
   return (
-    <div className="relative h-full shrink-0 flex" style={{ width }}>
-      <div className="flex-1 h-full bg-[#0F1117] border-r border-[#1E2530] overflow-hidden flex flex-col">
+    <div className="relative h-full shrink-0" style={{ width }}>
+      <div className="h-full bg-[#0F1117] border-r border-[#1E2530] overflow-hidden flex flex-col">
         <div className="flex items-center justify-between px-2 py-1 border-b border-[#1E2530] shrink-0">
           <span className="text-[11px] text-slate-500 uppercase tracking-widest font-jetbrains">Explorer</span>
           <button type="button" onClick={onToggle} aria-label="Collapse project browser"
@@ -42,7 +42,7 @@ export default function ProjectBrowserDock({ width, collapsed, onToggle, onResiz
         aria-label="Resize project browser"
         aria-orientation="vertical"
         tabIndex={0}
-        className="absolute right-0 top-0 w-1 h-full cursor-col-resize hover:bg-[#3B82F6] focus:bg-[#3B82F6] transition-colors z-10 outline-none"
+        className="absolute right-0 top-0 w-[4px] h-full cursor-col-resize bg-[#1E2530] hover:bg-[#3B82F6] focus:bg-[#3B82F6] transition-colors z-10 outline-none"
         onMouseDown={(e) => onMouseDown(e, width)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') { e.preventDefault(); onResize(width + 10) }

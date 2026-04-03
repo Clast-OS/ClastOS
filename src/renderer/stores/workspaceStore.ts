@@ -2,7 +2,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import type { IJsonModel } from 'flexlayout-react'
-import { Model, Actions, DockLocation, TabSetNode } from 'flexlayout-react'
+import { Model, Actions, DockLocation } from 'flexlayout-react'
 import { electronStorage } from '../lib/electronStorage'
 import { getPlotRegistration } from '../plots'
 
@@ -115,72 +115,69 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         ),
       })),
 
-      openPlotInWorkspace: (plotType: string, workspaceId?: string) => {
-        console.log('[plot] openPlotInWorkspace called', plotType)
-        const store = get()
-        console.log('[plot] activeWorkspaceId:', store.activeWorkspaceId)
-        console.log('[plot] workspaces count:', store.workspaces.length)
-
-        const targetId = workspaceId ?? store.activeWorkspaceId
-        if (!targetId) { console.error('[plot] NO TARGET ID — abort'); return }
-        const workspace = store.workspaces.find(w => w.id === targetId)
-        console.log('[plot] found workspace:', workspace?.name)
-        if (!workspace) { console.error('[plot] NO WORKSPACE FOUND — abort'); return }
+      openPlotInWorkspace: (plotType: string) => {
+        const state = get()
         const registration = getPlotRegistration(plotType)
-        console.log('[plot] registration:', registration?.displayName)
-        if (!registration) { console.error('[plot] NO REGISTRATION — abort'); return }
+        if (!registration) return
 
-        try {
-          const model = Model.fromJson(workspace.layout)
-          console.log('[plot] model created OK')
+        const workspaceId = state.activeWorkspaceId
+        if (!workspaceId) return
 
-          let targetTabset = model.getActiveTabset()
-          console.log('[plot] activeTabset:', targetTabset?.getId())
+        const workspace = state.workspaces.find(w => w.id === workspaceId)
+        if (!workspace) return
 
-          if (!targetTabset) {
-            model.visitNodes((node) => {
-              if (node.getType() === 'tabset' && !targetTabset) {
-                targetTabset = node as TabSetNode
-              }
-            })
-            console.log('[plot] found tabset by scan:', (targetTabset as TabSetNode | undefined)?.getId())
+        const model = Model.fromJson(workspace.layout)
+        const tabId = `${plotType}-${Date.now()}`
+
+        let tabsetId: string | null = null
+        model.visitNodes((node) => {
+          if (node.getType() === 'tabset' && !tabsetId) {
+            tabsetId = node.getId()
           }
+        })
 
-          const newTabJson = {
+        if (tabsetId) {
+          model.doAction(Actions.addNode({
             type: 'tab',
+            id: tabId,
             name: registration.displayName,
             component: plotType,
-            config: registration.defaultConfig(),
+          }, tabsetId, DockLocation.CENTER, -1, true))
+
+          set((s) => ({
+            workspaces: s.workspaces.map(w =>
+              w.id === workspaceId
+                ? { ...w, layout: model.toJson(), modifiedAt: Date.now() }
+                : w
+            ),
+          }))
+        } else {
+          const newLayout: IJsonModel = {
+            global: workspace.layout.global ?? {},
+            borders: [],
+            layout: {
+              type: 'row',
+              weight: 100,
+              children: [{
+                type: 'tabset',
+                weight: 100,
+                active: true,
+                children: [{
+                  type: 'tab',
+                  id: tabId,
+                  name: registration.displayName,
+                  component: plotType,
+                }],
+              }],
+            },
           }
-
-          if (targetTabset) {
-            model.doAction(Actions.addNode(newTabJson, targetTabset.getId(), DockLocation.CENTER, -1))
-            console.log('[plot] tab added to existing tabset')
-          } else {
-            const root = model.getRoot()
-            const children = root.getChildren()
-            if (children.length > 0) {
-              const firstRow = children[0]
-              model.doAction(Actions.addNode({ type: 'tabset', children: [newTabJson] }, firstRow.getId(), DockLocation.CENTER, -1))
-              console.log('[plot] tabset+tab added to root row')
-            } else {
-              console.error('[plot] NO ROOT ROW — cannot add')
-            }
-          }
-
-          const newLayout = model.toJson()
-          console.log('[plot] new layout computed, updating store')
-
-          set((state) => ({
-            workspaces: state.workspaces.map(w =>
-              w.id === workspace.id
+          set((s) => ({
+            workspaces: s.workspaces.map(w =>
+              w.id === workspaceId
                 ? { ...w, layout: newLayout, modifiedAt: Date.now() }
                 : w
             ),
           }))
-          console.log('[plot] store updated')
-        } catch (err) {
-          console.error('[plot] ERROR in openPlotInWorkspace:', err)
         }
       },
 
