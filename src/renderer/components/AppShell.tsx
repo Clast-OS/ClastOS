@@ -20,14 +20,16 @@ export default function AppShell() {
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#0F1117] text-white font-inter">
-      {/* Top bar */}
+      {/* ROW 1 — Main toolbar */}
       <div className="flex items-center h-[40px] w-full bg-[#0F1117] border-b border-[#1E2530] px-3 shrink-0">
-        {/* LEFT — logo + pane tabs */}
-        <div className="flex items-center gap-2 w-[220px] shrink-0">
+        {/* LEFT — logo */}
+        <div className="flex items-center gap-2 shrink-0">
           <div className="w-5 h-5 bg-[#3B82F6] rounded-[4px] flex items-center justify-center shrink-0">
             <span className="text-[12px] font-bold text-white font-inter">C</span>
           </div>
-          <WorkspaceTabs />
+          <span className="text-[13px] font-bold text-[#F0F4F8] tracking-tight font-inter">
+            Clast<span className="text-[#3B82F6]">OS</span>
+          </span>
         </div>
 
         {/* CENTER — navigation */}
@@ -41,6 +43,12 @@ export default function AppShell() {
         </div>
       </div>
 
+      {/* ROW 2 — Workspace (Pane) tabs */}
+      <div className="shrink-0 bg-[#0D1117] border-b border-[#1E2530]">
+        <WorkspaceTabs />
+      </div>
+
+      {/* ROW 3 — Main workspace area */}
       <div className="flex flex-1 overflow-hidden">
         <ProjectBrowserDock
           width={explorerWidth}
@@ -48,7 +56,7 @@ export default function AppShell() {
           onToggle={toggleExplorer}
           onResize={setExplorerWidth}
         />
-        <div className="flex-1 overflow-hidden relative">
+        <div className="relative flex-1 overflow-hidden">
           <DockingLayout />
           <LoadingPanel />
         </div>
