@@ -63,7 +63,17 @@ Tables now split into `backend/database/tables/` directory:
 - **loadingStore** (LoadingStore): fileLoadStatus — features/loading/store/loadingStore.ts
 - **projectStore** (ProjectState): currentProjectPath, isProjectOpen, isLoading — shared/stores/projectStore.ts
 - **selectionStore** (SelectionState): selectedDepths, selectedWellId, selectionSource, selectionColor — shared/stores/selectionStore.ts
-- **workspaceStore** (WorkspaceState): panes (single `pane-main` default), focusedDocumentType (`well_canvas` | `crossplot` | null), `openDocument(doc, paneId?)` — paneId optional, defaults to first pane — shared/stores/workspaceStore.ts
+- **workspaceStore** (WorkspaceState): panes (single `pane-main` default), focusedDocumentType, `openDocument(doc, paneId?)`, `updateDocumentConfig(docId, config)` — paneId optional, defaults to first pane — shared/stores/workspaceStore.ts
+
+## PlotRegistry (src/renderer/plots/)
+- **types.ts** — `PlotRegistration`, `PlotDocument`, `WorkflowPort`, `PortType`, `SelectionType`, `AgentContext`
+- **index.tsx** — `PLOT_REGISTRY` array, `getPlotRegistration()`, `getPlotsByGroup()`, `getWorkflowNodes()`, `getAgentTools()`
+- **well_canvas/index.ts** — `WellCanvasPlot` registration (Logs group, Visualization node)
+- **well_canvas/WellCanvasProperties.tsx** — Properties wrapper → `CanvasPropertiesWrapper`
+- **well_canvas/WellCanvasPlotComponent.tsx** — Component wrapper → `WellCanvasView`
+- **crossplot/index.ts** — `CrossplotPlot` registration (Analysis group, Visualization node)
+- **crossplot/CrossplotProperties.tsx** — Properties wrapper → `CrossplotPropertiesPanel`
+- **crossplot/CrossplotPlotComponent.tsx** — Component wrapper → `AnalysisView`
 
 ## Canvas Classes (features/canvas-engine/)
 - **DepthTrack**: container, render — DepthTrack.ts (+ DepthTrackBackground.ts, DepthTrackConstants.ts, DepthTrackLabels.ts, DepthTrackMinimap.ts, DepthTrackRenderer.ts)
