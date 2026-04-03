@@ -1,4 +1,4 @@
-import { Maximize2, PanelLeft, PanelRight, Filter, Eye, ArrowLeft, ArrowRight, ArrowUp, ArrowDown } from 'lucide-react';
+import { Maximize2, PanelLeft, Filter, Eye, ArrowLeft, ArrowRight, ArrowUp, ArrowDown } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useCrossplotStore } from '../crossplotStore';
 import ThemeSwitcher from './ThemeSwitcher';
@@ -6,15 +6,11 @@ import ThemeSwitcher from './ThemeSwitcher';
 interface BottomBarProps {
   setLeftPanelOpen: (open: boolean) => void;
   leftPanelOpen: boolean;
-  setRightPanelOpen: (open: boolean) => void;
-  rightPanelOpen: boolean;
 }
 
 export default function BottomBar({
   setLeftPanelOpen,
   leftPanelOpen,
-  setRightPanelOpen,
-  rightPanelOpen,
 }: BottomBarProps) {
   const { activeChartId, crossplotData, distributionStats } = useCrossplotStore(useShallow((s) => ({ activeChartId: s.activeChartId, crossplotData: s.crossplotData, distributionStats: s.distributionStats })));
   const data = activeChartId ? crossplotData.get(activeChartId) : null;
@@ -59,14 +55,6 @@ export default function BottomBar({
             title="Toggle Left Sidebar"
           >
             <PanelLeft className="w-4 h-4" />
-          </button>
-
-          <button 
-            className={`p-1.5 rounded transition-colors cursor-pointer ${rightPanelOpen ? 'bg-purple-900/30 text-purple-400' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}
-            onClick={() => setRightPanelOpen(!rightPanelOpen)}
-            title="Toggle Right Sidebar"
-          >
-            <PanelRight className="w-4 h-4" />
           </button>
 
           <button className="p-1.5 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer">

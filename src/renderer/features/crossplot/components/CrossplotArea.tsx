@@ -9,7 +9,6 @@ import { useState, useEffect } from 'react';
 import TabBar from './TabBar';
 import PlotCanvas from './PlotCanvas';
 import LeftPanel from './LeftPanel';
-import RightPanel from './RightPanel';
 import BottomBar from './BottomBar';
 import { useAppStore } from '../../../shared/stores/appStore';
 
@@ -25,7 +24,6 @@ interface CrossplotAreaProps {
 
 export default function CrossplotArea({ layout, setLayout }: CrossplotAreaProps) {
   const [leftPanelOpen, setLeftPanelOpen] = useState(true);
-  const [rightPanelOpen, setRightPanelOpen] = useState(true);
   const selectedDepths = useAppStore((s) => s.selectedDepths);
   
   const hasSelection = selectedDepths && selectedDepths.length > 0;
@@ -60,14 +58,11 @@ export default function CrossplotArea({ layout, setLayout }: CrossplotAreaProps)
         {leftPanelOpen && <LeftPanel />}
         <div className="flex-1 flex flex-col relative min-w-0 h-full">
           <PlotCanvas />
-          <BottomBar 
-            setLeftPanelOpen={setLeftPanelOpen} 
+          <BottomBar
+            setLeftPanelOpen={setLeftPanelOpen}
             leftPanelOpen={leftPanelOpen}
-            setRightPanelOpen={setRightPanelOpen} 
-            rightPanelOpen={rightPanelOpen} 
           />
         </div>
-        {rightPanelOpen && <RightPanel />}
       </div>
     </div>
   );
