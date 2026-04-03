@@ -22,18 +22,18 @@ export function useAppKeyboardShortcuts({ getNextCanvasName }: UseAppKeyboardSho
           id: `well-canvas-${Date.now()}`,
           type: 'well_canvas',
           title: 'Well Canvas',
-        }, 'pane-left')
+        })
         return
       }
 
       if (e.key === '2') {
         e.preventDefault()
-        const n = useWorkspaceStore.getState().panes['pane-right']?.documents.length ?? 0
+        const n = useWorkspaceStore.getState().panes['pane-main']?.documents.filter(d => d.type === 'crossplot').length ?? 0
         useWorkspaceStore.getState().openDocument({
           id: `crossplot-${Date.now()}`,
           type: 'crossplot',
           title: `Crossplot ${n + 1}`,
-        }, 'pane-right')
+        })
         return
       }
 
@@ -43,7 +43,7 @@ export function useAppKeyboardShortcuts({ getNextCanvasName }: UseAppKeyboardSho
           id: `workflow-${Date.now()}`,
           type: 'workflow',
           title: 'Workflow',
-        }, 'pane-right')
+        })
         return
       }
 

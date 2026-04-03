@@ -24,8 +24,8 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
       setMosaicLayout: (l) => set({ mosaicLayout: l }),
 
-      openDocument: (doc: OpenDocument, paneId?: string) => set((state) => {
-        const targetPaneId = paneId ?? Object.keys(state.panes)[0] ?? 'pane-main'
+      openDocument: (doc: OpenDocument, _paneId?: string) => set((state) => {
+        const targetPaneId = 'pane-main'
         const pane = state.panes[targetPaneId] ?? { documents: [], activeDocumentId: null }
         const exists = pane.documents.find((d) => d.id === doc.id)
         if (exists) return { panes: { ...state.panes, [targetPaneId]: { ...pane, activeDocumentId: doc.id } }, focusedDocumentType: doc.type as DocumentType }
@@ -76,20 +76,15 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
     {
       name: 'clastos-workspace',
       storage: createJSONStorage(() => electronStorage),
-      version: 3,
-      migrate: (persisted: unknown, version: number) => {
-        if (version < 3) {
-          return {
-            mosaicLayout: DEFAULT_LAYOUT,
-            panes: DEFAULT_PANES,
-            projectBrowserWidth: 220,
-            propertiesWidth: 280,
-            projectBrowserCollapsed: false,
-            propertiesCollapsed: false,
-          }
-        }
-        return persisted as Record<string, unknown>
-      },
+      version: 4,
+      migrate: (_persisted: unknown, _version: number) => ({
+        mosaicLayout: DEFAULT_LAYOUT,
+        panes: DEFAULT_PANES,
+        projectBrowserWidth: 220,
+        propertiesWidth: 280,
+        projectBrowserCollapsed: false,
+        propertiesCollapsed: false,
+      }),
       partialize: (s) => ({
         mosaicLayout: s.mosaicLayout,
         panes: s.panes,
