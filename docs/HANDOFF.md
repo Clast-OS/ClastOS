@@ -1,10 +1,10 @@
 # ClastOS Handoff — flexlayout-react Docking Workspace
 
-**Last agent:** opencode (removed classNameMapper breaking flexlayout CSS)
+**Last agent:** opencode (workspace tabs row below toolbar)
 **Date:** 2026-04-03
 
 ## Completed (latest session)
-- **Removed classNameMapper from DockingLayout:** The `classNameMapper` prop was renaming `flexlayout__` to `fl__`, breaking all flexlayout-react CSS selectors including height/layout calculations. Removed it entirely.
+- **Workspace tabs moved to own row:** WorkspaceTabs now sits in its own row between the main toolbar and the flexlayout content area. Layout: ROW 1 = toolbar (logo | nav | icons), ROW 2 = WorkspaceTabs (full width), ROW 3 = workspace area (explorer | docking layout | properties).
 
 ## Completed (previous sessions)
 - **Absolute container for flexlayout:** DockingLayout wrapper uses `position: absolute; inset: 0` as required by flexlayout-react for proper sizing.
