@@ -37,12 +37,12 @@
     "clsx": "^2.1.1",
     "electron-store": "^11.0.2",
     "epsg-index": "^2.0.0",
+    "flexlayout-react": "^0.8.19",
     "lodash": "^4.17.23",
     "lucide-react": "^0.577.0",
     "pixi.js": "^7.4.3",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "react-mosaic-component": "^7.0.0-beta0",
     "react-window": "^2.2.7",
     "tailwind-merge": "^3.5.0",
     "zustand": "^5.0.11"

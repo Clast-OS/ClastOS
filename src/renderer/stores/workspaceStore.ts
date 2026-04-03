@@ -1,116 +1,165 @@
 // src/renderer/stores/workspaceStore.ts
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import type { MosaicNode } from 'react-mosaic-component'
-import type { WorkspaceStore, PaneState, OpenDocument, DocumentType } from './workspaceStore.types'
+import type { IJsonModel } from 'flexlayout-react'
+import { Model, Actions, DockLocation } from 'flexlayout-react'
 import { electronStorage } from '../lib/electronStorage'
+import { getPlotRegistration } from '../plots'
 
-const DEFAULT_LAYOUT: MosaicNode<string> | null = null
+function defaultLayout(): IJsonModel {
+  return {
+    global: {
+      tabEnableClose: true,
+      tabSetEnableMaximize: false,
+      splitterSize: 4,
+      tabSetEnableTabStrip: true,
+      tabEnableDrag: true,
+      tabEnableRename: true,
+    },
+    borders: [],
+    layout: {
+      type: 'row',
+      weight: 100,
+      children: [{ type: 'tabset', weight: 100, children: [] }],
+    },
+  }
+}
 
-const DEFAULT_PANES: Record<string, PaneState> = {}
+export interface Workspace {
+  id: string
+  name: string
+  layout: IJsonModel
+  createdAt: number
+  modifiedAt: number
+}
 
-export const useWorkspaceStore = create<WorkspaceStore>()(
+export interface WorkspaceState {
+  workspaces: Workspace[]
+  activeWorkspaceId: string | null
+  explorerWidth: number
+  propertiesWidth: number
+  explorerCollapsed: boolean
+  propertiesCollapsed: boolean
+  createWorkspace: (name: string) => void
+  deleteWorkspace: (id: string) => void
+  renameWorkspace: (id: string, name: string) => void
+  duplicateWorkspace: (id: string) => void
+  setActiveWorkspace: (id: string) => void
+  updateWorkspaceLayout: (id: string, model: IJsonModel) => void
+  setExplorerWidth: (w: number) => void
+  setPropertiesWidth: (w: number) => void
+  toggleExplorer: () => void
+  toggleProperties: () => void
+  openPlotInWorkspace: (plotType: string, workspaceId?: string) => void
+}
+
+export const useWorkspaceStore = create<WorkspaceState>()(
   persist(
-    (set) => ({
-      mosaicLayout: DEFAULT_LAYOUT,
-      panes: DEFAULT_PANES,
-      focusedDocumentType: null,
-      projectBrowserWidth: 220,
+    (set, get) => ({
+      workspaces: [],
+      activeWorkspaceId: null,
+      explorerWidth: 220,
       propertiesWidth: 280,
-      projectBrowserCollapsed: false,
+      explorerCollapsed: false,
       propertiesCollapsed: false,
 
-      setMosaicLayout: (l) => set({ mosaicLayout: l }),
-
-      openDocument: (doc: OpenDocument) => set((state) => {
-        const activePanes = Object.entries(state.panes)
-          .filter(([, p]) => p.documents.length > 0)
-
-        for (const [, pane] of activePanes) {
-          if (pane.documents.find(d => d.id === doc.id)) return state
+      createWorkspace: (name: string) => set((state) => {
+        const ws: Workspace = {
+          id: `ws-${Date.now()}`,
+          name,
+          layout: defaultLayout(),
+          createdAt: Date.now(),
+          modifiedAt: Date.now(),
         }
-
-        const newPaneId = `pane-${Date.now()}`
-        const newPaneState = { documents: [doc], activeDocumentId: doc.id }
-
-        if (activePanes.length === 0) {
-          return {
-            mosaicLayout: newPaneId,
-            panes: { [newPaneId]: newPaneState },
-            focusedDocumentType: doc.type as DocumentType,
-          }
-        }
-
-        const newLayout: MosaicNode<string> = {
-          type: 'split',
-          direction: 'row',
-          children: [state.mosaicLayout!, newPaneId],
-          splitPercentages: [
-            Math.round(100 * activePanes.length / (activePanes.length + 1)),
-            Math.round(100 / (activePanes.length + 1)),
-          ],
-        }
-
         return {
-          mosaicLayout: newLayout,
-          panes: { ...state.panes, [newPaneId]: newPaneState },
-          focusedDocumentType: doc.type as DocumentType,
+          workspaces: [...state.workspaces, ws],
+          activeWorkspaceId: ws.id,
         }
       }),
 
-      closeDocument: (_docId: string, paneId: string) => set((state) => {
-        const { [paneId]: _, ...remainingPanes } = state.panes
-        return { panes: remainingPanes }
-      }),
-
-      setActiveDocument: (docId: string, paneId: string) => set((state) => {
-        if (!state.panes[paneId]) return state
-        const doc = state.panes[paneId].documents.find((d) => d.id === docId)
+      deleteWorkspace: (id: string) => set((state) => {
+        const remaining = state.workspaces.filter(w => w.id !== id)
         return {
-          panes: { ...state.panes, [paneId]: { ...state.panes[paneId], activeDocumentId: docId } },
-          focusedDocumentType: (doc?.type ?? state.focusedDocumentType) as DocumentType | null,
+          workspaces: remaining,
+          activeWorkspaceId: state.activeWorkspaceId === id
+            ? (remaining[0]?.id ?? null)
+            : state.activeWorkspaceId,
         }
       }),
 
-      updateDocumentConfig: (docId: string, config: unknown) => set((state) => {
-        const updatedPanes = { ...state.panes }
-        for (const paneId in updatedPanes) {
-          const pane = updatedPanes[paneId]
-          const idx = pane.documents.findIndex(d => d.id === docId)
-          if (idx !== -1) {
-            const docs = [...pane.documents]
-            docs[idx] = { ...docs[idx], config, modifiedAt: Date.now() }
-            updatedPanes[paneId] = { ...pane, documents: docs }
-            break
-          }
+      renameWorkspace: (id: string, name: string) => set((state) => ({
+        workspaces: state.workspaces.map(w =>
+          w.id === id ? { ...w, name, modifiedAt: Date.now() } : w
+        ),
+      })),
+
+      duplicateWorkspace: (id: string) => set((state) => {
+        const src = state.workspaces.find(w => w.id === id)
+        if (!src) return state
+        const dup: Workspace = {
+          ...src,
+          id: `ws-${Date.now()}`,
+          name: `${src.name} (copy)`,
+          layout: JSON.parse(JSON.stringify(src.layout)),
+          createdAt: Date.now(),
+          modifiedAt: Date.now(),
         }
-        return { panes: updatedPanes }
+        return { workspaces: [...state.workspaces, dup], activeWorkspaceId: dup.id }
       }),
 
-      setFocusedDocumentType: (t) => set({ focusedDocumentType: t }),
-      setProjectBrowserWidth: (w) => set({ projectBrowserWidth: Math.max(160, Math.min(480, w)) }),
-      setPropertiesWidth: (w) => set({ propertiesWidth: Math.max(200, Math.min(520, w)) }),
-      toggleProjectBrowser: () => set((s) => ({ projectBrowserCollapsed: !s.projectBrowserCollapsed })),
+      setActiveWorkspace: (id: string) => set({ activeWorkspaceId: id }),
+
+      updateWorkspaceLayout: (id: string, model: IJsonModel) => set((state) => ({
+        workspaces: state.workspaces.map(w =>
+          w.id === id ? { ...w, layout: model, modifiedAt: Date.now() } : w
+        ),
+      })),
+
+      openPlotInWorkspace: (plotType: string, workspaceId?: string) => {
+        const store = get()
+        const targetId = workspaceId ?? store.activeWorkspaceId
+        if (!targetId) return
+        const workspace = store.workspaces.find(w => w.id === targetId)
+        if (!workspace) return
+        const registration = getPlotRegistration(plotType)
+        if (!registration) return
+
+        const model = Model.fromJson(workspace.layout)
+        const activeTabset = model.getActiveTabset()
+          ?? model.getRoot().getChildren()[0]
+        if (!activeTabset) return
+
+        model.doAction(Actions.addNode({
+          type: 'tab',
+          name: registration.displayName,
+          component: plotType,
+          config: registration.defaultConfig(),
+        }, activeTabset.getId(), DockLocation.CENTER, -1))
+
+        set((state) => ({
+          workspaces: state.workspaces.map(w =>
+            w.id === targetId
+              ? { ...w, layout: model.toJson(), modifiedAt: Date.now() }
+              : w
+          ),
+        }))
+      },
+
+      setExplorerWidth: (w: number) => set({ explorerWidth: Math.max(160, Math.min(480, w)) }),
+      setPropertiesWidth: (w: number) => set({ propertiesWidth: Math.max(200, Math.min(520, w)) }),
+      toggleExplorer: () => set((s) => ({ explorerCollapsed: !s.explorerCollapsed })),
       toggleProperties: () => set((s) => ({ propertiesCollapsed: !s.propertiesCollapsed })),
     }),
     {
-      name: 'clastos-workspace',
+      name: 'clastos-workspace-v2',
       storage: createJSONStorage(() => electronStorage),
-      version: 5,
-      migrate: () => ({
-        mosaicLayout: DEFAULT_LAYOUT,
-        panes: DEFAULT_PANES,
-        projectBrowserWidth: 220,
-        propertiesWidth: 280,
-        projectBrowserCollapsed: false,
-        propertiesCollapsed: false,
-      }),
+      version: 1,
       partialize: (s) => ({
-        mosaicLayout: s.mosaicLayout,
-        panes: s.panes,
-        projectBrowserWidth: s.projectBrowserWidth,
+        workspaces: s.workspaces,
+        activeWorkspaceId: s.activeWorkspaceId,
+        explorerWidth: s.explorerWidth,
         propertiesWidth: s.propertiesWidth,
-        projectBrowserCollapsed: s.projectBrowserCollapsed,
+        explorerCollapsed: s.explorerCollapsed,
         propertiesCollapsed: s.propertiesCollapsed,
       }),
     }

@@ -2,14 +2,13 @@ import { useWorkspaceStore } from '../stores/workspaceStore'
 import { getPlotRegistration } from '../plots'
 
 export default function PropertiesDockContent() {
-  const panes = useWorkspaceStore(s => s.panes)
-  const updateConfig = useWorkspaceStore(s => s.updateDocumentConfig)
+  const { workspaces, activeWorkspaceId } = useWorkspaceStore((s) => ({
+    workspaces: s.workspaces,
+    activeWorkspaceId: s.activeWorkspaceId,
+  }))
 
-  const activeDoc = Object.values(panes)
-    .flatMap(p => p.documents)
-    .find(d => Object.values(panes).some(p => p.activeDocumentId === d.id)) ?? null
-
-  if (!activeDoc) {
+  const workspace = workspaces.find(w => w.id === activeWorkspaceId)
+  if (!workspace) {
     return (
       <div className="flex items-center justify-center h-full text-slate-600 text-xs px-4 text-center">
         Select a curve or track to see properties.
@@ -17,15 +16,36 @@ export default function PropertiesDockContent() {
     )
   }
 
-  const registration = getPlotRegistration(activeDoc.type)
+  const { Model: FlexModel } = require('flexlayout-react')
+  const model = FlexModel.fromJson(workspace.layout)
+  const activeTabset = model.getActiveTabset()
+  if (!activeTabset) {
+    return (
+      <div className="flex items-center justify-center h-full text-slate-600 text-xs px-4 text-center">
+        Select a curve or track to see properties.
+      </div>
+    )
+  }
+
+  const selected = activeTabset.getSelectedNode()
+  if (!selected) {
+    return (
+      <div className="flex items-center justify-center h-full text-slate-600 text-xs px-4 text-center">
+        Select a curve or track to see properties.
+      </div>
+    )
+  }
+
+  const plotType = selected.getComponent()
+  const registration = getPlotRegistration(plotType ?? '')
   if (!registration) return null
 
-  const { propertiesComponent: PropsComponent } = registration
+  const PropsComponent = registration.propertiesComponent
   return (
     <PropsComponent
-      documentId={activeDoc.id}
-      config={activeDoc.config}
-      onConfigChange={(config) => updateConfig(activeDoc.id, config)}
+      documentId={selected.getId()}
+      config={selected.getConfig()}
+      onConfigChange={() => {}}
     />
   )
 }

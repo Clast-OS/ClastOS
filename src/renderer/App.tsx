@@ -1,5 +1,4 @@
 import { useAppInitialization } from './hooks/useAppInitialization';
-import { useAppKeyboardShortcuts } from './hooks/useAppKeyboardShortcuts';
 import { useAppStore } from './shared/stores/appStore';
 import StatusBar from './features/app/components/StatusBar';
 import WelcomeScreen from './views/WelcomeScreen';
@@ -7,9 +6,8 @@ import ProjectsHomeSetup from './components/ProjectsHomeSetup';
 import AppShell from './components/AppShell';
 
 export default function App() {
-    const { backendStatus, currentProject, showHomeSetup, handleHomeSetupComplete, isDragging, handleDragOver, handleDragLeave, handleDrop, getNextCanvasName } = useAppInitialization();
+    const { backendStatus, currentProject, showHomeSetup, handleHomeSetupComplete, isDragging, handleDragOver, handleDragLeave, handleDrop } = useAppInitialization();
     const setCurrentView = useAppStore((s) => s.setCurrentView);
-    useAppKeyboardShortcuts({ getNextCanvasName });
     if (!currentProject) {
         return (
             <div className="flex flex-col h-screen w-screen bg-[#0F1117] text-white overflow-hidden font-inter" onDragOver={handleDragOver} onDrop={handleDrop}>

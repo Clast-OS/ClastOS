@@ -7,7 +7,7 @@ import type { PlotRegistration } from '../../../plots/types';
 
 const Toolbar: React.FC = () => {
     const setCurrentView = useAppStore((s) => s.setCurrentView);
-    const openDocument = useWorkspaceStore((s) => s.openDocument);
+    const openPlotInWorkspace = useWorkspaceStore((s) => s.openPlotInWorkspace);
     const [plotDropdownOpen, setPlotDropdownOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -23,19 +23,8 @@ const Toolbar: React.FC = () => {
     }, [plotDropdownOpen]);
 
     const handleOpenPlot = (r: PlotRegistration) => {
-        openDocument({
-            id: crypto.randomUUID(),
-            type: r.type,
-            title: r.displayName,
-            config: r.defaultConfig(),
-            createdAt: Date.now(),
-            modifiedAt: Date.now(),
-        });
+        openPlotInWorkspace(r.type);
         setPlotDropdownOpen(false);
-    };
-
-    const handleOpenWorkflow = () => {
-        openDocument({ id: `wf-${Date.now()}`, type: 'workflow', title: 'Workflow' });
     };
 
     const handleDashboard = () => {
@@ -45,7 +34,7 @@ const Toolbar: React.FC = () => {
     const groups = getPlotsByGroup();
 
     return (
-        <div className="h-[40px] w-full bg-[#0F1117] border-b border-[#1E2530] flex items-center justify-between px-4 z-50 select-none">
+        <div className="flex items-center justify-between px-4 z-50 select-none shrink-0" style={{ width: 'auto' }}>
             {/* Left side – Brand */}
             <div className="flex items-center gap-2">
                 <div className="w-5 h-5 bg-[#3B82F6] rounded-[4px] flex items-center justify-center">
@@ -92,13 +81,6 @@ const Toolbar: React.FC = () => {
                         </div>
                     )}
                 </div>
-                <button
-                    type="button"
-                    onClick={handleOpenWorkflow}
-                    className="text-[13px] font-medium text-[#94A3B8] hover:text-[#CBD5E1] transition-colors"
-                >
-                    Workflow
-                </button>
                 <button
                     type="button"
                     onClick={handleDashboard}

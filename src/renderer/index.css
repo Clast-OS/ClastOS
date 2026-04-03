@@ -74,49 +74,71 @@
   }
 }
 
-/* react-mosaic theme overrides */
-.mosaic,
-.mosaic-root,
-.mosaic-tile,
-.mosaic-window,
-.mosaic-window-body,
-.mosaic-drop-target,
-.mosaic-preview {
-  background: #0F1117 !important;
-}
-
-.mosaic-split {
-  background: #1E2530 !important;
-}
-
-.mosaic * {
-  border-color: #1E2530;
-}
-
-.clastos-mosaic .mosaic-window {
+/* flexlayout-react ClastOS theme */
+.flexlayout__layout {
   background: #0F1117;
-  border: 1px solid #1E2530;
-  border-radius: 0;
 }
 
-.clastos-mosaic .mosaic-window-toolbar {
-  display: none;
+.flexlayout__tabset {
+  background: #0F1117;
+  border: none;
 }
 
-.clastos-mosaic .mosaic-split {
+.flexlayout__tabset_tabbar_outer {
+  background: #0D1117;
+  border-bottom: 1px solid #1E2530;
+}
+
+.flexlayout__tab_button {
+  background: transparent;
+  color: #64748B;
+  font-size: 13px;
+  padding: 0 16px;
+  border: none;
+}
+
+.flexlayout__tab_button--selected {
+  color: #E2E8F0;
+  border-bottom: 2px solid #3B82F6;
+}
+
+.flexlayout__tab_button:hover {
   background: #1E2530;
-  width: 4px;
+  color: #CBD5E1;
 }
 
-.clastos-mosaic .mosaic-split:hover,
-.clastos-mosaic .mosaic-split.-dragging {
+.flexlayout__tab_button_trailing {
+  color: #475569;
+}
+
+.flexlayout__tab_button_trailing:hover {
+  color: #E2E8F0;
+  background: #1E2530;
+  border-radius: 3px;
+}
+
+.flexlayout__splitter {
+  background: #1E2530;
+}
+
+.flexlayout__splitter:hover,
+.flexlayout__splitter_drag {
   background: #3B82F6;
 }
 
-.clastos-mosaic .mosaic-tile {
-  margin: 0;
+.flexlayout__outline_rect {
+  border: 2px solid #3B82F6;
+  background: rgba(59, 130, 246, 0.1);
 }
 
-.clastos-mosaic .mosaic-root {
-  background: #0F1117;
+.flexlayout__tab_toolbar_button {
+  color: #475569;
+}
+
+.flexlayout__tab_toolbar_button:hover {
+  color: #E2E8F0;
+}
+
+.flexlayout__outline_rect_edge {
+  background: rgba(59, 130, 246, 0.3);
 }
