@@ -24,6 +24,7 @@ import { useCurveFill, resolveReferenceFillDefaults, pixelToCurveValue } from '.
 import { useTrackLayout, useSelectedTrack, useSelectedTrackContext, useSelectedCurveContext, useSelectedCurveContexts, useSelectedCurvePairForBetween, useNextCanvasName, useTooltipValues } from './useCanvasViewSelectors';
 import { useWellCanvasViewState } from './useWellCanvasViewState';
 import { usePlotInstance } from '../hooks/usePlotInstance';
+import { usePlotInstanceStore } from '../stores/plotInstanceStore';
 import type { PlotComponentProps } from '../plots/types';
 
 const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = ({ documentId, config, onConfigChange, isVisible = true }) => {
@@ -35,21 +36,30 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
     const { currentProjectPath, activeProject } = useProjectStore(useShallow((st) => ({ currentProjectPath: st.currentProjectPath, activeProject: st.activeProject })));
     const store = useCanvasStoreSelectors();
 
-    // Auto-load first canvas if none selected
+    // Auto-load first canvas if none selected — pick one not used by another instance
     useEffect(() => {
         if (!instance) return
         if (instance.canvasId) return
-        if (store.canvases.length > 0) {
-            updateInstance({ canvasId: store.canvases[0].canvasId })
+        if (store.canvases.length === 0) {
+            useCanvasStore.getState().loadCanvasesFromDB().then(() => {
+                const canvases = useCanvasStore.getState().canvases
+                if (canvases.length === 0) return
+                const allInstances = usePlotInstanceStore.getState().instances
+                const usedIds = new Set(Object.values(allInstances).map(i => i.canvasId))
+                const free = canvases.find(c => !usedIds.has(c.canvasId))
+                if (free) updateInstance({ canvasId: free.canvasId })
+            })
             return
         }
-        // No canvases in store yet — load from DB
-        useCanvasStore.getState().loadCanvasesFromDB().then(() => {
-            const canvases = useCanvasStore.getState().canvases
-            if (canvases.length > 0) {
-                updateInstance({ canvasId: canvases[0].canvasId })
-            }
-        })
+        const allInstances = usePlotInstanceStore.getState().instances
+        const usedIds = new Set(Object.values(allInstances).map(i => i.canvasId))
+        const free = store.canvases.find(c => !usedIds.has(c.canvasId))
+        if (free) {
+            updateInstance({ canvasId: free.canvasId })
+        } else if (store.canvases.length > 0) {
+            // All canvases in use — still pick first as fallback
+            updateInstance({ canvasId: store.canvases[0].canvasId })
+        }
     }, [instance?.documentId, store.canvases.length])
 
     // Validate canvasId exists in local store — clear if stale
