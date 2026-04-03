@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useMemo, useCallback } from 'react'
 import { Layout, Model, TabNode } from 'flexlayout-react'
 import 'flexlayout-react/style/light.css'
 import { useWorkspaceStore } from '../stores/workspaceStore'
@@ -18,7 +18,10 @@ export default function DockingLayout() {
     )
   }
 
-  const model = Model.fromJson(workspace.layout)
+  const model = useMemo(
+    () => Model.fromJson(workspace.layout),
+    [JSON.stringify(workspace.layout)]
+  )
 
   const handleModelChange = useCallback((m: Model) => {
     updateWorkspaceLayout(workspace.id, m.toJson())
@@ -42,6 +45,7 @@ export default function DockingLayout() {
   return (
     <div className="flex-1 relative bg-[#0F1117] overflow-hidden">
       <Layout
+        key={JSON.stringify(workspace.layout)}
         model={model}
         factory={factory}
         onModelChange={handleModelChange}

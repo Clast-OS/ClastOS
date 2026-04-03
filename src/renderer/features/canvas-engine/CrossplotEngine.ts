@@ -46,7 +46,7 @@ export class CrossplotEngine {
     public fitToData(pts: CrossplotPoint[]): void { this.viewportHelper.fitToData(pts); this.viewport = this.viewportHelper.viewport; }
     public resetFit(): void { if (this.points.length > 0) { this.fitToData(this.points); this.render(); } }
     public getHistograms(bins = 50) { return computeHistograms(this.points, this.viewport, bins); }
-    public resize(): void { this.app.renderer.resize(this.container.clientWidth, this.container.clientHeight); this.plotBounds = calculatePlotBounds(this.container); updateMask(this.plotMask, this.trendlineMask, this.plotBounds); this.render(); }
+    public resize(): void { if (!this.app) return; this.app.renderer.resize(this.container.clientWidth, this.container.clientHeight); this.plotBounds = calculatePlotBounds(this.container); updateMask(this.plotMask, this.trendlineMask, this.plotBounds); this.render(); }
     public setTool(tool: CrossplotSelectionTool): void { const changing = this.activeTool !== tool; this.activeTool = tool; if (changing) { this.polygonVertices = []; this.isSelecting = false; this.selectionRect.clear(); } (this.app.view as HTMLCanvasElement).style.cursor = tool === 'pan' ? 'grab' : tool === 'brush' ? 'none' : 'crosshair'; }
     public setSelectionColor(c: string): void { this.selectionColorStr = c; this.selectionHexColor = parseInt(c.replace('#', '0x'), 16); this.drawPoints(); this.renderSelection(); if (this.activeTool === 'brush' && this.lastPointer) this.drawBrushCursor(this.lastPointer); }
     public setSelectionAction(a: 'add' | 'remove'): void { this.selectionAction = a; this.renderSelection(); if (this.activeTool === 'brush' && this.lastPointer) this.drawBrushCursor(this.lastPointer); }
