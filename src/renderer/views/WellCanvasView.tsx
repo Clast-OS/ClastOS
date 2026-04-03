@@ -52,6 +52,21 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
         })
     }, [instance?.documentId, store.canvases.length])
 
+    // Validate canvasId exists in local store — clear if stale
+    useEffect(() => {
+        if (!instance?.canvasId) return
+        const exists = store.canvases.some(c => c.canvasId === instance.canvasId)
+        if (!exists) {
+            updateInstance({ canvasId: null })
+            useCanvasStore.getState().loadCanvasesFromDB().then(() => {
+                const canvases = useCanvasStore.getState().canvases
+                if (canvases.length > 0) {
+                    updateInstance({ canvasId: canvases[0].canvasId })
+                }
+            })
+        }
+    }, [instance?.canvasId, store.canvases])
+
     const activeCanvas = store.canvases.find((c) => c.canvasId === canvasId) ?? null;
 
     const { curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, loading, error, setError, curveDataVersion } = useCanvasData({ activeCanvasId: canvasId, activeCanvas, currentProjectPath, removeCurveFromTrack: store.removeCurveFromTrack });
