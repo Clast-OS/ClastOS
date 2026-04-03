@@ -1,8 +1,9 @@
 // src/renderer/stores/workspaceStore.ts
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { persist, createJSONStorage } from 'zustand/middleware'
 import type { MosaicNode } from 'react-mosaic-component'
 import type { WorkspaceStore, PaneState, OpenDocument, DocumentType } from './workspaceStore.types'
+import { electronStorage } from '../lib/electronStorage'
 
 const DEFAULT_LAYOUT: MosaicNode<string> = 'pane-main'
 
@@ -59,10 +60,10 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
     }),
     {
       name: 'clastos-workspace',
-      version: 2,
+      storage: createJSONStorage(() => electronStorage),
+      version: 3,
       migrate: (persisted: unknown, version: number) => {
-        // Reset on schema change — old two-pane layout is no longer valid
-        if (version < 2) {
+        if (version < 3) {
           return {
             mosaicLayout: DEFAULT_LAYOUT,
             panes: DEFAULT_PANES,
@@ -76,7 +77,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
       },
       partialize: (s) => ({
         mosaicLayout: s.mosaicLayout,
-        // panes intentionally excluded — documents open fresh each session
+        panes: s.panes,
         projectBrowserWidth: s.projectBrowserWidth,
         propertiesWidth: s.propertiesWidth,
         projectBrowserCollapsed: s.projectBrowserCollapsed,

@@ -1,43 +1,30 @@
-# ClastOS Handoff — Clean Workspace + Top Nav Launcher
+# ClastOS Handoff — Persistent Workspace via electron-store
 
-**Last agent:** opencode (white background fix + persisted state reset)
+**Last agent:** opencode (electron-store persistence + screen-sleep protection)
 **Date:** 2026-04-03
 
 ## Completed (latest session)
-- **White background → #0F1117:** Added nuclear CSS overrides for all mosaic elements (`.mosaic`, `.mosaic-root`, `.mosaic-tile`, `.mosaic-window`, `.mosaic-window-body`, `.mosaic-drop-target`, `.mosaic-preview`) with `background: #0F1117 !important` and `.mosaic-split { background: #1E2530 !important }`. Added `.mosaic * { border-color: #1E2530 }` to override any white borders.
-- **Persisted state reset:** Added `version: 2` with `migrate` function to `workspaceStore` persist config. On startup, `main.ts` now calls `store.delete('clastos-workspace')` to clear any stale electron-store state that overrides the single-pane default.
+- **Replace localStorage with electron-store for Zustand persist:** Created `src/renderer/lib/electronStorage.ts` — a `StateStorage` adapter that reads/writes via `window.electronAPI` IPC to electron-store (disk file). Survives renderer reloads, screen saver, app restarts, and system sleep.
+- **workspaceStore migrated:** Added `storage: createJSONStorage(() => electronStorage)`, bumped version to 3, and now persists `panes` alongside layout (previously excluded).
+- **Removed unconditional state reset:** Removed `store.delete('clastos-workspace')` from `main.ts` — state now persists across restarts via electron-store.
+- **Screen-sleep protection:** Added `backgroundThrottling: false` to BrowserWindow `webPreferences` and `will-navigate` guard to prevent renderer reload on display sleep/wake.
 
-## Completed (previous session)
+## Completed (previous sessions)
+- **White background → #0F1117:** Added nuclear CSS overrides for all mosaic elements
+- **Persisted state reset:** Added `version: 2` with `migrate` function (now superseded by v3)
 - **UX Architecture Reset — Clean Workspace + Top Nav Launcher:**
-  - **Background color:** Changed all `#0D1117` → `#0F1117` in AppShell, Toolbar, ProjectBrowserDock, and mosaic root (index.css)
-  - **Removed placeholder text:** DocumentPane now returns `null` when empty (silent dark space). Removed "Open a project to get started" and `DocumentPaneLaunchButtons` usage
-  - **Single pane default:** `workspaceStore` now defaults to `MosaicNode<string> = 'pane-main'` with one full-width pane instead of two split panes
-  - **Top navigation bar:** Added `Plot`, `Workflow`, `Dashboard` text buttons centered in Toolbar. Active state uses underline. No background pills
-  - **Plot dropdown menu:** Clicking "Plot" shows dropdown with "Well Canvas" and "Crossplot" options (with icons). Clicking opens document in the active pane
-  - **Workflow/Dashboard:** Workflow opens directly. Dashboard shows "Coming soon" in console (placeholder)
-  - **Document opening:** `openDocument()` in workspaceStore now accepts optional `paneId` — defaults to first available pane
-  - **Canvas drag-to-open:** Added `CANVAS_DRAG_MIME` and `CanvasDragPayload` to drag types. CanvasFolder items are draggable. AppShell has drop handler that opens dropped canvas as a Well Canvas document
-  - **Mosaic toolbar hidden:** Already handled via CSS (`.clastos-mosaic .mosaic-window-toolbar { display: none; }`) — verified
+  - Single pane default, removed placeholder text, top nav with Plot/Workflow/Dashboard
+  - Plot dropdown with Well Canvas / Crossplot options
+  - Canvas drag-to-open from ProjectBrowser tree
+  - All `#0D1117` → `#0F1117` background colors
 
 ## Files Changed (latest session)
-- `src/renderer/stores/workspaceStore.ts` — Added `version: 2` and `migrate` function to persist config
-- `src/renderer/index.css` — Added nuclear mosaic CSS overrides for all `.mosaic` elements
-- `src/main/main.ts` — Added `store.delete('clastos-workspace')` on startup to clear stale state
-
-## Files Changed (previous session)
-- `src/renderer/components/AppShell.tsx` — Added canvas drop handler, `#0F1117` bg
-- `src/renderer/components/DocumentPane.tsx` — Removed placeholder/launch buttons, returns null when empty
-- `src/renderer/stores/workspaceStore.types.ts` — Made paneId optional in openDocument signature
-- `src/renderer/features/app/components/Toolbar.tsx` — Rewritten with Plot/Workflow/Dashboard nav + Plot dropdown
-- `src/renderer/components/ProjectBrowserDock.tsx` — `#0D1117` → `#0F1117`
-- `src/renderer/features/project-browser/components/CanvasFolder.tsx` — Added `draggable` + `onCanvasDragStart`
-- `src/renderer/features/project-browser/components/WellNode.tsx` — Added `onCanvasDragStart` prop passthrough
-- `src/renderer/features/project-browser/ProjectBrowser.tsx` — Added `handleCanvasDragStart` wiring
-- `src/renderer/features/project-browser/hooks/useProjectBrowserOpenActions.ts` — Added `handleCanvasDragStart`
-- `src/renderer/shared/types/drag.ts` — Added `CANVAS_DRAG_MIME` and `CanvasDragPayload`
-- `docs/CODEMAP.md` — Updated with new files and store changes
+- `src/renderer/lib/electronStorage.ts` — NEW: Zustand `StateStorage` adapter using electron-store IPC
+- `src/renderer/stores/workspaceStore.ts` — Uses `electronStorage` instead of localStorage, version 3, persists panes
+- `src/main/main.ts` — Removed `store.delete('clastos-workspace')`, added `backgroundThrottling: false` and `will-navigate` guard
 
 ## Last Committed
+- "fix: single dark pane default, remove white background"
 - "feat(frontend): clean workspace, top nav launcher, on-demand document opening"
 
 ## Next Steps
@@ -50,4 +37,5 @@
 - **Composite Key Format:** The format is strictly `well_id|depth`. Do not change the separator without updating both the engine and the API.
 - **API route split:** Project item deletion routes moved from `api/projects.py` to `api/project_items.py`. Update any references accordingly.
 - **DocumentPaneLaunchButtons.tsx** is now orphaned (no imports). Safe to delete on next cleanup pass.
-- **Persisted state:** `store.delete('clastos-workspace')` runs on every startup. Once the version migration is confirmed working, consider making it conditional (only delete if version < 2) to avoid unnecessary resets.
+- **Pre-existing LSP error:** `src/main/main.ts:9` — `projectName` option on electron-store `Store` constructor. This is a type mismatch in electron-store v11 but works at runtime. Do not "fix" unless upgrading the package.
+- **Crossplot state:** Not yet persisted to disk. Currently lives only in memory. If screen saver causes renderer reload, crossplot config will be lost.

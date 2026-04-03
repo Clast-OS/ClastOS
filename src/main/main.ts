@@ -20,7 +20,15 @@ const createMainWindow = () => {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
             nodeIntegration: false,
+            backgroundThrottling: false,
         },
+    });
+
+    // Prevent renderer reload on display sleep / screen saver wake
+    mainWindow.webContents.on('will-navigate', (event) => {
+        if (!event.url.startsWith('http://localhost')) {
+            event.preventDefault();
+        }
     });
 
     ipcMain.handle('get-backend-port', () => backendManager?.getPort() ?? 0);
@@ -50,9 +58,6 @@ const createMainWindow = () => {
 };
 
 app.whenReady().then(async () => {
-    // Reset persisted workspace layout — old two-pane state is invalid
-    store.delete('clastos-workspace');
-
     try {
         const pythonExecutable = resolvePythonExecutable();
         const backendPath = path.join(app.getPath('home'), 'ClastOS/backend');
