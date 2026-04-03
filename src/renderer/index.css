@@ -74,7 +74,7 @@
   }
 }
 
-/* flexlayout-react ClastOS theme */
+/* flexlayout-react ClastOS theme — secondary plot tabs */
 .flexlayout__layout {
   background: #0F1117;
 }
@@ -84,37 +84,52 @@
   border: none;
 }
 
+/* Plot tab bar — subtle, attached to content */
 .flexlayout__tabset_tabbar_outer {
-  background: #0D1117;
-  border-bottom: 1px solid #1E2530;
+  background: #0F1117;
+  border-bottom: 1px solid rgba(30, 37, 48, 0.6);
+  padding: 0;
 }
 
+/* Plot tabs — smaller, less visual weight than pane tabs */
 .flexlayout__tab_button {
   background: transparent;
-  color: #64748B;
-  font-size: 13px;
-  padding: 0 16px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 400;
+  padding: 0 12px;
   border: none;
+  height: 28px;
+  line-height: 28px;
+  letter-spacing: 0.01em;
 }
 
 .flexlayout__tab_button--selected {
-  color: #E2E8F0;
-  border-bottom: 2px solid #3B82F6;
+  color: #CBD5E1;
+  font-weight: 500;
+  border-bottom: 1px solid #3B82F6;
+  background: rgba(59, 130, 246, 0.05);
 }
 
 .flexlayout__tab_button:hover {
-  background: #1E2530;
-  color: #CBD5E1;
+  background: rgba(30, 37, 48, 0.5);
+  color: #94A3B8;
 }
 
 .flexlayout__tab_button_trailing {
-  color: #475569;
+  color: #334155;
+  font-size: 14px;
 }
 
 .flexlayout__tab_button_trailing:hover {
   color: #E2E8F0;
-  background: #1E2530;
+  background: rgba(30, 37, 48, 0.8);
   border-radius: 3px;
+}
+
+/* Tab strip height — compact */
+.flexlayout__tabset_tabbar {
+  height: 28px;
 }
 
 .flexlayout__splitter {

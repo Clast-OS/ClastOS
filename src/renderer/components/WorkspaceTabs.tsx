@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useWorkspaceStore } from '../stores/workspaceStore'
-import { Plus } from 'lucide-react'
+import { Plus, LayoutGrid } from 'lucide-react'
 
 export default function WorkspaceTabs() {
   const workspaces = useWorkspaceStore((s) => s.workspaces)
@@ -18,18 +18,19 @@ export default function WorkspaceTabs() {
   }
 
   return (
-    <div className="flex items-center gap-0 h-[40px]">
+    <div className="flex items-center gap-0 h-[36px] px-2 bg-[#0B0F14]">
       {workspaces.map(ws => (
         <div
           key={ws.id}
           onClick={() => setActiveWorkspace(ws.id)}
           onDoubleClick={() => setEditingId(ws.id)}
-          className={`px-3 h-full flex items-center text-[13px] font-medium cursor-pointer border-b-2 transition-colors ${
+          className={`flex items-center gap-1.5 px-3 h-full text-[12px] font-semibold cursor-pointer border-b-[2px] transition-colors ${
             ws.id === activeWorkspaceId
-              ? 'text-[#E2E8F0] border-[#3B82F6]'
-              : 'text-[#64748B] border-transparent hover:text-[#94A3B8]'
+              ? 'text-[#E2E8F0] border-[#3B82F6] bg-[#141922]'
+              : 'text-[#475569] border-transparent hover:text-[#94A3B8] hover:bg-[#11161E]'
           }`}
         >
+          <LayoutGrid size={11} className="text-[#64748B] shrink-0" />
           {editingId === ws.id ? (
             <input
               autoFocus
@@ -52,7 +53,7 @@ export default function WorkspaceTabs() {
               {workspaces.length > 1 && (
                 <button
                   onClick={(e) => { e.stopPropagation(); deleteWorkspace(ws.id) }}
-                  className="text-[#475569] hover:text-[#E2E8F0] ml-1 text-xs"
+                  className="text-[#475569] hover:text-[#E2E8F0] ml-0.5 text-[10px]"
                 >
                   ×
                 </button>
@@ -61,8 +62,8 @@ export default function WorkspaceTabs() {
           )}
         </div>
       ))}
-      <button onClick={handleAdd} className="px-2 h-full flex items-center text-[#64748B] hover:text-[#94A3B8] transition-colors" title="New pane">
-        <Plus size={14} />
+      <button onClick={handleAdd} className="px-1.5 h-full flex items-center text-[#475569] hover:text-[#94A3B8] transition-colors" title="New pane">
+        <Plus size={13} />
       </button>
     </div>
   )
