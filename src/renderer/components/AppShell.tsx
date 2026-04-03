@@ -43,12 +43,7 @@ export default function AppShell() {
         </div>
       </div>
 
-      {/* ROW 2 — Workspace (Pane) tabs */}
-      <div className="shrink-0 bg-[#0D1117] border-b border-[#1E2530]">
-        <WorkspaceTabs />
-      </div>
-
-      {/* ROW 3 — Main workspace area */}
+      {/* ROW 2 — Main workspace area */}
       <div className="flex flex-1 overflow-hidden">
         <ProjectBrowserDock
           width={explorerWidth}
@@ -56,10 +51,18 @@ export default function AppShell() {
           onToggle={toggleExplorer}
           onResize={setExplorerWidth}
         />
-        <div className="relative flex-1 overflow-hidden">
-          <DockingLayout />
-          <LoadingPanel />
+
+        {/* Center column: workspace tabs + plot area */}
+        <div className="flex flex-col flex-1 overflow-hidden">
+          <div className="shrink-0 bg-[#0D1117] border-b border-[#1E2530]">
+            <WorkspaceTabs />
+          </div>
+          <div className="relative flex-1 overflow-hidden">
+            <DockingLayout />
+            <LoadingPanel />
+          </div>
         </div>
+
         <PropertiesDock
           width={propertiesWidth}
           collapsed={propertiesCollapsed}
