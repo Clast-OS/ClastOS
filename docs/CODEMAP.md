@@ -63,6 +63,7 @@ Tables now split into `backend/database/tables/` directory:
 - **loadingStore** (LoadingStore): fileLoadStatus — features/loading/store/loadingStore.ts
 - **projectStore** (ProjectState): currentProjectPath, isProjectOpen, isLoading — shared/stores/projectStore.ts
 - **selectionStore** (SelectionState): selectedDepths, selectedWellId, selectionSource, selectionColor — shared/stores/selectionStore.ts
+- **workspaceStore** (WorkspaceState): panes (empty default), focusedDocumentType (`well_canvas` | `crossplot` | null), no pane persistence — shared/stores/workspaceStore.ts
 
 ## Canvas Classes (features/canvas-engine/)
 - **DepthTrack**: container, render — DepthTrack.ts (+ DepthTrackBackground.ts, DepthTrackConstants.ts, DepthTrackLabels.ts, DepthTrackMinimap.ts, DepthTrackRenderer.ts)
@@ -87,6 +88,10 @@ Tables now split into `backend/database/tables/` directory:
 - **WellNode.tsx** — Well tree node with drag/drop
 - **ProjectBrowserContextMenu.tsx** — Context menu UI
 - **ProjectBrowserDeleteConfirm.tsx** — Delete confirmation dialog
+- **CanvasPropertiesWrapper.tsx** — Reads canvasStore, drives PropertiesPanel for well_canvas context in PropertiesDock
+- **PropertiesDockContent.tsx** — Context-sensitive dock content: well_canvas → CanvasPropertiesWrapper, crossplot → CrossplotPropertiesPanel
+- **DocumentPaneLaunchButtons.tsx** — Launch buttons + project guard shown in DocumentPane empty state
+- **features/crossplot/components/CrossplotPropertiesPanel.tsx** — Wrapper that renders PropertiesPanel in crossplot context for PropertiesDock
 
 ## Electron Main Process (src/main/)
 - **main.ts** — 89 lines (was 367), thin orchestrator
