@@ -1,7 +1,7 @@
 import type { StateCreator } from 'zustand';
 import type { CurveOnTrack, PanelViewport, Track } from '../../features/canvas-engine/models';
 import type { CanvasState } from './canvasStore.types';
-import { scheduleCanvasSave, updateCanvasDocument, withUpdatedTimestamp } from './canvasHelpers';
+import { markDirty, updateCanvasDocument, withUpdatedTimestamp } from './canvasHelpers';
 
 export type PropertiesSlice = Pick<CanvasState,
     'updateCurveProperties' | 'updateTrackProperties' | 'updatePanelViewport' | 'updatePrimaryViewport'
@@ -20,7 +20,7 @@ export const createPropertiesSlice: StateCreator<CanvasState, [], [], Properties
                     : panel),
             })),
         }));
-        scheduleCanvasSave(canvasId, get);
+        markDirty(canvasId);
     },
 
     updateTrackProperties: (canvasId, panelId, trackId, updates: Partial<Track>) => {
@@ -33,7 +33,7 @@ export const createPropertiesSlice: StateCreator<CanvasState, [], [], Properties
                     : panel),
             })),
         }));
-        scheduleCanvasSave(canvasId, get);
+        markDirty(canvasId);
     },
 
     updatePanelViewport: (canvasId, panelId, viewport: PanelViewport) => {
@@ -46,7 +46,7 @@ export const createPropertiesSlice: StateCreator<CanvasState, [], [], Properties
                     : (panel.linkedToMaster ? { ...panel, viewport } : panel)),
             })),
         }));
-        scheduleCanvasSave(canvasId, get);
+        markDirty(canvasId);
     },
 
     updatePrimaryViewport: (depthFrom, depthTo) => {
@@ -60,6 +60,6 @@ export const createPropertiesSlice: StateCreator<CanvasState, [], [], Properties
                     ? { ...panel, viewport: { depthFrom, depthTo } } : panel),
             })),
         }));
-        scheduleCanvasSave(activeCanvasId, get);
+        markDirty(activeCanvasId);
     },
 });

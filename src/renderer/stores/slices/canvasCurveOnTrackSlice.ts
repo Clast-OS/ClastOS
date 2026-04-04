@@ -1,7 +1,7 @@
 import type { StateCreator } from 'zustand';
 import type { CurveOnTrack, Track } from '../../features/canvas-engine/models';
 import type { CanvasState } from './canvasStore.types';
-import { scheduleCanvasSave, updateCanvasDocument, withUpdatedTimestamp } from './canvasHelpers';
+import { markDirty, updateCanvasDocument, withUpdatedTimestamp } from './canvasHelpers';
 
 export type CurveOnTrackSlice = Pick<CanvasState,
     'addCurveToTrack' | 'removeCurveFromTrack' | 'reorderCurveOnTrack' | 'applyCurveFill'
@@ -24,7 +24,7 @@ export const createCurveOnTrackSlice: StateCreator<CanvasState, [], [], CurveOnT
             selectedCurveInstanceIds: [curveWithInstance.instanceId],
             isPropertiesPanelOpen: true,
         }));
-        scheduleCanvasSave(canvasId, get);
+        markDirty(canvasId);
     },
 
     removeCurveFromTrack: (canvasId, panelId, trackId, instanceId) => {
@@ -40,7 +40,7 @@ export const createCurveOnTrackSlice: StateCreator<CanvasState, [], [], CurveOnT
             selectedCurveInstanceId: state.selectedCurveInstanceId === instanceId ? null : state.selectedCurveInstanceId,
             selectedCurveInstanceIds: state.selectedCurveInstanceIds.filter((id) => id !== instanceId),
         }));
-        scheduleCanvasSave(canvasId, get);
+        markDirty(canvasId);
     },
 
     reorderCurveOnTrack: (canvasId, panelId, trackId, instanceId, direction) => {
@@ -62,7 +62,7 @@ export const createCurveOnTrackSlice: StateCreator<CanvasState, [], [], CurveOnT
                     : panel),
             })),
         }));
-        scheduleCanvasSave(canvasId, get);
+        markDirty(canvasId);
     },
 
     applyCurveFill: (context: { panelId: string; track: Track; curve: CurveOnTrack }, fillType: string) => {

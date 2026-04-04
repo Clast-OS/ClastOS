@@ -5,6 +5,7 @@ import type { CanvasStateMethods } from './canvasStore.methods';
 interface CanvasStateBase {
     canvases: CanvasDocument[];
     saveStatusByCanvasId: Record<string, 'saving' | 'saved' | null>;
+    isDirty: Record<string, boolean>;
     activeCanvasId: string | null;
     activeWellId: string | null;
     activeWellName: string | null;

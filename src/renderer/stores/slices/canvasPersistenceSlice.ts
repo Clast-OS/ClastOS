@@ -1,10 +1,6 @@
 import type { StateCreator } from 'zustand';
 import type { CanvasState } from './canvasStore.types';
-import {
-    saveFlashTimers,
-    saveInFlight,
-    saveTimers,
-} from './canvasHelpers';
+import { saveInFlight } from './canvasHelpers';
 import { loadCanvasesFromDB } from './canvasPersistenceLoad';
 import { openWellCanvasForWell, saveCanvasesToDB } from './canvasPersistenceSave';
 
@@ -30,10 +26,6 @@ export const createPersistenceSlice: StateCreator<CanvasState, [], [], Persisten
     },
 
     resetCanvasState: () => {
-        saveTimers.forEach((timerId) => window.clearTimeout(timerId));
-        saveTimers.clear();
-        saveFlashTimers.forEach((timerId) => window.clearTimeout(timerId));
-        saveFlashTimers.clear();
         saveInFlight.clear();
 
         set({
@@ -56,6 +48,7 @@ export const createPersistenceSlice: StateCreator<CanvasState, [], [], Persisten
             isPropertiesPanelOpen: false,
             crosshairEnabled: true,
             saveStatusByCanvasId: {},
+            isDirty: {},
         });
     },
 });

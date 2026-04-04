@@ -1,7 +1,7 @@
 import type { StateCreator } from 'zustand';
 import type { Track, TrackType } from '../../features/canvas-engine/models';
 import type { CanvasState } from './canvasStore.types';
-import { DEFAULT_TRACK_WIDTH, scheduleCanvasSave, updateCanvasDocument, withUpdatedTimestamp } from './canvasHelpers';
+import { DEFAULT_TRACK_WIDTH, markDirty, updateCanvasDocument, withUpdatedTimestamp } from './canvasHelpers';
 
 export type TrackMutationSlice = Pick<CanvasState, 'addTrack' | 'removeTrack' | 'reorderTrack'>;
 
@@ -17,7 +17,7 @@ const makeTrack = (type: TrackType): Track => ({
 const clampIdx = (len: number, idx?: number) =>
     idx === undefined ? len : Math.max(0, Math.min(idx, len));
 
-export const createTrackMutationSlice: StateCreator<CanvasState, [], [], TrackMutationSlice> = (set, get) => ({
+export const createTrackMutationSlice: StateCreator<CanvasState, [], [], TrackMutationSlice> = (set) => ({
     addTrack: (canvasId, panelId, insertIndex, type = 'curve') => {
         const track = makeTrack(type);
         let didInsert = false;
@@ -35,7 +35,7 @@ export const createTrackMutationSlice: StateCreator<CanvasState, [], [], TrackMu
             isPropertiesPanelOpen: didInsert ? true : state.isPropertiesPanelOpen,
         }));
         if (!didInsert) return null;
-        scheduleCanvasSave(canvasId, get);
+        markDirty(canvasId);
         return track.trackId;
     },
 
@@ -52,7 +52,7 @@ export const createTrackMutationSlice: StateCreator<CanvasState, [], [], TrackMu
             selectedCurveInstanceIds: [],
             isPropertiesPanelOpen: false,
         }));
-        scheduleCanvasSave(canvasId, get);
+        markDirty(canvasId);
     },
 
     reorderTrack: (canvasId, panelId, sourceIndex, targetIndex) => {
@@ -70,6 +70,6 @@ export const createTrackMutationSlice: StateCreator<CanvasState, [], [], TrackMu
                 }),
             })),
         }));
-        scheduleCanvasSave(canvasId, get);
+        markDirty(canvasId);
     },
 });

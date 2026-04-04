@@ -1,7 +1,6 @@
 import { fetchBackend } from '../../lib/backendClient';
 import { BackendRequestError } from '../../lib/backendErrors';
 import type { CanvasState } from './canvasStore.types';
-import { SAVE_DEBOUNCE_MS } from './canvasConstants';
 
 type SetState = (partial: Partial<CanvasState> | ((state: CanvasState) => Partial<CanvasState>)) => void;
 type GetState = () => CanvasState;
@@ -9,9 +8,7 @@ type GetState = () => CanvasState;
 let _storeSet: SetState;
 let _storeGet: GetState;
 
-export const saveTimers = new Map<string, number>();
 export const persistedCanvasIds = new Set<string>();
-export const saveFlashTimers = new Map<string, number>();
 export const lastPersistedSnapshots = new Map<string, string>();
 export const saveInFlight = new Map<string, Promise<void>>();
 
@@ -42,17 +39,9 @@ export async function persistCanvasDocument(canvasId: string, get: GetState): Pr
             persistedCanvasIds.add(canvasId);
             _storeSet((s) => ({
                 saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: 'saved' },
+                isDirty: { ...s.isDirty, [canvasId]: false },
             }));
-            const flashTimer = saveFlashTimers.get(canvasId);
-            if (flashTimer) window.clearTimeout(flashTimer);
-            saveFlashTimers.set(canvasId, window.setTimeout(() => {
-                _storeSet((s) => ({
-                    saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: null },
-                }));
-                saveFlashTimers.delete(canvasId);
-            }, 2000));
         } catch (err: unknown) {
-            // If canvas doesn't exist yet → create it via POST
             if (err instanceof BackendRequestError && err.status === 404) {
                 try {
                     await fetchBackend('/canvases', {
@@ -64,6 +53,7 @@ export async function persistCanvasDocument(canvasId: string, get: GetState): Pr
                     persistedCanvasIds.add(canvasId);
                     _storeSet((s) => ({
                         saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: 'saved' },
+                        isDirty: { ...s.isDirty, [canvasId]: false },
                     }));
                 } catch {
                     _storeSet((s) => ({
@@ -83,14 +73,8 @@ export async function persistCanvasDocument(canvasId: string, get: GetState): Pr
     await promise;
 }
 
-export function scheduleCanvasSave(canvasId: string, get: GetState): void {
-    const existing = saveTimers.get(canvasId);
-    if (existing) window.clearTimeout(existing);
+export function markDirty(canvasId: string): void {
     _storeSet((s) => ({
-        saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: 'saving' },
+        isDirty: { ...s.isDirty, [canvasId]: true },
     }));
-    saveTimers.set(canvasId, window.setTimeout(() => {
-        saveTimers.delete(canvasId);
-        void persistCanvasDocument(canvasId, get);
-    }, SAVE_DEBOUNCE_MS));
 }

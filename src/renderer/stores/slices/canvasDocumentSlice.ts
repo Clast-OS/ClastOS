@@ -3,7 +3,7 @@ import type { CanvasState } from './canvasStore.types';
 import {
     createEmptyCanvasDocument,
     initStoreRefs,
-    scheduleCanvasSave,
+    markDirty,
 } from './canvasHelpers';
 import {
     createDeleteCanvas,
@@ -15,6 +15,7 @@ export type DocumentSlice = Pick<
     CanvasState,
     | 'canvases'
     | 'saveStatusByCanvasId'
+    | 'isDirty'
     | 'createCanvas'
     | 'deleteCanvas'
     | 'renameCanvas'
@@ -27,6 +28,7 @@ export const createDocumentSlice: StateCreator<CanvasState, [], [], DocumentSlic
     return {
         canvases: [],
         saveStatusByCanvasId: {},
+        isDirty: {},
 
         createCanvas: (name) => {
             const canvas = createEmptyCanvasDocument(name);
@@ -37,7 +39,7 @@ export const createDocumentSlice: StateCreator<CanvasState, [], [], DocumentSlic
                 selectedCurveInstanceId: null,
                 selectedCurveInstanceIds: [],
             }));
-            scheduleCanvasSave(canvas.canvasId, get);
+            markDirty(canvas.canvasId);
             return canvas.canvasId;
         },
 

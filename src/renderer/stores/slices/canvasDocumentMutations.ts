@@ -3,8 +3,6 @@ import type { CanvasState } from './canvasStore.types';
 import {
     lastPersistedSnapshots,
     persistedCanvasIds,
-    saveFlashTimers,
-    saveTimers,
     updateCanvasDocument,
     withUpdatedTimestamp,
 } from './canvasHelpers';
@@ -14,17 +12,6 @@ type SetState = (partial: Partial<CanvasState> | ((state: CanvasState) => Partia
 
 export function createDeleteCanvas(get: GetState, set: SetState) {
     return (canvasId: string) => {
-        const saveTimer = saveTimers.get(canvasId);
-        if (saveTimer) {
-            window.clearTimeout(saveTimer);
-            saveTimers.delete(canvasId);
-        }
-        const flashTimer = saveFlashTimers.get(canvasId);
-        if (flashTimer) {
-            window.clearTimeout(flashTimer);
-            saveFlashTimers.delete(canvasId);
-        }
-
         const nextCanvases = get().canvases.filter((canvas) => canvas.canvasId !== canvasId);
         set({
             canvases: nextCanvases,
