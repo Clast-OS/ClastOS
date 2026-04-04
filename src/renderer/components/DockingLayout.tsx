@@ -1,4 +1,4 @@
-import { useMemo, useCallback } from 'react'
+import { useMemo, useCallback, useRef } from 'react'
 import { Layout, Model, TabNode, IJsonModel } from 'flexlayout-react'
 import 'flexlayout-react/style/dark.css'
 import { useWorkspaceStore } from '../stores/workspaceStore'
@@ -31,22 +31,30 @@ export default function DockingLayout() {
 
   const workspace = workspaces.find(w => w.id === activeWorkspaceId)
 
-  // Only rebuild model when workspace ID changes (workspace switch).
-  // NOT on every layout JSON change — this breaks the render loop.
-  // flexlayout-react mutates the model internally on drag/resize;
-  // onModelChange captures that and writes to the store.
+  // Rebuild model when layout changes (new tabs, splits, etc.)
+  // Use a ref to prevent the loop: store update → model rebuild → onModelChange → store update
+  const lastLayoutRef = useRef<string | null>(null)
+
+  const layoutKey = JSON.stringify(workspace?.layout)
+
   const model = useMemo(() => {
     if (!workspace) return null
+    lastLayoutRef.current = layoutKey
     try {
       return Model.fromJson(workspace.layout)
     } catch {
       return Model.fromJson(EMPTY_LAYOUT)
     }
-  }, [workspace?.id])
+  }, [layoutKey])
 
   const handleModelChange = useCallback((m: Model) => {
     if (!workspace) return
-    updateWorkspaceLayout(workspace.id, m.toJson())
+    const json = m.toJson()
+    // Only write back if the layout actually changed from what we last built
+    if (JSON.stringify(json) !== lastLayoutRef.current) {
+      lastLayoutRef.current = JSON.stringify(json)
+      updateWorkspaceLayout(workspace.id, json)
+    }
   }, [workspace?.id, updateWorkspaceLayout])
 
   const factory = useCallback((node: TabNode) => {
