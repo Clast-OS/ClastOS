@@ -55,16 +55,19 @@ export default function CanvasPropertiesPanel({ context }: { context: Properties
     },
   })
 
+  const isShading = context?.type === 'shading'
+  const isTrack = context?.type === 'track'
+
   return (
     <PropertiesPanel
       curve={curveContext?.curve ?? null}
-      track={track}
+      track={isTrack ? track : null}
       curveData={null}
       curveMetadata={null}
-      subItem={context?.type === 'shading' ? 'shading' : 'curve'}
+      subItem={isShading ? 'shading' : undefined}
       onClose={() => {}}
       {...handlers}
-      curveIndex={curveContext?.track.curves.findIndex(c => c.instanceId === curveContext.curve.instanceId)}
+      curveIndex={curveContext ? curveContext.track.curves.findIndex(c => c.instanceId === curveContext.curve.instanceId) : undefined}
       totalCurves={curveContext?.track.curves.length}
     />
   )
