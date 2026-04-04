@@ -66,12 +66,12 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
 
     const activeCanvas = canvasId ? store.canvases.find((c) => c.canvasId === canvasId) ?? null : null;
 
-    // Show empty state when no canvas exists
-    if (!canvasId && store.canvases.length === 0) {
+    // Show empty state when no canvas is assigned to this instance
+    if (!canvasId) {
         return (
-            <div className="flex flex-col items-center justify-center h-full gap-3 text-slate-600">
+            <div className="flex flex-col items-center justify-center h-full gap-3 text-slate-600 bg-[#0F1117]">
                 <p className="text-sm">Drop curves here to start</p>
-                <p className="text-xs">or double-click a well for auto-layout</p>
+                <p className="text-xs opacity-60">or double-click a well for auto-layout</p>
             </div>
         )
     }
