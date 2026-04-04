@@ -2,7 +2,6 @@ import { fetchBackendJson } from '../../lib/backendClient';
 import type { CanvasState } from './canvasStore.types';
 import {
     lastPersistedSnapshots,
-    nextDefaultCanvasName,
     normalizeCanvasDocument,
     persistedCanvasIds,
 } from './canvasHelpers';
@@ -48,9 +47,6 @@ export async function loadCanvasesFromDB(
         const { activeWellId, activeWellName } = get();
         if (activeWellId && activeWellName) {
             await get().openWellCanvasForWell(activeWellId, activeWellName);
-            return;
         }
-
-        get().createCanvas(nextDefaultCanvasName([]));
     }
 }

@@ -1,5 +1,5 @@
 // src/renderer/hooks/usePlotInstance.ts
-import { useRef, useEffect, useCallback } from 'react'
+import { useRef, useCallback } from 'react'
 import { usePlotInstanceStore, type PlotInstance } from '../stores/plotInstanceStore'
 import type { PlotComponentProps } from '../plots/types'
 
@@ -27,12 +27,8 @@ export function usePlotInstance(
     (s) => s.instances[documentId]
   )
 
-  useEffect(() => {
-    return () => {
-      usePlotInstanceStore.getState()
-        .destroyInstance(documentId)
-    }
-  }, [documentId])
+  // No cleanup — instance persists while app runs
+  // Prevents curves from disappearing on pane switch
 
   const updateInstance = useCallback(
     (updates: Partial<PlotInstance>) => {

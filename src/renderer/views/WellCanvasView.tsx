@@ -36,10 +36,10 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
     const store = useCanvasStoreSelectors();
     const hasLoadedRef = useRef(false);
 
-    const canvasId = instance?.canvasId
-        ?? (store.canvases.length > 0 ? store.canvases[0].canvasId : null);
+    // Use instance canvasId — do NOT auto-fallback to first canvas
+    const canvasId = instance?.canvasId ?? null;
 
-    // Assign canvasId to instance once — guard against re-runs
+    // Load canvases from DB once on mount, then assign to instance
     useEffect(() => {
         if (!instance) return
         if (instance.canvasId) return
@@ -64,7 +64,17 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
         updateInstance({ canvasId: free?.canvasId ?? store.canvases[0].canvasId })
     }, [])
 
-    const activeCanvas = store.canvases.find((c) => c.canvasId === canvasId) ?? null;
+    const activeCanvas = canvasId ? store.canvases.find((c) => c.canvasId === canvasId) ?? null : null;
+
+    // Show empty state when no canvas exists
+    if (!canvasId && store.canvases.length === 0) {
+        return (
+            <div className="flex flex-col items-center justify-center h-full gap-3 text-slate-600">
+                <p className="text-sm">Drop curves here to start</p>
+                <p className="text-xs">or double-click a well for auto-layout</p>
+            </div>
+        )
+    }
 
     const { curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, loading, error, setError, curveDataVersion } = useCanvasData({ activeCanvasId: canvasId, activeCanvas, currentProjectPath, removeCurveFromTrack: store.removeCurveFromTrack });
     const { primaryWellId, primaryWellName, activeDepthRange, updatePrimaryViewport } = useCanvasViewport({ activeCanvas, activeCanvasId: canvasId, activeWellId: store.activeWellId, curveDataMapRef, curveDataVersion, wellDepthRangeByWellRef, updatePanelViewport: store.updatePanelViewport });
