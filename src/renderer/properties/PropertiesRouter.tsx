@@ -1,4 +1,5 @@
 import type { PropertiesContext } from './types'
+import CanvasPropertiesPanel from './panels/CanvasPropertiesPanel'
 import PlaceholderProperties from './panels/PlaceholderProperties'
 
 export function PropertiesRouter({ context }: { context: PropertiesContext }) {
@@ -11,6 +12,10 @@ export function PropertiesRouter({ context }: { context: PropertiesContext }) {
   }
 
   switch (context.type) {
+    case 'curve':
+    case 'shading':
+    case 'track':
+      return <CanvasPropertiesPanel context={context} />
     default:
       return <PlaceholderProperties context={context} />
   }

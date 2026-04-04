@@ -8,9 +8,9 @@
 ## Plot Documents (via PlotRegistry)
 
 ### Well Canvas
-- ✅ Curve on track (color, line width, scale min/max, log/linear, reversed, opacity, fill)
-- ✅ Track (width, scale type, background)
-- ✅ Shading/fill properties
+- ✅ Curve on track (color, line width, scale min/max, log/linear, reversed, opacity, fill, presets)
+- ✅ Track (width, scale type, background, move left/right)
+- ✅ Shading/fill properties (reference curve, fill mode, colors)
 - 🔲 Canvas document itself (name, theme, scale)
 - 🔲 Depth track (width, units)
 
