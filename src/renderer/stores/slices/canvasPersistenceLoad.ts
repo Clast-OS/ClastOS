@@ -4,7 +4,6 @@ import {
     lastPersistedSnapshots,
     nextDefaultCanvasName,
     normalizeCanvasDocument,
-    persistCanvasDocument,
     persistedCanvasIds,
 } from './canvasHelpers';
 
@@ -52,7 +51,6 @@ export async function loadCanvasesFromDB(
             return;
         }
 
-        const defaultCanvasId = get().createCanvas(nextDefaultCanvasName([]));
-        await persistCanvasDocument(defaultCanvasId, get);
+        get().createCanvas(nextDefaultCanvasName([]));
     }
 }

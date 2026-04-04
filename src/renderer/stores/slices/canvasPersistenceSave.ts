@@ -59,6 +59,5 @@ export async function openWellCanvasForWell(
         isPropertiesPanelOpen: false,
     }));
 
-    await persistCanvasDocument(canvas.canvasId, get);
     return canvas.canvasId;
 }
