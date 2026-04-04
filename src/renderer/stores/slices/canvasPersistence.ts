@@ -1,4 +1,5 @@
 import { fetchBackend } from '../../lib/backendClient';
+import { BackendRequestError } from '../../lib/backendErrors';
 import type { CanvasState } from './canvasStore.types';
 import { SAVE_DEBOUNCE_MS } from './canvasConstants';
 
@@ -50,10 +51,30 @@ export async function persistCanvasDocument(canvasId: string, get: GetState): Pr
                 }));
                 saveFlashTimers.delete(canvasId);
             }, 2000));
-        } catch {
-            _storeSet((s) => ({
-                saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: null },
-            }));
+        } catch (err: unknown) {
+            // If canvas doesn't exist yet → create it via POST
+            if (err instanceof BackendRequestError && err.status === 404) {
+                try {
+                    await fetchBackend('/canvases', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name: canvas.name, canvas_json: canvas }),
+                    });
+                    lastPersistedSnapshots.set(canvasId, snapshot);
+                    persistedCanvasIds.add(canvasId);
+                    _storeSet((s) => ({
+                        saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: 'saved' },
+                    }));
+                } catch {
+                    _storeSet((s) => ({
+                        saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: null },
+                    }));
+                }
+            } else {
+                _storeSet((s) => ({
+                    saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: null },
+                }));
+            }
         } finally {
             saveInFlight.delete(canvasId);
         }

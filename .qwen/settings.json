@@ -33,7 +33,8 @@
       "Bash(npm start)",
       "Bash(/users/evaristo_ariza/.pyenv/versions/3.11.9/bin/python3.11 *)",
       "Bash(cat *)",
-      "Bash(mv *)"
+      "Bash(mv *)",
+      "Bash(git *)"
     ]
   },
   "$version": 3
