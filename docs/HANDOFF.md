@@ -1,14 +1,15 @@
 # ClastOS Handoff — No Auto-Canvas, Pane Switch Preserves Curves
 
-**Last agent:** opencode (no auto-canvas, new canvas works, pane switch preserves curves)
-**Date:** 2026-04-03
+**Last agent:** opencode (fix curve drop from scratch)
+**Date:** 2026-04-04
 
 ## Completed (latest session)
+- **Fix curve drop from scratch:** Added `useCanvasDragDrop` hooks to empty state in `WellCanvasView.tsx`. When no canvas exists, the empty state now has drag/drop handlers attached so users can drop curves to create a new canvas automatically.
+
+## Completed (previous sessions)
 - **No auto-canvas on startup:** Removed `get().createCanvas(nextDefaultCanvasName([]))` from `canvasPersistenceLoad.ts` and `loadCanvasesFromDB`. App opens with empty workspace — no canvas created automatically. WellCanvasView shows empty state hint text when no canvas exists.
 - **Pane switch preserves curves:** Removed `destroyInstance` cleanup from `usePlotInstance.ts` useEffect. Instances persist in memory while the app runs, preventing curve data loss when switching between panes.
 - **canvasId no longer auto-fallbacks:** `canvasId` is now `instance?.canvasId ?? null` — no automatic fallback to first canvas. Empty state shown when no canvas is assigned.
-
-## Completed (previous sessions)
 - **DockingLayout render loop fix:** `useMemo` dependency changed to `[workspace?.id]` only.
 - **Properties system:** `PropertiesContext` types, `PropertiesRouter`, `PlaceholderProperties`, `propertiesStore`.
 - **Removed autosave:** All auto-save triggers removed. Manual save only (Cmd+S / 💾).
@@ -16,9 +17,7 @@
 - **Plot instance isolation:** Each plot tab has independent state via `plotInstanceStore`.
 
 ## Files Modified
-- `src/renderer/views/WellCanvasView.tsx` — `canvasId` no longer auto-fallbacks, empty state shown when no canvas
-- `src/renderer/hooks/usePlotInstance.ts` — Removed `destroyInstance` cleanup
-- `src/renderer/stores/slices/canvasPersistenceLoad.ts` — Removed auto-`createCanvas` fallback
+- `src/renderer/views/WellCanvasView.tsx` — Added drag/drop handlers to empty state, created refs at top level for engine/metadata
 
 ## Last Committed
 - "fix: no auto-canvas, new canvas works, pane switch preserves curves"

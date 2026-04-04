@@ -45,7 +45,7 @@ export async function handleDropCurve(params: DropParams) {
         // Create canvas on first drop
         const newCanvasId = createCanvas(nextCanvasName);
         setActiveCanvas(newCanvasId);
-        await new Promise(resolve => setTimeout(resolve, 0));
+        // Get the canvas from the store immediately after creation
         canvas = useCanvasStore.getState().canvases.find(c => c.canvasId === newCanvasId) ?? null;
         if (!canvas) {
             console.error('[drop] Failed to create canvas');

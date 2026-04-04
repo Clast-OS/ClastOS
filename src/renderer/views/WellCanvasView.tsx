@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../shared/stores/appStore';
 import { useProjectStore } from '../shared/stores/projectStore';
@@ -36,6 +36,10 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
     const store = useCanvasStoreSelectors();
     const hasLoadedRef = useRef(false);
 
+    // Create refs needed for drag-drop even before canvas exists
+    const engineRef = useRef<import('../features/canvas-engine/CanvasEngine').CanvasEngine | null>(null);
+    const curveMetadataByWellRef = useRef<Record<string, Array<{ curve_id: string; curve_name: string; unit: string; display_defaults?: { color_hex: string; scale_min: number | null; scale_max: number | null; scale_type: 'linear' | 'log'; scale_reversed: boolean } }>>>({});
+
     // Use instance canvasId — do NOT auto-fallback to first canvas
     const canvasId = instance?.canvasId ?? null;
 
@@ -67,18 +71,27 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
     const activeCanvas = canvasId ? store.canvases.find((c) => c.canvasId === canvasId) ?? null : null;
 
     // Show empty state when no canvas is assigned to this instance
+    // But still attach drag/drop handlers so user can drop to create canvas
     if (!canvasId) {
+        // Need local setError for this case since useCanvasData isn't called
+        const [, setLocalError] = useState<string | null>(null);
+        const { handleDragOver, handleDragLeave, handleDrop } = useCanvasDragDrop({ surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, engineRef, curveMetadataByWellRef, activeCanvas: null, nextCanvasName: useNextCanvasName(store.canvases), createCanvas: store.createCanvas, setActiveCanvas: store.setActiveCanvas, setActiveWell: store.setActiveWell, addTrack: store.addTrack, addCurveToTrack: store.addCurveToTrack, setError: setLocalError, onCanvasCreated: (canvasId: string) => updateInstance({ canvasId }) });
         return (
-            <div className="flex flex-col items-center justify-center h-full gap-3 text-slate-600 bg-[#0F1117]">
+            <div 
+                className="flex flex-col items-center justify-center h-full gap-3 text-slate-600 bg-[#0F1117]"
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+            >
                 <p className="text-sm">Drop curves here to start</p>
                 <p className="text-xs opacity-60">or double-click a well for auto-layout</p>
             </div>
         )
     }
 
-    const { curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, loading, error, setError, curveDataVersion } = useCanvasData({ activeCanvasId: canvasId, activeCanvas, currentProjectPath, removeCurveFromTrack: store.removeCurveFromTrack });
+    const { curveDataMapRef, wellDepthRangeByWellRef, loading, error, setError, curveDataVersion } = useCanvasData({ activeCanvasId: canvasId, activeCanvas, currentProjectPath, removeCurveFromTrack: store.removeCurveFromTrack });
     const { primaryWellId, primaryWellName, activeDepthRange, updatePrimaryViewport } = useCanvasViewport({ activeCanvas, activeCanvasId: canvasId, activeWellId: store.activeWellId, curveDataMapRef, curveDataVersion, wellDepthRangeByWellRef, updatePanelViewport: store.updatePanelViewport });
-    const { engineRef } = useCanvasEngine({ containerRef: s.containerRef, pendingAdditiveSelectRef: s.pendingAdditiveSelectRef, setCursorPosition: s.setCursorPosition, activeTheme, activeWellId: store.activeWellId, activeCanvas, activeDepthRange, curveDataMapRef, curveDataVersion, selectedTrackId: store.selectedTrackId, selectedCurveInstanceId: store.selectedCurveInstanceId, selectedCurveInstanceIds: store.selectedCurveInstanceIds, unitSystem: activeProject?.unit_system ?? null, crosshairEnabled: store.crosshairEnabled, isVisible, selectedDepths, selectionColor, activeCanvasId: canvasId, cursorDepth: store.cursorDepth });
+    useCanvasEngine({ containerRef: s.containerRef, pendingAdditiveSelectRef: s.pendingAdditiveSelectRef, setCursorPosition: s.setCursorPosition, activeTheme, activeWellId: store.activeWellId, activeCanvas, activeDepthRange, curveDataMapRef, curveDataVersion, selectedTrackId: store.selectedTrackId, selectedCurveInstanceId: store.selectedCurveInstanceId, selectedCurveInstanceIds: store.selectedCurveInstanceIds, unitSystem: activeProject?.unit_system ?? null, crosshairEnabled: store.crosshairEnabled, isVisible, selectedDepths, selectionColor, activeCanvasId: canvasId, cursorDepth: store.cursorDepth });
 
     const trackLayout = useTrackLayout(activeCanvas);
     const selCurveCtx = useSelectedCurveContext(activeCanvas, store.selectedCurveInstanceId);
