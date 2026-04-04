@@ -1,67 +1,59 @@
-# ClastOS Handoff — Canvas Loading After Instance Isolation
+# ClastOS Handoff — Properties System
 
-**Last agent:** opencode (canvas loading fix after instance isolation)
+**Last agent:** opencode (properties router, context store, inventory)
 **Date:** 2026-04-03
 
 ## Completed (latest session)
-- **Canvas loading after instance isolation:** WellCanvasView now auto-loads the first available canvas from DB when `canvasId` is null (new instance). Uses `useCanvasStore.getState().loadCanvasesFromDB()` to fetch, then sets `canvasId` to the first canvas found. CrossplotEngine resize null guard already in place.
+- **Properties system:** Created `src/renderer/properties/` with `PropertiesContext` types, `PropertiesRouter`, `PlaceholderProperties` component, and `PROPERTIES_INVENTORY.md` audit.
+- **propertiesStore:** New global store (`src/renderer/stores/propertiesStore.ts`) with `context`, `setContext`, `clearContext`. All selectable items route through this.
+- **PropertiesDockContent:** Replaced old logic with `PropertiesRouter` that reads from `propertiesStore`.
+- **WellCanvasView curve/track selection:** Engine init now calls `setContext` when curves or tracks are selected, and `clearContext` when deselected.
+- **ProjectBrowser item clicks:** Well, dataset, and curve inspect actions now call `setContext` with appropriate context type.
+- **PlaceholderProperties:** Shows context type + JSON dump for any item without a real properties panel — development scaffold.
 
 ## Completed (previous sessions)
-- **Absolute container for flexlayout:** DockingLayout wrapper uses `position: absolute; inset: 0` as required by flexlayout-react for proper sizing.
-- **Persist version → 6:** Clears all stale tabs from previous test clicks, resets to empty "Pane 1" workspace.
-- **DockingLayout hooks order and model rebuild:** All hooks before conditional returns. Model only rebuilds when tab structure changes (`modelKey` ref), not on every splitter drag. Switched from `light.css` to `dark.css`.
-- **Default pane on startup:** Store initializes with one workspace (`pane-default`, named "Pane 1") and `activeWorkspaceId` set to it. Persist version 6 with `migrate` that resets to defaults. `window.__workspaceStore` for DevTools debugging.
-- **Replaced react-mosaic-component with flexlayout-react:** Full docking workspace with drag-to-split, tabs within panels, resizable splitters, and JSON serialization.
-- **workspaceStore rewrite:** New store with `Workspace[]` array, `activeWorkspaceId`, `createWorkspace`, `deleteWorkspace`, `renameWorkspace`, `duplicateWorkspace`, `openPlotInWorkspace`. Each workspace has its own `IJsonModel` layout persisted via electron-store.
-- **TopNav.tsx / TopActions.tsx:** Split toolbar into centered nav (Plot/Workflow/Dashboard) and right-aligned action icons (Save/Agent/Settings).
-- **WorkspaceTabs.tsx:** Tab bar showing "Pane 1" + [+]. Click to switch, double-click to rename, × to delete.
-- **Resize handles:** 4px absolute-positioned separators on ProjectBrowserDock (right edge) and PropertiesDock (left edge).
-- **CrossplotEngine null guard:** `resize()` now checks `if (!this.app) return` before accessing renderer.
-- **CSS overrides:** flexlayout-react dark theme (#0F1117 backgrounds, #1E2530 splitters, #3B82F6 highlights).
-- **Removed:** react-mosaic-component, DocumentPane, DocumentRenderer, DocumentTabBar, PaneToolbar, DocumentPaneLaunchButtons, CanvasPropertiesWrapper, useAppKeyboardShortcuts, workspaceStore.types.ts, Toolbar.tsx (replaced by TopNav+TopActions).
+- **Canvas loading after instance isolation:** WellCanvasView auto-loads first canvas from DB when `canvasId` is null.
+- **Absolute container for flexlayout:** DockingLayout uses `position: absolute; inset: 0`.
+- **Persist version → 6:** Clears stale tabs, resets to empty "Pane 1".
+- **DockingLayout hooks order:** All hooks before conditional returns. Model rebuilds on tab structure change.
+- **Default pane on startup:** Store initializes with `pane-default`, `activeWorkspaceId` set.
+- **Replaced react-mosaic-component with flexlayout-react:** Full docking workspace.
+- **workspaceStore rewrite:** `Workspace[]` array, `openPlotInWorkspace`, etc.
+- **TopNav.tsx / TopActions.tsx:** Centered nav + right-aligned icons.
+- **WorkspaceTabs.tsx:** Pane tab bar with create/rename/delete.
+- **Resize handles:** 4px absolute separators.
+- **CrossplotEngine null guard:** `resize()` checks `this.app?.renderer`.
+- **Removed autosave:** All auto-save triggers removed. Manual save only (Cmd+S / 💾).
+- **Canvas engine waits for dimensions:** `requestAnimationFrame` retry until container has non-zero size.
+- **Canvas POST payload includes `canvas_id`:** Fixed 422 on create.
+- **Save on unmount:** WellCanvasView saves canvas when tab closes.
+- **Wheel zoom uses native listener:** `addEventListener('wheel', ..., { passive: false })`.
+- **Plot instance isolation:** Each plot tab has independent state via `plotInstanceStore`.
 
 ## Files Created
-- `src/renderer/components/DockingLayout.tsx` — flexlayout-react Layout wrapper with factory
-- `src/renderer/components/WorkspaceTabs.tsx` — Pane tab bar with create/rename/delete
-- `src/renderer/components/TopNav.tsx` — Centered nav: Plot/Workflow/Dashboard
-- `src/renderer/components/TopActions.tsx` — Right-aligned icons: Save/Agent/Settings
-
-## Files Deleted
-- `src/renderer/components/DocumentPane.tsx` — Replaced by flexlayout tabs
-- `src/renderer/components/DocumentRenderer.tsx` — Replaced by factory in DockingLayout
-- `src/renderer/components/DocumentTabBar.tsx` — Replaced by flexlayout tab strip
-- `src/renderer/components/PaneToolbar.tsx` — Replaced by flexlayout toolbar
-- `src/renderer/components/DocumentPaneLaunchButtons.tsx` — Orphaned
-- `src/renderer/components/CanvasPropertiesWrapper.tsx` — Orphaned
-- `src/renderer/hooks/useAppKeyboardShortcuts.ts` — Orphaned
-- `src/renderer/stores/workspaceStore.types.ts` — Types inline in workspaceStore.ts
-- `src/renderer/features/app/components/Toolbar.tsx` — Replaced by TopNav + TopActions
+- `src/renderer/properties/types.ts` — `PropertiesContext` union type
+- `src/renderer/properties/PropertiesRouter.tsx` — Routes context to correct panel
+- `src/renderer/properties/panels/PlaceholderProperties.tsx` — Placeholder for unimplemented panels
+- `src/renderer/properties/PROPERTIES_INVENTORY.md` — Full audit of properties status
+- `src/renderer/stores/propertiesStore.ts` — Global properties context store
 
 ## Files Modified
-- `src/renderer/stores/workspaceStore.ts` — Default pane on init, version 6, `window.__workspaceStore` debug
-- `src/renderer/components/AppShell.tsx` — TopNav + TopActions layout
-- `src/renderer/components/ProjectBrowserDock.tsx` — 4px absolute resize handle
-- `src/renderer/components/PropertiesDock.tsx` — 4px absolute resize handle
-- `src/renderer/components/PropertiesDockContent.tsx` — Reads active tab from flexlayout model
-- `src/renderer/index.css` — flexlayout-react theme overrides
-- `src/renderer/App.tsx` — Removed `useAppKeyboardShortcuts` import
-- `src/renderer/plots/well_canvas/WellCanvasProperties.tsx` — Simplified stub
-- `src/renderer/features/canvas-engine/CrossplotEngine.ts` — Null guard on `resize()`
-- `package.json` — Removed react-mosaic-component, added flexlayout-react
+- `src/renderer/components/PropertiesDockContent.tsx` — Uses `PropertiesRouter`
+- `src/renderer/features/canvas/hooks/useCanvasEngine/engineInit.ts` — Calls `setContext` on curve/track select
+- `src/renderer/features/project-browser/hooks/useProjectBrowserInspectActions.ts` — Calls `setContext` on well/dataset/curve inspect
 
 ## Last Committed
-- "fix: remove classNameMapper breaking flexlayout CSS"
+- "feat: properties system with router, context store, full inventory audit"
 
 ## Next Steps
-- **Crossplot state persistence:** Crossplot config lives in flexlayout tab `config` — verify it survives app restart.
-- **Properties panel per plot type:** WellCanvasProperties and CrossplotProperties are minimal stubs — wire up real property panels.
+- **Implement real properties panels:** Move existing `PropertiesPanel` (curve/track/shading) into the properties system as routed panels.
+- **Crossplot state persistence:** Crossplot config in flexlayout tab `config` — verify survives app restart.
 - **Drag canvas from ProjectBrowser:** Update canvas drag handler to call `openPlotInWorkspace('well_canvas')`.
-- **Remove debug logs from TopNav:** `[plot]` console.logs in `handleOpenPlot` should be removed once confirmed working.
 
 ## Warnings
-- **Depth Precision:** Always use `round(depth, 4)` when parsing or comparing depths.
+- **Depth Precision:** Always use `round(depth, 4)`.
 - **Composite Key Format:** `well_id|depth` — do not change separator.
 - **API route split:** Project item deletion routes moved to `api/project_items.py`.
 - **DocumentType is `string`** — loses compile-time exhaustiveness checks.
 - **flexlayout-react uses `dark.css`** — imported in DockingLayout.tsx.
-- **Persist key:** `clastos-workspace-v2` with version 6. Old persisted state will be reset.
+- **Persist key:** `clastos-workspace-v2` with version 6.
