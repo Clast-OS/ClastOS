@@ -2,6 +2,7 @@ import type { CanvasEngine } from '../../canvas-engine/CanvasEngine';
 import type { CurveOnTrack } from '../../canvas-engine/models';
 import type { CurveDragPayload } from '../../../shared/types/drag';
 import { fetchBackendJson } from '../../../lib/backendClient';
+import { useCanvasStore } from '../../../stores/canvasStore';
 
 interface CurveMetadata {
     curve_id: string;
@@ -16,9 +17,13 @@ interface DropParams {
     curveMetadataByWellRef: React.RefObject<Record<string, CurveMetadata[]>>;
     engineRef: React.RefObject<CanvasEngine | null>;
     activeCanvas: { canvasId: string; panels: Array<{ panelId: string; tracks: Array<{ trackId: string; trackType?: string; curves: CurveOnTrack[] }> }> } | null;
+    nextCanvasName: string;
+    createCanvas: (name: string) => string;
+    setActiveCanvas: (canvasId: string) => void;
     setActiveWell: (wellId: string, wellName: string) => void;
     addTrack: (canvasId: string, panelId: string, insertIndex?: number) => string | null;
     addCurveToTrack: (canvasId: string, panelId: string, trackId: string, curve: Omit<CurveOnTrack, 'instanceId'>) => void;
+    onCanvasCreated?: (canvasId: string) => void;
 }
 
 const fetchCurveMetadata = async (payload: CurveDragPayload, byWell: React.RefObject<Record<string, CurveMetadata[]>>): Promise<CurveMetadata> => {
@@ -32,13 +37,24 @@ const fetchCurveMetadata = async (payload: CurveDragPayload, byWell: React.RefOb
 };
 
 export async function handleDropCurve(params: DropParams) {
-    const { payload, dropX, curveMetadataByWellRef, engineRef, activeCanvas, setActiveWell, addTrack, addCurveToTrack } = params;
+    const { payload, dropX, curveMetadataByWellRef, engineRef, activeCanvas, nextCanvasName, createCanvas, setActiveCanvas, setActiveWell, addTrack, addCurveToTrack, onCanvasCreated } = params;
     setActiveWell(payload.wellId, payload.wellName);
-    if (!activeCanvas) {
-        console.warn('[drop] No active canvas — drop ignored. Create a canvas first.');
-        return;
+
+    let canvas = activeCanvas;
+    if (!canvas) {
+        // Create canvas on first drop
+        const newCanvasId = createCanvas(nextCanvasName);
+        setActiveCanvas(newCanvasId);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        canvas = useCanvasStore.getState().canvases.find(c => c.canvasId === newCanvasId) ?? null;
+        if (!canvas) {
+            console.error('[drop] Failed to create canvas');
+            return;
+        }
+        if (onCanvasCreated) onCanvasCreated(newCanvasId);
     }
-    const primaryPanel = activeCanvas.panels[0];
+
+    const primaryPanel = canvas.panels[0];
     if (!primaryPanel) throw new Error('Well Canvas is missing its primary panel');
     const meta = await fetchCurveMetadata(payload, curveMetadataByWellRef);
     const dropTarget = engineRef.current?.getDropTargetAtX(dropX) ?? null;
@@ -46,7 +62,7 @@ export async function handleDropCurve(params: DropParams) {
     let targetTrackId: string | null = dropTarget?.type === 'track' ? dropTarget.trackId : null;
     let insertIndex: number | undefined;
     if (dropTarget?.type === 'track') {
-        const panel = activeCanvas.panels.find((p) => p.panelId === dropTarget.panelId);
+        const panel = canvas.panels.find((p) => p.panelId === dropTarget.panelId);
         const track = panel?.tracks.find((t) => t.trackId === dropTarget.trackId);
         if (track?.trackType === 'depth') {
             targetTrackId = null;
@@ -56,10 +72,10 @@ export async function handleDropCurve(params: DropParams) {
     }
     if (!targetTrackId) {
         if (insertIndex === undefined && dropTarget?.type === 'insert') insertIndex = dropTarget.insertIndex;
-        targetTrackId = addTrack(activeCanvas.canvasId, targetPanelId, insertIndex);
-        if (!targetTrackId && targetPanelId !== primaryPanel.panelId) { targetPanelId = primaryPanel.panelId; targetTrackId = addTrack(activeCanvas.canvasId, targetPanelId); }
+        targetTrackId = addTrack(canvas.canvasId, targetPanelId, insertIndex);
+        if (!targetTrackId && targetPanelId !== primaryPanel.panelId) { targetPanelId = primaryPanel.panelId; targetTrackId = addTrack(canvas.canvasId, targetPanelId); }
     }
     if (!targetTrackId) throw new Error('Could not determine a target track');
     const d = meta.display_defaults ?? { color_hex: '#6B7280', scale_min: null, scale_max: null, scale_type: 'linear' as const, scale_reversed: false };
-    addCurveToTrack(activeCanvas.canvasId, targetPanelId, targetTrackId, { curveId: payload.curveId, curveName: payload.curveName, wellId: payload.wellId, wellName: payload.wellName, color: d.color_hex, lineWidth: 2, opacity: 1, scaleMin: d.scale_min ?? 0, scaleMax: d.scale_max ?? 1, scaleType: d.scale_type, scaleReversed: d.scale_reversed, visible: true, unit: (meta as any).unit || payload.unit });
+    addCurveToTrack(canvas.canvasId, targetPanelId, targetTrackId, { curveId: payload.curveId, curveName: payload.curveName, wellId: payload.wellId, wellName: payload.wellName, color: d.color_hex, lineWidth: 2, opacity: 1, scaleMin: d.scale_min ?? 0, scaleMax: d.scale_max ?? 1, scaleType: d.scale_type, scaleReversed: d.scale_reversed, visible: true, unit: (meta as any).unit || payload.unit });
 }
