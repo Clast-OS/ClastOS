@@ -26,6 +26,43 @@ import { useWellCanvasViewState } from './useWellCanvasViewState';
 import { usePlotInstance } from '../hooks/usePlotInstance';
 import { usePlotInstanceStore } from '../stores/plotInstanceStore';
 import type { PlotComponentProps } from '../plots/types';
+import type { CanvasEngine } from '../features/canvas-engine/CanvasEngine';
+import type { CurveOnTrack } from '../features/canvas-engine/models';
+
+interface CurveMetadata {
+    curve_id: string;
+    curve_name: string;
+    unit: string;
+    display_defaults?: { color_hex: string; scale_min: number | null; scale_max: number | null; scale_type: 'linear' | 'log'; scale_reversed: boolean };
+}
+
+const EmptyStateWithDrop: React.FC<{
+    surfaceRef: React.RefObject<HTMLDivElement | null>;
+    scrollRef: React.RefObject<HTMLDivElement | null>;
+    engineRef: React.RefObject<CanvasEngine | null>;
+    curveMetadataByWellRef: React.RefObject<Record<string, CurveMetadata[]>>;
+    createCanvas: (name: string) => string;
+    setActiveCanvas: (canvasId: string) => void;
+    setActiveWell: (wellId: string, wellName: string) => void;
+    addTrack: (canvasId: string, panelId: string, insertIndex?: number) => string | null;
+    addCurveToTrack: (canvasId: string, panelId: string, trackId: string, curve: Omit<CurveOnTrack, 'instanceId'>) => void;
+    setError: (error: string | null) => void;
+    onCanvasCreated: (canvasId: string) => void;
+    nextCanvasName: string;
+}> = ({ surfaceRef, scrollRef, engineRef, curveMetadataByWellRef, createCanvas, setActiveCanvas, setActiveWell, addTrack, addCurveToTrack, setError, onCanvasCreated, nextCanvasName }) => {
+    const { handleDragOver, handleDragLeave, handleDrop } = useCanvasDragDrop({ surfaceRef, scrollRef, engineRef, curveMetadataByWellRef, activeCanvas: null, nextCanvasName, createCanvas, setActiveCanvas, setActiveWell, addTrack, addCurveToTrack, setError, onCanvasCreated });
+    return (
+        <div 
+            className="flex flex-col items-center justify-center h-full gap-3 text-slate-600 bg-[#0F1117]"
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+        >
+            <p className="text-sm">Drop curves here to start</p>
+            <p className="text-xs opacity-60">or double-click a well for auto-layout</p>
+        </div>
+    );
+};
 
 const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = ({ documentId, config, onConfigChange, isVisible = true }) => {
     const { instance, updateInstance } = usePlotInstance({ documentId, config, onConfigChange }, 'well_canvas');
@@ -36,14 +73,12 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
     const store = useCanvasStoreSelectors();
     const hasLoadedRef = useRef(false);
 
-    // Create refs needed for drag-drop even before canvas exists
-    const engineRef = useRef<import('../features/canvas-engine/CanvasEngine').CanvasEngine | null>(null);
-    const curveMetadataByWellRef = useRef<Record<string, Array<{ curve_id: string; curve_name: string; unit: string; display_defaults?: { color_hex: string; scale_min: number | null; scale_max: number | null; scale_type: 'linear' | 'log'; scale_reversed: boolean } }>>>({});
+    const engineRef = useRef<CanvasEngine | null>(null);
+    const curveMetadataByWellRef = useRef<Record<string, CurveMetadata[]>>({});
+    const [, setLocalError] = useState<string | null>(null);
 
-    // Use instance canvasId — do NOT auto-fallback to first canvas
     const canvasId = instance?.canvasId ?? null;
 
-    // Load canvases from DB once on mount, then assign to instance
     useEffect(() => {
         if (!instance) return
         if (instance.canvasId) return
@@ -70,22 +105,22 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
 
     const activeCanvas = canvasId ? store.canvases.find((c) => c.canvasId === canvasId) ?? null : null;
 
-    // Show empty state when no canvas is assigned to this instance
-    // But still attach drag/drop handlers so user can drop to create canvas
     if (!canvasId) {
-        // Need local setError for this case since useCanvasData isn't called
-        const [, setLocalError] = useState<string | null>(null);
-        const { handleDragOver, handleDragLeave, handleDrop } = useCanvasDragDrop({ surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, engineRef, curveMetadataByWellRef, activeCanvas: null, nextCanvasName: useNextCanvasName(store.canvases), createCanvas: store.createCanvas, setActiveCanvas: store.setActiveCanvas, setActiveWell: store.setActiveWell, addTrack: store.addTrack, addCurveToTrack: store.addCurveToTrack, setError: setLocalError, onCanvasCreated: (canvasId: string) => updateInstance({ canvasId }) });
         return (
-            <div 
-                className="flex flex-col items-center justify-center h-full gap-3 text-slate-600 bg-[#0F1117]"
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-            >
-                <p className="text-sm">Drop curves here to start</p>
-                <p className="text-xs opacity-60">or double-click a well for auto-layout</p>
-            </div>
+            <EmptyStateWithDrop
+                surfaceRef={s.surfaceRef}
+                scrollRef={s.scrollRef}
+                engineRef={engineRef}
+                curveMetadataByWellRef={curveMetadataByWellRef}
+                createCanvas={store.createCanvas}
+                setActiveCanvas={store.setActiveCanvas}
+                setActiveWell={store.setActiveWell}
+                addTrack={store.addTrack}
+                addCurveToTrack={store.addCurveToTrack}
+                setError={setLocalError}
+                onCanvasCreated={(canvasId: string) => updateInstance({ canvasId })}
+                nextCanvasName={useNextCanvasName(store.canvases)}
+            />
         )
     }
 
