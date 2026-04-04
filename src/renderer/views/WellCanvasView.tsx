@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../shared/stores/appStore';
 import { useProjectStore } from '../shared/stores/projectStore';
@@ -34,13 +34,18 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
     const { selectedDepths, selectionColor } = useAppStore(useShallow((st) => ({ selectedDepths: st.selectedDepths, selectionColor: st.selectionColor })));
     const { currentProjectPath, activeProject } = useProjectStore(useShallow((st) => ({ currentProjectPath: st.currentProjectPath, activeProject: st.activeProject })));
     const store = useCanvasStoreSelectors();
+    const hasLoadedRef = useRef(false);
 
     const canvasId = instance?.canvasId
         ?? (store.canvases.length > 0 ? store.canvases[0].canvasId : null);
 
+    // Assign canvasId to instance once — guard against re-runs
     useEffect(() => {
         if (!instance) return
         if (instance.canvasId) return
+        if (hasLoadedRef.current) return
+        hasLoadedRef.current = true
+
         if (store.canvases.length === 0) {
             useCanvasStore.getState().loadCanvasesFromDB().then(() => {
                 const canvases = useCanvasStore.getState().canvases
@@ -57,21 +62,7 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
         const usedIds = new Set(Object.values(allInstances).map(i => i.canvasId))
         const free = store.canvases.find(c => !usedIds.has(c.canvasId))
         updateInstance({ canvasId: free?.canvasId ?? store.canvases[0].canvasId })
-    }, [instance?.documentId, store.canvases.length])
-
-    useEffect(() => {
-        if (!instance?.canvasId) return
-        const exists = store.canvases.some(c => c.canvasId === instance.canvasId)
-        if (!exists) {
-            updateInstance({ canvasId: null })
-            useCanvasStore.getState().loadCanvasesFromDB().then(() => {
-                const canvases = useCanvasStore.getState().canvases
-                if (canvases.length > 0) {
-                    updateInstance({ canvasId: canvases[0].canvasId })
-                }
-            })
-        }
-    }, [instance?.canvasId, store.canvases])
+    }, [])
 
     const activeCanvas = store.canvases.find((c) => c.canvasId === canvasId) ?? null;
 
