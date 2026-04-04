@@ -29,37 +29,36 @@ import type { PlotComponentProps } from '../plots/types';
 
 const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = ({ documentId, config, onConfigChange, isVisible = true }) => {
     const { instance, updateInstance } = usePlotInstance({ documentId, config, onConfigChange }, 'well_canvas');
-    const canvasId = instance?.canvasId ?? null;
     const s = useWellCanvasViewState();
     const activeTheme = useAppStore((st) => st.activeTheme);
     const { selectedDepths, selectionColor } = useAppStore(useShallow((st) => ({ selectedDepths: st.selectedDepths, selectionColor: st.selectionColor })));
     const { currentProjectPath, activeProject } = useProjectStore(useShallow((st) => ({ currentProjectPath: st.currentProjectPath, activeProject: st.activeProject })));
     const store = useCanvasStoreSelectors();
 
-    // Auto-load first canvas if none selected — pick one not used by another instance
+    // Fallback chain: instance canvasId → first available canvas → null
+    const canvasId = instance?.canvasId
+        ?? (store.canvases.length > 0 ? store.canvases[0].canvasId : null);
+
+    // Persist fallback as instance canvasId so it sticks
     useEffect(() => {
         if (!instance) return
         if (instance.canvasId) return
         if (store.canvases.length === 0) {
             useCanvasStore.getState().loadCanvasesFromDB().then(() => {
                 const canvases = useCanvasStore.getState().canvases
-                if (canvases.length === 0) return
-                const allInstances = usePlotInstanceStore.getState().instances
-                const usedIds = new Set(Object.values(allInstances).map(i => i.canvasId))
-                const free = canvases.find(c => !usedIds.has(c.canvasId))
-                if (free) updateInstance({ canvasId: free.canvasId })
+                if (canvases.length > 0) {
+                    const allInstances = usePlotInstanceStore.getState().instances
+                    const usedIds = new Set(Object.values(allInstances).map(i => i.canvasId))
+                    const free = canvases.find(c => !usedIds.has(c.canvasId))
+                    if (free) updateInstance({ canvasId: free.canvasId })
+                }
             })
             return
         }
         const allInstances = usePlotInstanceStore.getState().instances
         const usedIds = new Set(Object.values(allInstances).map(i => i.canvasId))
         const free = store.canvases.find(c => !usedIds.has(c.canvasId))
-        if (free) {
-            updateInstance({ canvasId: free.canvasId })
-        } else if (store.canvases.length > 0) {
-            // All canvases in use — still pick first as fallback
-            updateInstance({ canvasId: store.canvases[0].canvasId })
-        }
+        updateInstance({ canvasId: free?.canvasId ?? store.canvases[0].canvasId })
     }, [instance?.documentId, store.canvases.length])
 
     // Validate canvasId exists in local store — clear if stale

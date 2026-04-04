@@ -1,6 +1,5 @@
 // src/renderer/hooks/usePlotInstance.ts
-import { useEffect } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { useRef, useEffect, useCallback } from 'react'
 import { usePlotInstanceStore, type PlotInstance } from '../stores/plotInstanceStore'
 import type { PlotComponentProps } from '../plots/types'
 
@@ -9,27 +8,39 @@ export function usePlotInstance(
   plotType: string
 ) {
   const { documentId, config } = props
-  const { initInstance, destroyInstance, updateInstance } =
-    usePlotInstanceStore(useShallow((s) => ({
-      initInstance: s.initInstance,
-      destroyInstance: s.destroyInstance,
-      updateInstance: s.updateInstance,
-    })))
+  const initialized = useRef(false)
 
-  useEffect(() => {
-    initInstance(documentId, plotType, config)
-    return () => {
-      destroyInstance(documentId)
-    }
-  }, [documentId, initInstance, destroyInstance, plotType, config])
-
+  // Read instance from store
   const instance = usePlotInstanceStore(
     (s) => s.instances[documentId]
   )
 
-  return {
-    instance,
-    updateInstance: (updates: Partial<PlotInstance>) =>
-      updateInstance(documentId, updates),
+  // Initialize synchronously on first render if not exists
+  if (!initialized.current && !instance) {
+    initialized.current = true
+    usePlotInstanceStore.getState()
+      .initInstance(documentId, plotType, config)
   }
+
+  // Get the freshly initialized instance
+  const freshInstance = usePlotInstanceStore(
+    (s) => s.instances[documentId]
+  )
+
+  useEffect(() => {
+    return () => {
+      usePlotInstanceStore.getState()
+        .destroyInstance(documentId)
+    }
+  }, [documentId])
+
+  const updateInstance = useCallback(
+    (updates: Partial<PlotInstance>) => {
+      usePlotInstanceStore.getState()
+        .updateInstance(documentId, updates)
+    },
+    [documentId]
+  )
+
+  return { instance: freshInstance, updateInstance }
 }

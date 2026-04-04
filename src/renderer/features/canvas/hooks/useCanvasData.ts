@@ -66,7 +66,7 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
         }).catch((err: unknown) => {
             if (err instanceof Error && err.name === 'AbortError') return;
             setError(err instanceof Error ? err.message : 'Failed to load Well Canvas data');
-        }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+        }).finally(() => { setLoading(false); });
         return () => controller.abort();
     }, [activeCanvasId, requiredCurveKey]);
 
