@@ -13,12 +13,13 @@ export default function CanvasPropertiesPanel({ context }: { context: Properties
 
   const curveContext = useMemo(() => {
     if (!canvas || (context?.type !== 'curve' && context?.type !== 'shading')) return null
-    const track = canvas.panels.find(p => p.panelId === context.trackId)
-      ?.tracks.find(t => t.trackId === context.trackId)
+    const panel = canvas.panels.find(p => p.tracks.some(t => t.trackId === context.trackId))
+    if (!panel) return null
+    const track = panel.tracks.find(t => t.trackId === context.trackId)
     if (!track) return null
     const curve = track.curves.find(c => c.instanceId === context.instanceId)
     if (!curve) return null
-    return { panelId: context.trackId, track, curve }
+    return { panelId: panel.panelId, track, curve }
   }, [canvas, context])
 
   const track = useMemo(() => {
