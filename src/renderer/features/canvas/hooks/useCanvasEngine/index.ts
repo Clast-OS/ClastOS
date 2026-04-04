@@ -12,7 +12,7 @@ export function useCanvasEngine(params: UseCanvasEngineParams) {
         selectedDepths, selectionColor, activeCanvasId, cursorDepth,
     } = params;
 
-    const { engineRef, engineReady } = useEngineInit(containerRef, pendingAdditiveSelectRef, setCursorPosition);
+    const { engineRef, engineReady } = useEngineInit(containerRef, pendingAdditiveSelectRef, setCursorPosition, activeCanvasId);
 
     useEngineSyncEffects({
         engineRef, engineReady, activeTheme, activeWellId, activeCanvas, activeDepthRange,

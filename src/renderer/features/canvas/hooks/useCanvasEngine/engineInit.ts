@@ -7,6 +7,7 @@ export function useEngineInit(
     containerRef: React.RefObject<HTMLDivElement | null>,
     pendingAdditiveSelectRef: React.RefObject<boolean>,
     setCursorPosition: (pos: { x: number; y: number } | null) => void,
+    instanceCanvasId: string | null,
 ) {
     const engineRef = useRef<CanvasEngine | null>(null);
     const [engineReady, setEngineReady] = useState(false);
@@ -26,6 +27,8 @@ export function useEngineInit(
                 return;
             }
 
+            const canvasId = instanceCanvasId;
+
             const engine = new CanvasEngine(container, {
                 onCurveSelect: (instanceId: string | null, subItem: 'curve' | 'shading' | null | undefined, additive?: boolean) => {
                     const state = useCanvasStore.getState();
@@ -34,12 +37,12 @@ export function useEngineInit(
                     state.selectCurve(instanceId, subItem, shouldAdd);
                     if (instanceId) {
                         state.openPropertiesPanel();
-                        const canvas = state.canvases.find(c => c.canvasId === state.activeCanvasId);
+                        const canvas = state.canvases.find(c => c.canvasId === canvasId);
                         const track = canvas?.panels.flatMap(p => p.tracks).find(t => t.curves.some(c => c.instanceId === instanceId));
                         if (track) {
                             usePropertiesStore.getState().setContext({
                                 type: subItem === 'shading' ? 'shading' : 'curve',
-                                canvasId: state.activeCanvasId!,
+                                canvasId: canvasId!,
                                 trackId: track.trackId,
                                 instanceId,
                             });
@@ -56,7 +59,7 @@ export function useEngineInit(
                         state.openPropertiesPanel();
                         usePropertiesStore.getState().setContext({
                             type: 'track',
-                            canvasId: state.activeCanvasId!,
+                            canvasId: canvasId!,
                             trackId,
                         });
                     } else {
@@ -66,7 +69,7 @@ export function useEngineInit(
                 },
                 onViewportChange: (panelId: string, viewport: { depthFrom: number; depthTo: number }) => {
                     const state = useCanvasStore.getState();
-                    if (state.activeCanvasId) state.updatePanelViewport(state.activeCanvasId, panelId, viewport);
+                    if (canvasId) state.updatePanelViewport(canvasId, panelId, viewport);
                 },
                 onCursorDepthChange: (depth: number | null) => useCanvasStore.getState().setCursorDepth(depth),
                 onCursorPositionChange: setCursorPosition,
@@ -82,7 +85,8 @@ export function useEngineInit(
             engineRef.current = null;
             setEngineReady(false);
         };
-    }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [instanceCanvasId]);
 
     return { engineRef, engineReady };
 }
