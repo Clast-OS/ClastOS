@@ -17,7 +17,6 @@ interface CanvasViewportProps {
     onDrop: (e: React.DragEvent<any>) => void;
     onContextMenu: (e: React.MouseEvent<any>) => void;
     onKeyDown: (e: React.KeyboardEvent<any>) => void;
-    onWheel: (e: React.WheelEvent<any>) => void;
     onMouseDown: (e: React.MouseEvent<any>) => void;
     handleTrackResizeStart: (panelId: string, trackId: string, e: React.MouseEvent<any>) => void;
 }
@@ -25,7 +24,7 @@ interface CanvasViewportProps {
 export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     surfaceRef, scrollRef, containerRef, canvasWidth, activeCanvas, trackLayoutItems,
     isDragOver, onDragOver, onDragLeave, onDrop, onContextMenu, onKeyDown,
-    onWheel, onMouseDown, handleTrackResizeStart,
+    onMouseDown, handleTrackResizeStart,
 }) => (
     <div
         ref={surfaceRef}
@@ -36,7 +35,6 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         onDrop={onDrop}
         onContextMenu={onContextMenu}
         onKeyDown={onKeyDown}
-        onWheel={onWheel}
         onMouseDown={onMouseDown}
     >
         <div ref={scrollRef} className="absolute inset-0 overflow-x-auto overflow-y-hidden">

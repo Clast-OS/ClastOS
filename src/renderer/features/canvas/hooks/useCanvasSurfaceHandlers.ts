@@ -1,4 +1,4 @@
-import type React from 'react';
+import { useEffect, useCallback } from 'react';
 import type { CanvasDocument, CurveOnTrack } from '../../canvas-engine/models';
 import { HEADER_HEIGHT } from '../../canvas-engine/DepthTrack';
 import { valueToPixel } from '../../canvas-engine/viewportUtils';
@@ -16,11 +16,18 @@ interface Params {
 }
 
 export function useCanvasSurfaceHandlers({ surfaceRef, scrollRef, activeCanvas, trackLayoutItems, zoomWithFactor, handleBaselineDragStart }: Params) {
-    const onWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-        if (!activeCanvas || (!event.ctrlKey && !event.metaKey)) return;
-        event.preventDefault();
-        zoomWithFactor(event.deltaY > 0 ? 1.2 : 0.85);
-    };
+    const handleWheel = useCallback((e: WheelEvent) => {
+        if (!activeCanvas || (!e.ctrlKey && !e.metaKey)) return;
+        e.preventDefault();
+        zoomWithFactor(e.deltaY > 0 ? 1.2 : 0.85);
+    }, [activeCanvas, zoomWithFactor]);
+
+    useEffect(() => {
+        const el = surfaceRef.current;
+        if (!el) return;
+        el.addEventListener('wheel', handleWheel, { passive: false });
+        return () => { el.removeEventListener('wheel', handleWheel); };
+    }, [surfaceRef, handleWheel]);
 
     const onMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
         surfaceRef.current?.focus();
@@ -46,5 +53,5 @@ export function useCanvasSurfaceHandlers({ surfaceRef, scrollRef, activeCanvas, 
         if (nearest) handleBaselineDragStart(panel.panelId, track.trackId, nearest.curve);
     };
 
-    return { onWheel, onMouseDown };
+    return { onMouseDown };
 }
