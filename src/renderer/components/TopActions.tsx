@@ -1,13 +1,22 @@
 import React from 'react';
 import { Save, Sparkles, Settings } from 'lucide-react';
 import { useAppStore } from '../shared/stores/appStore';
+import { useCanvasStore } from '../stores/canvasStore';
 
 const TopActions: React.FC = () => {
     const setCurrentView = useAppStore((s) => s.setCurrentView);
 
+    const handleSave = async () => {
+        try {
+            await useCanvasStore.getState().saveCanvasesToDB();
+        } catch (err) {
+            console.error('[save] Canvas save failed', err);
+        }
+    };
+
     return (
         <div className="flex items-center gap-[4px]">
-            <ActionButton icon={Save} tooltip="Save (Cmd+S)" onClick={() => console.log('Save placeholder')} />
+            <ActionButton icon={Save} tooltip="Save (Cmd+S)" onClick={handleSave} />
             <ActionButton icon={Sparkles} tooltip="AI Agent (Cmd+Space)" color="#8B5CF6" onClick={() => console.log('Agent clicked')} />
             <ActionButton icon={Settings} tooltip="Settings (Cmd+,)" onClick={() => setCurrentView('settings')} />
         </div>

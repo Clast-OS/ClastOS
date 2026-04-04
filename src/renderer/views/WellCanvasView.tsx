@@ -25,6 +25,7 @@ import { useTrackLayout, useSelectedTrack, useSelectedTrackContext, useSelectedC
 import { useWellCanvasViewState } from './useWellCanvasViewState';
 import { usePlotInstance } from '../hooks/usePlotInstance';
 import { usePlotInstanceStore } from '../stores/plotInstanceStore';
+import { persistCanvasDocument } from '../stores/slices/canvasPersistence';
 import type { PlotComponentProps } from '../plots/types';
 
 const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = ({ documentId, config, onConfigChange, isVisible = true }) => {
@@ -75,6 +76,18 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
             })
         }
     }, [instance?.canvasId, store.canvases])
+
+    // Save on unmount so work is not lost when tab closes
+    useEffect(() => {
+        return () => {
+            if (!canvasId) return
+            const canvas = useCanvasStore.getState().canvases.find(c => c.canvasId === canvasId)
+            if (canvas && currentProjectPath) {
+                persistCanvasDocument(canvasId, useCanvasStore.getState)
+                    .catch(err => console.warn('[unmount save] failed:', err))
+            }
+        }
+    }, [canvasId, currentProjectPath])
 
     const activeCanvas = store.canvases.find((c) => c.canvasId === canvasId) ?? null;
 
