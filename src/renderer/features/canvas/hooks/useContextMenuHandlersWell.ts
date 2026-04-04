@@ -19,7 +19,6 @@ interface UseContextMenuHandlersWellParams {
         insertIndex?: number,
         type?: TrackType,
     ) => string | null;
-    saveCanvasesToDB: () => Promise<void>;
     setError: (msg: string | null) => void;
 }
 
@@ -33,7 +32,6 @@ export function useContextMenuHandlersWell(
         createCanvas,
         setActiveCanvas,
         addTrack,
-        saveCanvasesToDB,
         setError,
     } = params;
 
@@ -71,9 +69,5 @@ export function useContextMenuHandlersWell(
         addTrack(canvasId, targetPanelId, insertIndex, 'depth');
     };
 
-    const onSave = () => {
-        if (activeCanvasId) void saveCanvasesToDB();
-    };
-
-    return { onAddTrack, onAddDepthTrack, onSave };
+    return { onAddTrack, onAddDepthTrack };
 }

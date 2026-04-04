@@ -6,6 +6,7 @@ import type { MutableRefObject } from 'react';
 
 interface Params {
     engineRef: MutableRefObject<CanvasEngine | null>;
+    engineReady: boolean;
     activeCanvas: CanvasDocument | null;
     activeCanvasId: string | null;
     cursorDepth: number | null;
@@ -14,13 +15,13 @@ interface Params {
 }
 
 export function useEngineSelectionEffects({
-    engineRef, activeCanvas, activeCanvasId, cursorDepth, selectedDepths, selectionColor,
+    engineRef, engineReady, activeCanvas, activeCanvasId, cursorDepth, selectedDepths, selectionColor,
 }: Params) {
     const linkedSelectionSignatureRef = useRef('');
 
     useEffect(() => {
         engineRef.current?.setSelectedDepths(selectedDepths || [], selectionColor);
-    }, [selectedDepths, selectionColor]);
+    }, [engineReady, selectedDepths, selectionColor]);
 
     useEffect(() => {
         if (!activeCanvasId || !activeCanvas || cursorDepth === null) {

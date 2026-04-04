@@ -27,7 +27,12 @@
       "Bash(npx eslint:*)",
       "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); deps={**d.get\\('dependencies',{}\\), **d.get\\('devDependencies',{}\\)}; print\\(deps.get\\('react-mosaic-component','NOT FOUND'\\)\\); print\\(deps.get\\('react','NOT FOUND'\\)\\); print\\(deps.get\\('zustand','NOT FOUND'\\)\\)\")",
       "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\('version:', d.get\\('version'\\)\\); print\\('peerDeps:', d.get\\('peerDependencies',{}\\)\\)\")",
-      "Bash(python -m pytest backend/tests/ -v)"
+      "Bash(python -m pytest backend/tests/ -v)",
+      "Bash(npx tsc:*)",
+      "Bash(./node_modules/.bin/tsc --noEmit)",
+      "Bash(export NVM_DIR=\"$HOME/.nvm\")",
+      "Bash(. \"$NVM_DIR/nvm.sh\")",
+      "Bash(nvm use:*)"
     ]
   }
 }

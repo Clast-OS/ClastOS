@@ -2,7 +2,7 @@ import type { StateCreator } from 'zustand';
 import { CANVAS_LAYOUT_TEMPLATES, type CanvasLayoutTemplateId } from '../../features/canvas-engine/layoutTemplates';
 import { fetchBackendJson } from '../../lib/backendClient';
 import type { CanvasState } from './canvasStore.types';
-import { nextDefaultCanvasName, persistCanvasDocument } from './canvasHelpers';
+import { nextDefaultCanvasName } from './canvasHelpers';
 import { buildTemplateCanvas } from './canvasTemplateBuilder';
 import type { CurveTemplateMetadata, WellDepthRangeResponse } from './canvasLayoutTypes';
 
@@ -40,7 +40,6 @@ export const createTemplateSlice: StateCreator<CanvasState, [], [], TemplateSlic
             isPropertiesPanelOpen: false,
         }));
 
-        await persistCanvasDocument(canvas.canvasId, get);
         return canvas.canvasId;
     },
 });

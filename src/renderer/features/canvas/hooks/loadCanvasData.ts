@@ -1,5 +1,4 @@
 import type { CurveData } from '../../canvas-engine/models';
-import { useCanvasStore } from '../../../stores/canvasStore';
 import { loadCanvasMetadata } from './loadCanvasMetadata';
 import { loadCanvasCurves, buildValidKeys, buildErrorForRemovals } from './loadCanvasCurves';
 import { removeCurvesById, removeWellsById } from './loadCanvasDataHelpers';
@@ -46,8 +45,5 @@ export async function loadCanvasData(params: LoadParams) {
     const errorMsg = buildErrorForRemovals(missing404, catalogMissing, missingWellIds);
     if (errorMsg) setError(errorMsg);
 
-    if (missing404.length > 0 || catalogMissing.length > 0 || missingWellIds.length > 0) {
-        void useCanvasStore.getState().saveCanvasesToDB();
-    }
     setCurveDataVersion((v) => v + 1);
 }

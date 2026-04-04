@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CanvasEngine } from '../../../canvas-engine/CanvasEngine';
 import { useCanvasStore } from '../../../../stores/canvasStore';
 
@@ -8,11 +8,14 @@ export function useEngineInit(
     setCursorPosition: (pos: { x: number; y: number } | null) => void,
 ) {
     const engineRef = useRef<CanvasEngine | null>(null);
+    const [engineReady, setEngineReady] = useState(false);
 
     useEffect(() => {
         if (!containerRef.current) return;
+        let cancelled = false;
 
         const tryInit = () => {
+            if (cancelled) return;
             const container = containerRef.current;
             if (!container) return;
 
@@ -45,11 +48,17 @@ export function useEngineInit(
                 onCursorPositionChange: setCursorPosition,
             });
             engineRef.current = engine;
+            setEngineReady(true);
         };
 
         requestAnimationFrame(tryInit);
-        return () => { engineRef.current?.destroy(); engineRef.current = null; };
+        return () => {
+            cancelled = true;
+            engineRef.current?.destroy();
+            engineRef.current = null;
+            setEngineReady(false);
+        };
     }, []);
 
-    return engineRef;
+    return { engineRef, engineReady };
 }

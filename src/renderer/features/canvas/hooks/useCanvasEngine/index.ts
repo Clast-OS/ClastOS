@@ -12,17 +12,17 @@ export function useCanvasEngine(params: UseCanvasEngineParams) {
         selectedDepths, selectionColor, activeCanvasId, cursorDepth,
     } = params;
 
-    const engineRef = useEngineInit(containerRef, pendingAdditiveSelectRef, setCursorPosition);
+    const { engineRef, engineReady } = useEngineInit(containerRef, pendingAdditiveSelectRef, setCursorPosition);
 
     useEngineSyncEffects({
-        engineRef, activeTheme, activeWellId, activeCanvas, activeDepthRange,
+        engineRef, engineReady, activeTheme, activeWellId, activeCanvas, activeDepthRange,
         curveDataMapRef, curveDataVersion, selectedTrackId,
         selectedCurveInstanceId, selectedCurveInstanceIds, unitSystem,
         crosshairEnabled, isVisible,
     });
 
     useEngineSelectionEffects({
-        engineRef, activeCanvas, activeCanvasId, cursorDepth, selectedDepths, selectionColor,
+        engineRef, engineReady, activeCanvas, activeCanvasId, cursorDepth, selectedDepths, selectionColor,
     });
 
     return { engineRef };

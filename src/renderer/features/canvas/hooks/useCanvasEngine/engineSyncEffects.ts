@@ -8,6 +8,7 @@ import type { CanvasTheme } from '../../../crossplot/types';
 
 interface Params {
     engineRef: MutableRefObject<CanvasEngine | null>;
+    engineReady: boolean;
     activeTheme: CanvasTheme;
     activeWellId: string | null;
     activeCanvas: CanvasDocument | null;
@@ -23,13 +24,13 @@ interface Params {
 }
 
 export function useEngineSyncEffects({
-    engineRef, activeTheme, activeWellId, activeCanvas, activeDepthRange,
+    engineRef, engineReady, activeTheme, activeWellId, activeCanvas, activeDepthRange,
     curveDataMapRef, curveDataVersion, selectedTrackId, selectedCurveInstanceId,
     selectedCurveInstanceIds, unitSystem, crosshairEnabled, isVisible,
 }: Params) {
     useEffect(() => {
         if (engineRef.current && activeTheme) engineRef.current.setTheme(activeTheme);
-    }, [activeTheme]);
+    }, [engineReady, activeTheme]);
 
     useEffect(() => {
         if (!engineRef.current || !activeWellId) return;
@@ -52,21 +53,21 @@ export function useEngineSyncEffects({
                     console.error('Failed to load formation tops:', err);
             });
         return () => controller.abort();
-    }, [activeWellId]);
+    }, [engineReady, activeWellId]);
 
     useEffect(() => {
         engineRef.current?.setCrosshairEnabled(crosshairEnabled);
-    }, [crosshairEnabled]);
+    }, [engineReady, crosshairEnabled]);
 
     useEffect(() => {
         if (!engineRef.current) return;
         engineRef.current.setCanvas(activeCanvas, curveDataMapRef.current,
             activeDepthRange, selectedTrackId, selectedCurveInstanceId,
             selectedCurveInstanceIds, unitSystem);
-    }, [activeCanvas, activeDepthRange, curveDataVersion, selectedTrackId,
+    }, [engineReady, activeCanvas, activeDepthRange, curveDataVersion, selectedTrackId,
         selectedCurveInstanceId, selectedCurveInstanceIds, unitSystem]);
 
     useEffect(() => {
         engineRef.current?.setRenderingEnabled(isVisible);
-    }, [isVisible]);
+    }, [engineReady, isVisible]);
 }
