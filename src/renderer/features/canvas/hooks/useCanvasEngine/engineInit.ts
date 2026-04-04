@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CanvasEngine } from '../../../canvas-engine/CanvasEngine';
 import { useCanvasStore } from '../../../../stores/canvasStore';
+import { usePropertiesStore } from '../../../../stores/propertiesStore';
 
 export function useEngineInit(
     containerRef: React.RefObject<HTMLDivElement | null>,
@@ -31,13 +32,36 @@ export function useEngineInit(
                     const shouldAdd = !!additive || (pendingAdditiveSelectRef.current && instanceId !== null);
                     pendingAdditiveSelectRef.current = !!additive;
                     state.selectCurve(instanceId, subItem, shouldAdd);
-                    if (instanceId) state.openPropertiesPanel();
-                    else pendingAdditiveSelectRef.current = false;
+                    if (instanceId) {
+                        state.openPropertiesPanel();
+                        const canvas = state.canvases.find(c => c.canvasId === state.activeCanvasId);
+                        const track = canvas?.panels.flatMap(p => p.tracks).find(t => t.curves.some(c => c.instanceId === instanceId));
+                        if (track) {
+                            usePropertiesStore.getState().setContext({
+                                type: subItem === 'shading' ? 'shading' : 'curve',
+                                canvasId: state.activeCanvasId!,
+                                trackId: track.trackId,
+                                instanceId,
+                            });
+                        }
+                    } else {
+                        pendingAdditiveSelectRef.current = false;
+                        usePropertiesStore.getState().clearContext();
+                    }
                 },
                 onTrackSelect: (trackId: string | null) => {
                     const state = useCanvasStore.getState();
                     state.selectTrack(trackId);
-                    if (trackId) state.openPropertiesPanel();
+                    if (trackId) {
+                        state.openPropertiesPanel();
+                        usePropertiesStore.getState().setContext({
+                            type: 'track',
+                            canvasId: state.activeCanvasId!,
+                            trackId,
+                        });
+                    } else {
+                        usePropertiesStore.getState().clearContext();
+                    }
                     pendingAdditiveSelectRef.current = false;
                 },
                 onViewportChange: (panelId: string, viewport: { depthFrom: number; depthTo: number }) => {

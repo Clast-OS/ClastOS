@@ -3,6 +3,7 @@ import type { Curve, Dataset, Well } from '../types';
 import { fetchBackendJson } from '../../../lib/backendClient';
 import type { AppView } from '../../../shared/stores/appStore';
 import type { ProjectDatasetInspector, ProjectWellInspector } from '../../../stores/slices/canvasStore.types/canvasStore.types';
+import { usePropertiesStore } from '../../../stores/propertiesStore';
 
 interface InspectCurvePayload { curveId: string; curveName: string; unit: string; wellId: string; wellName: string; datasetName: string; pointCount: number; depthFrom?: number; depthTo?: number; minValue?: number; maxValue?: number; meanValue?: number; statsLoading: boolean; category: string; }
 
@@ -25,6 +26,7 @@ export function useProjectBrowserInspectActions(projectUnit: string, setActiveWe
     const handleCurveInspect = useCallback((curve: Curve, dataset: Dataset, well: Well, nodeId: string) => {
         handleNodeClick(nodeId);
         setActiveWell(well.well_id, well.well_name);
+        usePropertiesStore.getState().setContext({ type: 'db_curve', curveId: curve.curve_id });
         const cached = curveMetaCacheRef.current[well.well_id];
         const meta = cached?.find((item: CurveMeta) => item.curve_id === curve.curve_id);
         const unit = curve.curve_type === 'text' ? 'text' : (meta?.unit || projectUnit);
@@ -42,12 +44,14 @@ export function useProjectBrowserInspectActions(projectUnit: string, setActiveWe
 
     const handleDatasetInspect = useCallback((dataset: Dataset, well: Well, nodeId: string) => {
         handleNodeClick(nodeId); setActiveWell(well.well_id, well.well_name);
+        usePropertiesStore.getState().setContext({ type: 'dataset', datasetId: dataset.id });
         inspectProjectDataset({ datasetId: dataset.id, datasetName: dataset.name, wellId: well.well_id, wellName: well.well_name, curveCount: dataset.curves.length });
         setCurrentView('wellCanvas');
     }, [handleNodeClick, setActiveWell, inspectProjectDataset, setCurrentView]);
 
     const handleWellInspect = useCallback((well: Well, nodeId: string) => {
         handleNodeClick(nodeId); setActiveWell(well.well_id, well.well_name);
+        usePropertiesStore.getState().setContext({ type: 'well', wellId: well.well_id });
         inspectProjectWell({ wellId: well.well_id, wellName: well.well_name, datasetCount: well.datasets.length, curveCount: well.datasets.reduce((t, ds) => t + ds.curves.length, 0), unitSystem: activeProject?.unit_system as 'ft' | 'm' | undefined });
         setCurrentView('wellCanvas');
     }, [handleNodeClick, setActiveWell, inspectProjectWell, setCurrentView, activeProject]);
