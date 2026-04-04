@@ -1,10 +1,9 @@
-import { useMemo, useCallback, useRef } from 'react'
+import { useMemo, useCallback } from 'react'
 import { Layout, Model, TabNode, IJsonModel } from 'flexlayout-react'
 import 'flexlayout-react/style/dark.css'
 import { useWorkspaceStore } from '../stores/workspaceStore'
 import { getPlotRegistration } from '../plots'
 
-// Stable empty layout with one tabset
 const EMPTY_LAYOUT: IJsonModel = {
   global: {
     tabEnableClose: true,
@@ -26,48 +25,24 @@ const EMPTY_LAYOUT: IJsonModel = {
 }
 
 export default function DockingLayout() {
-  // ALL hooks must be called before any return
-  const activeWorkspaceId = useWorkspaceStore(
-    s => s.activeWorkspaceId
-  )
+  const activeWorkspaceId = useWorkspaceStore(s => s.activeWorkspaceId)
   const workspaces = useWorkspaceStore(s => s.workspaces)
-  const updateWorkspaceLayout = useWorkspaceStore(
-    s => s.updateWorkspaceLayout
-  )
+  const updateWorkspaceLayout = useWorkspaceStore(s => s.updateWorkspaceLayout)
 
-  const workspace = workspaces.find(
-    w => w.id === activeWorkspaceId
-  )
+  const workspace = workspaces.find(w => w.id === activeWorkspaceId)
 
-  // Build layout key only from tab structure,
-  // NOT the full layout — avoids remount on splitter drag
-  const layoutKey = useMemo(() => {
-    if (!workspace) return 'empty'
-    try {
-      const layout = workspace.layout.layout
-      return JSON.stringify(layout)
-    } catch {
-      return 'empty'
-    }
-  }, [workspace?.layout.layout])
-
-  // Track previous key to only remount when tabs change
-  const prevKeyRef = useRef(layoutKey)
-  const modelKey = useRef(layoutKey)
-  if (prevKeyRef.current !== layoutKey) {
-    prevKeyRef.current = layoutKey
-    modelKey.current = layoutKey
-  }
-
-  // Build model — only rebuild when tabs actually change
+  // Only rebuild model when workspace ID changes (workspace switch).
+  // NOT on every layout JSON change — this breaks the render loop.
+  // flexlayout-react mutates the model internally on drag/resize;
+  // onModelChange captures that and writes to the store.
   const model = useMemo(() => {
-    const layout = workspace?.layout ?? EMPTY_LAYOUT
+    if (!workspace) return null
     try {
-      return Model.fromJson(layout)
+      return Model.fromJson(workspace.layout)
     } catch {
       return Model.fromJson(EMPTY_LAYOUT)
     }
-  }, [modelKey.current])
+  }, [workspace?.id])
 
   const handleModelChange = useCallback((m: Model) => {
     if (!workspace) return
@@ -95,10 +70,9 @@ export default function DockingLayout() {
     )
   }, [])
 
-  // NOW we can do conditional render after all hooks
-  if (!workspace) {
+  if (!workspace || !model) {
     return (
-      <div className="flex-1 bg-[#0F1117] flex items-center justify-center">
+      <div style={{ position: 'absolute', inset: 0, background: '#0F1117' }} className="flex items-center justify-center">
         <p className="text-slate-600 text-sm">
           Open a plot from the Plot menu above
         </p>
