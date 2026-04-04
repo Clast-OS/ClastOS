@@ -25,7 +25,6 @@ import { useTrackLayout, useSelectedTrack, useSelectedTrackContext, useSelectedC
 import { useWellCanvasViewState } from './useWellCanvasViewState';
 import { usePlotInstance } from '../hooks/usePlotInstance';
 import { usePlotInstanceStore } from '../stores/plotInstanceStore';
-import { persistCanvasDocument } from '../stores/slices/canvasPersistence';
 import type { PlotComponentProps } from '../plots/types';
 
 const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = ({ documentId, config, onConfigChange, isVisible = true }) => {
@@ -36,11 +35,9 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
     const { currentProjectPath, activeProject } = useProjectStore(useShallow((st) => ({ currentProjectPath: st.currentProjectPath, activeProject: st.activeProject })));
     const store = useCanvasStoreSelectors();
 
-    // Fallback chain: instance canvasId → first available canvas → null
     const canvasId = instance?.canvasId
         ?? (store.canvases.length > 0 ? store.canvases[0].canvasId : null);
 
-    // Persist fallback as instance canvasId so it sticks
     useEffect(() => {
         if (!instance) return
         if (instance.canvasId) return
@@ -62,7 +59,6 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
         updateInstance({ canvasId: free?.canvasId ?? store.canvases[0].canvasId })
     }, [instance?.documentId, store.canvases.length])
 
-    // Validate canvasId exists in local store — clear if stale
     useEffect(() => {
         if (!instance?.canvasId) return
         const exists = store.canvases.some(c => c.canvasId === instance.canvasId)
@@ -77,18 +73,6 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
         }
     }, [instance?.canvasId, store.canvases])
 
-    // Save on unmount so work is not lost when tab closes
-    useEffect(() => {
-        return () => {
-            if (!canvasId) return
-            const canvas = useCanvasStore.getState().canvases.find(c => c.canvasId === canvasId)
-            if (canvas && currentProjectPath) {
-                persistCanvasDocument(canvasId, useCanvasStore.getState)
-                    .catch(err => console.warn('[unmount save] failed:', err))
-            }
-        }
-    }, [canvasId, currentProjectPath])
-
     const activeCanvas = store.canvases.find((c) => c.canvasId === canvasId) ?? null;
 
     const { curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, loading, error, setError, curveDataVersion } = useCanvasData({ activeCanvasId: canvasId, activeCanvas, currentProjectPath, removeCurveFromTrack: store.removeCurveFromTrack });
@@ -100,7 +84,7 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
     const selCurveCtxs = useSelectedCurveContexts(activeCanvas, store.selectedCurveInstanceIds);
     const tooltipValues = useTooltipValues(activeCanvas, store.cursorDepth, store.crosshairEnabled, curveDataMapRef, curveDataVersion);
 
-    const { isDragOver, handleDragOver, handleDragLeave, handleDrop } = useCanvasDragDrop({ surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, engineRef, curveMetadataByWellRef, activeCanvas, nextCanvasName: useNextCanvasName(store.canvases), createCanvas: store.createCanvas, setActiveCanvas: store.setActiveCanvas, setActiveWell: store.setActiveWell, addTrack: store.addTrack, addCurveToTrack: store.addCurveToTrack, setError });
+    const { isDragOver, handleDragOver, handleDragLeave, handleDrop } = useCanvasDragDrop({ surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, engineRef, curveMetadataByWellRef, activeCanvas, setActiveWell: store.setActiveWell, addTrack: store.addTrack, addCurveToTrack: store.addCurveToTrack, setError });
     const { resolveFillOrder, applyReferenceBaseline, zoomWithFactor, applyCurveFill, applyBetweenFill } = useCurveFill({ activeCanvasId: canvasId, activeCanvas, activeDepthRange, curveDataMapRef, fillOrderSeedRef: s.fillOrderSeedRef, updateCurveProperties: store.updateCurveProperties, updatePrimaryViewport, setError });
     const { handleBaselineDragStart } = useBaselineDrag({ surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, activeCanvasId: canvasId, trackLayoutItems: trackLayout.items, pixelToCurveValue, resolveReferenceFillDefaults, resolveFillOrder, updateCurveProperties: store.updateCurveProperties });
 

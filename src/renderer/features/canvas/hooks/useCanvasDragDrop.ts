@@ -17,9 +17,6 @@ interface UseCanvasDragDropParams {
     engineRef: React.RefObject<CanvasEngine | null>;
     curveMetadataByWellRef: React.RefObject<Record<string, CurveMetadata[]>>;
     activeCanvas: { canvasId: string; panels: Array<{ panelId: string; tracks: Array<{ trackId: string; trackType?: string; curves: CurveOnTrack[] }> }> } | null;
-    nextCanvasName: string;
-    createCanvas: (name: string) => string;
-    setActiveCanvas: (canvasId: string) => void;
     setActiveWell: (wellId: string, wellName: string) => void;
     addTrack: (canvasId: string, panelId: string, insertIndex?: number) => string | null;
     addCurveToTrack: (canvasId: string, panelId: string, trackId: string, curve: Omit<CurveOnTrack, 'instanceId'>) => void;
@@ -27,7 +24,7 @@ interface UseCanvasDragDropParams {
 }
 
 export function useCanvasDragDrop(params: UseCanvasDragDropParams) {
-    const { surfaceRef, scrollRef, engineRef, curveMetadataByWellRef, activeCanvas, nextCanvasName, createCanvas, setActiveCanvas, setActiveWell, addTrack, addCurveToTrack, setError } = params;
+    const { surfaceRef, scrollRef, engineRef, curveMetadataByWellRef, activeCanvas, setActiveWell, addTrack, addCurveToTrack, setError } = params;
     const [isDragOver, setIsDragOver] = useState(false);
 
     const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
@@ -51,7 +48,7 @@ export function useCanvasDragDrop(params: UseCanvasDragDropParams) {
             const rect = surfaceRef.current?.getBoundingClientRect();
             const scrollLeft = scrollRef.current?.scrollLeft ?? 0;
             const localX = rect ? event.clientX - rect.left + scrollLeft : event.clientX;
-            void handleDropCurve({ payload, dropX: localX, curveMetadataByWellRef, engineRef, activeCanvas, nextCanvasName, createCanvas, setActiveCanvas, setActiveWell, addTrack, addCurveToTrack }).catch((err: unknown) => {
+            void handleDropCurve({ payload, dropX: localX, curveMetadataByWellRef, engineRef, activeCanvas, setActiveWell, addTrack, addCurveToTrack }).catch((err: unknown) => {
                 setError(err instanceof Error ? err.message : 'Failed to add curve to Well Canvas');
             });
         } catch {
