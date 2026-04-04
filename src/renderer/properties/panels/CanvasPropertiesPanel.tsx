@@ -57,18 +57,44 @@ export default function CanvasPropertiesPanel({ context }: { context: Properties
 
   const isShading = context?.type === 'shading'
   const isTrack = context?.type === 'track'
+  const hasCurve = curveContext !== null
+  const hasTrack = track !== null
+
+  // Debug: if nothing renders, show what we have
+  if (!hasCurve && !hasTrack) {
+    const trackId = context?.type === 'track' ? context.trackId : 'n/a'
+    return (
+      <div className="p-4 space-y-2">
+        <div className="text-xs text-slate-500 uppercase tracking-widest">
+          {context?.type ?? 'unknown'}
+        </div>
+        <div className="text-xs text-slate-600">
+          canvasId: {canvasId ?? 'null'}
+        </div>
+        <div className="text-xs text-slate-600">
+          canvas: {canvas ? canvas.name : 'not found'}
+        </div>
+        <div className="text-xs text-slate-600">
+          trackId: {trackId}
+        </div>
+        <pre className="text-xs text-slate-700 overflow-auto max-h-40 mt-2">
+          {JSON.stringify(context, null, 2)}
+        </pre>
+      </div>
+    )
+  }
 
   return (
     <PropertiesPanel
-      curve={curveContext?.curve ?? null}
-      track={isTrack ? track : null}
+      curve={hasCurve ? curveContext!.curve : null}
+      track={isTrack && hasTrack ? track : null}
       curveData={null}
       curveMetadata={null}
       subItem={isShading ? 'shading' : undefined}
       onClose={() => {}}
       {...handlers}
-      curveIndex={curveContext ? curveContext.track.curves.findIndex(c => c.instanceId === curveContext.curve.instanceId) : undefined}
-      totalCurves={curveContext?.track.curves.length}
+      curveIndex={hasCurve ? curveContext!.track.curves.findIndex(c => c.instanceId === curveContext!.curve.instanceId) : undefined}
+      totalCurves={hasCurve ? curveContext!.track.curves.length : undefined}
     />
   )
 }
