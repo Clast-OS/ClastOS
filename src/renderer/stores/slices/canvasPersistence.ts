@@ -47,7 +47,7 @@ export async function persistCanvasDocument(canvasId: string, get: GetState): Pr
                     await fetchBackend('/canvases', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ canvas_id: canvasId, name: canvas.name, canvas_json: canvas }),
+                        body: JSON.stringify({ name: canvas.name, canvas_json: canvas }),
                     });
                     lastPersistedSnapshots.set(canvasId, snapshot);
                     persistedCanvasIds.add(canvasId);
