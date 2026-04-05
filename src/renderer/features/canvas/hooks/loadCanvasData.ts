@@ -26,9 +26,13 @@ export async function loadCanvasData(params: LoadParams) {
     const wellIds = [...new Set(curveRefs.map((r) => r.wellId))];
     const missingWellIds = await loadCanvasMetadata(wellIds, curveMetadataByWellRef, wellDepthRangeByWellRef, signal);
 
+    if (signal.aborted) return;
+
     if (missingWellIds.length > 0) {
         removeWellsById(activeCanvas, new Set(missingWellIds), removeCurveFromTrack);
     }
+
+    if (signal.aborted) return;
 
     const validKeys = buildValidKeys(wellIds, missingWellIds, curveMetadataByWellRef);
     const catalogMissing = curveRefs.filter(({ wellId, curveId }) => !validKeys.has(`${wellId}:${curveId}`)).map((r) => r.curveId);
@@ -36,11 +40,17 @@ export async function loadCanvasData(params: LoadParams) {
         removeCurvesById(activeCanvas, catalogMissing, removeCurveFromTrack);
     }
 
+    if (signal.aborted) return;
+
     const missing404 = await loadCanvasCurves(curveRefs, missingWellIds, validKeys, curveDataMapRef, missingCurveIdsRef, signal);
+
+    if (signal.aborted) return;
 
     if (missing404.length > 0) {
         removeCurvesById(activeCanvas, missing404, removeCurveFromTrack);
     }
+
+    if (signal.aborted) return;
 
     const errorMsg = buildErrorForRemovals(missing404, catalogMissing, missingWellIds);
     if (errorMsg) setError(errorMsg);

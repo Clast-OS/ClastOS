@@ -20,14 +20,14 @@ const ProjectBrowser: React.FC = () => {
     const [formationTops, setFormationTops] = useState<Record<string, { depth: number; value: string }[]>>({});
 
     const { wells, refreshProjectBrowser, activeProject } = useProjectStore(useShallow((s) => ({ wells: s.wells, refreshProjectBrowser: s.refreshProjectBrowser, activeProject: s.activeProject })));
-    const { canvases, setActiveCanvas, setActiveWell, inspectProjectCurve, inspectProjectDataset, inspectProjectWell, openWellCanvasForWell } = useCanvasStore(useShallow((s) => ({ canvases: s.canvases, setActiveCanvas: s.setActiveCanvas, setActiveWell: s.setActiveWell, inspectProjectCurve: s.inspectProjectCurve, inspectProjectDataset: s.inspectProjectDataset, inspectProjectWell: s.inspectProjectWell, openWellCanvasForWell: s.openWellCanvasForWell })));
+    const { canvases, saveStatusByCanvasId, setActiveCanvas, setActiveWell, inspectProjectCurve, inspectProjectDataset, inspectProjectWell, openWellCanvasForWell } = useCanvasStore(useShallow((s) => ({ canvases: s.canvases, saveStatusByCanvasId: s.saveStatusByCanvasId, setActiveCanvas: s.setActiveCanvas, setActiveWell: s.setActiveWell, inspectProjectCurve: s.inspectProjectCurve, inspectProjectDataset: s.inspectProjectDataset, inspectProjectWell: s.inspectProjectWell, openWellCanvasForWell: s.openWellCanvasForWell })));
     const setCurrentView = useAppStore((s) => s.setCurrentView);
     const projectUnit = activeProject?.unit_system ?? 'm';
 
     useProjectBrowserEffects({ containerRef, activeProject, wells, expandedNodes, selectedNode, deleteConfirm, setLoading, setExpandedNodes, setContextMenu, setDeleteConfirm, refreshProjectBrowser });
 
     const { handleDelete } = useProjectBrowserDeleteActions(setDeleteConfirm, setSelectedNode, refreshProjectBrowser);
-    const { handleOpenWell, handleCurveDragStart, handleDatasetDragStart, handleWellDragStart, handleCanvasDragStart, toggleNode, toggleNodeById, handleNodeClick, handleContextMenu, fetchFormationTops, canvasesForWell } = useProjectBrowserOpenActions(projectUnit, setActiveWell, openWellCanvasForWell, setCurrentView, setContextMenu, setSelectedNode, setDeleteConfirm, setExpandedNodes, setFormationTops, canvases);
+    const { handleOpenWell, handleCurveDragStart, handleDatasetDragStart, handleWellDragStart, handleCanvasDragStart, toggleNode, toggleNodeById, handleNodeClick, handleContextMenu, fetchFormationTops, canvasesForWell } = useProjectBrowserOpenActions(projectUnit, setActiveWell, openWellCanvasForWell, setCurrentView, setContextMenu, setSelectedNode, setDeleteConfirm, setExpandedNodes, setFormationTops, canvases, saveStatusByCanvasId);
     const { handleCurveInspect, handleDatasetInspect, handleWellInspect } = useProjectBrowserInspectActions(projectUnit, setActiveWell, setCurrentView, inspectProjectCurve, inspectProjectDataset, inspectProjectWell, activeProject);
 
     return (

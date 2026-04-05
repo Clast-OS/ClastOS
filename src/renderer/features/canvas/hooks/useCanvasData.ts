@@ -7,7 +7,6 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
     const curveDataMapRef = useRef<Map<string, CurveData>>(new Map());
     const curveMetadataByWellRef = useRef<Record<string, CurveMetadata[]>>({});
     const wellDepthRangeByWellRef = useRef<Record<string, { depthFrom: number; depthTo: number }>>({});
-    const requiredCurveRefsRef = useRef<Array<{ curveId: string; wellId: string }>>([]);
     const missingCurveIdsRef = useRef<Set<string>>(new Set());
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -22,18 +21,19 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
         return Array.from(refs.values()).sort((a, b) => a.curveId.localeCompare(b.curveId));
     }, [activeCanvas]);
 
-    const requiredCurveKey = useMemo(
-        () => requiredCurveRefs.map((r) => `${r.wellId}:${r.curveId}`).join('|'),
-        [requiredCurveRefs],
-    );
+    const requiredCurveKey = useMemo(() => requiredCurveRefs.map((r) => `${r.wellId}:${r.curveId}`).join('|'), [requiredCurveRefs]);
 
-    useEffect(() => { requiredCurveRefsRef.current = requiredCurveRefs; }, [requiredCurveKey, requiredCurveRefs]);
+    const canvasCurveFingerprint = useMemo(() => {
+        if (!activeCanvas) return '';
+        const ids: string[] = [];
+        activeCanvas.panels.forEach((p) => p.tracks.forEach((t) => t.curves.forEach((c) => ids.push(`${c.instanceId}:${c.curveId}`))));
+        return ids.sort().join('|');
+    }, [activeCanvas]);
 
     useEffect(() => {
         curveDataMapRef.current = new Map();
         curveMetadataByWellRef.current = {};
         wellDepthRangeByWellRef.current = {};
-        requiredCurveRefsRef.current = [];
         missingCurveIdsRef.current.clear();
         setCurveDataVersion((v) => v + 1);
         setLoading(false);
@@ -41,8 +41,8 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
     }, [currentProjectPath]);
 
     useEffect(() => {
-        if (!activeCanvasId) return;
-        if (requiredCurveRefsRef.current.length === 0) {
+        if (!activeCanvasId || !activeCanvas) return;
+        if (requiredCurveRefs.length === 0) {
             curveDataMapRef.current = new Map();
             missingCurveIdsRef.current.clear();
             setCurveDataVersion((v) => v + 1);
@@ -53,8 +53,8 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
         setError(null);
         loadCanvasData({
             activeCanvasId,
-            curveRefs: requiredCurveRefsRef.current,
-            activeCanvas: activeCanvas!,
+            curveRefs: requiredCurveRefs,
+            activeCanvas,
             curveDataMapRef,
             curveMetadataByWellRef,
             wellDepthRangeByWellRef,
@@ -68,7 +68,7 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
             setError(err instanceof Error ? err.message : 'Failed to load Well Canvas data');
         }).finally(() => { setLoading(false); });
         return () => controller.abort();
-    }, [activeCanvasId, requiredCurveKey]);
+    }, [activeCanvasId, activeCanvas, requiredCurveKey, canvasCurveFingerprint]);
 
     return { curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, loading, error, setError, curveDataVersion };
 }

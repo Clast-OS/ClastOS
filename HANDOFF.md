@@ -2,7 +2,7 @@ Last agent: Cursor (GPT)
 
 Completed this session:
 
-- **Well canvas view split (80-line rule)** — `WellCanvasView.tsx` is now a thin shell (~15 lines). Logic lives in `useWellCanvasBootstrap.ts`, `useWellCanvasSession.ts`; UI pieces in `WellCanvasEmptyState.tsx`, `WellCanvasMainLayout.tsx`; shared LAS/drag metadata type in `wellCanvasCurveMetadata.ts`. Hooks order fix preserved (all session hooks run before conditional empty vs main layout).
+- **Well Canvas persistence / browser / curve reload** — `useWellCanvasBootstrap`: when no unused canvas id exists for plot instances, calls `createCanvas(nextDefaultCanvasName(...))` instead of reusing `canvases[0]`; post–`loadCanvasesFromDB` uses the same helper. **Project browser** (`useProjectBrowserOpenActions`, `components/CanvasFolder.tsx`): lists canvases under a well only if `persistedCanvasIds.has(canvasId)`; `saveStatusByCanvasId` in deps so the tree updates after save. **`useCanvasData`**: `canvasCurveFingerprint` (instance ids) + `activeCanvas` in load effect deps; passes `requiredCurveRefs` directly to `loadCanvasData`. **`loadCanvasData`**: abort checks before store mutations after awaits.
 
 Next:
 
@@ -10,7 +10,7 @@ Next:
 
 Warnings:
 
-- None for WellCanvasView.
+- `createCanvas` still sets global `activeCanvasId` (existing behavior); creating a canvas from bootstrap may switch which canvas is “active” in the store.
 
 ---
 

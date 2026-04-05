@@ -118,7 +118,7 @@ Tables split into `backend/database/tables/`:
 
 ## Canvas Views (src/renderer/views/)
 - **WellCanvasView.tsx** — Plot entry (~15 lines); composes bootstrap + session hooks
-- **useWellCanvasBootstrap.ts** — plot instance, stores, assign-canvas effect, refs (~60 lines)
+- **useWellCanvasBootstrap.ts** — plot instance, stores, assign-canvas effect (`assignFreeCanvasOrCreateEmpty`: free canvas or `createCanvas`, never reuse `canvases[0]` when all ids are taken), refs (~68 lines)
 - **useWellCanvasSession.ts** — canvas data/engine/interaction hooks; viewport + overlay props (~50 lines)
 - **WellCanvasEmptyState.tsx** — empty canvas drop zone (~37 lines)
 - **WellCanvasMainLayout.tsx** — CanvasViewport + CanvasOverlay shell (~20 lines)
@@ -141,7 +141,7 @@ Tables split into `backend/database/tables/`:
 
 ## Shared Components (src/renderer/components/)
 - **CanvasFolder.tsx** — CanvasFolderHeader.tsx, CanvasList.tsx
-- **ProjectBrowser.tsx** — ProjectBrowserDock.tsx, ProjectFormFields.tsx
+- **ProjectBrowser.tsx** — well canvas list filtered by `persistedCanvasIds` (see `useProjectBrowserOpenActions.ts`); ProjectBrowserDock.tsx, ProjectFormFields.tsx
 - **PropertiesDock.tsx** — PropertiesDockContent.tsx, CanvasPropertiesWrapper.tsx
 - **DocumentPane.tsx** — DocumentTabBar.tsx, DocumentRenderer.tsx, DocumentPaneLaunchButtons.tsx
 - **EPSGDropdown.tsx** — EpsgDropdownPanel.tsx, EpsgRow.tsx, EpsgSearchList.tsx, epsgDropdownLogic.ts
