@@ -8,6 +8,8 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
     const curveMetadataByWellRef = useRef<Record<string, CurveMetadata[]>>({});
     const wellDepthRangeByWellRef = useRef<Record<string, { depthFrom: number; depthTo: number }>>({});
     const missingCurveIdsRef = useRef<Set<string>>(new Set());
+    const activeCanvasRef = useRef(activeCanvas);
+    activeCanvasRef.current = activeCanvas;
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [curveDataVersion, setCurveDataVersion] = useState(0);
@@ -41,20 +43,24 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
     }, [currentProjectPath]);
 
     useEffect(() => {
-        if (!activeCanvasId || !activeCanvas) return;
+        const doc = activeCanvasRef.current;
+        if (!activeCanvasId || !doc) return;
         if (requiredCurveRefs.length === 0) {
             curveDataMapRef.current = new Map();
             missingCurveIdsRef.current.clear();
             setCurveDataVersion((v) => v + 1);
             return;
         }
+        const needsNetwork = requiredCurveRefs.some(({ curveId }) => !curveDataMapRef.current.has(curveId));
         const controller = new AbortController();
-        setLoading(true);
-        setError(null);
+        if (needsNetwork) {
+            setLoading(true);
+            setError(null);
+        }
         loadCanvasData({
             activeCanvasId,
             curveRefs: requiredCurveRefs,
-            activeCanvas,
+            activeCanvas: doc,
             curveDataMapRef,
             curveMetadataByWellRef,
             wellDepthRangeByWellRef,
@@ -66,9 +72,9 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
         }).catch((err: unknown) => {
             if (err instanceof Error && err.name === 'AbortError') return;
             setError(err instanceof Error ? err.message : 'Failed to load Well Canvas data');
-        }).finally(() => { setLoading(false); });
+        }).finally(() => { if (needsNetwork) setLoading(false); });
         return () => controller.abort();
-    }, [activeCanvasId, activeCanvas, requiredCurveKey, canvasCurveFingerprint]);
+    }, [activeCanvasId, requiredCurveKey, canvasCurveFingerprint]);
 
     return { curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, loading, error, setError, curveDataVersion };
 }

@@ -2,7 +2,9 @@ Last agent: Cursor (GPT)
 
 Completed this session:
 
-- **Well Canvas persistence / browser / curve reload** — `useWellCanvasBootstrap`: when no unused canvas id exists for plot instances, calls `createCanvas(nextDefaultCanvasName(...))` instead of reusing `canvases[0]`; post–`loadCanvasesFromDB` uses the same helper. **Project browser** (`useProjectBrowserOpenActions`, `components/CanvasFolder.tsx`): lists canvases under a well only if `persistedCanvasIds.has(canvasId)`; `saveStatusByCanvasId` in deps so the tree updates after save. **`useCanvasData`**: `canvasCurveFingerprint` (instance ids) + `activeCanvas` in load effect deps; passes `requiredCurveRefs` directly to `loadCanvasData`. **`loadCanvasData`**: abort checks before store mutations after awaits.
+- **`useCanvasData` scroll / tab flicker** — Load effect no longer depends on `activeCanvas` (viewport updates were new object refs every pan/zoom). Deps: `activeCanvasId`, `requiredCurveKey`, `canvasCurveFingerprint` only; latest document passed via `activeCanvasRef` to `loadCanvasData`. **Loading banner**: `setLoading(true)` only when some required `curveId` is missing from `curveDataMapRef` (`needsNetwork`). Reduces “Syncing Well Canvas...” spam and unnecessary `curveDataVersion` / engine redraws on scroll.
+
+- **Well Canvas persistence / browser / curve reload** (prior) — `useWellCanvasBootstrap` free-or-create; project browser `persistedCanvasIds` filter; `loadCanvasData` abort guards; curve fingerprint reload behavior.
 
 Next:
 

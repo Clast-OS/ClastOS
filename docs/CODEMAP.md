@@ -113,7 +113,7 @@ Tables split into `backend/database/tables/`:
 - **useContextMenuHandlers/** — useContextMenuHandlersDataset.ts, useContextMenuHandlersTypes.ts, useContextMenuHandlersWell.ts
 - **useCanvasKeyboard** — useCanvasKeyboardActions.ts, useCanvasKeyboardNavigation.ts, useCanvasKeyboardShortcuts.ts
 - **useCanvasEffects** — useCanvasMountEffects.ts, useCanvasUpdateEffects.ts, useCanvasCleanupEffects.ts
-- **loadCanvasData** — loadCanvasCurves.ts, loadCanvasDatahelpers.ts, loadCanvasMetadata.ts
+- **loadCanvasData** / **useCanvasData** — loadCanvasCurves.ts, loadCanvasDatahelpers.ts, loadCanvasMetadata.ts; useCanvasData load effect deps omit full `activeCanvas` (viewport-only ref churn); `activeCanvasRef` + `needsNetwork` for loading UI
 - **Other hooks** — useBaselineDrag.ts, useCanvasDragDrop.ts, useTrackResize.ts
 
 ## Canvas Views (src/renderer/views/)
