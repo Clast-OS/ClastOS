@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-05 (workflow graph UI)
+**Updated:** 2026-04-05 (workflow graph UI + node sizing)
 **Status:** Current — 99% file length compliance (80-line rule)
 
 ## Backend API Endpoints
@@ -62,8 +62,9 @@ Tables split into `backend/database/tables/`:
 - **loadingStore** — features/loading/store/loadingStore.ts
 - **projectStore** — shared/stores/projectStore.ts
 - **selectionStore** — shared/stores/selectionStore.ts
-- **useWorkflowStore** — stores/workflowStore.ts:127
-  - Fields: `workflows`, `activeWorkflowId`
+- **useWorkflowStore** — stores/workflowStore.ts:135
+  - Fields: `workflows`, `activeWorkflowId`, `workflows[].lastNodeWidthPercent`, `workflows[].nodes[].widthPercent`
+  - Actions: `setNodeWidthPercent` persists per-node size and the workflow's last-used size
 - **workspaceStore** — stores/workspaceStore.ts
 
 ## Workflow Foundation (src/renderer/workflow/)
@@ -83,9 +84,11 @@ Tables split into `backend/database/tables/`:
 ## Workflow UI Components
 - **WorkflowToolbar.tsx** — top execution-mode toolbar for the workflow canvas (`src/renderer/workflow/components/WorkflowToolbar.tsx:8`)
 - **WorkflowNodePalette.tsx** — left palette of draggable workflow-capable plot nodes (`src/renderer/workflow/components/WorkflowNodePalette.tsx:9`)
-- **WorkflowNodeCard.tsx** — custom React Flow node renderer with ports, status, and mode toggle (`src/renderer/workflow/components/WorkflowNodeCard.tsx:20`)
+- **WorkflowNodeCard.tsx** — custom React Flow node renderer with ports, status, mode toggle, and inline width controls (`src/renderer/workflow/components/WorkflowNodeCard.tsx:25`)
 - **WorkflowNodePortRow.tsx** — two-line port row + handle renderer for workflow nodes (`src/renderer/workflow/components/WorkflowNodePortRow.tsx:9`)
 - **PropertiesRouter.tsx** — routes `workflow_node` context to workflow properties (`src/renderer/properties/PropertiesRouter.tsx:27`)
+- **Workflow delete sync** — `WorkflowView.tsx` now removes deleted React Flow nodes from the store in `onNodesDelete` (`src/renderer/views/WorkflowView.tsx:151`)
+- **Workflow canvas sizing** — `WorkflowView.tsx` measures available flow width with `ResizeObserver` and passes it to node cards (`src/renderer/views/WorkflowView.tsx:88`)
 
 ## Canvas Engine (features/canvas-engine/)
 - **CrossplotEngine.ts** — Main class (85 lines)
@@ -212,7 +215,7 @@ Tables split into `backend/database/tables/`:
 - **features/project-browser/__tests__/dragStart.test.tsx** — Drag-and-drop
 - **shared/__tests__/events.test.ts** — Typed event bus
 - **shared/__tests__/selectionStore.test.ts** — Selection store
-- **stores/workflowStore.test.ts** — Workflow defaults and topological ordering
+- **stores/workflowStore.test.ts** — Workflow defaults, topological ordering, and inherited node sizing
 - **views/WorkflowView.test.tsx** — Workflow graph view render smoke test
 - **workflow/connectionValidator.test.ts** — Typed connection validation, including `well_canvas -> crossplot`
 

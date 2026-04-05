@@ -18,6 +18,9 @@ const DEFAULT_OUTPUT_CONFIG: OutputConfig = {
   suffix: '',
   onConflict: 'overwrite',
 }
+const DEFAULT_NODE_WIDTH_PERCENT = 24
+const MIN_NODE_WIDTH_PERCENT = 18
+const MAX_NODE_WIDTH_PERCENT = 36
 
 interface WorkflowStore {
   workflows: Workflow[]
@@ -37,6 +40,11 @@ interface WorkflowStore {
     workflowId: string,
     nodeId: string,
     position: { x: number; y: number }
+  ) => void
+  setNodeWidthPercent: (
+    workflowId: string,
+    nodeId: string,
+    widthPercent: number
   ) => void
   updateNodeConfig: (
     workflowId: string,
@@ -137,6 +145,7 @@ export const useWorkflowStore = create<WorkflowStore>()(
           name,
           nodes: [],
           edges: [],
+          lastNodeWidthPercent: DEFAULT_NODE_WIDTH_PERCENT,
           globalExecutionMode: 'eager',
           createdAt: timestamp,
           modifiedAt: timestamp,
@@ -159,10 +168,12 @@ export const useWorkflowStore = create<WorkflowStore>()(
       setActiveWorkflow: (id) => set({ activeWorkflowId: id }),
 
       addNode: (workflowId, type, position, config = {}) => {
+        const workflow = get().getWorkflow(workflowId)
         const node: WorkflowNode = {
           id: crypto.randomUUID(),
           type,
           position,
+          widthPercent: workflow?.lastNodeWidthPercent ?? DEFAULT_NODE_WIDTH_PERCENT,
           config,
           executionMode: 'eager',
           status: 'idle',
@@ -201,6 +212,29 @@ export const useWorkflowStore = create<WorkflowStore>()(
             touch(workflow, {
               nodes: workflow.nodes.map((node) =>
                 node.id === nodeId ? { ...node, position } : node
+              ),
+            })
+          ),
+        })),
+
+      setNodeWidthPercent: (workflowId, nodeId, widthPercent) =>
+        set((state) => ({
+          workflows: updateWorkflow(state.workflows, workflowId, (workflow) =>
+            touch(workflow, {
+              lastNodeWidthPercent: Math.max(
+                MIN_NODE_WIDTH_PERCENT,
+                Math.min(MAX_NODE_WIDTH_PERCENT, widthPercent)
+              ),
+              nodes: workflow.nodes.map((node) =>
+                node.id === nodeId
+                  ? {
+                      ...node,
+                      widthPercent: Math.max(
+                        MIN_NODE_WIDTH_PERCENT,
+                        Math.min(MAX_NODE_WIDTH_PERCENT, widthPercent)
+                      ),
+                    }
+                  : node
               ),
             })
           ),

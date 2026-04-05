@@ -24,4 +24,14 @@ describe('workflowStore', () => {
     state.addEdge(workflowId, { sourceNodeId: nodeB, sourcePortId: 'b', targetNodeId: nodeC, targetPortId: 'c' })
     expect(state.getTopologicalOrder(workflowId).map((node) => node.id)).toEqual([nodeA, nodeB, nodeC])
   })
+
+  it('inherits the last selected node width for new nodes', () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Sizing')
+    const firstNode = state.addNode(workflowId, 'crossplot', { x: 0, y: 0 })
+    state.setNodeWidthPercent(workflowId, firstNode, 30)
+    const secondNode = state.addNode(workflowId, 'crossplot', { x: 1, y: 0 })
+    expect(state.getNode(workflowId, secondNode)?.widthPercent).toBe(30)
+  })
 })

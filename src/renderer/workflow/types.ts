@@ -50,6 +50,7 @@ export interface WorkflowNode {
   id: string
   type: string
   position: { x: number; y: number }
+  widthPercent: number
   config: Record<string, unknown>
   executionMode: NodeExecutionMode
   status: NodeStatus
@@ -66,6 +67,7 @@ export interface Workflow {
   name: string
   nodes: WorkflowNode[]
   edges: WorkflowEdge[]
+  lastNodeWidthPercent: number
   globalExecutionMode: GlobalExecutionMode
   createdAt: number
   modifiedAt: number

@@ -8,19 +8,25 @@ import { useWorkflowStore } from '../../stores/workflowStore'
 
 interface WorkflowNodeData {
   [key: string]: unknown
+  canvasWidth: number
   workflowId: string
   nodeId: string
   nodeType: string
   status: NodeStatus
   executionMode: NodeExecutionMode
+  widthPercent: number
 }
 
 const STATUS_COLORS: Record<NodeStatus, string> = { idle: '#475569', running: '#3B82F6', done: '#10B981', error: '#EF4444', stale: '#F59E0B' }
+const MIN_NODE_WIDTH = 260
+const MAX_NODE_WIDTH = 520
+const NODE_WIDTH_STEP = 2
 
 export const WorkflowNodeCard = memo(({ data }: NodeProps) => {
   const workflowData = data as WorkflowNodeData
   const node = useWorkflowStore((state) => state.getNode(workflowData.workflowId, workflowData.nodeId))
   const setNodeExecutionMode = useWorkflowStore((state) => state.setNodeExecutionMode)
+  const setNodeWidthPercent = useWorkflowStore((state) => state.setNodeWidthPercent)
   const setContext = usePropertiesStore((state) => state.setContext)
   const registration = getPlotRegistration(workflowData.nodeType)
   const selectNode = useCallback(() => setContext({ type: 'workflow_node', workflowId: workflowData.workflowId, nodeId: workflowData.nodeId }), [setContext, workflowData.nodeId, workflowData.workflowId])
@@ -29,15 +35,23 @@ export const WorkflowNodeCard = memo(({ data }: NodeProps) => {
     if (!node) return
     setNodeExecutionMode(workflowData.workflowId, workflowData.nodeId, node.executionMode === 'eager' ? 'lazy' : 'eager')
   }, [node, setNodeExecutionMode, workflowData.nodeId, workflowData.workflowId])
+  const resizeNode = useCallback((delta: number) => (event: ReactMouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation()
+    if (!node) return
+    setNodeWidthPercent(workflowData.workflowId, workflowData.nodeId, node.widthPercent + delta)
+  }, [node, setNodeWidthPercent, workflowData.nodeId, workflowData.workflowId])
   if (!registration || !node) return null
   const Icon = registration.icon
+  const width = Math.round(Math.max(MIN_NODE_WIDTH, Math.min(MAX_NODE_WIDTH, workflowData.canvasWidth * (node.widthPercent / 100))))
 
   return (
-    <div onClick={selectNode} className="min-w-[200px] overflow-hidden rounded-[6px] border border-[#1E2530] shadow-xl" style={{ background: '#161B22' }}>
+    <div onClick={selectNode} className="overflow-hidden rounded-[6px] border border-[#1E2530] shadow-xl" style={{ background: '#161B22', width }}>
       <div className="flex items-center gap-2 px-3 py-2" style={{ background: registration.node.color }}>
         <Icon size={14} className="shrink-0 text-white" />
         <span className="flex-1 truncate text-sm font-medium text-white">{registration.displayName}</span>
         <div className="h-2 w-2 shrink-0 rounded-full" style={{ background: STATUS_COLORS[node.status] }} title={node.status} />
+        <button type="button" onClick={resizeNode(-NODE_WIDTH_STEP)} className="rounded bg-black/15 px-1 text-xs text-white transition-colors hover:bg-black/25" title="Smaller node">-</button>
+        <button type="button" onClick={resizeNode(NODE_WIDTH_STEP)} className="rounded bg-black/15 px-1 text-xs text-white transition-colors hover:bg-black/25" title="Larger node">+</button>
         <span onClick={toggleMode} className="cursor-pointer select-none rounded px-1 text-xs text-white" style={{ background: node.executionMode === 'eager' ? '#10B981' : '#F59E0B' }} title="Click to toggle eager/lazy">{node.executionMode === 'eager' ? 'A' : 'M'}</span>
       </div>
       <div className="space-y-2 px-3 py-2">
