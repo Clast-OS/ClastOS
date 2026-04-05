@@ -7,6 +7,10 @@ Completed:
 - Split `src/renderer/components/TopNav.tsx` by extracting `src/renderer/components/TopNavPlotMenu.tsx`, then moved Workflow access to the dedicated `Workflow` nav item while hiding Workflow from `Plot` menu groupings.
 - Added React Flow dark-theme overrides in `src/renderer/index.css`.
 - Added `src/renderer/views/WorkflowView.test.tsx`; frontend tests are now 31 passing.
+- Fixed workflow view startup scoping so a new workflow tab binds to its own workflow instead of inheriting the previously active persisted workflow.
+- Added `well` to `WellCanvasPlot.node.outputs`, so `Well Canvas` can now connect directly to `Crossplot` on the well port.
+- Cleaned up workflow node port rendering into a two-line name/type layout with separated input/output sections to stop the text overlap shown in the screenshot.
+- Added validator coverage for `well_canvas -> crossplot` connection; frontend tests are now 32 passing.
 
 Next:
 - Build PROMPT 3: execution engine that consumes `getEagerStaleNodes`, writes outputs, and manages node canvas open/close behavior.
@@ -18,4 +22,4 @@ Next:
 Warnings:
 - `npm run lint` still fails on two pre-existing files unrelated to this workflow change: `src/renderer/features/canvas/hooks/useCanvasEngine/engineInit.ts` and `src/renderer/features/canvas/hooks/useCanvasMountEffects.ts`.
 - Workflow now opens from the dedicated top-nav `Workflow` button and is intentionally hidden from the `Plot` dropdown, but it still relies on the internal `WorkflowPlot` registration so workspace tabs can render it.
-- `WorkflowView` currently creates `Workflow 1` only when the persisted store has zero workflows; it is not yet document-scoped.
+- Workflow tabs are now document-bound inside the renderer session via `usePlotInstance`, but the persisted workflow store still accumulates workflows over time because there is no document close cleanup yet.

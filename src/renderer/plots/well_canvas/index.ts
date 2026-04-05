@@ -27,6 +27,7 @@ export const WellCanvasPlot: PlotRegistration = {
       { id: 'depth_selection', name: 'Highlight depths', type: 'depth_selection', required: false, multiple: false },
     ],
     outputs: [
+      { id: 'well', name: 'Well', type: 'well', required: true, multiple: false },
       { id: 'depth_selection', name: 'Selected interval', type: 'depth_selection', required: false, multiple: false },
     ],
     defaultCanvasTemplate: null,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, type DragEvent as ReactDragEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, type DragEvent as ReactDragEvent } from 'react'
 import {
   addEdge,
   Background,
@@ -36,6 +36,7 @@ const nodeTypes = {
 }
 
 export default function WorkflowView(props: PlotComponentProps) {
+  const pendingWorkflowIdRef = useRef<string | null>(null)
   const { workflows, activeWorkflowId, createWorkflow, setActiveWorkflow, addNode, addEdge: storeAddEdge, removeEdge, updateNodePosition } = useWorkflowStore(useShallow((state) => ({
     workflows: state.workflows,
     activeWorkflowId: state.activeWorkflowId,
@@ -46,30 +47,59 @@ export default function WorkflowView(props: PlotComponentProps) {
     removeEdge: state.removeEdge,
     updateNodePosition: state.updateNodePosition,
   })))
-  usePlotInstance(props, 'workflow')
+  const { instance, updateInstance } = usePlotInstance(props, 'workflow')
+  const instanceConfig = (instance?.config as { workflowId?: string } | undefined) ?? {}
+  const instanceWorkflowId = typeof instanceConfig.workflowId === 'string' ? instanceConfig.workflowId : null
 
   useEffect(() => {
-    if (workflows.length === 0) {
-      setActiveWorkflow(createWorkflow('Workflow 1'))
+    if (!instance) return
+    const selectedWorkflowId = pendingWorkflowIdRef.current ?? instanceWorkflowId
+    const selectedWorkflow = selectedWorkflowId
+      ? workflows.find((entry) => entry.id === selectedWorkflowId)
+      : undefined
+    if (selectedWorkflow) {
+      pendingWorkflowIdRef.current = null
+      if (activeWorkflowId !== selectedWorkflow.id) {
+        setActiveWorkflow(selectedWorkflow.id)
+      }
       return
     }
-    if (!activeWorkflowId) setActiveWorkflow(workflows[0].id)
-  }, [activeWorkflowId, createWorkflow, setActiveWorkflow, workflows])
+    if (pendingWorkflowIdRef.current) return
+    const workflowId = createWorkflow('Workflow 1')
+    pendingWorkflowIdRef.current = workflowId
+    updateInstance({
+      config: { ...instanceConfig, workflowId },
+    })
+    setActiveWorkflow(workflowId)
+  }, [
+    activeWorkflowId,
+    createWorkflow,
+    instance,
+    instanceConfig,
+    instanceWorkflowId,
+    setActiveWorkflow,
+    updateInstance,
+    workflows,
+  ])
 
-  const workflow = useMemo(() => workflows.find((entry) => entry.id === activeWorkflowId), [activeWorkflowId, workflows])
+  const workflow = useMemo(() => {
+    const workflowId = pendingWorkflowIdRef.current ?? instanceWorkflowId ?? activeWorkflowId
+    return workflowId ? workflows.find((entry) => entry.id === workflowId) : undefined
+  }, [activeWorkflowId, instanceWorkflowId, workflows])
+  const workflowId = workflow?.id ?? null
   const rfNodes = useMemo<Node<WorkflowFlowNodeData>[]>(() => (workflow?.nodes ?? []).map((node) => ({
     id: node.id,
     type: 'workflowNode',
     position: node.position,
     data: {
-      workflowId: activeWorkflowId ?? '',
+      workflowId: workflowId ?? '',
       nodeId: node.id,
       nodeType: node.type,
       status: node.status,
       executionMode: node.executionMode,
     },
     draggable: true,
-  })), [activeWorkflowId, workflow?.nodes])
+  })), [workflow?.nodes, workflowId])
   const rfEdges = useMemo<Edge[]>(() => (workflow?.edges ?? []).map((edge) => ({
     id: edge.id,
     source: edge.sourceNodeId,
@@ -88,34 +118,34 @@ export default function WorkflowView(props: PlotComponentProps) {
   }, [rfEdges, rfNodes, setEdges, setNodes])
 
   const onNodeDragStop = useCallback((_event: unknown, node: Node) => {
-    if (!activeWorkflowId) return
-    updateNodePosition(activeWorkflowId, node.id, node.position)
-  }, [activeWorkflowId, updateNodePosition])
+    if (!workflowId) return
+    updateNodePosition(workflowId, node.id, node.position)
+  }, [updateNodePosition, workflowId])
 
   const onConnect = useCallback((connection: Connection) => {
-    if (!activeWorkflowId || !connection.source || !connection.target) return
+    if (!workflowId || !connection.source || !connection.target) return
     const sourceNode = workflow?.nodes.find((node) => node.id === connection.source)
     const targetNode = workflow?.nodes.find((node) => node.id === connection.target)
     if (!sourceNode || !targetNode) return
     const validation = validateConnection(sourceNode.type, connection.sourceHandle ?? '', targetNode.type, connection.targetHandle ?? '')
     if (!validation.valid) return console.warn('[workflow] Invalid connection:', validation.reason)
-    const edgeId = storeAddEdge(activeWorkflowId, { sourceNodeId: connection.source, sourcePortId: connection.sourceHandle ?? '', targetNodeId: connection.target, targetPortId: connection.targetHandle ?? '' })
+    const edgeId = storeAddEdge(workflowId, { sourceNodeId: connection.source, sourcePortId: connection.sourceHandle ?? '', targetNodeId: connection.target, targetPortId: connection.targetHandle ?? '' })
     setEdges((current) => addEdge({ ...connection, id: edgeId, type: 'smoothstep', style: { stroke: '#3B82F6', strokeWidth: 2 } }, current))
-  }, [activeWorkflowId, setEdges, storeAddEdge, workflow?.nodes])
+  }, [setEdges, storeAddEdge, workflow?.nodes, workflowId])
 
   const onEdgesDelete = useCallback((deletedEdges: Edge[]) => {
-    if (!activeWorkflowId) return
-    deletedEdges.forEach((edge) => removeEdge(activeWorkflowId, edge.id))
-  }, [activeWorkflowId, removeEdge])
+    if (!workflowId) return
+    deletedEdges.forEach((edge) => removeEdge(workflowId, edge.id))
+  }, [removeEdge, workflowId])
 
   const onDrop = useCallback((event: ReactDragEvent<HTMLDivElement>) => {
     event.preventDefault()
-    if (!activeWorkflowId) return
+    if (!workflowId) return
     const plotType = event.dataTransfer.getData('workflow-node-type')
     if (!plotType) return
     const bounds = event.currentTarget.getBoundingClientRect()
-    addNode(activeWorkflowId, plotType, { x: event.clientX - bounds.left - 100, y: event.clientY - bounds.top - 40 })
-  }, [activeWorkflowId, addNode])
+    addNode(workflowId, plotType, { x: event.clientX - bounds.left - 100, y: event.clientY - bounds.top - 40 })
+  }, [addNode, workflowId])
 
   const onDragOver = useCallback((event: ReactDragEvent<HTMLDivElement>) => {
     event.preventDefault()
@@ -124,9 +154,9 @@ export default function WorkflowView(props: PlotComponentProps) {
 
   return (
     <div className="flex h-full w-full flex-col bg-[#0D1117]">
-      <WorkflowToolbar workflowId={activeWorkflowId} />
+      <WorkflowToolbar workflowId={workflowId} />
       <div className="flex flex-1 overflow-hidden">
-        <WorkflowNodePalette workflowId={activeWorkflowId} />
+        <WorkflowNodePalette workflowId={workflowId} />
         <div className="flex-1">
           <ReactFlow nodes={nodes} edges={edges} onDrop={onDrop} onConnect={onConnect} onDragOver={onDragOver} onEdgesDelete={onEdgesDelete} onEdgesChange={onEdgesChange} onNodesChange={onNodesChange} onNodeDragStop={onNodeDragStop} nodeTypes={nodeTypes} fitView proOptions={{ hideAttribution: true }}>
             <Background variant={BackgroundVariant.Dots} color="#1E2530" gap={24} size={1} />

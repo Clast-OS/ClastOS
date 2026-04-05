@@ -40,9 +40,17 @@ export const WorkflowNodeCard = memo(({ data }: NodeProps) => {
         <div className="h-2 w-2 shrink-0 rounded-full" style={{ background: STATUS_COLORS[node.status] }} title={node.status} />
         <span onClick={toggleMode} className="cursor-pointer select-none rounded px-1 text-xs text-white" style={{ background: node.executionMode === 'eager' ? '#10B981' : '#F59E0B' }} title="Click to toggle eager/lazy">{node.executionMode === 'eager' ? 'A' : 'M'}</span>
       </div>
-      <div className="space-y-1 px-3 py-2">
-        {registration.node.inputs.map((port) => <WorkflowNodePortRow key={port.id} port={port} type="target" />)}
-        {registration.node.outputs.map((port) => <WorkflowNodePortRow key={port.id} port={port} type="source" />)}
+      <div className="space-y-2 px-3 py-2">
+        {registration.node.inputs.length > 0 && (
+          <div className="space-y-1">
+            {registration.node.inputs.map((port) => <WorkflowNodePortRow key={port.id} port={port} type="target" />)}
+          </div>
+        )}
+        {registration.node.outputs.length > 0 && (
+          <div className="space-y-1 border-t border-[#1E2530] pt-2">
+            {registration.node.outputs.map((port) => <WorkflowNodePortRow key={port.id} port={port} type="source" />)}
+          </div>
+        )}
       </div>
       {node.status === 'stale' && <div className="border-t border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs text-amber-400">Upstream changed - re-run needed</div>}
       {node.status === 'error' && node.error && <div className="truncate border-t border-red-500/20 bg-red-500/10 px-3 py-1 text-xs text-red-400">{node.error}</div>}

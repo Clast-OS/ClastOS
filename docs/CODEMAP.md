@@ -78,12 +78,13 @@ Tables split into `backend/database/tables/`:
 - **Workflow properties panel** — src/renderer/plots/workflow/WorkflowProperties.tsx:6
 - **Workflow graph view** — src/renderer/views/WorkflowView.tsx:38
 - **Plot registry helpers** — src/renderer/plots/index.tsx:20 (`getPlotsByGroup` excludes `workflow` from Plot menus), src/renderer/plots/index.tsx:29 (`getWorkflowNodes`)
+- **Well Canvas workflow output** — src/renderer/plots/well_canvas/index.ts:26 now includes `well` output for graph connections
 
 ## Workflow UI Components
 - **WorkflowToolbar.tsx** — top execution-mode toolbar for the workflow canvas (`src/renderer/workflow/components/WorkflowToolbar.tsx:8`)
 - **WorkflowNodePalette.tsx** — left palette of draggable workflow-capable plot nodes (`src/renderer/workflow/components/WorkflowNodePalette.tsx:9`)
 - **WorkflowNodeCard.tsx** — custom React Flow node renderer with ports, status, and mode toggle (`src/renderer/workflow/components/WorkflowNodeCard.tsx:20`)
-- **WorkflowNodePortRow.tsx** — port row + handle renderer for workflow nodes
+- **WorkflowNodePortRow.tsx** — two-line port row + handle renderer for workflow nodes (`src/renderer/workflow/components/WorkflowNodePortRow.tsx:9`)
 - **PropertiesRouter.tsx** — routes `workflow_node` context to workflow properties (`src/renderer/properties/PropertiesRouter.tsx:27`)
 
 ## Canvas Engine (features/canvas-engine/)
@@ -213,7 +214,7 @@ Tables split into `backend/database/tables/`:
 - **shared/__tests__/selectionStore.test.ts** — Selection store
 - **stores/workflowStore.test.ts** — Workflow defaults and topological ordering
 - **views/WorkflowView.test.tsx** — Workflow graph view render smoke test
-- **workflow/connectionValidator.test.ts** — Typed connection validation
+- **workflow/connectionValidator.test.ts** — Typed connection validation, including `well_canvas -> crossplot`
 
 ## Known Gaps
 - Formation Tops Editing UI
