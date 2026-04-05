@@ -1,9 +1,6 @@
 import type { ComponentType } from 'react'
 import type { LucideIcon } from 'lucide-react'
-
-export type PortType =
-  | 'well' | 'dataset' | 'curve_float' | 'curve_text'
-  | 'depth_selection' | 'formation_tops' | 'model' | 'table' | 'trigger'
+import type { NodeCanvasTemplate, PortType } from '../workflow/types'
 
 export interface WorkflowPort {
   id: string
@@ -67,6 +64,7 @@ export interface PlotRegistration {
     color: string
     execute: (inputs: Record<string, unknown>, config: unknown) => Promise<Record<string, unknown>>
     validate: (inputs: Record<string, unknown>, config: unknown) => ValidationResult
+    defaultCanvasTemplate: NodeCanvasTemplate | null
   }
   agent: {
     description: string

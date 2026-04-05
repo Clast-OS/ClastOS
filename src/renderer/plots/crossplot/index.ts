@@ -32,6 +32,7 @@ export const CrossplotPlot: PlotRegistration = {
       { id: 'depth_selection', name: 'Selected points', type: 'depth_selection', required: false, multiple: false },
       { id: 'trendline_model', name: 'Trendline model', type: 'model', required: false, multiple: false },
     ],
+    defaultCanvasTemplate: null,
     execute: async () => ({}),
     validate: () => ({ valid: true, errors: [] }),
   },

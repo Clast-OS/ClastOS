@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-02 (after comprehensive file splits)
+**Updated:** 2026-04-05 (workflow foundation)
 **Status:** Current — 99% file length compliance (80-line rule)
 
 ## Backend API Endpoints
@@ -62,7 +62,22 @@ Tables split into `backend/database/tables/`:
 - **loadingStore** — features/loading/store/loadingStore.ts
 - **projectStore** — shared/stores/projectStore.ts
 - **selectionStore** — shared/stores/selectionStore.ts
+- **useWorkflowStore** — stores/workflowStore.ts:127
+  - Fields: `workflows`, `activeWorkflowId`
 - **workspaceStore** — stores/workspaceStore.ts
+
+## Workflow Foundation (src/renderer/workflow/)
+- **types.ts** — core workflow contracts (execution modes, node status, edges, output config, canvas templates/state, workflow graph)
+- **connectionValidator.ts** — typed edge compatibility validation (`validateConnection`: src/renderer/workflow/connectionValidator.ts:17)
+- **nodes/index.ts** — workflow node registry (`getNodeByType`, `getNodesByCategory`)
+- **nodes/vshale_linear.ts** — computation node with `curve_float` input/output
+- **nodes/well_source.ts** — source node with `well` output (`WellSourceNode`: src/renderer/workflow/nodes/well_source.ts:4)
+
+## Workflow Plot Integration
+- **Workflow plot registration** — src/renderer/plots/workflow/index.ts:6
+- **Workflow properties placeholder** — src/renderer/plots/workflow/WorkflowProperties.tsx
+- **Workflow view placeholder** — src/renderer/views/WorkflowView.tsx:6
+- **Plot registry** — src/renderer/plots/index.tsx now includes `WorkflowPlot`
 
 ## Canvas Engine (features/canvas-engine/)
 - **CrossplotEngine.ts** — Main class (85 lines)
@@ -187,10 +202,12 @@ Tables split into `backend/database/tables/`:
 - **features/project-browser/__tests__/dragStart.test.tsx** — Drag-and-drop
 - **shared/__tests__/events.test.ts** — Typed event bus
 - **shared/__tests__/selectionStore.test.ts** — Selection store
+- **stores/workflowStore.test.ts** — Workflow defaults and topological ordering
+- **workflow/connectionValidator.test.ts** — Typed connection validation
 
 ## Known Gaps
 - Formation Tops Editing UI
-- Workflow Engine Implementation
+- Workflow Engine editor and execution UI (types/store foundation now present)
 - DLIS parser (LAS only currently)
 
 ## File Length Compliance
