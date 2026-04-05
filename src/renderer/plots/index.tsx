@@ -18,7 +18,7 @@ export function getPlotRegistration(type: string): PlotRegistration | undefined 
 }
 
 export function getPlotsByGroup(): Record<string, PlotRegistration[]> {
-  return PLOT_REGISTRY.reduce((acc, plot) => {
+  return PLOT_REGISTRY.filter((plot) => plot.type !== 'workflow').reduce((acc, plot) => {
     const g = plot.menuGroup
     if (!acc[g]) acc[g] = []
     acc[g].push(plot)
@@ -27,7 +27,7 @@ export function getPlotsByGroup(): Record<string, PlotRegistration[]> {
 }
 
 export function getWorkflowNodes(category?: string): PlotRegistration[] {
-  return PLOT_REGISTRY.filter(r =>
+  return PLOT_REGISTRY.filter((r) => r.type !== 'workflow').filter(r =>
     category ? r.node.category === category : true
   )
 }

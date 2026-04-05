@@ -157,3 +157,42 @@
 .flexlayout__outline_rect_edge {
   background: rgba(59, 130, 246, 0.3);
 }
+
+.react-flow {
+  background: #0D1117;
+}
+
+.react-flow__background {
+  background: #0D1117;
+}
+
+.react-flow__controls {
+  background: #161B22;
+  border: 1px solid #1E2530;
+  border-radius: 6px;
+}
+
+.react-flow__controls-button {
+  background: #161B22;
+  border-color: #1E2530;
+  color: #94A3B8;
+}
+
+.react-flow__controls-button:hover {
+  background: #1E2530;
+}
+
+.react-flow__minimap {
+  background: #0D1117;
+  border: 1px solid #1E2530;
+  border-radius: 6px;
+}
+
+.react-flow__edge-path {
+  stroke: #3B82F6;
+  stroke-width: 2;
+}
+
+.react-flow__handle {
+  border: 2px solid #1E2530;
+}

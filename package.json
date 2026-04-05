@@ -34,6 +34,7 @@
   },
   "homepage": "https://github.com/Clast-OS/ClastOS#readme",
   "dependencies": {
+    "@xyflow/react": "^12.10.2",
     "clsx": "^2.1.1",
     "electron-store": "^11.0.2",
     "epsg-index": "^2.0.0",

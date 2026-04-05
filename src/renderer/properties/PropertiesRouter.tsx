@@ -2,6 +2,9 @@ import type { PropertiesContext } from './types'
 import CanvasPropertiesPanel from './panels/CanvasPropertiesPanel'
 import ProjectInspectorPanel from './panels/ProjectInspectorPanel'
 import PlaceholderProperties from './panels/PlaceholderProperties'
+import WorkflowProperties from '../plots/workflow/WorkflowProperties'
+
+const noop = () => {}
 
 export function PropertiesRouter({ context }: { context: PropertiesContext }) {
   if (!context) {
@@ -21,6 +24,8 @@ export function PropertiesRouter({ context }: { context: PropertiesContext }) {
     case 'dataset':
     case 'db_curve':
       return <ProjectInspectorPanel context={context} />
+    case 'workflow_node':
+      return <WorkflowProperties documentId="" config={{}} onConfigChange={noop} />
     default:
       return <PlaceholderProperties context={context} />
   }

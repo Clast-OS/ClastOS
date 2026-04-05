@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-05 (workflow foundation)
+**Updated:** 2026-04-05 (workflow graph UI)
 **Status:** Current — 99% file length compliance (80-line rule)
 
 ## Backend API Endpoints
@@ -75,9 +75,16 @@ Tables split into `backend/database/tables/`:
 
 ## Workflow Plot Integration
 - **Workflow plot registration** — src/renderer/plots/workflow/index.ts:6
-- **Workflow properties placeholder** — src/renderer/plots/workflow/WorkflowProperties.tsx
-- **Workflow view placeholder** — src/renderer/views/WorkflowView.tsx:6
-- **Plot registry** — src/renderer/plots/index.tsx now includes `WorkflowPlot`
+- **Workflow properties panel** — src/renderer/plots/workflow/WorkflowProperties.tsx:6
+- **Workflow graph view** — src/renderer/views/WorkflowView.tsx:38
+- **Plot registry helpers** — src/renderer/plots/index.tsx:20 (`getPlotsByGroup` excludes `workflow` from Plot menus), src/renderer/plots/index.tsx:29 (`getWorkflowNodes`)
+
+## Workflow UI Components
+- **WorkflowToolbar.tsx** — top execution-mode toolbar for the workflow canvas (`src/renderer/workflow/components/WorkflowToolbar.tsx:8`)
+- **WorkflowNodePalette.tsx** — left palette of draggable workflow-capable plot nodes (`src/renderer/workflow/components/WorkflowNodePalette.tsx:9`)
+- **WorkflowNodeCard.tsx** — custom React Flow node renderer with ports, status, and mode toggle (`src/renderer/workflow/components/WorkflowNodeCard.tsx:20`)
+- **WorkflowNodePortRow.tsx** — port row + handle renderer for workflow nodes
+- **PropertiesRouter.tsx** — routes `workflow_node` context to workflow properties (`src/renderer/properties/PropertiesRouter.tsx:27`)
 
 ## Canvas Engine (features/canvas-engine/)
 - **CrossplotEngine.ts** — Main class (85 lines)
@@ -155,6 +162,8 @@ Tables split into `backend/database/tables/`:
 - **Types** — types.ts (LasCurveData, LasCurve, LasWellMetadata, LasParserResult, etc.)
 
 ## Shared Components (src/renderer/components/)
+- **TopNav.tsx** — primary top navigation; Workflow opens from dedicated button (`src/renderer/components/TopNav.tsx:5`)
+- **TopNavPlotMenu.tsx** — Plot dropdown menu (Workflow excluded)
 - **CanvasFolder.tsx** — CanvasFolderHeader.tsx, CanvasList.tsx
 - **ProjectBrowser.tsx** — well canvas list filtered by `persistedCanvasIds` (see `useProjectBrowserOpenActions.ts`); ProjectBrowserDock.tsx, ProjectFormFields.tsx
 - **PropertiesDock.tsx** — PropertiesDockContent.tsx, CanvasPropertiesWrapper.tsx
@@ -203,11 +212,12 @@ Tables split into `backend/database/tables/`:
 - **shared/__tests__/events.test.ts** — Typed event bus
 - **shared/__tests__/selectionStore.test.ts** — Selection store
 - **stores/workflowStore.test.ts** — Workflow defaults and topological ordering
+- **views/WorkflowView.test.tsx** — Workflow graph view render smoke test
 - **workflow/connectionValidator.test.ts** — Typed connection validation
 
 ## Known Gaps
 - Formation Tops Editing UI
-- Workflow Engine editor and execution UI (types/store foundation now present)
+- Workflow execution engine and node-specific configuration UI
 - DLIS parser (LAS only currently)
 
 ## File Length Compliance
