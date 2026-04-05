@@ -117,11 +117,16 @@ Tables split into `backend/database/tables/`:
 - **Other hooks** — useBaselineDrag.ts, useCanvasDragDrop.ts, useTrackResize.ts
 
 ## Canvas Views (src/renderer/views/)
-- **WellCanvasView.tsx** — Root shell (67 lines)
-  - CanvasToolbar.tsx, CanvasViewport.tsx, CanvasOverlay.tsx
-  - WellContextMenu.tsx, TrackContextMenu.tsx, CurveContextMenu.tsx
-  - useWellCanvasViewState.ts, useCanvasViewSelectors.ts
-  - useCanvasViewLayoutSelectors.ts, useCanvasViewMiscSelectors.ts
+- **WellCanvasView.tsx** — Plot entry (~15 lines); composes bootstrap + session hooks
+- **useWellCanvasBootstrap.ts** — plot instance, stores, assign-canvas effect, refs (~60 lines)
+- **useWellCanvasSession.ts** — canvas data/engine/interaction hooks; viewport + overlay props (~50 lines)
+- **WellCanvasEmptyState.tsx** — empty canvas drop zone (~37 lines)
+- **WellCanvasMainLayout.tsx** — CanvasViewport + CanvasOverlay shell (~20 lines)
+- **wellCanvasCurveMetadata.ts** — WellCanvasCurveMetadata type for drag/drop metadata
+- CanvasViewport.tsx, CanvasOverlay.tsx
+- WellContextMenu.tsx, TrackContextMenu.tsx, CurveContextMenu.tsx
+- useWellCanvasViewState.ts, useCanvasViewSelectors.ts
+- useCanvasViewLayoutSelectors.ts, useCanvasViewMiscSelectors.ts
 - **WelcomeScreen.tsx** — App landing page (68 lines)
 - **SettingsView.tsx** — Settings root shell
   - ProjectSettingsSection.tsx (GeneralSettings.tsx, UnitsSettings.tsx, AdvancedSettings.tsx)

@@ -2,7 +2,7 @@ Last agent: Cursor (GPT)
 
 Completed this session:
 
-- **WellCanvasView.tsx** — Fixed Rules of Hooks violation: hoisted `useNextCanvasName`, `useSelectedCurvePairForBetween`, and `useTrackResize` so the same hooks run before the `!canvasId` early return (no hooks inside JSX-only branches; no duplicate `useSelectedCurvePairForBetween` when canvas is active).
+- **Well canvas view split (80-line rule)** — `WellCanvasView.tsx` is now a thin shell (~15 lines). Logic lives in `useWellCanvasBootstrap.ts`, `useWellCanvasSession.ts`; UI pieces in `WellCanvasEmptyState.tsx`, `WellCanvasMainLayout.tsx`; shared LAS/drag metadata type in `wellCanvasCurveMetadata.ts`. Hooks order fix preserved (all session hooks run before conditional empty vs main layout).
 
 Next:
 
@@ -10,7 +10,7 @@ Next:
 
 Warnings:
 
-- `WellCanvasView.tsx` remains over the 80-line limit; splitting is still deferred.
+- None for WellCanvasView.
 
 ---
 
