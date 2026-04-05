@@ -105,25 +105,7 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
 
     const activeCanvas = canvasId ? store.canvases.find((c) => c.canvasId === canvasId) ?? null : null;
 
-    if (!canvasId) {
-        return (
-            <EmptyStateWithDrop
-                surfaceRef={s.surfaceRef}
-                scrollRef={s.scrollRef}
-                engineRef={engineRef}
-                curveMetadataByWellRef={curveMetadataByWellRef}
-                createCanvas={store.createCanvas}
-                setActiveCanvas={store.setActiveCanvas}
-                setActiveWell={store.setActiveWell}
-                addTrack={store.addTrack}
-                addCurveToTrack={store.addCurveToTrack}
-                setError={setLocalError}
-                onCanvasCreated={(canvasId: string) => updateInstance({ canvasId })}
-                nextCanvasName={useNextCanvasName(store.canvases)}
-            />
-        )
-    }
-
+    // ALL hooks called unconditionally — conditional return must come after
     const { curveDataMapRef, wellDepthRangeByWellRef, loading, error, setError, curveDataVersion } = useCanvasData({ activeCanvasId: canvasId, activeCanvas, currentProjectPath, removeCurveFromTrack: store.removeCurveFromTrack });
     const { primaryWellId, primaryWellName, activeDepthRange, updatePrimaryViewport } = useCanvasViewport({ activeCanvas, activeCanvasId: canvasId, activeWellId: store.activeWellId, curveDataMapRef, curveDataVersion, wellDepthRangeByWellRef, updatePanelViewport: store.updatePanelViewport });
     useCanvasEngine({ containerRef: s.containerRef, pendingAdditiveSelectRef: s.pendingAdditiveSelectRef, setCursorPosition: s.setCursorPosition, activeTheme, activeWellId: store.activeWellId, activeCanvas, activeDepthRange, curveDataMapRef, curveDataVersion, selectedTrackId: store.selectedTrackId, selectedCurveInstanceId: store.selectedCurveInstanceId, selectedCurveInstanceIds: store.selectedCurveInstanceIds, unitSystem: activeProject?.unit_system ?? null, crosshairEnabled: store.crosshairEnabled, isVisible, selectedDepths, selectionColor, activeCanvasId: canvasId, cursorDepth: store.cursorDepth });
@@ -147,6 +129,26 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
     const { onMouseDown } = useCanvasSurfaceHandlers({ surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, activeCanvas, trackLayoutItems: trackLayout.items, zoomWithFactor, handleBaselineDragStart });
 
     const ctxMenuHandlers = useContextMenuHandlers({ activeCanvas, activeCanvasId: canvasId, activeDepthRange, nextCanvasName: useNextCanvasName(store.canvases), selectedCurveContexts: selCurveCtxs, selectedCurvePairForBetween: useSelectedCurvePairForBetween(selCurveCtxs), canvasContextMenu: s.canvasContextMenu, createCanvas: store.createCanvas, setActiveCanvas: store.setActiveCanvas, addTrack: store.addTrack, saveCanvasesToDB: store.saveCanvasesToDB, toggleCrosshair: store.toggleCrosshair, zoomWithFactor, updatePrimaryViewport, applyCurveFill, applyReferenceBaseline, applyBetweenFill, setError, clearCanvasContextMenu: cb.clearCanvasContextMenu });
+
+    // Conditional return AFTER all hooks
+    if (!canvasId) {
+        return (
+            <EmptyStateWithDrop
+                surfaceRef={s.surfaceRef}
+                scrollRef={s.scrollRef}
+                engineRef={engineRef}
+                curveMetadataByWellRef={curveMetadataByWellRef}
+                createCanvas={store.createCanvas}
+                setActiveCanvas={store.setActiveCanvas}
+                setActiveWell={store.setActiveWell}
+                addTrack={store.addTrack}
+                addCurveToTrack={store.addCurveToTrack}
+                setError={setLocalError}
+                onCanvasCreated={(canvasId: string) => updateInstance({ canvasId })}
+                nextCanvasName={useNextCanvasName(store.canvases)}
+            />
+        )
+    }
 
     return (
         <div className="flex flex-col h-full w-full bg-[#0D1117]">

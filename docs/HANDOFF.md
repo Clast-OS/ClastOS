@@ -1,10 +1,10 @@
-# ClastOS Handoff — No Auto-Canvas, Pane Switch Preserves Curves
+# ClastOS Handoff — Hooks Order Fixed in WellCanvasView
 
-**Last agent:** opencode (fix curve drop from scratch)
-**Date:** 2026-04-04
+**Last agent:** opencode (hooks order fix)
+**Date:** 2026-04-05
 
 ## Completed (latest session)
-- **Fix curve drop from scratch:** Added `useCanvasDragDrop` hooks to empty state in `WellCanvasView.tsx`. When no canvas exists, the empty state now has drag/drop handlers attached so users can drop curves to create a new canvas automatically.
+- **Fixed Rules of Hooks violation in WellCanvasView:** Moved the conditional `if (!canvasId) return <EmptyStateWithDrop />` to AFTER all hooks are called. Previously it was between `useEffect` and `useCanvasData`, causing React to detect a change in hook order between renders. All sub-hooks (`useCanvasData`, `useCanvasViewport`, `useCanvasEngine`, `useCurveFill`, `useBaselineDrag`, `useTrackReorder`, `useCanvasCallbacks`, `useCanvasKeyboard`, `useContextMenuHandlers`, etc.) were verified to handle `null` `activeCanvas`/`activeCanvasId` gracefully with internal null guards.
 
 ## Completed (previous sessions)
 - **No auto-canvas on startup:** Removed `get().createCanvas(nextDefaultCanvasName([]))` from `canvasPersistenceLoad.ts` and `loadCanvasesFromDB`. App opens with empty workspace — no canvas created automatically. WellCanvasView shows empty state hint text when no canvas exists.
@@ -17,10 +17,10 @@
 - **Plot instance isolation:** Each plot tab has independent state via `plotInstanceStore`.
 
 ## Files Modified
-- `src/renderer/views/WellCanvasView.tsx` — Added drag/drop handlers to empty state, created refs at top level for engine/metadata
+- `src/renderer/views/WellCanvasView.tsx` — Conditional return moved after all hooks
 
 ## Last Committed
-- "fix: no auto-canvas, new canvas works, pane switch preserves curves"
+- "fix: hooks order in WellCanvasView, all hooks before conditional return"
 
 ## Next Steps
 - **Implement real properties panels:** Move existing `PropertiesPanel` (curve/track/shading) into the properties system as routed panels.
