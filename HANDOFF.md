@@ -1,8 +1,20 @@
-Last agent: Claude Sonnet 4.6
+Last agent: Cursor (GPT)
 
 Completed this session:
 
-## Full Attack Order: File-Splitting (80-line rule)
+- **WellCanvasView.tsx** — Fixed Rules of Hooks violation: hoisted `useNextCanvasName`, `useSelectedCurvePairForBetween`, and `useTrackResize` so the same hooks run before the `!canvasId` early return (no hooks inside JSX-only branches; no duplicate `useSelectedCurvePairForBetween` when canvas is active).
+
+Next:
+
+- Continue 80-line splits / remaining work from table below.
+
+Warnings:
+
+- `WellCanvasView.tsx` remains over the 80-line limit; splitting is still deferred.
+
+---
+
+## Prior session: Full Attack Order (File-Splitting)
 
 ### Loading UI trio
 - **CommittedState.tsx** — 157 → ~65 lines using `useCommitEffect` hook

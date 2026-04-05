@@ -71,6 +71,7 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
     const { selectedDepths, selectionColor } = useAppStore(useShallow((st) => ({ selectedDepths: st.selectedDepths, selectionColor: st.selectionColor })));
     const { currentProjectPath, activeProject } = useProjectStore(useShallow((st) => ({ currentProjectPath: st.currentProjectPath, activeProject: st.activeProject })));
     const store = useCanvasStoreSelectors();
+    const nextCanvasName = useNextCanvasName(store.canvases);
     const hasLoadedRef = useRef(false);
 
     const engineRef = useRef<CanvasEngine | null>(null);
@@ -113,9 +114,10 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
     const trackLayout = useTrackLayout(activeCanvas);
     const selCurveCtx = useSelectedCurveContext(activeCanvas, store.selectedCurveInstanceId);
     const selCurveCtxs = useSelectedCurveContexts(activeCanvas, store.selectedCurveInstanceIds);
+    const selectedCurvePairForBetween = useSelectedCurvePairForBetween(selCurveCtxs);
     const tooltipValues = useTooltipValues(activeCanvas, store.cursorDepth, store.crosshairEnabled, curveDataMapRef, curveDataVersion);
 
-    const { isDragOver, handleDragOver, handleDragLeave, handleDrop } = useCanvasDragDrop({ surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, engineRef, curveMetadataByWellRef, activeCanvas, nextCanvasName: useNextCanvasName(store.canvases), createCanvas: store.createCanvas, setActiveCanvas: store.setActiveCanvas, setActiveWell: store.setActiveWell, addTrack: store.addTrack, addCurveToTrack: store.addCurveToTrack, setError, onCanvasCreated: (canvasId: string) => updateInstance({ canvasId }) });
+    const { isDragOver, handleDragOver, handleDragLeave, handleDrop } = useCanvasDragDrop({ surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, engineRef, curveMetadataByWellRef, activeCanvas, nextCanvasName, createCanvas: store.createCanvas, setActiveCanvas: store.setActiveCanvas, setActiveWell: store.setActiveWell, addTrack: store.addTrack, addCurveToTrack: store.addCurveToTrack, setError, onCanvasCreated: (canvasId: string) => updateInstance({ canvasId }) });
     const { resolveFillOrder, applyReferenceBaseline, zoomWithFactor, applyCurveFill, applyBetweenFill } = useCurveFill({ activeCanvasId: canvasId, activeCanvas, activeDepthRange, curveDataMapRef, fillOrderSeedRef: s.fillOrderSeedRef, updateCurveProperties: store.updateCurveProperties, updatePrimaryViewport, setError });
     const { handleBaselineDragStart } = useBaselineDrag({ surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, activeCanvasId: canvasId, trackLayoutItems: trackLayout.items, pixelToCurveValue, resolveReferenceFillDefaults, resolveFillOrder, updateCurveProperties: store.updateCurveProperties });
 
@@ -123,12 +125,13 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
     useCanvasUpdateEffects(canvasId, activeCanvas, currentProjectPath, s.setCursorPosition, s.setIsJumpDepthOpen, s.setJumpDepthDraft, store.updateCurveProperties, resolveFillOrder, s.fillOrderSeedRef);
     useCanvasCleanupEffects(s.setCanvasContextMenu);
     useTrackReorder({ engineRef, surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, activeCanvas, activeCanvasId: canvasId, trackLayoutItems: trackLayout.items, reorderTrack: store.reorderTrack });
+    const { handleTrackResizeStart } = useTrackResize({ activeCanvasId: canvasId, activeCanvas, updateTrackProperties: store.updateTrackProperties });
 
-    const cb = useCanvasCallbacks({ activeCanvas, activeCanvasId: canvasId, activeDepthRange, primaryWellId, primaryWellName, nextCanvasName: useNextCanvasName(store.canvases), selectedTrackContext: useSelectedTrackContext(activeCanvas, store.selectedTrackId), surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, engineRef, jumpDepthDraft: s.jumpDepthDraft, createCanvas: store.createCanvas, createCanvasFromTemplate: store.createCanvasFromTemplate, setActiveCanvas: store.setActiveCanvas, reorderTrack: store.reorderTrack, updatePrimaryViewport, setError, setCanvasContextMenu: s.setCanvasContextMenu, setIsJumpDepthOpen: s.setIsJumpDepthOpen, setJumpDepthDraft: s.setJumpDepthDraft });
-    const kb = useCanvasKeyboard({ activeCanvas, activeCanvasId: canvasId, activeDepthRange, canvases: store.canvases, selectedTrackId: store.selectedTrackId, selectedTrack: useSelectedTrack(activeCanvas, store.selectedTrackId), selectedCurveContext: selCurveCtx, selectedCurveSubItem: store.selectedCurveSubItem, cursorDepth: store.cursorDepth, nextCanvasName: useNextCanvasName(store.canvases), pendingAdditiveSelectRef: s.pendingAdditiveSelectRef, createCanvas: store.createCanvas, setActiveCanvas: store.setActiveCanvas, addTrack: store.addTrack, addCurveToTrack: store.addCurveToTrack, removeCurveFromTrack: store.removeCurveFromTrack, removeTrack: store.removeTrack, selectCurve: store.selectCurve, selectTrack: store.selectTrack, closePropertiesPanel: store.closePropertiesPanel, updatePrimaryViewport, setIsJumpDepthOpen: s.setIsJumpDepthOpen, setJumpDepthDraft: s.setJumpDepthDraft, applyCurveFill });
+    const cb = useCanvasCallbacks({ activeCanvas, activeCanvasId: canvasId, activeDepthRange, primaryWellId, primaryWellName, nextCanvasName, selectedTrackContext: useSelectedTrackContext(activeCanvas, store.selectedTrackId), surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, engineRef, jumpDepthDraft: s.jumpDepthDraft, createCanvas: store.createCanvas, createCanvasFromTemplate: store.createCanvasFromTemplate, setActiveCanvas: store.setActiveCanvas, reorderTrack: store.reorderTrack, updatePrimaryViewport, setError, setCanvasContextMenu: s.setCanvasContextMenu, setIsJumpDepthOpen: s.setIsJumpDepthOpen, setJumpDepthDraft: s.setJumpDepthDraft });
+    const kb = useCanvasKeyboard({ activeCanvas, activeCanvasId: canvasId, activeDepthRange, canvases: store.canvases, selectedTrackId: store.selectedTrackId, selectedTrack: useSelectedTrack(activeCanvas, store.selectedTrackId), selectedCurveContext: selCurveCtx, selectedCurveSubItem: store.selectedCurveSubItem, cursorDepth: store.cursorDepth, nextCanvasName, pendingAdditiveSelectRef: s.pendingAdditiveSelectRef, createCanvas: store.createCanvas, setActiveCanvas: store.setActiveCanvas, addTrack: store.addTrack, addCurveToTrack: store.addCurveToTrack, removeCurveFromTrack: store.removeCurveFromTrack, removeTrack: store.removeTrack, selectCurve: store.selectCurve, selectTrack: store.selectTrack, closePropertiesPanel: store.closePropertiesPanel, updatePrimaryViewport, setIsJumpDepthOpen: s.setIsJumpDepthOpen, setJumpDepthDraft: s.setJumpDepthDraft, applyCurveFill });
     const { onMouseDown } = useCanvasSurfaceHandlers({ surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, activeCanvas, trackLayoutItems: trackLayout.items, zoomWithFactor, handleBaselineDragStart });
 
-    const ctxMenuHandlers = useContextMenuHandlers({ activeCanvas, activeCanvasId: canvasId, activeDepthRange, nextCanvasName: useNextCanvasName(store.canvases), selectedCurveContexts: selCurveCtxs, selectedCurvePairForBetween: useSelectedCurvePairForBetween(selCurveCtxs), canvasContextMenu: s.canvasContextMenu, createCanvas: store.createCanvas, setActiveCanvas: store.setActiveCanvas, addTrack: store.addTrack, saveCanvasesToDB: store.saveCanvasesToDB, toggleCrosshair: store.toggleCrosshair, zoomWithFactor, updatePrimaryViewport, applyCurveFill, applyReferenceBaseline, applyBetweenFill, setError, clearCanvasContextMenu: cb.clearCanvasContextMenu });
+    const ctxMenuHandlers = useContextMenuHandlers({ activeCanvas, activeCanvasId: canvasId, activeDepthRange, nextCanvasName, selectedCurveContexts: selCurveCtxs, selectedCurvePairForBetween, canvasContextMenu: s.canvasContextMenu, createCanvas: store.createCanvas, setActiveCanvas: store.setActiveCanvas, addTrack: store.addTrack, saveCanvasesToDB: store.saveCanvasesToDB, toggleCrosshair: store.toggleCrosshair, zoomWithFactor, updatePrimaryViewport, applyCurveFill, applyReferenceBaseline, applyBetweenFill, setError, clearCanvasContextMenu: cb.clearCanvasContextMenu });
 
     // Conditional return AFTER all hooks
     if (!canvasId) {
@@ -145,7 +148,7 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
                 addCurveToTrack={store.addCurveToTrack}
                 setError={setLocalError}
                 onCanvasCreated={(canvasId: string) => updateInstance({ canvasId })}
-                nextCanvasName={useNextCanvasName(store.canvases)}
+                nextCanvasName={nextCanvasName}
             />
         )
     }
@@ -153,8 +156,8 @@ const WellCanvasView: React.FC<PlotComponentProps & { isVisible?: boolean }> = (
     return (
         <div className="flex flex-col h-full w-full bg-[#0D1117]">
             <div className="flex-1 relative overflow-hidden flex flex-col">
-                <CanvasViewport surfaceRef={s.surfaceRef} scrollRef={s.scrollRef} containerRef={s.containerRef} canvasWidth={Math.max(s.surfaceSize.width, trackLayout.totalWidth)} activeCanvas={activeCanvas} trackLayoutItems={trackLayout.items} isDragOver={isDragOver} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop} onContextMenu={cb.handleCanvasContextMenu} onKeyDown={kb.handleCanvasKeyDown} onMouseDown={onMouseDown} handleTrackResizeStart={useTrackResize({ activeCanvasId: canvasId, activeCanvas, updateTrackProperties: store.updateTrackProperties }).handleTrackResizeStart} />
-                <CanvasOverlay loading={loading} error={error} cursorDepth={store.cursorDepth ?? 0} cursorPosition={s.cursorPosition} tooltipValues={tooltipValues} surfaceSize={s.surfaceSize} canvasContextMenu={s.canvasContextMenu} crosshairEnabled={store.crosshairEnabled} selectedCurveContexts={selCurveCtxs} selectedCurvePairForBetween={useSelectedCurvePairForBetween(selCurveCtxs)} ctxMenuHandlers={ctxMenuHandlers} isJumpDepthOpen={s.isJumpDepthOpen} activeCanvas={activeCanvas} jumpDepthDraft={s.jumpDepthDraft} setJumpDepthDraft={s.setJumpDepthDraft} submitJumpToDepth={cb.submitJumpToDepth} />
+                <CanvasViewport surfaceRef={s.surfaceRef} scrollRef={s.scrollRef} containerRef={s.containerRef} canvasWidth={Math.max(s.surfaceSize.width, trackLayout.totalWidth)} activeCanvas={activeCanvas} trackLayoutItems={trackLayout.items} isDragOver={isDragOver} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop} onContextMenu={cb.handleCanvasContextMenu} onKeyDown={kb.handleCanvasKeyDown} onMouseDown={onMouseDown} handleTrackResizeStart={handleTrackResizeStart} />
+                <CanvasOverlay loading={loading} error={error} cursorDepth={store.cursorDepth ?? 0} cursorPosition={s.cursorPosition} tooltipValues={tooltipValues} surfaceSize={s.surfaceSize} canvasContextMenu={s.canvasContextMenu} crosshairEnabled={store.crosshairEnabled} selectedCurveContexts={selCurveCtxs} selectedCurvePairForBetween={selectedCurvePairForBetween} ctxMenuHandlers={ctxMenuHandlers} isJumpDepthOpen={s.isJumpDepthOpen} activeCanvas={activeCanvas} jumpDepthDraft={s.jumpDepthDraft} setJumpDepthDraft={s.setJumpDepthDraft} submitJumpToDepth={cb.submitJumpToDepth} />
             </div>
         </div>
     );
