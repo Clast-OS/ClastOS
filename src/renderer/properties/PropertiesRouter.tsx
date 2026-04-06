@@ -4,8 +4,6 @@ import ProjectInspectorPanel from './panels/ProjectInspectorPanel'
 import PlaceholderProperties from './panels/PlaceholderProperties'
 import WorkflowProperties from '../plots/workflow/WorkflowProperties'
 
-const noop = () => {}
-
 export function PropertiesRouter({ context }: { context: PropertiesContext }) {
   if (!context) {
     return (
@@ -25,7 +23,7 @@ export function PropertiesRouter({ context }: { context: PropertiesContext }) {
     case 'db_curve':
       return <ProjectInspectorPanel context={context} />
     case 'workflow_node':
-      return <WorkflowProperties documentId="" config={{}} onConfigChange={noop} />
+      return <WorkflowProperties />
     default:
       return <PlaceholderProperties context={context} />
   }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useCanvasStore } from '../stores/canvasStore';
 import { useProjectStore } from '../shared/stores/projectStore';
@@ -8,6 +8,8 @@ import { useBackendAuth } from './useBackendAuth';
 export function useAppInitialization() {
     const { backendStatus } = useBackendAuth();
     const currentProject = useProjectStore((s) => s.currentProject);
+    const isRestoringProject = useProjectStore((s) => s.isRestoringProject);
+    const restoreProjectFromPath = useProjectStore((s) => s.restoreProjectFromPath);
     const { canvases, resetCanvasState, loadCanvasesFromDB } = useCanvasStore(
         useShallow((s) => ({
             canvases: s.canvases,
@@ -17,9 +19,29 @@ export function useAppInitialization() {
     );
     const { showHomeSetup, handleHomeSetupComplete } = useProjectsHomeSetup();
     const { isDragging, handleDragOver, handleDragLeave, handleDrop } = useFileDragDrop(currentProject);
+    const [projectRestoreChecked, setProjectRestoreChecked] = useState(false);
 
     useEffect(() => {
-        if (!currentProject) {
+        let cancelled = false;
+        const restore = async () => {
+            if (currentProject) {
+                setProjectRestoreChecked(true);
+                return;
+            }
+            const path = await window.electronAPI.storeGet('currentProjectPath');
+            if (typeof path === 'string' && path) {
+                await restoreProjectFromPath(path);
+            }
+            if (!cancelled) setProjectRestoreChecked(true);
+        };
+        restore();
+        return () => {
+            cancelled = true;
+        };
+    }, [currentProject, restoreProjectFromPath]);
+
+    useEffect(() => {
+        if (!projectRestoreChecked || !currentProject) {
             resetCanvasState();
             return;
         }
@@ -46,6 +68,7 @@ export function useAppInitialization() {
         showHomeSetup,
         handleHomeSetupComplete,
         isDragging,
+        isRestoringProject: isRestoringProject || !projectRestoreChecked,
         handleDragOver,
         handleDragLeave,
         handleDrop,

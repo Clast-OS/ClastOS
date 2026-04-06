@@ -6,8 +6,18 @@ import ProjectsHomeSetup from './components/ProjectsHomeSetup';
 import AppShell from './components/AppShell';
 
 export default function App() {
-    const { backendStatus, currentProject, showHomeSetup, handleHomeSetupComplete, isDragging, handleDragOver, handleDragLeave, handleDrop } = useAppInitialization();
+    const { backendStatus, currentProject, showHomeSetup, handleHomeSetupComplete, isDragging, isRestoringProject, handleDragOver, handleDragLeave, handleDrop } = useAppInitialization();
     const setCurrentView = useAppStore((s) => s.setCurrentView);
+    if (isRestoringProject) {
+        return (
+            <div className="flex h-screen w-screen items-center justify-center bg-[#0F1117] text-white font-inter">
+                <div className="space-y-2 text-center">
+                    <div className="text-sm text-slate-300">Restoring project session...</div>
+                    <div className="text-[10px] font-jetbrains uppercase tracking-widest text-[#3B82F6]">{backendStatus}</div>
+                </div>
+            </div>
+        );
+    }
     if (!currentProject) {
         return (
             <div className="flex flex-col h-screen w-screen bg-[#0F1117] text-white overflow-hidden font-inter" onDragOver={handleDragOver} onDrop={handleDrop}>

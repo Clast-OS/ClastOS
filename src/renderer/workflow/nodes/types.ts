@@ -1,25 +1,27 @@
 import type { LucideIcon } from 'lucide-react'
-
-export type PortType =
-  | 'well' | 'dataset' | 'curve_float' | 'curve_text'
-  | 'depth_selection' | 'formation_tops' | 'model' | 'table' | 'trigger'
-
-export interface WorkflowNodePort {
-  id: string
-  name: string
-  type: PortType
-  required: boolean
-  multiple: boolean
-}
+import type { WorkflowPort } from '../../plots/types'
+import type {
+  NodeCanvasTemplate,
+  WorkflowConfigField,
+  WorkflowCustomization,
+  WorkflowInputBindingRule,
+  WorkflowNodeCategory,
+  WorkflowNodeKind,
+} from '../types'
 
 export interface WorkflowNodeRegistration {
   type: string
   displayName: string
   description: string
   icon: LucideIcon
-  category: 'Source' | 'QC' | 'Visualization' | 'Computation' | 'ML' | 'Output'
+  category: WorkflowNodeCategory
+  kind: WorkflowNodeKind
   color: string
-  inputs: WorkflowNodePort[]
-  outputs: WorkflowNodePort[]
+  inputs: WorkflowPort[]
+  outputs: WorkflowPort[]
   defaultConfig: Record<string, unknown>
+  configFields: WorkflowConfigField[]
+  inputBindings: Record<string, WorkflowInputBindingRule>
+  customization: WorkflowCustomization
+  defaultCanvasTemplate: NodeCanvasTemplate | null
 }

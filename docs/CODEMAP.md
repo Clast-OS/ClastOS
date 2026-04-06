@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-05 (workflow graph UI + node sizing)
+**Updated:** 2026-04-06 (session restore + workflow category foundation)
 **Status:** Current — 99% file length compliance (80-line rule)
 
 ## Backend API Endpoints
@@ -61,18 +61,25 @@ Tables split into `backend/database/tables/`:
 - **authStore** — stores/authStore.ts
 - **loadingStore** — features/loading/store/loadingStore.ts
 - **projectStore** — shared/stores/projectStore.ts
+  - Restore: `restoreProjectFromPath` reopens the last project from persisted `currentProjectPath`
 - **selectionStore** — shared/stores/selectionStore.ts
+- **plotInstanceStore** — stores/plotInstanceStore.ts
+  - Persisted document runtime state for tabs (`canvasId`, `chartId`, workflow config linkage) with hydration gate
 - **useWorkflowStore** — stores/workflowStore.ts:135
-  - Fields: `workflows`, `activeWorkflowId`, `workflows[].lastNodeWidthPercent`, `workflows[].nodes[].widthPercent`
-  - Actions: `setNodeWidthPercent` persists per-node size and the workflow's last-used size
+  - Fields: `workflows`, `activeWorkflowId`, `workflows[].lastNodeWidthPx`, `workflows[].nodes[].widthPx`
+  - Actions: `setNodeWidthPx` persists per-node size and the workflow's last-used size
 - **workspaceStore** — stores/workspaceStore.ts
 
 ## Workflow Foundation (src/renderer/workflow/)
-- **types.ts** — core workflow contracts (execution modes, node status, edges, output config, canvas templates/state, workflow graph)
+- **types.ts** — core workflow contracts (execution modes, node status, edges, output config, canvas templates/state, workflow graph, configurable node metadata)
 - **connectionValidator.ts** — typed edge compatibility validation (`validateConnection`: src/renderer/workflow/connectionValidator.ts:17)
-- **nodes/index.ts** — workflow node registry (`getNodeByType`, `getNodesByCategory`)
-- **nodes/vshale_linear.ts** — computation node with `curve_float` input/output
-- **nodes/well_source.ts** — source node with `well` output (`WellSourceNode`: src/renderer/workflow/nodes/well_source.ts:4)
+- **nodes/index.ts** — unified workflow node registry for workflow-native and plot-backed nodes (`getNodeByType`, `getNodesByCategory`, `getDefaultNodeConfig`: src/renderer/workflow/nodes/index.ts:46)
+- **nodes/well_source.ts** — `Well Context` selection node with explicit well-source mode (`src/renderer/workflow/nodes/well_source.ts:4`)
+- **nodes/curve_selector.ts** — explicit curve-selection node for workflow chains (`src/renderer/workflow/nodes/curve_selector.ts:4`)
+- **nodes/vshale_linear.ts** — computation node with alias-based GR auto-binding hints (`src/renderer/workflow/nodes/vshale_linear.ts:4`)
+- **nodes/curve_output.ts** — output node for saving workflow curves to project datasets (`src/renderer/workflow/nodes/curve_output.ts:4`)
+- **nodes/canvas_view.ts** — visualization node for opening workflow results on a canvas (`src/renderer/workflow/nodes/canvas_view.ts:4`)
+- **resolveAutoBindings.ts** — project-browser curve matching helper for node input auto-binding (`src/renderer/workflow/resolveAutoBindings.ts:25`)
 
 ## Workflow Plot Integration
 - **Workflow plot registration** — src/renderer/plots/workflow/index.ts:6
@@ -83,12 +90,13 @@ Tables split into `backend/database/tables/`:
 
 ## Workflow UI Components
 - **WorkflowToolbar.tsx** — top execution-mode toolbar for the workflow canvas (`src/renderer/workflow/components/WorkflowToolbar.tsx:8`)
-- **WorkflowNodePalette.tsx** — left palette of draggable workflow-capable plot nodes (`src/renderer/workflow/components/WorkflowNodePalette.tsx:9`)
-- **WorkflowNodeCard.tsx** — custom React Flow node renderer with ports, status, mode toggle, and inline width controls (`src/renderer/workflow/components/WorkflowNodeCard.tsx:25`)
-- **WorkflowNodePortRow.tsx** — two-line port row + handle renderer for workflow nodes (`src/renderer/workflow/components/WorkflowNodePortRow.tsx:9`)
+- **WorkflowNodePalette.tsx** — left palette of draggable categorized workflow nodes from the unified registry (`src/renderer/workflow/components/WorkflowNodePalette.tsx:10`)
+- **WorkflowNodeCard.tsx** — custom React Flow node renderer with paired input/output rows, status, mode toggle, and inline width controls (`src/renderer/workflow/components/WorkflowNodeCard.tsx:26`)
+- **WorkflowNodePortPairRow.tsx** — paired input/output row renderer for compact workflow nodes (`src/renderer/workflow/components/WorkflowNodePortPairRow.tsx:20`)
 - **PropertiesRouter.tsx** — routes `workflow_node` context to workflow properties (`src/renderer/properties/PropertiesRouter.tsx:27`)
 - **Workflow delete sync** — `WorkflowView.tsx` now removes deleted React Flow nodes from the store in `onNodesDelete` (`src/renderer/views/WorkflowView.tsx:151`)
-- **Workflow canvas sizing** — `WorkflowView.tsx` measures available flow width with `ResizeObserver` and passes it to node cards (`src/renderer/views/WorkflowView.tsx:88`)
+- **Workflow canvas sizing** — workflow nodes now use persisted pixel width (`widthPx`) with inheritance (`src/renderer/stores/workflowStore.ts:225`)
+- **Workflow properties editor** — schema-driven workflow node config, auto-binding section, and editable output policy (`src/renderer/plots/workflow/WorkflowProperties.tsx:11`, `src/renderer/plots/workflow/WorkflowNodeConfigField.tsx:8`, `src/renderer/plots/workflow/WorkflowBindingSection.tsx:8`, `src/renderer/plots/workflow/WorkflowOutputConfigSection.tsx:8`)
 
 ## Canvas Engine (features/canvas-engine/)
 - **CrossplotEngine.ts** — Main class (85 lines)
@@ -175,6 +183,8 @@ Tables split into `backend/database/tables/`:
 - **EPSGDropdown.tsx** — EpsgDropdownPanel.tsx, EpsgRow.tsx, EpsgSearchList.tsx, epsgDropdownLogic.ts
 - **Other** — AppShell.tsx, NewProjectPanel.tsx, ProjectsHomeSetup.tsx, UnitSystemToggle.tsx
 - **Hooks** — useDockResize.ts, useNewProjectForm.ts
+- **App startup restore** — `useAppInitialization.ts` now restores the last open project before allowing the welcome/open-project screen (`src/renderer/hooks/useAppInitialization.ts:11`)
+- **App loading gate** — `App.tsx` shows a restoring-session screen while project re-open is in progress (`src/renderer/App.tsx:11`)
 
 ## Electron Main Process (src/main/)
 - **main.ts** — Entry point (90 lines)

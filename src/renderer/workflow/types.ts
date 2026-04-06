@@ -15,6 +15,64 @@ export type PortType =
   | 'table'
   | 'trigger'
 
+export type WorkflowNodeCategory =
+  | 'Selection'
+  | 'Source'
+  | 'QC'
+  | 'Visualization'
+  | 'Computation'
+  | 'ML'
+  | 'Output'
+  | 'Utility'
+  | 'Control'
+
+export type WorkflowNodeKind =
+  | 'selection'
+  | 'source'
+  | 'compute'
+  | 'view'
+  | 'output'
+  | 'utility'
+  | 'control'
+
+export type WorkflowConfigFieldType =
+  | 'text'
+  | 'number'
+  | 'toggle'
+  | 'select'
+  | 'curve'
+  | 'dataset'
+  | 'well'
+
+export interface WorkflowConfigOption {
+  label: string
+  value: string
+}
+
+export interface WorkflowConfigField {
+  key: string
+  label: string
+  type: WorkflowConfigFieldType
+  helpText: string | null
+  placeholder: string | null
+  required: boolean
+  defaultValue: string | number | boolean | null
+  options?: WorkflowConfigOption[]
+}
+
+export interface WorkflowInputBindingRule {
+  mode: 'curve_match' | 'dataset_match' | 'well_match'
+  aliases: string[]
+  curveNames: string[]
+  quantityTypes: string[]
+}
+
+export interface WorkflowCustomization {
+  config: boolean
+  inputBinding: boolean
+  outputNaming: boolean
+}
+
 export interface WorkflowEdge {
   id: string
   sourceNodeId: string
@@ -50,7 +108,7 @@ export interface WorkflowNode {
   id: string
   type: string
   position: { x: number; y: number }
-  widthPercent: number
+  widthPx: number
   config: Record<string, unknown>
   executionMode: NodeExecutionMode
   status: NodeStatus
@@ -67,7 +125,7 @@ export interface Workflow {
   name: string
   nodes: WorkflowNode[]
   edges: WorkflowEdge[]
-  lastNodeWidthPercent: number
+  lastNodeWidthPx: number
   globalExecutionMode: GlobalExecutionMode
   createdAt: number
   modifiedAt: number

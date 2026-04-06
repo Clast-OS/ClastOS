@@ -1,4 +1,3 @@
-import { getPlotRegistration } from '../plots'
 import { getNodeByType } from './nodes'
 import type { ConnectionValidation, PortType } from './types'
 
@@ -34,9 +33,6 @@ export function validateConnection(
 }
 
 function getPorts(nodeType: string) {
-  const plot = getPlotRegistration(nodeType)
-  if (plot) return plot.node
   const node = getNodeByType(nodeType)
-  if (node) return { inputs: node.inputs, outputs: node.outputs }
-  return undefined
+  return node ? { inputs: node.inputs, outputs: node.outputs } : undefined
 }

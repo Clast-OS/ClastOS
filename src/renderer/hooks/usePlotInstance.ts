@@ -9,14 +9,15 @@ export function usePlotInstance(
 ) {
   const { documentId, config } = props
   const initialized = useRef(false)
+  const hasHydrated = usePlotInstanceStore((s) => s.hasHydrated)
 
   // Read instance from store
   const instance = usePlotInstanceStore(
     (s) => s.instances[documentId]
   )
 
-  // Initialize synchronously on first render if not exists
-  if (!initialized.current && !instance) {
+  // Wait for persisted state before creating a fresh instance.
+  if (!initialized.current && hasHydrated && !instance) {
     initialized.current = true
     usePlotInstanceStore.getState()
       .initInstance(documentId, plotType, config)
@@ -38,5 +39,5 @@ export function usePlotInstance(
     [documentId]
   )
 
-  return { instance: freshInstance, updateInstance }
+  return { instance: hasHydrated ? freshInstance : undefined, updateInstance }
 }

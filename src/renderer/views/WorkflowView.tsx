@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, type DragEvent as ReactDragEvent } from 'react'
 import {
   addEdge,
   Background,
@@ -24,13 +24,12 @@ import { WorkflowToolbar } from '../workflow/components/WorkflowToolbar'
 import type { NodeExecutionMode, NodeStatus } from '../workflow/types'
 
 type WorkflowFlowNodeData = Record<string, unknown> & {
-  canvasWidth: number
   workflowId: string
   nodeId: string
   nodeType: string
   status: NodeStatus
   executionMode: NodeExecutionMode
-  widthPercent: number
+  widthPx: number
 }
 
 const nodeTypes = {
@@ -40,7 +39,6 @@ const nodeTypes = {
 export default function WorkflowView(props: PlotComponentProps) {
   const flowRef = useRef<HTMLDivElement>(null)
   const pendingWorkflowIdRef = useRef<string | null>(null)
-  const [canvasWidth, setCanvasWidth] = useState(1200)
   const { workflows, activeWorkflowId, createWorkflow, setActiveWorkflow, addNode, addEdge: storeAddEdge, removeEdge, removeNode, updateNodePosition } = useWorkflowStore(useShallow((state) => ({
     workflows: state.workflows,
     activeWorkflowId: state.activeWorkflowId,
@@ -92,33 +90,20 @@ export default function WorkflowView(props: PlotComponentProps) {
     return workflowId ? workflows.find((entry) => entry.id === workflowId) : undefined
   }, [activeWorkflowId, instanceWorkflowId, workflows])
   const workflowId = workflow?.id ?? null
-  useEffect(() => {
-    if (!flowRef.current) return
-    const element = flowRef.current
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0]
-      if (!entry) return
-      setCanvasWidth(entry.contentRect.width)
-    })
-    observer.observe(element)
-    setCanvasWidth(element.getBoundingClientRect().width)
-    return () => observer.disconnect()
-  }, [])
   const rfNodes = useMemo<Node<WorkflowFlowNodeData>[]>(() => (workflow?.nodes ?? []).map((node) => ({
     id: node.id,
     type: 'workflowNode',
     position: node.position,
     data: {
-      canvasWidth,
       workflowId: workflowId ?? '',
       nodeId: node.id,
       nodeType: node.type,
       status: node.status,
       executionMode: node.executionMode,
-      widthPercent: node.widthPercent,
+      widthPx: node.widthPx,
     },
     draggable: true,
-  })), [canvasWidth, workflow?.nodes, workflowId])
+  })), [workflow?.nodes, workflowId])
   const rfEdges = useMemo<Edge[]>(() => (workflow?.edges ?? []).map((edge) => ({
     id: edge.id,
     source: edge.sourceNodeId,
@@ -184,7 +169,7 @@ export default function WorkflowView(props: PlotComponentProps) {
       <div className="flex flex-1 overflow-hidden">
         <WorkflowNodePalette workflowId={workflowId} />
         <div ref={flowRef} className="flex-1">
-          <ReactFlow nodes={nodes} edges={edges} onDrop={onDrop} onConnect={onConnect} onDragOver={onDragOver} onEdgesDelete={onEdgesDelete} onEdgesChange={onEdgesChange} onNodesChange={onNodesChange} onNodesDelete={onNodesDelete} onNodeDragStop={onNodeDragStop} nodeTypes={nodeTypes} fitView proOptions={{ hideAttribution: true }}>
+          <ReactFlow nodes={nodes} edges={edges} defaultViewport={{ x: 0, y: 0, zoom: 1 }} onDrop={onDrop} onConnect={onConnect} onDragOver={onDragOver} onEdgesDelete={onEdgesDelete} onEdgesChange={onEdgesChange} onNodesChange={onNodesChange} onNodesDelete={onNodesDelete} onNodeDragStop={onNodeDragStop} nodeTypes={nodeTypes} proOptions={{ hideAttribution: true }}>
             <Background variant={BackgroundVariant.Dots} color="#1E2530" gap={24} size={1} />
             <Controls style={{ background: '#161B22', border: '1px solid #1E2530' }} />
             <MiniMap style={{ background: '#0D1117', border: '1px solid #1E2530' }} nodeColor="#1E2530" />

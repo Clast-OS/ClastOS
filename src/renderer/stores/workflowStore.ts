@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { electronStorage } from '../lib/electronStorage'
+import { getDefaultNodeConfig } from '../workflow/nodes'
 import type {
   GlobalExecutionMode,
   NodeCanvasState,
@@ -18,9 +19,12 @@ const DEFAULT_OUTPUT_CONFIG: OutputConfig = {
   suffix: '',
   onConflict: 'overwrite',
 }
-const DEFAULT_NODE_WIDTH_PERCENT = 24
-const MIN_NODE_WIDTH_PERCENT = 18
-const MAX_NODE_WIDTH_PERCENT = 36
+const DEFAULT_NODE_WIDTH_PX = 360
+const MIN_NODE_WIDTH_PX = 280
+const MAX_NODE_WIDTH_PX = 520
+const LEGACY_DEFAULT_PERCENT = 24
+const clampNodeWidth = (widthPx: number) => Math.max(MIN_NODE_WIDTH_PX, Math.min(MAX_NODE_WIDTH_PX, widthPx))
+const fromLegacyPercent = (widthPercent: number) => clampNodeWidth(Math.round((DEFAULT_NODE_WIDTH_PX * widthPercent) / LEGACY_DEFAULT_PERCENT))
 
 interface WorkflowStore {
   workflows: Workflow[]
@@ -41,10 +45,10 @@ interface WorkflowStore {
     nodeId: string,
     position: { x: number; y: number }
   ) => void
-  setNodeWidthPercent: (
+  setNodeWidthPx: (
     workflowId: string,
     nodeId: string,
-    widthPercent: number
+    widthPx: number
   ) => void
   updateNodeConfig: (
     workflowId: string,
@@ -145,7 +149,7 @@ export const useWorkflowStore = create<WorkflowStore>()(
           name,
           nodes: [],
           edges: [],
-          lastNodeWidthPercent: DEFAULT_NODE_WIDTH_PERCENT,
+          lastNodeWidthPx: DEFAULT_NODE_WIDTH_PX,
           globalExecutionMode: 'eager',
           createdAt: timestamp,
           modifiedAt: timestamp,
@@ -169,12 +173,13 @@ export const useWorkflowStore = create<WorkflowStore>()(
 
       addNode: (workflowId, type, position, config = {}) => {
         const workflow = get().getWorkflow(workflowId)
+        const defaultConfig = getDefaultNodeConfig(type)
         const node: WorkflowNode = {
           id: crypto.randomUUID(),
           type,
           position,
-          widthPercent: workflow?.lastNodeWidthPercent ?? DEFAULT_NODE_WIDTH_PERCENT,
-          config,
+          widthPx: workflow?.lastNodeWidthPx ?? DEFAULT_NODE_WIDTH_PX,
+          config: { ...defaultConfig, ...config },
           executionMode: 'eager',
           status: 'idle',
           error: null,
@@ -217,22 +222,16 @@ export const useWorkflowStore = create<WorkflowStore>()(
           ),
         })),
 
-      setNodeWidthPercent: (workflowId, nodeId, widthPercent) =>
+      setNodeWidthPx: (workflowId, nodeId, widthPx) =>
         set((state) => ({
           workflows: updateWorkflow(state.workflows, workflowId, (workflow) =>
             touch(workflow, {
-              lastNodeWidthPercent: Math.max(
-                MIN_NODE_WIDTH_PERCENT,
-                Math.min(MAX_NODE_WIDTH_PERCENT, widthPercent)
-              ),
+              lastNodeWidthPx: clampNodeWidth(widthPx),
               nodes: workflow.nodes.map((node) =>
                 node.id === nodeId
                   ? {
                       ...node,
-                      widthPercent: Math.max(
-                        MIN_NODE_WIDTH_PERCENT,
-                        Math.min(MAX_NODE_WIDTH_PERCENT, widthPercent)
-                      ),
+                      widthPx: clampNodeWidth(widthPx),
                     }
                   : node
               ),
@@ -436,8 +435,33 @@ export const useWorkflowStore = create<WorkflowStore>()(
     }),
     {
       name: 'clastos-workflows',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => electronStorage),
+      migrate: (persistedState) => {
+        type LegacyNode = Omit<WorkflowNode, 'widthPx'> & { widthPx?: number; widthPercent?: number }
+        type LegacyWorkflow = Omit<Workflow, 'lastNodeWidthPx' | 'nodes'> & {
+          lastNodeWidthPx?: number
+          lastNodeWidthPercent?: number
+          nodes: LegacyNode[]
+        }
+        const store = persistedState as {
+          activeWorkflowId?: string | null
+          workflows?: LegacyWorkflow[]
+        }
+        return {
+          activeWorkflowId: store.activeWorkflowId ?? null,
+          workflows: (store.workflows ?? []).map((workflow) => ({
+            ...workflow,
+            lastNodeWidthPx: workflow.lastNodeWidthPx
+              ?? fromLegacyPercent(workflow.lastNodeWidthPercent ?? LEGACY_DEFAULT_PERCENT),
+            nodes: workflow.nodes.map((node) => ({
+              ...node,
+              widthPx: node.widthPx
+                ?? fromLegacyPercent(node.widthPercent ?? workflow.lastNodeWidthPercent ?? LEGACY_DEFAULT_PERCENT),
+            })),
+          })),
+        }
+      },
       partialize: ({ workflows, activeWorkflowId }) => ({ workflows, activeWorkflowId }),
     }
   )

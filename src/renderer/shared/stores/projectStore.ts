@@ -15,7 +15,9 @@ interface ProjectState {
     currentProject: Project | null;
     currentProjectPath: string | null;
     isProjectOpen: boolean;
+    isRestoringProject: boolean;
     setActiveProject: (project: Project | null) => void;
+    restoreProjectFromPath: (path: string) => Promise<boolean>;
     isLoading: boolean;
     setIsLoading: (loading: boolean) => void;
 
@@ -39,12 +41,42 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     currentProject: null,
     currentProjectPath: null,
     isProjectOpen: false,
+    isRestoringProject: false,
     setActiveProject: (project) => set({
         activeProject: project,
         currentProject: project,
         currentProjectPath: project?.location || null,
         isProjectOpen: !!project
     }),
+    restoreProjectFromPath: async (path) => {
+        set({ isRestoringProject: true });
+        try {
+            const data = await fetchBackendJson<{
+                project: {
+                    project_id?: string;
+                    name: string;
+                    coordinate_system: string;
+                    unit_system: 'ft' | 'm';
+                };
+            }>('/projects/open', {
+                method: 'POST',
+                body: JSON.stringify({ project_path: path }),
+            });
+            get().setActiveProject({
+                project_id: data.project.project_id || 'unknown',
+                project_name: data.project.name,
+                location: path,
+                coordinate_system: data.project.coordinate_system,
+                unit_system: data.project.unit_system,
+            });
+            await get().refreshProjectBrowser();
+            return true;
+        } catch {
+            return false;
+        } finally {
+            set({ isRestoringProject: false });
+        }
+    },
     isLoading: false,
     setIsLoading: (loading) => set({ isLoading: loading }),
 
