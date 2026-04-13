@@ -1,6 +1,15 @@
 Last agent: Codex
 
 Completed:
+- Added inline undo/redo for Vshale row override edits:
+  - [useVshaleOverrideHistory.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useVshaleOverrideHistory.ts) now tracks row-override history for inline edits, propagation, and resets
+  - [VshaleHistoryButtons.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleHistoryButtons.tsx) now provides `Undo` / `Redo` controls in the Vshale properties panel
+  - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now routes row edits and propagation through the history hook so inline changes can be rolled back
+  - [useVshaleOverrideHistory.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useVshaleOverrideHistory.test.tsx) now covers apply/undo/redo behavior for row override state
+- Verification:
+  - `npm run test -- src/renderer/workflow/components/useVshaleOverrideHistory.test.tsx src/renderer/workflow/components/VshalePreviewRows.test.tsx` passes
+  - `npm run typecheck --silent` passes
+  - `python -m pytest tests/ -v -q` is still blocked in this environment because `python` is 3.9 and cannot evaluate backend `str | None` annotations
 - Extended Vshale propagation to row methods as well:
   - [VshaleMethodCell.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleMethodCell.tsx) now exposes `Propagate ↑` and `Propagate ↓` in the method right-click menu, alongside method selection and reset-to-global-method
   - [VshalePreviewRows.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.tsx) now passes the propagate callback to method cells too, so propagation is consistent across `GR Min`, `GR Max`, and `Method`

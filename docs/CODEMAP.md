@@ -286,6 +286,9 @@ Tables split into `backend/database/tables/`:
 - **components/VshaleEndpointValueCell.tsx** — inline GR endpoint cell; left click enters manual numeric edit, right click selects computed sources, supports `Reset to global`, and can propagate the current source selection up/down the filtered table
 - **components/VshaleMethodCell.tsx** — inline method cell with right-click equation picker, reset-to-global-method support, and method propagation up/down the filtered table
 - **components/VshaleInlineMenu.tsx** — compact inline context menu used by Vshale row editors
+- **components/VshaleHistoryButtons.tsx** — inline `Undo` / `Redo` controls for Vshale row override edits
+- **components/useVshaleOverrideHistory.ts** — local history hook for inline Vshale row override apply/undo/redo
+- **components/useVshaleOverrideHistory.test.tsx** — jsdom regression test for Vshale override history
 - **components/vshaleConfig.ts** — frontend Vshale config defaults, options, preview-row types, per-row override merge helpers, and method labels
 - **components/vshaleStats.ts** — endpoint-stat math helpers and source/value label mapping
 - **components/useVshaleStats.ts** — live curve-data-backed endpoint-stat loader for Vshale representative rows; now caches curve-data responses by curve id and reruns only when the actual visible-row signature changes

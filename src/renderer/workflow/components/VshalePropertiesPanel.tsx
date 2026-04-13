@@ -2,9 +2,11 @@ import { useDeferredValue, useMemo, useState } from 'react'
 import { useProjectStore } from '../../shared/stores/projectStore'
 import { useWorkflowStore } from '../../stores/workflowStore'
 import { VshalePreviewRows } from './VshalePreviewRows'
+import { VshaleHistoryButtons } from './VshaleHistoryButtons'
 import { getVshaleConfig, GR_MAX_OPTIONS, GR_MIN_OPTIONS, mergeRowOverride, METHOD_OPTIONS, numericFieldPatch, type VshaleRowOverride } from './vshaleConfig'
 import { resolveVshaleRows } from './resolveVshaleRows'
 import { useVshaleStats } from './useVshaleStats'
+import { useVshaleOverrideHistory } from './useVshaleOverrideHistory'
 
 interface Props { workflowId: string; nodeId: string; config: Record<string, unknown> }
 
@@ -21,13 +23,14 @@ export function VshalePropertiesPanel({ workflowId, nodeId, config }: Props) {
   const visibleRows = useMemo(() => expanded ? filteredRows : filteredRows.slice(0, 5), [expanded, filteredRows])
   const { byRow, globalStats } = useVshaleStats(visibleRows)
   const patch = (next: Record<string, unknown>) => updateNodeConfig(workflowId, nodeId, { ...config, ...next })
-  const patchRow = (key: string, next: VshaleRowOverride) => patch({ endpoint_overrides: mergeRowOverride(current, key, next) })
+  const history = useVshaleOverrideHistory(current.endpoint_overrides, (endpoint_overrides) => patch({ endpoint_overrides }), `${workflowId}:${nodeId}`)
+  const patchRow = (key: string, next: VshaleRowOverride) => history.apply(mergeRowOverride(current, key, next))
   const propagateRows = (key: string, next: VshaleRowOverride, direction: 'up' | 'down') => {
     const at = filteredRows.findIndex((row) => row.key === key)
     const targets = at < 0 ? [] : (direction === 'up' ? filteredRows.slice(0, at) : filteredRows.slice(at + 1))
     if (!targets.length) return
     const endpoint_overrides = targets.reduce<Record<string, VshaleRowOverride>>((overrides, row) => mergeRowOverride({ ...current, endpoint_overrides: overrides }, row.key, next), current.endpoint_overrides ?? {})
-    patch({ endpoint_overrides })
+    history.apply(endpoint_overrides)
   }
   return <div className="space-y-3 rounded-[6px] border border-[#1E2530] bg-[#0F1117] p-3">
     <p className="text-xs uppercase tracking-widest text-slate-500">Vshale</p>
@@ -43,7 +46,10 @@ export function VshalePropertiesPanel({ workflowId, nodeId, config }: Props) {
     <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search wells or zones" className="w-full rounded-[6px] border border-[#1E2530] bg-[#0D1117] px-3 py-2 text-sm text-slate-200" />
     <div className="flex items-center justify-between gap-3">
       <p className="text-[11px] text-slate-500">Left click `GR Min` or `GR Max` to edit the numeric value. Right click a value or method to choose a computed source inline. Blue rows are overridden.</p>
-      {filteredRows.length > 5 && <button type="button" onClick={() => setExpanded((value) => !value)} className="rounded-[6px] border border-[#1E2530] px-3 py-1 text-xs text-slate-300">{expanded ? 'Show less' : `Show all (${filteredRows.length})`}</button>}
+      <div className="flex items-center gap-2">
+        <VshaleHistoryButtons canUndo={history.canUndo} canRedo={history.canRedo} onUndo={history.undo} onRedo={history.redo} />
+        {filteredRows.length > 5 && <button type="button" onClick={() => setExpanded((value) => !value)} className="rounded-[6px] border border-[#1E2530] px-3 py-1 text-xs text-slate-300">{expanded ? 'Show less' : `Show all (${filteredRows.length})`}</button>}
+      </div>
     </div>
     <p className="text-[11px] text-slate-500">{visibleRows.length} of {filteredRows.length} rows shown</p>
     <div className={expanded ? 'max-h-[360px] overflow-y-auto' : ''}>
