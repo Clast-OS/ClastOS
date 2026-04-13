@@ -18,7 +18,7 @@ export function VshalePropertiesPanel({ workflowId, nodeId, config }: Props) {
   const current = getVshaleConfig(config)
   const rows = useMemo(() => resolveVshaleRows(workflow, nodeId, wells), [nodeId, wells, workflow])
   const filteredRows = useMemo(() => rows.filter((row) => `${row.wellName} ${row.zoneName}`.toLowerCase().includes(deferredQuery)), [deferredQuery, rows])
-  const visibleRows = expanded ? filteredRows : filteredRows.slice(0, 5)
+  const visibleRows = useMemo(() => expanded ? filteredRows : filteredRows.slice(0, 5), [expanded, filteredRows])
   const { byRow, globalStats } = useVshaleStats(visibleRows)
   const patch = (next: Record<string, unknown>) => updateNodeConfig(workflowId, nodeId, { ...config, ...next })
   const patchRow = (key: string, next: VshaleRowOverride) => patch({ endpoint_overrides: mergeRowOverride(current, key, next) })

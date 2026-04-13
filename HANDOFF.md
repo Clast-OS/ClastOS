@@ -1,6 +1,13 @@
 Last agent: Codex
 
 Completed:
+- Tightened the Vshale search-freeze fix so identical visible rows no longer retrigger stats work on every keystroke:
+  - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now memoizes `visibleRows`, so the panel stops passing a fresh row array into the stats hook on every render
+  - [useVshaleStats.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useVshaleStats.ts) now derives a stable row signature and only reruns its effect when the actual visible-row content changes
+- Verification:
+  - `npm run test -- src/renderer/workflow/components/VshalePreviewRows.test.tsx` passes
+  - `npm run typecheck --silent` passes
+  - `python -m pytest tests/ -v -q` is still blocked in this environment because `python` is 3.9 and cannot evaluate backend `str | None` annotations
 - Fixed the Vshale properties search freeze:
   - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now uses a deferred search value so typing in the inline well/zone filter stays responsive instead of synchronously driving the expensive filtered preview path on every keystroke
   - [useVshaleStats.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useVshaleStats.ts) now caches curve-data responses by `grCurveId`, which stops repeated refetches of the same GR curve for every zone row and every search change
