@@ -1,37 +1,306 @@
 Last agent: Codex
 
 Completed:
-- Installed `@xyflow/react` and replaced the workflow placeholder with a React Flow graph canvas in `src/renderer/views/WorkflowView.tsx`.
-- Added workflow UI components under `src/renderer/workflow/components/`: `WorkflowNodeCard.tsx`, `WorkflowNodePortRow.tsx`, `WorkflowNodePalette.tsx`, and `WorkflowToolbar.tsx`.
-- Wired workflow node selection into the properties dock through `src/renderer/properties/PropertiesRouter.tsx` and upgraded `src/renderer/plots/workflow/WorkflowProperties.tsx` to show node type, status, and execution mode.
-- Split `src/renderer/components/TopNav.tsx` by extracting `src/renderer/components/TopNavPlotMenu.tsx`, then moved Workflow access to the dedicated `Workflow` nav item while hiding Workflow from `Plot` menu groupings.
-- Added React Flow dark-theme overrides in `src/renderer/index.css`.
-- Added `src/renderer/views/WorkflowView.test.tsx`; frontend tests are now 31 passing.
-- Fixed workflow view startup scoping so a new workflow tab binds to its own workflow instead of inheriting the previously active persisted workflow.
-- Added `well` to `WellCanvasPlot.node.outputs`, so `Well Canvas` can now connect directly to `Crossplot` on the well port.
-- Cleaned up workflow node port rendering into a two-line name/type layout with separated input/output sections to stop the text overlap shown in the screenshot.
-- Added validator coverage for `well_canvas -> crossplot` connection; frontend tests are now 32 passing.
-- Fixed React Flow node deletion syncing so deleting selected nodes removes them from the Zustand workflow store instead of letting them reappear on the next render.
-- Added workflow node sizing as a stored `widthPercent`, with a recommended default width of `24%` of the available workflow canvas and inline `-` / `+` node controls for adjustment.
-- New workflow nodes now inherit the last size used in that workflow, whether it is the default size or a user-adjusted size.
-- Added workflow store coverage for node-width inheritance; frontend tests are now 33 passing.
-- Fixed lock-screen / renderer-resume project loss by restoring the active project from stored `currentProjectPath` before the app decides to show the open/create-project screen.
-- Persisted plot instances across renderer reloads and gated `usePlotInstance` on hydration so `Well Canvas`, `Crossplot`, and `Workflow` tabs keep their document identity after wake.
-- Refactored workflow definitions toward explicit categories and configurable node metadata, so workflow-native nodes and plot-backed nodes now share one registry model.
-- Added explicit workflow chain nodes for a non-hidden petrophysics flow: `Well Context`, `Curve Selector`, `Vshale Linear`, `Curve Output`, and `Canvas View`.
-- Replaced the static workflow properties dock with a schema-driven node editor, including auto-binding suggestions from project-browser curves and editable output write policy.
-- Updated workflow cards/palette/validator to use the unified workflow registry and paired port-row renderer.
+- Started the custom Vshale properties refactor:
+  - [WorkflowNodeProperties.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/plots/workflow/WorkflowNodeProperties.tsx) now routes `vshale` nodes to a dedicated panel instead of the generic config-field renderer
+  - [vshale.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/nodes/vshale.ts) now carries explicit UI defaults for `gr_min_source`, `gr_max_source`, and manual endpoint inputs
+  - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now provides the first custom Vshale panel slice with GR method/source controls, inline representative preview rows, and a `GR Endpoints` launcher
+  - [resolveVshaleRows.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/resolveVshaleRows.ts), [useVshaleStats.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useVshaleStats.ts), [vshaleConfig.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/vshaleConfig.ts), and [vshaleStats.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/vshaleStats.ts) now derive Vshale preview rows from the connected Scope node and compute representative GR endpoint statistics from live curve data
+  - [VshalePreviewRows.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.tsx) and [VshaleEndpointsModal.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleEndpointsModal.tsx) now provide a first browseable GR Endpoints modal scaffold with search plus a read-only 5-column preview table
+- Verification:
+  - `npm run typecheck --silent` passes
+- Fixed the Scope `Zone names` click regression in workflow node properties:
+  - [ScopeInlineMultiSelect.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeInlineMultiSelect.tsx) now uses `click` handlers for inline row toggles and bulk actions instead of `pointerdown`, which keeps zone-name selection and de-selection responsive in the collapsible properties picker
+  - [ScopeInlineMultiSelect.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeInlineMultiSelect.test.tsx) now covers click-to-select / click-again-to-clear in collapsible zone mode
+- Verification:
+  - `npm run test -- src/renderer/workflow/components/ScopeInlineMultiSelect.test.tsx` passes
+  - `npm run typecheck --silent` passes
+  - `python -m pytest tests/ -v -q` still fails immediately on this machine because `python` is 3.9 and cannot evaluate backend `str | None` annotations
+  - `python3.11 -m pytest tests/ -v -q` returns `164 passed, 1 skipped, 3 failed` with only the known `test_measurement_resolver.py` failures
+- Reworked the inline multi-select state flow so batch selectors compute the next selected array inside the picker instead of relying on parent `onToggle` closures:
+  - [ScopeInlineMultiSelect.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeInlineMultiSelect.tsx) now applies row toggle, `All filtered`, and `Clear` through `onSetSelected(...)` directly and uses `pointerdown` for all three actions
+  - [ScopeWellsSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeWellsSection.tsx), [ScopeDatasetSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeDatasetSection.tsx), [ScopeZoneSelectors.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneSelectors.tsx), and [ScopeZoneModeSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneModeSection.tsx) now use `onSetSelected` as the single source of truth for multi-select updates
+- Verification:
+  - `npm run typecheck --silent` passes
+- Adjusted `Zone names` to behave like a real dropdown-on-demand:
+  - [ScopeInlineMultiSelect.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeInlineMultiSelect.tsx) now supports a `collapsible` mode that reveals its checklist only after the search box is activated and closes it on outside click
+  - [ScopeZoneSelectors.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneSelectors.tsx) now uses that collapsible mode only for `Zone names`
+  - selected zone rows now toggle on `pointerdown`, which should make de-selection more reliable instead of feeling frozen; users can keep the default all-zones selection and de-select specific zones on demand
+- Verification:
+  - `npm run typecheck --silent` passes
+- Applied the next Scope usability cleanup based on the review:
+  - [ScopeInlineMultiSelect.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeInlineMultiSelect.tsx) now shows `Showing X of Y` result counts, raises the cap from `16` to `100`, and explains capped lists with `Refine search to see more`
+  - [ScopeSearchPicker.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSearchPicker.tsx) now shows the same result-count feedback for single-select pickers and raises the cap from `12` to `100`
+  - [ScopeWellsSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeWellsSection.tsx) now removes the redundant advanced `Exact well names` field and allows pasted name lists directly into the main wells selector
+  - [ScopeWellsSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeWellsSection.tsx) and [ScopeDatasetSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeDatasetSection.tsx) now visually highlight `All wells` / `Any valid` when filters are active
+  - [scopeListStats.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/scopeListStats.ts) now centralizes `Showing X of Y` text
+- Verification:
+  - `npm run typecheck --silent` passes
+- Replaced fragile multi-select dropdowns with inline checklist selectors:
+  - [ScopeInlineMultiSelect.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeInlineMultiSelect.tsx) now provides inline searchable checklist panels with `All filtered` and `Clear` for stable batch selection
+  - [ScopeWellsSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeWellsSection.tsx), [ScopeDatasetSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeDatasetSection.tsx), and [ScopeZoneSelectors.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneSelectors.tsx) now use inline selectors for `Wells`, `Datasets`, and `Zone names`
+  - [ScopeSearchPicker.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSearchPicker.tsx) is now single-select only, reducing its event-handling complexity for `Input` and `Zone dataset`
+- Verification:
+  - `npm run typecheck --silent` passes
+- Fixed the Scope selector action regressions and tightened Zones validation:
+  - [ScopeSearchPicker.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSearchPicker.tsx) now executes row toggles, `All filtered`, `Clear`, and `Done` on `pointerdown` with propagation stopped, so internal menu clicks no longer get lost during close/focus transitions
+  - [ScopeZoneSelectors.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneSelectors.tsx) now disables `Zone names` until a zone dataset is selected and changes the empty summary to `Pick zone dataset first`
+  - [ScopeZoneModeSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneModeSection.tsx) now clears `zone_names` when the zone dataset is cleared and auto-fills them when a zone item is dropped
+  - [useScopeOptions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeOptions.ts), [useScopeResolvePreview.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeResolvePreview.ts), and [ScopeLivePreview.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeLivePreview.tsx) now treat missing zone datasets in `Zones` mode as incomplete, preventing misleading `Ready` preview states
+- Verification:
+  - `npm run typecheck --silent` passes
+- Reworked Scope selectors into explicit dropdown pickers instead of editable text fields:
+  - [ScopeSearchPicker.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSearchPicker.tsx) now uses a closed summary trigger plus an open dropdown menu with separate search input, checkmark rows, `All filtered`, `Clear`, and `Done`
+  - closed picker state now reads like `All wells`, `Any valid dataset`, `All zones`, `Select zone dataset`, or `3 selected` instead of showing raw comma-joined values in the field
+  - [scopePickerSummary.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/scopePickerSummary.ts) now centralizes closed-state summary text
+  - [ScopeCurvesSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeCurvesSection.tsx), [ScopeWellsSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeWellsSection.tsx), [ScopeDatasetSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeDatasetSection.tsx), and [ScopeZoneSelectors.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneSelectors.tsx) now provide clearer empty-state summaries for their selectors
+- Verification:
+  - `npm run typecheck --silent` passes
+- Upgraded Scope dropdowns to true multi-select behavior:
+  - [ScopeSearchPicker.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSearchPicker.tsx) now keeps the dropdown open while toggling items, keeps selected values visible in the list, and adds `All` / `Clear` bulk actions against the full filtered result set
+  - [ScopeWellsSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeWellsSection.tsx), [ScopeDatasetSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeDatasetSection.tsx), [ScopeZoneSelectors.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneSelectors.tsx), and [ScopeZoneModeSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneModeSection.tsx) now expose bulk multi-select for wells, datasets, and zone names
+- Verification:
+  - `npm run typecheck --silent` passes
+- Added project-browser drag/drop support for Scope inputs and workflow canvas:
+  - [drag.ts](/Users/evaristo_ariza/ClastOS/src/renderer/shared/types/drag.ts) now includes `ZONE_DRAG_MIME`, `ZoneDragPayload`, and richer curve payload context (`datasetId`, `datasetName`, `standardMnemonic`, `measurement`)
+  - [useProjectBrowserOpenActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/hooks/useProjectBrowserOpenActions.ts) now emits zone drags and richer curve drags
+  - [ZoneNode.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/components/ZoneNode.tsx) is now draggable
+  - [scopeDrop.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/scopeDrop.ts) now normalizes browser drag payloads and converts them into Scope-query updates
+  - [WorkflowView.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/WorkflowView.tsx) now accepts browser item drops, creates or updates a `Scope` node, and focuses that node in Properties
+  - [ScopeSearchPicker.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSearchPicker.tsx) now accepts drop events for direct field population
+  - [ScopeCurvesSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeCurvesSection.tsx), [ScopeWellsSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeWellsSection.tsx), [ScopeDatasetSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeDatasetSection.tsx), [ScopeZoneSelectors.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneSelectors.tsx), and [ScopeZoneModeSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneModeSection.tsx) now accept dropped browser items in their search boxes
+- Verification:
+  - `npm run typecheck --silent` passes
+  - `npm run test -- src/renderer/features/canvas/hooks/fetchDropCurveMetadata.test.ts` passes
+- Increased the default app window size on launch:
+  - [main.ts](/Users/evaristo_ariza/ClastOS/src/main/main.ts) now sizes the BrowserWindow from the primary display work area instead of opening at a fixed `1200x800`, with larger minimum dimensions and centered startup
+- Verification:
+  - `npm run typecheck --silent` passes
+- Changed app startup to always show the initialization screen:
+  - [useAppInitialization.ts](/Users/evaristo_ariza/ClastOS/src/renderer/hooks/useAppInitialization.ts) no longer auto-restores the last `currentProjectPath` on renderer startup, so launch now lands on the welcome/init screen until the user explicitly opens a project
+- Verification:
+  - `npm run typecheck --silent` passes
+- Updated the Scope search pickers to show available options immediately:
+  - [ScopeSearchPicker.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSearchPicker.tsx) now shows the current available options before typing, then narrows live as the user types
+- Verification:
+  - `npm run typecheck --silent` passes
+- Fixed the `scope/resolve` preview failure for incomplete `MD range`:
+  - [useScopeResolvePreview.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeResolvePreview.ts) now skips the backend preview request until both `Top MD` and `Base MD` are present
+  - [scope.py](/Users/evaristo_ariza/ClastOS/backend/api/scope.py) now returns a clean `400` for incomplete `per_well_md` requests instead of throwing a raw `ValueError`
+  - [workflow_plan.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_plan.py) now applies the same validation for workflow-plan callers
+  - [test_scope_resolver.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_scope_resolver.py) now covers the incomplete `MD range` API case
+- Verification:
+  - `npm run typecheck --silent` passes
+  - `python3.11 -m pytest backend/tests/test_scope_resolver.py -q` passes (`13 passed`)
+- Reworked the Scope tab into an input-first filtered search flow:
+  - [ScopeCurvesSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeCurvesSection.tsx) now exposes a mnemonic search picker as the primary input step
+  - [ScopeWellsSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeWellsSection.tsx) now uses a well search picker instead of fixed chips, with only matching wells shown
+  - [ScopeDatasetSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeDatasetSection.tsx) now uses a dataset search picker instead of fixed chips, with only matching datasets shown
+  - [ScopeSearchPicker.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSearchPicker.tsx) is the reusable searchable multi-select used across the Scope tab
+  - [scopeOptionMatchers.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/scopeOptionMatchers.ts) now centralizes mnemonic/measurement matching so dataset and well options respond to selected inputs
+  - [useScopeOptions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeOptions.ts) now filters wells and datasets by selected mnemonics as well as measurements
+  - [ScopeQueryEditor.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeQueryEditor.tsx) now orders the flow as `Input -> Wells -> Datasets -> Interval -> Preview`
+  - [ScopeSummaryStats.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSummaryStats.tsx) now holds the compact top summary cards
+- Verification:
+  - `npm run typecheck --silent` passes
+- Tightened the Scope-node interaction loop:
+  - [ScopeSuggestionRow.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSuggestionRow.tsx) now shows every available suggestion chip instead of truncating to the first 8, so all valid datasets remain visible
+  - [useScopeResolvePreview.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeResolvePreview.ts) now debounces faster for the backend enhancement pass
+  - [ScopeLivePreview.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeLivePreview.tsx) now uses `Review` only for real backend warnings, not for local estimate-only warning counts
+- Verification:
+  - `npm run typecheck --silent` passes
+- Made the Scope preview local-first so it stays useful even when the backend preview call is unavailable:
+  - [useScopeOptions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeOptions.ts) now applies all well filters, estimates unit counts locally, and reports warning counts from the project-browser inventory
+  - [ScopeLivePreview.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeLivePreview.tsx) now always shows counts from local scope state and upgrades to backend counts/warnings only when `/scope/resolve` succeeds
+  - [useScopeResolvePreview.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeResolvePreview.ts) now treats preview fetch failures as silent fallbacks instead of user-facing errors
+- Verification:
+  - `npm run typecheck --silent` passes
+  - `python3.11 -m pytest backend/tests/test_scope_resolver.py -q` passes (`12 passed`)
+- Polished the Scope-node properties dock interaction for long forms and backend-offline states:
+  - [PropertiesDockContent.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/components/PropertiesDockContent.tsx) now gives the properties panel its own vertical scroll container, so long node tabs can be reached without losing the dock header
+  - [useScopeResolvePreview.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeResolvePreview.ts) now handles backend preview outages as silent fallbacks
+  - [ScopeLivePreview.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeLivePreview.tsx) now keeps showing preview counts instead of any raw fetch error
+- Verification:
+  - `npm run typecheck --silent` passes
+- Refined the Scope node properties tab into a guided, click-first builder without changing the workflow graph:
+  - [ScopeQueryEditor.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeQueryEditor.tsx) now presents a scope-builder summary with project/match/valid-input counts
+  - [ScopeWellsSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeWellsSection.tsx) now uses quick-pick chips for fields/operators/basins/exact wells plus a small advanced filter drawer
+  - [ScopeDatasetSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeDatasetSection.tsx) now leads with “Any valid dataset”, dataset chips, and dataset-type chips
+  - [ScopeZoneModeSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneModeSection.tsx) now uses interval-policy cards instead of a plain segmented control
+  - [ScopeCurvesSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeCurvesSection.tsx) now treats recommended input policy as the primary action and hides raw matching under advanced
+  - [ScopeLivePreview.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeLivePreview.tsx) now reads like an execution summary (`Ready` / `Review warnings` / `Needs attention`) instead of raw response text
+- Extended scope UI helpers:
+  - [useScopeOptions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeOptions.ts) now provides field/operator/basin/well/dataset/dataset-type/zone options and valid-input counts
+  - [ScopeSuggestionRow.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSuggestionRow.tsx) now supports selected-state toggles
+  - [scopeQueryTypes.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/scopeQueryTypes.ts) now includes chip/toggle helpers used by the guided scope builder
+- Added optional `field` / `operator` / `basin` metadata to [types.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/types.ts) so the Scope UI can use project-browser facets directly.
+- Verification:
+  - `npm run typecheck --silent` passes
+  - `python3.11 -m pytest backend/tests/test_workflow_runner.py backend/tests/test_workflow_m4.py -q` passes (`19 passed`)
+- Repaired the backend-driven workflow Vshale path so the visible frontend nodes now match the backend contracts:
+  - [vshale.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/nodes/vshale.ts) now exposes both `result` and `summary`
+  - [curve_output.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/nodes/curve_output.ts) now uses backend-aligned `result`/`saved` ports and is visible in the palette
+  - updated workflow registry/tests in [index.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/nodes/index.test.ts) and [formatWorkflowConnection.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/formatWorkflowConnection.test.ts)
+- Implemented smart scope defaults for compute-node drops:
+  - [types.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/nodes/types.ts) now supports frontend `scopeHints`
+  - [autoAttachScope.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/autoAttachScope.ts) now seeds a new Scope node from downstream requirements instead of hardcoding `GR`
+  - [scope.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/nodes/scope.ts) now defaults to measurement-first `gamma_ray`
+- Made the Scope editor project-aware instead of a blank manual form:
+  - added downstream-hint resolution in [getScopeConsumerHints.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/getScopeConsumerHints.ts)
+  - added project-driven dataset/zone suggestion helpers in [useScopeOptions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeOptions.ts) and [ScopeSuggestionRow.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSuggestionRow.tsx)
+  - wired those suggestions into [ScopeQueryEditor.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeQueryEditor.tsx), [ScopeDatasetSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeDatasetSection.tsx), [ScopeZoneModeSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneModeSection.tsx), and [ScopeCurvesSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeCurvesSection.tsx)
+- Fixed live scope preview and backend scope execution for measurement-first workflows:
+  - [useScopeResolvePreview.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeResolvePreview.ts) now previews any non-empty selector set and reads the backend `wells` payload correctly
+  - [curve_resolver.py](/Users/evaristo_ariza/ClastOS/backend/workflow/scope/curve_resolver.py) and [scope.py](/Users/evaristo_ariza/ClastOS/backend/workflow/nodes/scope.py) now support measurement-only scope queries
+  - [scope_builder.py](/Users/evaristo_ariza/ClastOS/backend/workflow/nodes/scope_builder.py) now binds the primary GR curve per execution-unit dataset instead of reusing the first curve for the whole well
+- Expanded the agent discovery surface in [agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py):
+  - added `nodes.contracts`, `workflow.plan`, `catalog.list`, `project.inventory`, and `agent.nl-to-scope`
+  - manifest nodes now include `scope_hints`
+- Cleared the pre-existing import-wizard TypeScript errors in [api.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/import-wizard/api.ts) and [importWizardStore.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/import-wizard/store/importWizardStore.ts)
+- Verification:
+  - `npm run typecheck --silent` passes
+  - `python3.11 -m pytest backend/tests/test_workflow_runner.py backend/tests/test_workflow_m4.py -q` passes (`19 passed`)
+  - `python3.11 -m pytest backend/tests -q` reaches 163 passed / 1 skipped, with 3 failing `measurement_resolver` tests outside this workflow slice
+- Implemented the Zone Creator dock tab in [ProjectBrowserDock.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/components/ProjectBrowserDock.tsx) with `Explorer | Zones | Node Palette`.
+- Added Zone Creator panel flows:
+  - [ZonesTabPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/ZoneCreator/ZonesTabPanel.tsx)
+  - [ZoneDatasetCreateDialog.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/ZoneCreator/ZoneDatasetCreateDialog.tsx)
+  - [ZoneSlotList.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/ZoneCreator/ZoneSlotList.tsx)
+  - [ZoneSlotRow.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/ZoneCreator/ZoneSlotRow.tsx)
+  - [ZoneColorPicker.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/ZoneCreator/ZoneColorPicker.tsx)
+  - [useLinkedBoundaries.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/ZoneCreator/useLinkedBoundaries.ts)
+  - [useZoneCreationMode.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/ZoneCreator/useZoneCreationMode.ts)
+- Fixed the zone-edit frontend contract so gesture builders emit `type` instead of `op` in [zonesTrackGestures.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/trackTypes/zonesTrackGestures.ts).
+- Fixed zone dataset refresh behavior by removing the stale loaded-dataset guard in [zonesTrackStore.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/zonesTrackStore.ts) and adding:
+  - [reloadZoneDataset.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/reloadZoneDataset.ts)
+  - [syncZoneTrackDataset.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/syncZoneTrackDataset.ts)
+- Added Project Browser dataset creation + dataset-type editing:
+  - backend endpoints in [project_datasets.py](/Users/evaristo_ariza/ClastOS/backend/api/project_datasets.py)
+  - service helpers in [project_datasets.py](/Users/evaristo_ariza/ClastOS/backend/services/project_datasets.py)
+  - dataset create action in [ProjectContextMenu.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/components/ProjectContextMenu.tsx)
+  - editable dataset name/type in [DatasetInspectorCard.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/DatasetInspectorCard.tsx)
+  - Project Browser now shows active empty datasets via [project_entities.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities.py)
+- Follow-up zone-creation fixes after QA feedback:
+  - right-click `Create Zones` now creates a fresh zonation dataset + zones track at the current viewport and immediately enters green crosshair pick mode via [startZoneCreation.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/ZoneCreator/startZoneCreation.ts) and [useWellCanvasSession.ts](/Users/evaristo_ariza/ClastOS/src/renderer/views/useWellCanvasSession.ts)
+  - dropped zonation datasets now also sync the Zones tab selection in [dropDatasetHandler.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/dropDatasetHandler.ts)
+  - empty datasets now default to `unassigned` until the user changes them in Properties in [project_datasets.py](/Users/evaristo_ariza/ClastOS/backend/services/project_datasets.py) and [DatasetInspectorCard.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/DatasetInspectorCard.tsx)
+  - zone dataset dialog now defaults the name to `Zone`, and auto-color now uses a shuffled palette in [ZoneDatasetCreateDialog.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/ZoneCreator/ZoneDatasetCreateDialog.tsx) and [partitionSlots.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/ZoneCreator/partitionSlots.ts)
+- Added zonation dataset drag/drop onto Well Canvas with zones-track creation in:
+  - [dropDatasetHandler.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/dropDatasetHandler.ts)
+  - [useCanvasDragDrop.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasDragDrop.ts)
+- Extended canvas track models/rendering for zones tracks and track-level dataset switching:
+  - [trackModels.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/trackModels.ts)
+  - [curveModels.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/curveModels.ts)
+  - [CurveTrack.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/CurveTrack.ts)
+  - [ZonesTrackPropertiesSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/ZonesTrackPropertiesSection.tsx)
+  - [TrackPropertiesSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/TrackPropertiesSection.tsx)
+- Wired canvas zone creation mode end-to-end:
+  - green crosshair + split/deactivate handlers in [canvasHandleMouseMove.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/canvasHandleMouseMove.ts), [canvasHandlePointerDown.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/canvasHandlePointerDown.ts), [canvasHandleWheel.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/canvasHandleWheel.ts)
+  - engine option propagation in [CanvasEngine.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/CanvasEngine.ts), [CanvasEngineEvents.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/CanvasEngineEvents.ts), [engineSyncEffects.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasEngine/engineSyncEffects.ts)
+  - context-menu entry point and session wiring in [TrackContextMenu.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/TrackContextMenu.tsx), [CanvasOverlay.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/CanvasOverlay.tsx), [useContextMenuHandlers.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useContextMenuHandlers.ts), [useWellCanvasSession.ts](/Users/evaristo_ariza/ClastOS/src/renderer/views/useWellCanvasSession.ts), [useWellCanvasViewState.ts](/Users/evaristo_ariza/ClastOS/src/renderer/views/useWellCanvasViewState.ts)
+- Added zone datasets and zones to Project Browser:
+  - backend well-tree payload now merges zone datasets from [project_browser_zones.py](/Users/evaristo_ariza/ClastOS/backend/services/project_browser_zones.py) into [project_entities.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities.py)
+  - top-level zone nodes render via [ZoneNode.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/components/ZoneNode.tsx) and browser types now include `zones` in [types.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/types.ts)
+  - clicking a zone dataset/zone syncs the Zone Creator selection in [useProjectBrowserInspectActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/hooks/useProjectBrowserInspectActions.ts)
+  - zone datasets and individual zones can be removed from Project Browser through [ProjectContextMenu.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/components/ProjectContextMenu.tsx), [useProjectBrowserDeleteActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/hooks/useProjectBrowserDeleteActions.ts), and backend `DELETE /zones/datasets/{dataset_id}/slots/{slot_id}` in [zones_edit.py](/Users/evaristo_ariza/ClastOS/backend/api/zones_edit.py)
 
 Next:
-- Build PROMPT 3: execution engine that consumes `getEagerStaleNodes`, writes outputs, and manages node canvas open/close behavior.
-- Connect the new explicit workflow nodes (`Well Context`, `Curve Selector`, `Curve Output`, `Canvas View`) to real backend execution and canvas materialization.
-- Decide whether the workflow should stay as one global list or become document-scoped before multi-workflow documents are introduced.
-- Add workflow clear/reset behavior and canvas-space niceties (selection actions, empty-state hints, better drop-to-flow coordinates after pan/zoom).
-- Clean the existing repo-wide lint failure in the canvas hooks area (`react-hooks/exhaustive-deps` inline disable comments).
+- Continue the Vshale refactor from the new custom panel foundation:
+  - replace the read-only GR Endpoints modal scaffold with the full editable table flow
+  - add row-level sources/method overrides, draft undo/redo, and `COMMIT CHANGES`
+  - persist committed overrides in the backend with workflow-shared row identity
+  - wire toolbar `Preview in Canvas` for filtered rows and multi-well confirmation
+  - add the richer `OVERVIEW` tab (KPI cards + histograms + breakdown charts)
+- Decide whether the first-slice Vshale preview should continue fetching curve data directly from `/curve-data/{curve_id}` or be replaced next with a dedicated bulk endpoint-preview API before editing lands.
+- Live-check the repaired `Zone names` click behavior in the running app:
+  - click zone -> selected
+  - click the same zone again -> de-selected
+  - `All filtered` and `Clear` still respond normally
+- Live-check the zone selector specifically:
+  - closed by default
+  - opens when the search box is focused/clicked
+  - closes when clicking outside
+  - selected zones can be toggled off one by one
+- Live-check the new selector UX with larger option sets:
+  - confirm `Showing X of Y`
+  - confirm the `Refine search to see more` hint appears when capped
+  - paste a multi-line well list into the main wells selector
+  - verify active `All wells` / `Any valid` button highlighting feels obvious
+- Decide whether the current cap of `100` is enough as an interim step or whether to proceed directly to virtualization.
+- Open the live Scope node and verify the new inline selectors feel materially better than dropdowns for batch picking:
+  - click to toggle multiple wells/datasets/zones
+  - `All filtered`
+  - `Clear`
+  - search then toggle without the UI closing
+- Re-run the live selector interaction in the desktop app and confirm the original user-reported regressions are gone:
+  - click selected item -> deselect
+  - `Clear` empties selection
+  - `All filtered` applies immediately
+  - `Zones` without dataset shows incomplete preview state
+- Open the running app and verify the new closed-state summaries feel right with real project data:
+  - single value shows exact selected item
+  - empty shows domain-specific summary like `All wells`
+  - multiple shows `N selected`
+- Validate whether the curve input should stay single-select or should adopt the same explicit `Done` multi-select pattern as wells/zones.
+- Open the running desktop app and validate the new multi-select flow with real data:
+  - select several wells without the dropdown closing
+  - use `All` with and without a search filter
+  - use `Clear` to reset only from the dropdown
+  - confirm zone names bulk-select correctly after choosing a zone dataset
+- Open the running desktop app and verify the new drag/drop flows end-to-end:
+  - drag curve -> workflow canvas -> Scope node created/prefilled
+  - drag dataset -> workflow canvas -> existing Scope dataset selection updated
+  - drag zone dataset / zone name -> Zones mode Scope fields update correctly
+  - drag browser items directly into the Scope search boxes and confirm the selected values stay visible in-box
+- Decide whether canvas drops should always target the first Scope node or prefer the currently selected Scope node when more than one Scope exists.
+- Add visual drop affordances on valid Scope inputs and workflow canvas targets so users can see where drops are accepted before releasing.
+- Add inline preview reasons for incomplete interval state so users see `Enter Top MD and Base MD` directly in the Scope tab instead of inferring it from counts.
+- Add richer result rows to the new search pickers so wells and datasets can show why they matched, for example `GR`, `gamma_ray`, or `2 valid datasets`.
+- Make the interval/preview area explain incomplete states explicitly, such as missing `Top MD` / `Base MD`, instead of only incrementing the warning count.
+- Open the workflow UI and confirm the new local preview estimates track the backend counts closely for `full interval`, `zones`, and `MD range` cases.
+- Open the workflow UI and confirm the properties dock scroll feels right with very tall nodes and narrow panel widths.
+- If the backend is intentionally offline, decide whether the Scope preview should stay visible with a retry affordance or remain as a passive warning card.
+- Open the app and tune the Scope node spacing/visual density with real project data; the interaction model is now guided, but the next pass should polish counts, empty states, and chip overflow behavior.
+- Implement the same interaction style for the remaining node tabs later:
+  - `Vshale`
+  - `Curve Output`
+  - `Review`
+- Exercise the workflow UI end-to-end in the running app:
+  - drop `Vshale`, confirm `Scope` auto-attaches with `gamma_ray`
+  - confirm suggested dataset chips narrow to datasets that actually carry gamma ray
+  - confirm zone-mode suggestions narrow to available zone datasets / zone names
+  - connect `Vshale -> Curve Output -> Review` and verify batch run/save behavior in the canvas
+- Decide whether the new scope suggestions should stay as quick-pick chips or be upgraded to fully locked structured multi-select controls for even stricter guidance.
+- Investigate the remaining non-workflow backend failures in `backend/tests/test_measurement_resolver.py`.
+- Decide whether repo-standard verification should switch from `python` to `python3.11` on this machine, since plain `python` still points to 3.9.
+- Verify the repaired user flows in the running app end-to-end:
+  - Zones tab `New Zone Dataset`
+  - right-click track -> `Create Zones`
+  - first click creates `zone_1` / `zone_2`
+  - later clicks renumber top-to-bottom and recolor
+  - right-click exits pick mode without opening the canvas icon selector
+  - empty dataset -> `unassigned` -> change to `zonation` -> drag to canvas -> edit in Zones tab
+- Verify Project Browser behavior:
+  - zone datasets appear under the correct well
+  - a single-zone dataset shows only the dataset node
+  - datasets with 2+ zones expand to show child zone nodes
+  - deleting a zone node merges it with a neighbor and refreshes the tree
+- If the running app still shows `Not Found` on zone dataset creation, restart the Electron backend and confirm `/zones/datasets` is being served by the active port.
+- Implement the still-missing direct on-canvas zone-name editing and boundary drag behavior if product requires editing directly on the zones track, not only in the Zones tab.
+- Fix the pre-existing `import-wizard` TypeScript errors.
 
 Warnings:
-- `npm run lint` still fails on two pre-existing files unrelated to this workflow change: `src/renderer/features/canvas/hooks/useCanvasEngine/engineInit.ts` and `src/renderer/features/canvas/hooks/useCanvasMountEffects.ts`.
-- Workflow now opens from the dedicated top-nav `Workflow` button and is intentionally hidden from the `Plot` dropdown, but it still relies on the internal `WorkflowPlot` registration so workspace tabs can render it.
-- Workflow tabs are now document-bound inside the renderer session via `usePlotInstance`, but the persisted workflow store still accumulates workflows over time because there is no document close cleanup yet.
-- Node sizing now uses persisted `widthPx` with inheritance from the last resized node; the UI control only changes width, not height or auto-layout spacing.
-- The current worktree still contains uncommitted in-progress workflow foundation refactors beyond the lock-screen fix, so avoid assuming `HANDOFF.md` fully matches `git status` until those changes are either reviewed or committed.
+- Selector filtering is still entirely client-side in [useScopeOptions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeOptions.ts), so very large projects will still need virtualization and likely backend-driven option resolution.
+- Multi-select behavior now lives in the inline selector, so any future fixes for wells/datasets/zone-names should go through [ScopeInlineMultiSelect.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeInlineMultiSelect.tsx), not the single-select picker.
+- I removed a temporary DOM interaction test for the picker because the repo’s current Vitest/jsdom setup was not configured well enough for reliable `act`-based interaction testing; if frontend interaction tests become a priority, add a stable React test harness first.
+- Scope selectors are now much clearer in code, but they still need live UI validation against the actual `Test` project because I could not safely attach to the already-running locked project instance from this thread.
+- `All` in the Scope dropdowns currently means “all filtered matches” for that picker, which is the intended batch behavior but should be explained visually in the UI later.
+- Workflow canvas browser-drop currently updates the first `scope` node in a workflow if one already exists; if multiple scope nodes become a supported pattern, this targeting rule will need refinement.
+- Direct field drops are wired for the main Scope inputs only; advanced text inputs still require manual editing.
+- The repo worktree is heavily dirty outside this feature area. Be careful not to revert or stage unrelated changes.
+- On this machine, `python` is `3.9.23`; plain `python -m pytest ...` still trips on PEP 604 union annotations in parts of the backend. Use `python3.11 -m pytest ...` for meaningful verification.
+- Full backend verification under Python 3.11 is mostly green, but these failures remain outside the workflow slice:
+  - `backend/tests/test_measurement_resolver.py::test_step1_exact_lab_alias`
+  - `backend/tests/test_measurement_resolver.py::test_step2_normalised_lab_alias`
+  - `backend/tests/test_measurement_resolver.py::test_unresolved_returns_zero_confidence`
+- The code now assumes the active backend exposes the newer workflow/scope/catalog routes and `POST /zones/datasets`; if the desktop app shows `Not Found`, the likely issue is a stale backend process.

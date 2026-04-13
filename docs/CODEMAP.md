@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-11 (workflow execution engine, scope resolution, import wizard, zone system complete)
+**Updated:** 2026-04-12 (workflow smart scope, agent manifest, zones, import wizard integrated)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -80,18 +80,28 @@
 - POST /resolve/learn — backend/api/inventory.py:180
 - GET /pwls/browse — backend/api/inventory.py:203
 
+### Agent (NEW)
+- GET /agent/tools — backend/api/agent.py:127
+- GET /agent/manifest — backend/api/agent.py:132
+
+### Schemas (NEW)
+- GET /schemas/{name} — backend/api/schemas_api.py:14
+- GET /schemas/ — backend/api/schemas_api.py:29
+
 ### Node Contracts (NEW)
 - GET /nodes/contracts — backend/api/node_contracts.py:11
 - GET /nodes/contracts/{node_type} — backend/api/node_contracts.py:23
 
 ### Scope Resolution (NEW)
 - POST /scope/resolve — backend/api/scope.py:11
+  - returns clean 400s for incomplete `per_well_md` queries instead of bubbling ValueError
 
 ### NL-to-Scope (NEW)
 - POST /agent/nl-to-scope — backend/api/nl_scope.py:66
 
 ### Workflow Plan (NEW)
 - POST /workflow/plan — backend/api/workflow_plan.py:20
+  - returns clean 400s for incomplete `per_well_md` queries instead of bubbling ValueError
 
 ### Workflow Compute (NEW)
 - POST /workflow/compute/vshale-linear — backend/api/workflow.py:22
@@ -132,6 +142,10 @@
 - DELETE /zones/datasets/{dataset_id}/slots/{slot_id} — backend/api/zones_edit.py:47
 - GET /zones/datasets/{dataset_id}/journal — backend/api/zones_edit.py:56
 
+### Formation Tops (Compat)
+- GET /formation-tops — backend/api/formation_tops_compat.py:14
+- POST /formation-tops — backend/api/formation_tops_compat.py:22
+
 ### Import Wizard (NEW)
 - POST /import/fingerprint — backend/api/import_commit.py:342
 - POST /import/parse-xlsx — backend/api/import_commit.py:385
@@ -148,12 +162,13 @@ Tables split into `backend/database/tables/`:
 - formation_tops — backend/database/tables/formation_tops.py
 - vault_files, audit_log — backend/database/tables/vault_audit.py
 - workflows, canvas_documents, workflow_instances, workflow_executions, workflow_runs — backend/database/tables/workflows.py
-- zone_datasets, zone_slots, zone_edit_journal — backend/database/tables/zones/ (3 files)
+- Zone tables — backend/database/tables/zones/ (zone_datasets.py, zone_slots.py, zone_edit_journal.py)
 - Seed data — backend/database/tables/seed_*.py (7 files)
 - Catalog tables — backend/database/tables/tables_catalog.py
 - Import wizard tables — backend/database/tables/tables_import_wizard.py
 - Session tables — backend/database/tables/tables_sessions.py
 - Workflow runner tables — backend/database/tables/wf_runner.py
+- Display tables — backend/database/tables/tables_display.py
 
 ## Frontend Stores
 - **useCrossplotStore** — features/crossplot/crossplotStore.ts
@@ -176,48 +191,63 @@ Tables split into `backend/database/tables/`:
 - **importWizardStore** (NEW) — features/import-wizard/store/importWizardStore.ts
   - Import wizard state: file parsing, column mapping, validation results
 
+## Project Browser (src/renderer/features/project-browser/)
+- **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types
+- **ProjectBrowser.tsx** — main browser component
+- **components/WellNode.tsx** — well tree node
+- **components/DatasetNode.tsx** — dataset tree node
+- **components/CurveNode.tsx** — curve tree node
+- **components/CurveNodeRow.tsx** — curve row display
+- **components/CurveNodeMeta.tsx** — curve metadata display
+- **components/ZoneNode.tsx** — zone tree node, now draggable for workflow scope drops
+- **components/ProjectContextMenu.tsx** — right-click context menu
+- **hooks/useProjectBrowserOpenActions.ts** — open browser items and start well/dataset/curve/zone drag payloads
+- **hooks/useProjectBrowserDeleteActions.ts** — delete browser items
+- **hooks/useProjectBrowserInspectActions.ts** — inspect browser items
+- **hooks/useProjectBrowserEffects.ts** — browser side effects
+- **shared/types/drag.ts** — drag MIME contracts for wells, datasets, curves, zones, and canvas documents
+
 ## Workflow Foundation (src/renderer/workflow/)
 ### Core Types & Runtime
-- **types.ts** — core workflow contracts (execution modes, node status, edges, output config, canvas templates/state, workflow graph, configurable node metadata)
-- **runtimeTypes.ts** — runtime value types, execution context, node output contracts
-- **runtimeError.ts** — workflow execution error types and error boundary handling
-- **runtimeValueCasts.ts** — runtime value casting and type coercion utilities
+- **types.ts** — core workflow contracts
+- **runtimeTypes.ts** — runtime value types
+- **runtimeError.ts** — execution error types
+- **runtimeValueCasts.ts** — value casting utilities
 - **runWorkflowNode.ts** — single-node execution dispatcher
-- **workflowRunnerClient.ts** — HTTP client for workflow runner backend (sync/async/SSE)
-- **workflowSpecAdapter.ts** — adapts React Flow graph to WorkflowSpec for execution
-- **workflowCurveCache.ts** — caches available curves for workflow node config
-- **curveAliasTokens** — alias token parsing for workflow curve resolution
-- **scopeText.ts** — text serialization of scope queries for display
-- **resolveIntervalRange.ts** — resolves MD interval ranges from scope units
-- **resolveScopeWells.ts** — resolves well selectors to concrete well lists
-- **resolveScopedCurveDecision.ts** — decides curve binding strategy for scoped wells
-- **selectScopeDatasets.ts** — dataset selection helper for scope nodes
-- **getScopeConsumerConfig.ts** — extracts consumer config from scope node output
-- **openWellCanvasTab.ts** — opens workflow result tabs on well canvas
-- **canvasResultView.ts** — manages canvas view state for workflow results
-- **buildScopePreview.ts** — builds scope preview data for UI display
-- **buildScopePreview.test.ts** — scope preview build tests
-- **formatWorkflowConnection.ts** — formats connection labels for workflow edges
-- **formatWorkflowConnection.test.ts** — connection formatting tests
-- **autoAttachScope.ts** — auto-attaches scope node when compute node dropped on empty canvas
+- **workflowRunnerClient.ts** — HTTP client for workflow runner
+- **workflowSpecAdapter.ts** — React Flow to WorkflowSpec adapter
+- **workflowCurveCache.ts** — curve caching for node config
+- **curveAliasTokens.ts** — alias token parsing
+- **scopeText.ts** — scope query text serialization
+- **resolveIntervalRange.ts** — MD interval resolution
+- **resolveScopeWells.ts** — well selector resolution
+- **resolveScopedCurveDecision.ts** — curve binding strategy
+- **selectScopeDatasets.ts** — dataset selection helper
+- **getScopeConsumerHints.ts** — downstream node scope-hint lookup for smart Scope defaults
+- **getScopeConsumerConfig.ts** — scope config extraction
+- **scopeDrop.ts** — browser drag payload parser + Scope query patching for workflow canvas drops
+- **openWellCanvasTab.ts** — open result tabs
+- **canvasResultView.ts** — canvas view state
+- **buildScopePreview.ts** — scope preview builder
+- **formatWorkflowConnection.ts** — connection label formatter
 
 ### Connection & Validation
-- **connectionValidator.ts** — typed edge compatibility validation (`validateConnection`: src/renderer/workflow/connectionValidator.ts:17)
-- **connectionValidator.test.ts** — connection validation tests
+- **connectionValidator.ts** — typed edge validation
+- **connectionValidator.test.ts** — validation tests
 
 ### Node Registry
-- **nodes/index.ts** — unified workflow node registry (`getNodeByType`, `getNodesByCategory`, `getDefaultNodeConfig`: src/renderer/workflow/nodes/index.ts:46)
-- **nodes/index.test.ts** — node registry unit tests
+- **nodes/index.ts** — node registry with getNodeByType/getNodesByCategory
+- **nodes/index.test.ts** — registry unit tests
 - **nodes/types.ts** — node type definitions
-- **nodes/well_source.ts** — `Well Context` selection node with explicit well-source mode
-- **nodes/curve_selector.ts** — explicit curve-selection node for workflow chains
-- **nodes/vshale_linear.ts** — Vshale computation node (classical)
-- **nodes/vshale.ts** — Vshale computation node (alias-based)
-- **nodes/vsh_compute.ts** — Vshale compute node (service-backed)
-- **nodes/curve_output.ts** — output node for saving workflow curves to project datasets
-- **nodes/canvas_view.ts** — visualization node for opening workflow results on a canvas
-- **nodes/scope.ts** — scope query node with zone_mode support
-- **nodes/scope_well.ts** — scope well selector node
+- **nodes/well_source.ts** — Well Context node
+- **nodes/curve_selector.ts** — curve selection node
+- **nodes/vshale_linear.ts** — Vshale Linear (classical)
+- **nodes/vshale.ts** — Vshale (alias-based)
+- **nodes/vsh_compute.ts** — Vshale (service-backed)
+- **nodes/curve_output.ts** — output node for saving curves
+- **nodes/canvas_view.ts** — visualization node
+- **nodes/scope.ts** — Scope query node with zone_mode
+- **nodes/scope_well.ts** — Scope well selector
 - **nodes/review.ts** — review/approval node
 - **nodes/review_save.ts** — review save helper
 
@@ -230,11 +260,31 @@ Tables split into `backend/database/tables/`:
 - **components/ScopeQueryEditor.tsx** — decomposed scope query editor
 - **components/ScopeWellsSection.tsx** — well selector section (operator, basin, name_like, name_in)
 - **components/ScopeDatasetSection.tsx** — dataset selector section
+- **components/ScopeSearchPicker.tsx** — reusable single-select scope picker with closed summaries, search menu, and direct drop support
+- **components/ScopeInlineMultiSelect.tsx** — inline searchable checklist selector for stable multi-select scope fields; zone-name rows and bulk actions now use normal click handling so users can select and de-select reliably in the collapsible properties picker
+- **components/ScopeInlineMultiSelect.test.tsx** — jsdom regression test for click-to-select / click-again-to-clear in collapsible zone mode
+- **components/ScopeZoneSelectors.tsx** — zone dataset / zone name search selectors with direct drop support; zone names stay collapsed until the search box is focused and close on outside click
+- **components/scopePickerSummary.ts** — closed-state selector summary text helper
+- **components/scopeListStats.ts** — `Showing X of Y` helper for capped selector lists
+- **components/ScopeLivePreview.tsx** — scope preview status card, now marks locally incomplete scope states as `Needs attention`
+- **components/useScopeResolvePreview.ts** — backend preview hook, now requires a zone dataset before resolving `Zones` mode
 - **components/ScopeZoneModeSection.tsx** — zone_mode segmented control + dataset + zone names + MD range
 - **components/ScopeCurvesSection.tsx** — curve selector section (mnemonics, measurement_in, require_all)
-- **components/ScopeLivePreview.tsx** — live scope resolution preview (matched wells + execution units + warnings)
+- **components/ScopeSearchPicker.tsx** — reusable searchable selector for mnemonics, wells, and datasets in Scope
+- **components/ScopeSummaryStats.tsx** — compact top summary cards for project/match/valid counts
+- **components/ScopeLivePreview.tsx** — live scope resolution preview with local estimates first, backend warnings/counts when available
+- **components/ScopeSuggestionRow.tsx** — quick-pick suggestion chips for matching datasets / zones (no 8-chip cap)
+- **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers for Scope option filtering
 - **components/scopeQueryTypes.ts** — ScopeQuery interface + PatchFn + INPUT_CLS/LABEL_CLS
-- **components/useScopeResolvePreview.ts** — debounced POST /scope/resolve hook
+- **components/useScopeOptions.ts** — project-browser-driven dataset / zone option narrowing plus local preview counts for Scope
+- **components/useScopeResolvePreview.ts** — fast debounced POST /scope/resolve hook used as a silent enhancement for Preview; skips incomplete MD-range queries
+- **components/VshalePropertiesPanel.tsx** — custom Vshale properties panel with GR method/source controls, representative endpoint preview rows, and a `GR Endpoints` launcher
+- **components/VshaleEndpointsModal.tsx** — first-slice browseable GR Endpoints modal scaffold with search and read-only table preview
+- **components/VshalePreviewRows.tsx** — reusable 5-column Vshale endpoint preview table
+- **components/vshaleConfig.ts** — frontend Vshale config defaults, options, and preview-row types
+- **components/vshaleStats.ts** — endpoint-stat math helpers and source/value label mapping
+- **components/useVshaleStats.ts** — live curve-data-backed endpoint-stat loader for Vshale representative rows
+- **components/resolveVshaleRows.ts** — derive Vshale preview rows from the connected Scope node and project-browser wells/zones
 
 ### Properties & Config
 - **resolveAutoBindings.ts** — project-browser curve matching helper for node input auto-binding
@@ -302,14 +352,14 @@ Tables split into `backend/database/tables/`:
 - **useCurveFill/** — fillHelpers.ts, mixHex.ts, types.ts, useCurveFillLogic.ts
 - **useBaselineDrag/** — useBaselineDragStart.ts, useBaselineDragTypes.ts, useBaselineDragUpdate.ts
 - **useCanvasCallbacks/** — useCanvasCallbacksCurve.ts, useCanvasCallbacksTrack.ts, useCanvasCallbacksTypes.ts
-- **Dataset drop** — dropDatasetHandler.ts (creates zones tracks from Project Browser dataset drags), dropCurveHandler.ts
+- **Dataset drop** — dropDatasetHandler.ts, dropCurveHandler.ts
 - **useTrackReorder/** — useTrackReorderDragStart.ts, useTrackReorderTypes.ts, useTrackReorderUpdate.ts
 - **useContextMenuHandlers/** — useContextMenuHandlers.ts, useContextMenuHandlersWell.ts, useContextMenuHandlersTypes.ts
 - **useCanvasKeyboard** — useCanvasKeyboardActions.ts, useCanvasKeyboardNavigation.ts, useCanvasKeyboardShortcuts.ts
 - **useCanvasEffects** — useCanvasMountEffects.ts, useCanvasUpdateEffects.ts, useCanvasCleanupEffects.ts
-- **loadCanvasData** / **useCanvasData** — loadCanvasCurves.ts, loadCanvasDatahelpers.ts, loadCanvasMetadata.ts
-- **Canvas data errors** — canvasDataErrors.ts
+- **loadCanvasData** — loadCanvasCurves.ts, loadCanvasDatahelpers.ts, loadCanvasMetadata.ts
 - **Curve drop metadata** — fetchDropCurveMetadata.ts, fetchDropCurveMetadata.test.ts
+- **Data errors** — canvasDataErrors.ts
 - **Other hooks** — useBaselineDrag.ts, useCanvasDragDrop.ts, useTrackResize.ts
 
 ## Canvas Views (src/renderer/views/)
@@ -350,21 +400,37 @@ Tables split into `backend/database/tables/`:
 - **ProjectBrowser.tsx** — well canvas list filtered by `persistedCanvasIds` (see `useProjectBrowserOpenActions.ts`); ProjectBrowserDock.tsx, ProjectFormFields.tsx
 - **ProjectBrowserDock.tsx** — now hosts `Explorer | Zones | Node Palette` tabs (`src/renderer/components/ProjectBrowserDock.tsx:16`)
 - **PropertiesDock.tsx** — PropertiesDockContent.tsx, CanvasPropertiesWrapper.tsx
+- **PropertiesDockContent.tsx** — scroll container for long properties tabs before routing to node/canvas property views
 - **DocumentPane.tsx** — DocumentTabBar.tsx, DocumentRenderer.tsx, DocumentPaneLaunchButtons.tsx
 - **EPSGDropdown.tsx** — EpsgDropdownPanel.tsx, EpsgRow.tsx, EpsgSearchList.tsx, epsgDropdownLogic.ts
 - **Other** — AppShell.tsx, NewProjectPanel.tsx, ProjectsHomeSetup.tsx, UnitSystemToggle.tsx
 - **Hooks** — useDockResize.ts, useNewProjectForm.ts
-- **App startup restore** — `useAppInitialization.ts` now restores the last open project before allowing the welcome/open-project screen (`src/renderer/hooks/useAppInitialization.ts:11`)
+- **App startup** — `useAppInitialization.ts` now always lands on the welcome/open-project flow on startup; it no longer auto-restores the last `currentProjectPath` in the renderer (`src/renderer/hooks/useAppInitialization.ts:8`)
 - **App loading gate** — `App.tsx` shows a restoring-session screen while project re-open is in progress (`src/renderer/App.tsx:11`)
 
 ## Petrophysics Equations (backend/petrophysics/equations/vshale/)
-- **clavier.py** — Clavier (1971) equation
+- **linear.py** — Linear Vshale equation
 - **gr_linear.py** — Linear GR-Vshale relationship
 - **larionov_old.py** — Larionov (1969) Old Rock
 - **larionov_young.py** — Larionov (1969) Young Rock
-- **linear.py** — Linear Vshale equation
+- **clavier.py** — Clavier (1971) equation
 - **steiber.py** — Steiber (1970) equation
 - Each file exports: EQUATION dataclass + compute() function
+
+## Backend Services (backend/services/)
+- **curve_aliases.py** — PWLS alias resolution
+- **measurement_resolver.py** — column-to-measurement resolution
+- **dataset_validation.py** — dataset validation rules
+- **unit_conversion.py** — unit conversion utilities
+- **project_datasets.py** — project dataset CRUD
+- **project_browser_zones.py** — zone data for browser tree
+- **workflow_curve_output.py** — save workflow curves
+- **workflow_curve_series.py** — curve series assembly
+- **workflow_output_dataset.py** — workflow output datasets
+- **workflow_vshale_multi.py** — multi-well Vshale
+- **workflow_vshale_service.py** — Vshale linear service
+- **catalog/** — well_catalog.py, predicates.py
+- **zones/** — 22 files (CRUD, apply ops, strategies, validation)
 
 ## Electron Main Process (src/main/)
 - **main.ts** — Entry point (90 lines)
@@ -474,8 +540,8 @@ Tables split into `backend/database/tables/`:
   - components/ScopeDatasetSection.tsx — name_in / name_like
   - components/ScopeZoneModeSection.tsx — zone_mode segmented control + dataset name + zone names + MD range
   - components/ScopeCurvesSection.tsx — mnemonics / measurement_in / require_all
-  - components/useScopeResolvePreview.ts — debounced POST /scope/resolve hook
-  - components/ScopeLivePreview.tsx — displays matched wells + execution units + warnings
+  - components/useScopeResolvePreview.ts — debounced POST /scope/resolve hook used as a silent enhancement for Preview
+  - components/ScopeLivePreview.tsx — displays local scope estimates first, backend counts/warnings when available
 - **Auto-attach**: workflow/autoAttachScope.ts — adds Scope node when compute node is dropped on empty canvas
 
 ## Test Coverage
@@ -498,36 +564,60 @@ Tables split into `backend/database/tables/`:
 - **test_project_creation.py** — Project creation
 - **test_schema.py** — Schema initialization
 - **test_vault.py** — Vault operations
-- **test_scope_resolver.py** — ScopeQuery resolution, alias service, scope node end-to-end
+- **test_scope_resolver.py** — ScopeQuery resolution, alias service (12 tests)
 - **test_measurement_resolver.py** — Column-to-measurement resolution
 - **test_unit_conversion_validation.py** — Unit conversion validation
 - **test_workflow_runner.py** — Workflow execution (sync, async, cancel, retry)
-- **test_workflow_m4.py** — M4 workflow integration tests
-- **test_workflow_m5.py** — M5 workflow integration tests
-- **test_workflow_fanout.py** — Fan-out execution across multiple wells
-- **test_zones_*.py** — Zone CRUD, invariants, edit-ops, from-tops, apply-to-wells (zones/ subdirectory)
-- **test_catalog.py** — Project catalog well summaries and predicate filter
+- **test_workflow_m4.py** — M4 workflow integration
+- **test_workflow_m5.py** — M5 workflow integration
+- **test_workflow_fanout.py** — Fan-out execution
+- **test_zones_*.py** — Zone CRUD, invariants, edit-ops, from-tops, apply-to-wells
+- **test_catalog.py** — Project catalog
 
 ### Frontend tests
-- **features/canvas-engine/__tests__/publicApi.test.ts** — Canvas engine public API
-- **features/crossplot/__tests__/publicApi.test.ts** — Crossplot public API
+- **features/canvas-engine/__tests__/publicApi.test.ts** — Canvas engine API
+- **features/crossplot/__tests__/publicApi.test.ts** — Crossplot API
 - **features/project-browser/__tests__/dragStart.test.tsx** — Drag-and-drop
-- **shared/__tests__/events.test.ts** — Typed event bus
+- **shared/__tests__/events.test.ts** — Event bus
 - **shared/__tests__/selectionStore.test.ts** — Selection store
-- **stores/workflowStore.test.ts** — Workflow defaults, topological ordering, inherited node sizing
-- **views/WorkflowView.test.tsx** — Workflow graph view render smoke test
-- **workflow/connectionValidator.test.ts** — Typed connection validation
-- **workflow/nodes/index.test.ts** — Node registry unit tests
-- **workflow/buildScopePreview.test.ts** — Scope preview build tests
-- **workflow/formatWorkflowConnection.test.ts** — Connection formatting tests
-- **features/canvas/hooks/fetchDropCurveMetadata.test.ts** — Drop curve metadata fetch tests
+- **stores/workflowStore.test.ts** — Workflow defaults, ordering, sizing
+- **views/WorkflowView.test.tsx** — Workflow view render
+- **workflow/connectionValidator.test.ts** — Connection validation
+- **workflow/nodes/index.test.ts** — Node registry
+- **workflow/buildScopePreview.test.ts** — Scope preview
+- **workflow/formatWorkflowConnection.test.ts** — Connection formatting
+- **features/canvas/hooks/fetchDropCurveMetadata.test.ts** — Drop curve metadata
 
 ## Known Gaps
 - Formation Tops Editing UI
 - DLIS parser (LAS only currently)
-- Import Wizard: unit conversion on import, cross-row validation, file_fingerprints upsert (Layer 6.5 follow-ups)
+- Import Wizard: unit conversion on import, cross-row validation
 
 ## File Length Compliance
-- **Total files:** ~900+ (after workflow engine, zones, import wizard)
-- **Files >80 lines:** tracked per commit
-- **Target:** 100% compliance (all files ≤80 lines)
+- **Total files:** ~750+
+- **Files >80 lines:** 8 files (99% compliance)
+- **Target:** 100% compliance
+
+## New Files Since Last Audit (Uncommitted)
+### Backend API (~10 files)
+- agent.py, catalog.py, import_commit.py, inventory.py, nl_scope.py, nl_scope_models.py, node_contracts.py, project_datasets.py, schemas_api.py, scope.py, workflow.py, workflow_models.py, workflow_plan.py, workflow_runner.py, zones_bulk.py, zones_bulk_models.py, zones_dataset.py, zones_edit.py
+
+### Backend Database (~8 files)
+- tables_catalog.py, tables_import_wizard.py, tables_sessions.py, wf_runner.py, tables/zones/*.py, data/
+- seed_pwls.py, backfill_measurement.py, project_browser_curve_query.py
+
+### Backend Services (~15 files)
+- catalog/*.py, curves_aliases.py, dataset_validation.py, measurement_resolver.py, project_browser_zones.py, project_datasets.py, unit_conversion.py, workflow_*.py, zones/*.py
+
+### Backend Workflow (~10 files)
+- spec.py, runner.py, executor.py, manifest.py, errors.py, persistence.py, run_*.py, scope/*.py, nodes/*.py
+
+### Frontend Workflow (~45 files)
+- runtime*.ts, runWorkflowNode.ts, workflowRunnerClient.ts, workflowSpecAdapter.ts, curveAliasTokens.ts, scopeText.ts, resolve*.ts, select*.ts, get*.ts, open*.ts, canvas*.ts, build*.ts, format*.ts, autoAttachScope.ts, nodes/*.ts, components/*.tsx
+- buildScopePreview.test.ts, formatWorkflowConnection.test.ts, nodes/index.test.ts
+
+### Frontend Canvas/Zones (~20 files)
+- ZoneCreator/*.tsx, zonesTrackStore.ts, zonesApi.ts, reloadZoneDataset.ts, syncZoneTrackDataset.ts, trackTypes/*.ts, dropDatasetHandler.ts, canvasDataErrors.ts, fetchDropCurveMetadata.ts
+
+### Frontend Other (~15 files)
+- import-wizard/*.tsx, workflowRunStore.ts, WorkflowProperties*.tsx, WorkflowNodeHints.tsx, WorkflowNodeProperties.tsx
