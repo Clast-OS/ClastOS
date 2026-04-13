@@ -30,6 +30,14 @@ export function numericFieldPatch(source: EndpointSource, manual: number | null,
   const fixed = key === 'min' ? (source === 'default_10' ? 10 : source === 'manual' ? manual : null) : (source === 'default_150' ? 150 : source === 'manual' ? manual : null)
   return key === 'min' ? { gr_min: fixed } : { gr_max: fixed }
 }
+export function mergeRowOverride(config: VshaleConfig, rowKey: string, patch: VshaleRowOverride) {
+  const current = { ...(config.endpoint_overrides?.[rowKey] ?? {}), ...patch }
+  Object.keys(current).forEach((key) => current[key as keyof VshaleRowOverride] === undefined && delete current[key as keyof VshaleRowOverride])
+  const next = { ...(config.endpoint_overrides ?? {}) }
+  if (Object.keys(current).length) next[rowKey] = current
+  else delete next[rowKey]
+  return next
+}
 export function rowConfig(config: VshaleConfig, rowKey: string): VshaleConfig {
   const override = config.endpoint_overrides?.[rowKey]
   return override ? { ...config, ...override } : config

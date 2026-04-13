@@ -14,13 +14,14 @@ export function VshalePreviewRows({ rows, config, stats, globalStats, onRowChang
       </div>
       {rows.map((row) => {
         const current = rowConfig(config, row.key)
+        const rowOverride = config.endpoint_overrides?.[row.key]
         const local = stats[row.key] ?? null
-        return <div key={row.key} className="grid grid-cols-[1fr,1fr,1fr,1fr,1fr] gap-2 px-3 py-2 text-[11px] text-slate-200">
+        return <div key={row.key} className={`grid grid-cols-[1fr,1fr,1fr,1fr,1fr] gap-2 px-3 py-2 text-[11px] text-slate-200 ${rowOverride ? 'border-l border-[#3B82F6] bg-[#111827]/40' : ''}`}>
           <span className="truncate font-semibold">{row.wellName}</span>
           <span className="truncate">{row.zoneName}</span>
-          <VshaleEndpointValueCell rowKey={row.key} kind="min" config={current} stats={local} globalStats={globalStats} onChange={onRowChange} />
-          <VshaleEndpointValueCell rowKey={row.key} kind="max" config={current} stats={local} globalStats={globalStats} onChange={onRowChange} />
-          <VshaleMethodCell rowKey={row.key} method={current.method} onChange={onRowChange} />
+          <VshaleEndpointValueCell rowKey={row.key} kind="min" config={current} rowOverride={rowOverride} stats={local} globalStats={globalStats} onChange={onRowChange} />
+          <VshaleEndpointValueCell rowKey={row.key} kind="max" config={current} rowOverride={rowOverride} stats={local} globalStats={globalStats} onChange={onRowChange} />
+          <VshaleMethodCell rowKey={row.key} method={current.method} rowOverride={rowOverride} onChange={onRowChange} />
         </div>
       })}
       {rows.length === 0 && <p className="px-3 py-4 text-[11px] text-slate-500">Connect a Scope node with GR-resolvable wells to preview endpoints.</p>}

@@ -1,6 +1,16 @@
 Last agent: Codex
 
 Completed:
+- Polished the inline Vshale row editor after moving it into the properties table:
+  - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now includes inline search/filter for wells and zones plus filtered row counts
+  - [VshalePreviewRows.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.tsx) now visually marks overridden rows with a blue left border/background treatment
+  - [VshaleEndpointValueCell.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleEndpointValueCell.tsx) and [VshaleMethodCell.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleMethodCell.tsx) now offer `Reset to global` actions in the same right-click menus
+  - [vshaleConfig.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/vshaleConfig.ts) now provides `mergeRowOverride(...)` so row patches can add/remove overrides cleanly instead of leaving empty override objects behind
+  - [VshalePreviewRows.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.test.tsx) now covers inline right-click source selection plus reset-to-global regression behavior
+- Verification:
+  - `npm run test -- src/renderer/workflow/components/VshalePreviewRows.test.tsx` passes
+  - `npm run typecheck --silent` passes
+  - `python -m pytest tests/ -v -q` is still blocked in this environment because `python` is 3.9 and cannot evaluate backend `str | None` annotations
 - Moved Vshale row editing directly into the visible properties table:
   - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now edits row-level endpoint overrides inline instead of launching the separate `GR Endpoints` modal for the main flow
   - [VshalePreviewRows.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.tsx) is now the active inline editor with separate `Well` / `Zone` columns and same-row editing
@@ -226,7 +236,7 @@ Completed:
 
 Next:
 - Polish the inline Vshale editor now that it is the primary flow:
-  - add keyboard support and a more complete context menu / popover model for right-click and manual editing
+  - add keyboard support and a more complete context menu / popover model for right-click and manual editing; current inline menus are mouse-first
   - decide whether to remove or repurpose [VshaleEndpointsModal.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleEndpointsModal.tsx) and [VshaleEndpointTable.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleEndpointTable.tsx)
   - extend from the current inline draft editing to bulk apply, undo/redo, canvas preview, and backend persistence
 - Continue the Vshale modal from the new editable draft state:
