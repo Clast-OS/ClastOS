@@ -1,7 +1,8 @@
 import type { ScopeQuery } from './scopeQueryTypes'
 
 export type EndpointSource = 'p5' | 'p95' | 'min_value' | 'max_value' | 'mean' | 'median' | 'default_10' | 'default_150' | 'global_p5' | 'global_p95' | 'manual'
-export interface VshaleConfig { method: string; gr_min_source: EndpointSource; gr_max_source: EndpointSource; gr_min_manual: number | null; gr_max_manual: number | null; zone_clipping: string }
+export interface VshaleRowOverride { method?: string; gr_min_source?: EndpointSource; gr_max_source?: EndpointSource; gr_min_manual?: number | null; gr_max_manual?: number | null }
+export interface VshaleConfig { method: string; gr_min_source: EndpointSource; gr_max_source: EndpointSource; gr_min_manual: number | null; gr_max_manual: number | null; zone_clipping: string; endpoint_overrides?: Record<string, VshaleRowOverride> }
 export interface VshalePreviewRow { key: string; wellId: string; wellName: string; zoneName: string; topMd: number | null; baseMd: number | null; grCurveId: string; grCurveName: string }
 export const METHOD_OPTIONS = [['linear', 'Linear'], ['larionov_old', 'Larionov (older rocks)'], ['larionov_young', 'Larionov (younger rocks)'], ['clavier', 'Clavier'], ['steiber', 'Stieber']] as const
 export const GR_MIN_OPTIONS = [['p5', 'P5'], ['min_value', 'Min value'], ['mean', 'Mean'], ['median', 'Median'], ['default_10', 'Default 10'], ['global_p5', 'Global P5'], ['manual', 'Manual']] as const
@@ -15,9 +16,14 @@ export function getVshaleConfig(config: Record<string, unknown>): VshaleConfig {
     gr_min_manual: typeof config.gr_min_manual === 'number' ? config.gr_min_manual : typeof config.gr_min === 'number' ? config.gr_min : null,
     gr_max_manual: typeof config.gr_max_manual === 'number' ? config.gr_max_manual : typeof config.gr_max === 'number' ? config.gr_max : null,
     zone_clipping: typeof config.zone_clipping === 'string' ? config.zone_clipping : 'endpoints_only',
+    endpoint_overrides: typeof config.endpoint_overrides === 'object' && config.endpoint_overrides ? config.endpoint_overrides as Record<string, VshaleRowOverride> : {},
   }
 }
 export function numericFieldPatch(source: EndpointSource, manual: number | null, key: 'min' | 'max') {
   const fixed = key === 'min' ? (source === 'default_10' ? 10 : source === 'manual' ? manual : null) : (source === 'default_150' ? 150 : source === 'manual' ? manual : null)
   return key === 'min' ? { gr_min: fixed } : { gr_max: fixed }
+}
+export function rowConfig(config: VshaleConfig, rowKey: string): VshaleConfig {
+  const override = config.endpoint_overrides?.[rowKey]
+  return override ? { ...config, ...override } : config
 }

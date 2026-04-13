@@ -1,6 +1,15 @@
 Last agent: Codex
 
 Completed:
+- Continued the custom Vshale properties refactor into a working editable modal slice:
+  - [VshalePreviewRows.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.tsx) now shows separate `Well` / `Zone` columns, value-only `GR Min` / `GR Max` cells, and a cleaner method label
+  - [vshaleConfig.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/vshaleConfig.ts) now supports per-row endpoint overrides in node config and row-level config merging
+  - [VshaleEndpointTable.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleEndpointTable.tsx) now provides inline row editing for `GR Min`, `GR Max`, and `Method`
+  - [VshaleEndpointsModal.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleEndpointsModal.tsx) now stores draft row overrides locally and commits them back into the Vshale node config with `Commit Changes`
+  - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now applies committed endpoint overrides so the inline representative preview reflects saved row-level edits
+- Verification:
+  - `npm run typecheck --silent` passes
+  - `python -m pytest tests/ -v -q` still fails immediately on this machine because `python` is 3.9 and cannot evaluate backend `str | None` annotations
 - Started the custom Vshale properties refactor:
   - [WorkflowNodeProperties.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/plots/workflow/WorkflowNodeProperties.tsx) now routes `vshale` nodes to a dedicated panel instead of the generic config-field renderer
   - [vshale.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/nodes/vshale.ts) now carries explicit UI defaults for `gr_min_source`, `gr_max_source`, and manual endpoint inputs
@@ -205,6 +214,13 @@ Completed:
   - zone datasets and individual zones can be removed from Project Browser through [ProjectContextMenu.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/components/ProjectContextMenu.tsx), [useProjectBrowserDeleteActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/hooks/useProjectBrowserDeleteActions.ts), and backend `DELETE /zones/datasets/{dataset_id}/slots/{slot_id}` in [zones_edit.py](/Users/evaristo_ariza/ClastOS/backend/api/zones_edit.py)
 
 Next:
+- Continue the Vshale modal from the new editable draft state:
+  - add explicit row selection, bulk apply, and the `Apply to filtered` flow
+  - add right-click quick actions and left-click full popover editing
+  - add undo/redo for modal draft edits
+  - add close-confirm handling for unsaved modal drafts
+  - wire backend persistence for committed overrides instead of storing only in node config
+  - add toolbar `Preview in Canvas` for filtered rows and the multi-well confirmation flow
 - Continue the Vshale refactor from the new custom panel foundation:
   - replace the read-only GR Endpoints modal scaffold with the full editable table flow
   - add row-level sources/method overrides, draft undo/redo, and `COMMIT CHANGES`

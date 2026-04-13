@@ -32,6 +32,6 @@ export function VshalePropertiesPanel({ workflowId, nodeId, config }: Props) {
     </div>}
     <div className="flex items-center justify-between gap-3"><p className="text-[11px] text-slate-500">Click GR Endpoints to browse per-well / per-zone preview values.</p><button type="button" onClick={() => setOpen(true)} className="rounded-[6px] bg-[#2563EB] px-3 py-1 text-xs font-medium text-white">GR Endpoints</button></div>
     <VshalePreviewRows rows={previewRows} config={current} stats={byRow} globalStats={globalStats} />
-    {open && <VshaleEndpointsModal rows={rows} config={current} onClose={() => setOpen(false)} />}
+    {open && <VshaleEndpointsModal rows={rows} config={current} onClose={() => setOpen(false)} onCommit={(endpoint_overrides) => patch({ endpoint_overrides })} />}
   </div>
 }
