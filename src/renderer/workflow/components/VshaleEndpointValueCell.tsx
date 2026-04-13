@@ -5,9 +5,9 @@ import type { EndpointStats } from './vshaleStats'
 import { sourceValue } from './vshaleStats'
 import { VshaleInlineMenu } from './VshaleInlineMenu'
 
-interface Props { rowKey: string; kind: 'min' | 'max'; config: VshaleConfig; rowOverride?: VshaleRowOverride; stats: EndpointStats | null; globalStats: EndpointStats | null; onChange: (key: string, patch: VshaleRowOverride) => void }
+interface Props { rowKey: string; kind: 'min' | 'max'; config: VshaleConfig; rowOverride?: VshaleRowOverride; stats: EndpointStats | null; globalStats: EndpointStats | null; onChange: (key: string, patch: VshaleRowOverride) => void; onPropagate: (key: string, patch: VshaleRowOverride, direction: 'up' | 'down') => void }
 
-export function VshaleEndpointValueCell({ rowKey, kind, config, rowOverride, stats, globalStats, onChange }: Props) {
+export function VshaleEndpointValueCell({ rowKey, kind, config, rowOverride, stats, globalStats, onChange, onPropagate }: Props) {
   const sourceKey = kind === 'min' ? 'gr_min_source' : 'gr_max_source'
   const manualKey = kind === 'min' ? 'gr_min_manual' : 'gr_max_manual'
   const options = (kind === 'min' ? GR_MIN_OPTIONS : GR_MAX_OPTIONS).filter(([value]) => value !== 'manual')
@@ -16,6 +16,7 @@ export function VshaleEndpointValueCell({ rowKey, kind, config, rowOverride, sta
   const [editing, setEditing] = useState(false)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const isOverridden = rowOverride?.[sourceKey] != null || rowOverride?.[manualKey] != null
+  const selectionPatch = config[sourceKey] === 'manual' ? { [sourceKey]: 'manual', [manualKey]: config[manualKey] } : { [sourceKey]: config[sourceKey], [manualKey]: undefined }
   const commit = () => {
     setEditing(false)
     if (!draft.trim() || Number.isNaN(Number(draft))) return setDraft(value == null ? '' : String(value))
@@ -28,6 +29,8 @@ export function VshaleEndpointValueCell({ rowKey, kind, config, rowOverride, sta
     {menu && <VshaleInlineMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={[
       ...(isOverridden ? [{ label: 'Reset to global', onSelect: () => onChange(rowKey, { [sourceKey]: undefined, [manualKey]: undefined }) }] : []),
       ...options.map(([option, label]) => ({ label, onSelect: () => onChange(rowKey, { [sourceKey]: option, [manualKey]: undefined }) })),
+      { label: 'Propagate ↑', onSelect: () => onPropagate(rowKey, selectionPatch, 'up') },
+      { label: 'Propagate ↓', onSelect: () => onPropagate(rowKey, selectionPatch, 'down') },
     ]} />}
   </div>
 }

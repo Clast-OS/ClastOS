@@ -22,6 +22,13 @@ export function VshalePropertiesPanel({ workflowId, nodeId, config }: Props) {
   const { byRow, globalStats } = useVshaleStats(visibleRows)
   const patch = (next: Record<string, unknown>) => updateNodeConfig(workflowId, nodeId, { ...config, ...next })
   const patchRow = (key: string, next: VshaleRowOverride) => patch({ endpoint_overrides: mergeRowOverride(current, key, next) })
+  const propagateRows = (key: string, next: VshaleRowOverride, direction: 'up' | 'down') => {
+    const at = filteredRows.findIndex((row) => row.key === key)
+    const targets = at < 0 ? [] : (direction === 'up' ? filteredRows.slice(0, at) : filteredRows.slice(at + 1))
+    if (!targets.length) return
+    const endpoint_overrides = targets.reduce<Record<string, VshaleRowOverride>>((overrides, row) => mergeRowOverride({ ...current, endpoint_overrides: overrides }, row.key, next), current.endpoint_overrides ?? {})
+    patch({ endpoint_overrides })
+  }
   return <div className="space-y-3 rounded-[6px] border border-[#1E2530] bg-[#0F1117] p-3">
     <p className="text-xs uppercase tracking-widest text-slate-500">Vshale</p>
     <label className="space-y-1 text-[11px] text-slate-300"><span>GR Method</span><select className="w-full rounded-[6px] border border-[#1E2530] bg-[#0D1117] px-2 py-1 text-slate-200" value={current.method} onChange={(e) => patch({ method: e.target.value })}>{METHOD_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -40,7 +47,7 @@ export function VshalePropertiesPanel({ workflowId, nodeId, config }: Props) {
     </div>
     <p className="text-[11px] text-slate-500">{visibleRows.length} of {filteredRows.length} rows shown</p>
     <div className={expanded ? 'max-h-[360px] overflow-y-auto' : ''}>
-      <VshalePreviewRows rows={visibleRows} config={current} stats={byRow} globalStats={globalStats} onRowChange={patchRow} />
+      <VshalePreviewRows rows={visibleRows} config={current} stats={byRow} globalStats={globalStats} onRowChange={patchRow} onPropagate={propagateRows} />
     </div>
   </div>
 }

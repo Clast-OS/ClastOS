@@ -1,6 +1,15 @@
 Last agent: Codex
 
 Completed:
+- Added inline `Propagate ↑` / `Propagate ↓` actions for Vshale GR endpoint cells:
+  - [VshaleEndpointValueCell.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleEndpointValueCell.tsx) now exposes `Propagate ↑` and `Propagate ↓` in the same right-click menu as the GR source options
+  - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now applies propagation in current filtered table order, copying the selected GR Min / GR Max source choice to rows above or below the clicked row
+  - [VshalePreviewRows.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.tsx) now passes the propagate action through to the inline endpoint cells
+  - [VshalePreviewRows.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.test.tsx) now covers right-click source switching, `Propagate ↑`, `Propagate ↓`, and reset-to-global behavior
+- Verification:
+  - `npm run test -- src/renderer/workflow/components/VshalePreviewRows.test.tsx` passes
+  - `npm run typecheck --silent` passes
+  - `python -m pytest tests/ -v -q` is still blocked in this environment because `python` is 3.9 and cannot evaluate backend `str | None` annotations
 - Tightened the Vshale search-freeze fix so identical visible rows no longer retrigger stats work on every keystroke:
   - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now memoizes `visibleRows`, so the panel stops passing a fresh row array into the stats hook on every render
   - [useVshaleStats.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useVshaleStats.ts) now derives a stable row signature and only reruns its effect when the actual visible-row content changes

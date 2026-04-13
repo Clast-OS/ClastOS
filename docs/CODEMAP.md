@@ -283,7 +283,7 @@ Tables split into `backend/database/tables/`:
 - **components/VshaleEndpointTable.tsx** — editable Vshale endpoint table with inline row controls for `GR Min`, `GR Max`, and `Method`
 - **components/VshalePreviewRows.tsx** — inline Vshale endpoint editor table with separate `Well` / `Zone` columns, same-row value / method editing, and blue overridden-row highlighting
 - **components/VshalePreviewRows.test.tsx** — jsdom regression test for inline Vshale right-click source switching and reset-to-global behavior
-- **components/VshaleEndpointValueCell.tsx** — inline GR endpoint cell; left click enters manual numeric edit, right click selects computed sources, and reset-to-global is available for overridden values
+- **components/VshaleEndpointValueCell.tsx** — inline GR endpoint cell; left click enters manual numeric edit, right click selects computed sources, supports `Reset to global`, and can propagate the current source selection up/down the filtered table
 - **components/VshaleMethodCell.tsx** — inline method cell with right-click equation picker and reset-to-global-method support
 - **components/VshaleInlineMenu.tsx** — compact inline context menu used by Vshale row editors
 - **components/vshaleConfig.ts** — frontend Vshale config defaults, options, preview-row types, per-row override merge helpers, and method labels
