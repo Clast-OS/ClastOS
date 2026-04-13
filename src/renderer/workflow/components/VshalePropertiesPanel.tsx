@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useProjectStore } from '../../shared/stores/projectStore'
 import { useWorkflowStore } from '../../stores/workflowStore'
-import { VshaleEndpointsModal } from './VshaleEndpointsModal'
 import { VshalePreviewRows } from './VshalePreviewRows'
-import { getVshaleConfig, GR_MAX_OPTIONS, GR_MIN_OPTIONS, METHOD_OPTIONS, numericFieldPatch } from './vshaleConfig'
+import { getVshaleConfig, GR_MAX_OPTIONS, GR_MIN_OPTIONS, METHOD_OPTIONS, numericFieldPatch, type VshaleRowOverride } from './vshaleConfig'
 import { resolveVshaleRows } from './resolveVshaleRows'
 import { useVshaleStats } from './useVshaleStats'
 
@@ -13,12 +12,13 @@ export function VshalePropertiesPanel({ workflowId, nodeId, config }: Props) {
   const wells = useProjectStore((s) => s.wells)
   const workflow = useWorkflowStore((s) => s.getWorkflow(workflowId))
   const updateNodeConfig = useWorkflowStore((s) => s.updateNodeConfig)
-  const [open, setOpen] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const current = getVshaleConfig(config)
   const rows = useMemo(() => resolveVshaleRows(workflow, nodeId, wells), [nodeId, wells, workflow])
-  const previewRows = rows.slice(0, 5)
-  const { byRow, globalStats } = useVshaleStats(previewRows)
+  const visibleRows = expanded ? rows : rows.slice(0, 5)
+  const { byRow, globalStats } = useVshaleStats(visibleRows)
   const patch = (next: Record<string, unknown>) => updateNodeConfig(workflowId, nodeId, { ...config, ...next })
+  const patchRow = (key: string, next: VshaleRowOverride) => patch({ endpoint_overrides: { ...(current.endpoint_overrides ?? {}), [key]: { ...(current.endpoint_overrides?.[key] ?? {}), ...next } } })
   return <div className="space-y-3 rounded-[6px] border border-[#1E2530] bg-[#0F1117] p-3">
     <p className="text-xs uppercase tracking-widest text-slate-500">Vshale</p>
     <label className="space-y-1 text-[11px] text-slate-300"><span>GR Method</span><select className="w-full rounded-[6px] border border-[#1E2530] bg-[#0D1117] px-2 py-1 text-slate-200" value={current.method} onChange={(e) => patch({ method: e.target.value })}>{METHOD_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -30,8 +30,12 @@ export function VshalePropertiesPanel({ workflowId, nodeId, config }: Props) {
       <input type="number" value={current.gr_min_manual ?? ''} disabled={current.gr_min_source !== 'manual'} onChange={(e) => patch({ gr_min_manual: e.target.value ? Number(e.target.value) : null, ...numericFieldPatch('manual', e.target.value ? Number(e.target.value) : null, 'min') })} className="rounded-[6px] border border-[#1E2530] bg-[#0D1117] px-2 py-1 text-sm text-slate-200 disabled:opacity-40" />
       <input type="number" value={current.gr_max_manual ?? ''} disabled={current.gr_max_source !== 'manual'} onChange={(e) => patch({ gr_max_manual: e.target.value ? Number(e.target.value) : null, ...numericFieldPatch('manual', e.target.value ? Number(e.target.value) : null, 'max') })} className="rounded-[6px] border border-[#1E2530] bg-[#0D1117] px-2 py-1 text-sm text-slate-200 disabled:opacity-40" />
     </div>}
-    <div className="flex items-center justify-between gap-3"><p className="text-[11px] text-slate-500">Click GR Endpoints to browse per-well / per-zone preview values.</p><button type="button" onClick={() => setOpen(true)} className="rounded-[6px] bg-[#2563EB] px-3 py-1 text-xs font-medium text-white">GR Endpoints</button></div>
-    <VshalePreviewRows rows={previewRows} config={current} stats={byRow} globalStats={globalStats} />
-    {open && <VshaleEndpointsModal rows={rows} config={current} onClose={() => setOpen(false)} onCommit={(endpoint_overrides) => patch({ endpoint_overrides })} />}
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-[11px] text-slate-500">Left click `GR Min` or `GR Max` to edit the numeric value. Right click a value or method to choose a computed source inline.</p>
+      {rows.length > 5 && <button type="button" onClick={() => setExpanded((value) => !value)} className="rounded-[6px] border border-[#1E2530] px-3 py-1 text-xs text-slate-300">{expanded ? 'Show less' : `Show all (${rows.length})`}</button>}
+    </div>
+    <div className={expanded ? 'max-h-[360px] overflow-y-auto' : ''}>
+      <VshalePreviewRows rows={visibleRows} config={current} stats={byRow} globalStats={globalStats} onRowChange={patchRow} />
+    </div>
   </div>
 }

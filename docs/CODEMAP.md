@@ -278,11 +278,14 @@ Tables split into `backend/database/tables/`:
 - **components/scopeQueryTypes.ts** — ScopeQuery interface + PatchFn + INPUT_CLS/LABEL_CLS
 - **components/useScopeOptions.ts** — project-browser-driven dataset / zone option narrowing plus local preview counts for Scope
 - **components/useScopeResolvePreview.ts** — fast debounced POST /scope/resolve hook used as a silent enhancement for Preview; skips incomplete MD-range queries
-- **components/VshalePropertiesPanel.tsx** — custom Vshale properties panel with GR method/source controls, representative endpoint preview rows, and a `GR Endpoints` launcher
+- **components/VshalePropertiesPanel.tsx** — custom Vshale properties panel with GR method/source controls plus direct inline row editing; left click edits manual endpoint values and right click opens row source/method menus
 - **components/VshaleEndpointsModal.tsx** — GR Endpoints modal with search, local row-level draft edits, and `Commit Changes` back into Vshale node config
 - **components/VshaleEndpointTable.tsx** — editable Vshale endpoint table with inline row controls for `GR Min`, `GR Max`, and `Method`
-- **components/VshalePreviewRows.tsx** — reusable 5-column Vshale endpoint preview table
-- **components/vshaleConfig.ts** — frontend Vshale config defaults, options, preview-row types, and per-row override helpers
+- **components/VshalePreviewRows.tsx** — inline Vshale endpoint editor table with separate `Well` / `Zone` columns and same-row value / method editing
+- **components/VshaleEndpointValueCell.tsx** — inline GR endpoint cell; left click enters manual numeric edit and right click selects computed sources
+- **components/VshaleMethodCell.tsx** — inline method cell with right-click equation picker
+- **components/VshaleInlineMenu.tsx** — compact inline context menu used by Vshale row editors
+- **components/vshaleConfig.ts** — frontend Vshale config defaults, options, preview-row types, per-row override helpers, and method labels
 - **components/vshaleStats.ts** — endpoint-stat math helpers and source/value label mapping
 - **components/useVshaleStats.ts** — live curve-data-backed endpoint-stat loader for Vshale representative rows
 - **components/resolveVshaleRows.ts** — derive Vshale preview rows from the connected Scope node and project-browser wells/zones

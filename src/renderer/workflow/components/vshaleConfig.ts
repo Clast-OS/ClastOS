@@ -8,6 +8,13 @@ export const METHOD_OPTIONS = [['linear', 'Linear'], ['larionov_old', 'Larionov 
 export const GR_MIN_OPTIONS = [['p5', 'P5'], ['min_value', 'Min value'], ['mean', 'Mean'], ['median', 'Median'], ['default_10', 'Default 10'], ['global_p5', 'Global P5'], ['manual', 'Manual']] as const
 export const GR_MAX_OPTIONS = [['p95', 'P95'], ['max_value', 'Max value'], ['mean', 'Mean'], ['median', 'Median'], ['default_150', 'Default 150'], ['global_p95', 'Global P95'], ['manual', 'Manual']] as const
 export const isScopeQuery = (value: unknown): value is ScopeQuery => Boolean(value) && typeof value === 'object'
+export const methodLabel = (value: string) => ({
+  linear: 'Linear',
+  larionov_old: 'Larionov (older rocks)',
+  larionov_young: 'Larionov (younger rocks)',
+  clavier: 'Clavier',
+  steiber: 'Stieber',
+}[value] ?? value)
 export function getVshaleConfig(config: Record<string, unknown>): VshaleConfig {
   return {
     method: typeof config.method === 'string' ? config.method : 'linear',

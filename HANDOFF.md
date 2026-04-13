@@ -1,6 +1,17 @@
 Last agent: Codex
 
 Completed:
+- Moved Vshale row editing directly into the visible properties table:
+  - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now edits row-level endpoint overrides inline instead of launching the separate `GR Endpoints` modal for the main flow
+  - [VshalePreviewRows.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.tsx) is now the active inline editor with separate `Well` / `Zone` columns and same-row editing
+  - [VshaleEndpointValueCell.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleEndpointValueCell.tsx), [VshaleMethodCell.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleMethodCell.tsx), and [VshaleInlineMenu.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleInlineMenu.tsx) now provide the direct interaction model:
+    - left click `GR Min` / `GR Max` to type a manual value
+    - right click `GR Min` / `GR Max` to choose computed sources like `P5`, `Mean`, `Default 10`, `Global P5`, etc.
+    - right click `Method` to choose the Vshale equation on that same row
+  - [vshaleConfig.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/vshaleConfig.ts) now exports a shared `methodLabel(...)` helper for the inline method cell
+- Verification:
+  - `npm run typecheck --silent` passes
+  - `python -m pytest tests/ -v -q` still fails immediately on this machine because `python` is 3.9 and cannot evaluate backend `str | None` annotations
 - Continued the custom Vshale properties refactor into a working editable modal slice:
   - [VshalePreviewRows.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.tsx) now shows separate `Well` / `Zone` columns, value-only `GR Min` / `GR Max` cells, and a cleaner method label
   - [vshaleConfig.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/vshaleConfig.ts) now supports per-row endpoint overrides in node config and row-level config merging
@@ -214,6 +225,10 @@ Completed:
   - zone datasets and individual zones can be removed from Project Browser through [ProjectContextMenu.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/components/ProjectContextMenu.tsx), [useProjectBrowserDeleteActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/hooks/useProjectBrowserDeleteActions.ts), and backend `DELETE /zones/datasets/{dataset_id}/slots/{slot_id}` in [zones_edit.py](/Users/evaristo_ariza/ClastOS/backend/api/zones_edit.py)
 
 Next:
+- Polish the inline Vshale editor now that it is the primary flow:
+  - add keyboard support and a more complete context menu / popover model for right-click and manual editing
+  - decide whether to remove or repurpose [VshaleEndpointsModal.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleEndpointsModal.tsx) and [VshaleEndpointTable.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleEndpointTable.tsx)
+  - extend from the current inline draft editing to bulk apply, undo/redo, canvas preview, and backend persistence
 - Continue the Vshale modal from the new editable draft state:
   - add explicit row selection, bulk apply, and the `Apply to filtered` flow
   - add right-click quick actions and left-click full popover editing
