@@ -1,6 +1,14 @@
 Last agent: Codex
 
 Completed:
+- Extended Vshale propagation to row methods as well:
+  - [VshaleMethodCell.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleMethodCell.tsx) now exposes `Propagate ↑` and `Propagate ↓` in the method right-click menu, alongside method selection and reset-to-global-method
+  - [VshalePreviewRows.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.tsx) now passes the propagate callback to method cells too, so propagation is consistent across `GR Min`, `GR Max`, and `Method`
+  - [VshalePreviewRows.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.test.tsx) now covers method propagation in addition to endpoint propagation
+- Verification:
+  - `npm run test -- src/renderer/workflow/components/VshalePreviewRows.test.tsx` passes
+  - `npm run typecheck --silent` passes
+  - `python -m pytest tests/ -v -q` is still blocked in this environment because `python` is 3.9 and cannot evaluate backend `str | None` annotations
 - Added inline `Propagate ↑` / `Propagate ↓` actions for Vshale GR endpoint cells:
   - [VshaleEndpointValueCell.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleEndpointValueCell.tsx) now exposes `Propagate ↑` and `Propagate ↓` in the same right-click menu as the GR source options
   - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now applies propagation in current filtered table order, copying the selected GR Min / GR Max source choice to rows above or below the clicked row

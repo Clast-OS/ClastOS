@@ -32,7 +32,7 @@ const click = (node: Element | null | undefined) => act(() => { node?.dispatchEv
 const contextMenu = (node: Element | null | undefined) => act(() => { node?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 24, clientY: 24 })) })
 
 describe('VshalePreviewRows', () => {
-  it('switches a row source inline, can reset it, and propagates source selection up and down', () => {
+  it('switches row sources, propagates values and methods, and can reset them inline', () => {
     const host = document.createElement('div')
     const root = createRoot(host)
     document.body.appendChild(host)
@@ -47,6 +47,15 @@ describe('VshalePreviewRows', () => {
     contextMenu(buttons().find((item) => item.textContent?.includes('12.0')))
     click(Array.from(document.body.querySelectorAll('button')).find((item) => item.textContent === 'Propagate ↓'))
     expect(host.textContent).toContain('30.0')
+    contextMenu(buttons().find((item) => item.textContent === 'Linear'))
+    click(Array.from(document.body.querySelectorAll('button')).find((item) => item.textContent === 'Clavier'))
+    expect(host.textContent).toContain('Clavier')
+    contextMenu(buttons().find((item) => item.textContent === 'Clavier'))
+    click(Array.from(document.body.querySelectorAll('button')).find((item) => item.textContent === 'Propagate ↓'))
+    expect(host.textContent?.match(/Clavier/g)?.length).toBe(3)
+    contextMenu(buttons().find((item) => item.textContent === 'Clavier'))
+    click(Array.from(document.body.querySelectorAll('button')).find((item) => item.textContent === 'Reset to global method'))
+    expect((host.textContent?.match(/Linear/g)?.length ?? 0) > 0).toBeTruthy()
     contextMenu(buttons().find((item) => item.textContent?.includes('12.0')))
     click(Array.from(document.body.querySelectorAll('button')).find((item) => item.textContent === 'Reset to global'))
     expect(host.textContent).toContain('10.0')

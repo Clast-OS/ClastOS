@@ -21,7 +21,7 @@ export function VshalePreviewRows({ rows, config, stats, globalStats, onRowChang
           <span className="truncate">{row.zoneName}</span>
           <VshaleEndpointValueCell rowKey={row.key} kind="min" config={current} rowOverride={rowOverride} stats={local} globalStats={globalStats} onChange={onRowChange} onPropagate={onPropagate} />
           <VshaleEndpointValueCell rowKey={row.key} kind="max" config={current} rowOverride={rowOverride} stats={local} globalStats={globalStats} onChange={onRowChange} onPropagate={onPropagate} />
-          <VshaleMethodCell rowKey={row.key} method={current.method} rowOverride={rowOverride} onChange={onRowChange} />
+          <VshaleMethodCell rowKey={row.key} method={current.method} rowOverride={rowOverride} onChange={onRowChange} onPropagate={onPropagate} />
         </div>
       })}
       {rows.length === 0 && <p className="px-3 py-4 text-[11px] text-slate-500">Connect a Scope node with GR-resolvable wells to preview endpoints.</p>}
