@@ -1,6 +1,13 @@
 Last agent: Codex
 
 Completed:
+- Fixed the Vshale properties search freeze:
+  - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now uses a deferred search value so typing in the inline well/zone filter stays responsive instead of synchronously driving the expensive filtered preview path on every keystroke
+  - [useVshaleStats.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useVshaleStats.ts) now caches curve-data responses by `grCurveId`, which stops repeated refetches of the same GR curve for every zone row and every search change
+- Verification:
+  - `npm run test -- src/renderer/workflow/components/VshalePreviewRows.test.tsx` passes
+  - `npm run typecheck --silent` passes
+  - `python -m pytest tests/ -v -q` is still blocked in this environment because `python` is 3.9 and cannot evaluate backend `str | None` annotations
 - Polished the inline Vshale row editor after moving it into the properties table:
   - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now includes inline search/filter for wells and zones plus filtered row counts
   - [VshalePreviewRows.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.tsx) now visually marks overridden rows with a blue left border/background treatment

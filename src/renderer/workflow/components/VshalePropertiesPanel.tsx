@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { useProjectStore } from '../../shared/stores/projectStore'
 import { useWorkflowStore } from '../../stores/workflowStore'
 import { VshalePreviewRows } from './VshalePreviewRows'
@@ -14,9 +14,10 @@ export function VshalePropertiesPanel({ workflowId, nodeId, config }: Props) {
   const updateNodeConfig = useWorkflowStore((s) => s.updateNodeConfig)
   const [expanded, setExpanded] = useState(false)
   const [query, setQuery] = useState('')
+  const deferredQuery = useDeferredValue(query.trim().toLowerCase())
   const current = getVshaleConfig(config)
   const rows = useMemo(() => resolveVshaleRows(workflow, nodeId, wells), [nodeId, wells, workflow])
-  const filteredRows = useMemo(() => rows.filter((row) => `${row.wellName} ${row.zoneName}`.toLowerCase().includes(query.trim().toLowerCase())), [query, rows])
+  const filteredRows = useMemo(() => rows.filter((row) => `${row.wellName} ${row.zoneName}`.toLowerCase().includes(deferredQuery)), [deferredQuery, rows])
   const visibleRows = expanded ? filteredRows : filteredRows.slice(0, 5)
   const { byRow, globalStats } = useVshaleStats(visibleRows)
   const patch = (next: Record<string, unknown>) => updateNodeConfig(workflowId, nodeId, { ...config, ...next })
