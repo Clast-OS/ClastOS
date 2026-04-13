@@ -38,6 +38,23 @@ export function mergeRowOverride(config: VshaleConfig, rowKey: string, patch: Vs
   else delete next[rowKey]
   return next
 }
+export function rowOverrideFromConfig(config: VshaleConfig): VshaleRowOverride {
+  return {
+    method: config.method,
+    gr_min_source: config.gr_min_source,
+    gr_max_source: config.gr_max_source,
+    gr_min_manual: config.gr_min_source === 'manual' ? config.gr_min_manual : undefined,
+    gr_max_manual: config.gr_max_source === 'manual' ? config.gr_max_manual : undefined,
+  }
+}
+export function applyOverrideToRows(config: VshaleConfig, rowKeys: string[], patch: VshaleRowOverride) {
+  return rowKeys.reduce<Record<string, VshaleRowOverride>>((overrides, rowKey) => mergeRowOverride({ ...config, endpoint_overrides: overrides }, rowKey, patch), config.endpoint_overrides ?? {})
+}
+export function clearOverridesForRows(config: VshaleConfig, rowKeys: string[]) {
+  const next = { ...(config.endpoint_overrides ?? {}) }
+  rowKeys.forEach((rowKey) => delete next[rowKey])
+  return next
+}
 export function rowConfig(config: VshaleConfig, rowKey: string): VshaleConfig {
   const override = config.endpoint_overrides?.[rowKey]
   return override ? { ...config, ...override } : config

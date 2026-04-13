@@ -1,6 +1,15 @@
 Last agent: Codex
 
 Completed:
+- Added filtered bulk actions to the inline Vshale editor:
+  - [VshaleBulkButtons.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleBulkButtons.tsx) now provides `Apply filtered` and `Clear filtered` actions in the Vshale properties panel
+  - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now applies the current global method/endpoints to the filtered rows or clears filtered overrides through the same undoable history flow
+  - [vshaleConfig.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/vshaleConfig.ts) now includes `rowOverrideFromConfig(...)`, `applyOverrideToRows(...)`, and `clearOverridesForRows(...)` helpers for filtered bulk edits
+  - [vshaleConfig.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/vshaleConfig.test.ts) now covers the new bulk helper functions
+- Verification:
+  - `npm run test -- src/renderer/workflow/components/vshaleConfig.test.ts src/renderer/workflow/components/useVshaleHistoryHotkeys.test.tsx src/renderer/workflow/components/useVshaleOverrideHistory.test.tsx src/renderer/workflow/components/VshalePreviewRows.test.tsx` passes
+  - `npm run typecheck --silent` passes
+  - `python -m pytest tests/ -v -q` is still blocked in this environment because `python` is 3.9 and cannot evaluate backend `str | None` annotations
 - Added keyboard shortcuts for inline Vshale undo/redo:
   - [useVshaleHistoryHotkeys.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useVshaleHistoryHotkeys.ts) now wires `Cmd/Ctrl+Z` to undo and `Cmd/Ctrl+Shift+Z` to redo for the inline Vshale editor
   - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now installs those hotkeys on top of the row override history
