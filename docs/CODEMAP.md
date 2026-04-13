@@ -287,6 +287,8 @@ Tables split into `backend/database/tables/`:
 - **components/VshaleMethodCell.tsx** — inline method cell with right-click equation picker, reset-to-global-method support, and method propagation up/down the filtered table
 - **components/VshaleInlineMenu.tsx** — compact inline context menu used by Vshale row editors
 - **components/VshaleHistoryButtons.tsx** — inline `Undo` / `Redo` controls for Vshale row override edits
+- **components/useVshaleHistoryHotkeys.ts** — keyboard shortcut hook for inline Vshale undo/redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z`) with input-focus guard
+- **components/useVshaleHistoryHotkeys.test.tsx** — jsdom regression test for Vshale undo/redo keyboard shortcuts
 - **components/useVshaleOverrideHistory.ts** — local history hook for inline Vshale row override apply/undo/redo
 - **components/useVshaleOverrideHistory.test.tsx** — jsdom regression test for Vshale override history
 - **components/vshaleConfig.ts** — frontend Vshale config defaults, options, preview-row types, per-row override merge helpers, and method labels

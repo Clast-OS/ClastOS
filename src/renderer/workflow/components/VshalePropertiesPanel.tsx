@@ -5,6 +5,7 @@ import { VshalePreviewRows } from './VshalePreviewRows'
 import { VshaleHistoryButtons } from './VshaleHistoryButtons'
 import { getVshaleConfig, GR_MAX_OPTIONS, GR_MIN_OPTIONS, mergeRowOverride, METHOD_OPTIONS, numericFieldPatch, type VshaleRowOverride } from './vshaleConfig'
 import { resolveVshaleRows } from './resolveVshaleRows'
+import { useVshaleHistoryHotkeys } from './useVshaleHistoryHotkeys'
 import { useVshaleStats } from './useVshaleStats'
 import { useVshaleOverrideHistory } from './useVshaleOverrideHistory'
 
@@ -24,6 +25,7 @@ export function VshalePropertiesPanel({ workflowId, nodeId, config }: Props) {
   const { byRow, globalStats } = useVshaleStats(visibleRows)
   const patch = (next: Record<string, unknown>) => updateNodeConfig(workflowId, nodeId, { ...config, ...next })
   const history = useVshaleOverrideHistory(current.endpoint_overrides, (endpoint_overrides) => patch({ endpoint_overrides }), `${workflowId}:${nodeId}`)
+  useVshaleHistoryHotkeys(history.undo, history.redo, history.canUndo, history.canRedo)
   const patchRow = (key: string, next: VshaleRowOverride) => history.apply(mergeRowOverride(current, key, next))
   const propagateRows = (key: string, next: VshaleRowOverride, direction: 'up' | 'down') => {
     const at = filteredRows.findIndex((row) => row.key === key)
