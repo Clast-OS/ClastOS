@@ -1,6 +1,12 @@
 Last agent: Codex
 
 Completed:
+- Rebuilt the Scope properties panel from the minimal fallback into the sectioned guided builder shape:
+  - [ScopeQueryEditor.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeQueryEditor.tsx) now composes summary, input, wells, datasets, interval, and preview sections instead of the temporary flat fallback form
+  - restored [ScopeSummaryStats.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSummaryStats.tsx), [ScopeCurvesSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeCurvesSection.tsx), [ScopeWellsSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeWellsSection.tsx), [ScopeDatasetSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeDatasetSection.tsx), [ScopeZoneModeSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneModeSection.tsx), [ScopeLivePreview.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeLivePreview.tsx), and [useScopeOptions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeOptions.ts) as the local guided Scope UI slice
+- Verification:
+  - `npm run typecheck --silent` passes
+  - `npm run test -- src/renderer/views/WorkflowView.test.tsx src/renderer/workflow/connectionValidator.test.ts src/renderer/workflow/components/VshalePreviewRows.test.tsx src/renderer/workflow/components/vshaleConfig.test.ts` passes
 - Fixed the empty Scope/Vshale properties regression after recovery:
   - [WorkflowProperties.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/plots/workflow/WorkflowProperties.tsx) now delegates workflow-node rendering back through [WorkflowNodeProperties.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/plots/workflow/WorkflowNodeProperties.tsx) instead of the old generic-only form
   - that restores the custom [ScopeQueryEditor.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeQueryEditor.tsx) and [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) content when a node is selected in the workflow graph
@@ -314,6 +320,7 @@ Completed:
   - zone datasets and individual zones can be removed from Project Browser through [ProjectContextMenu.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/components/ProjectContextMenu.tsx), [useProjectBrowserDeleteActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/hooks/useProjectBrowserDeleteActions.ts), and backend `DELETE /zones/datasets/{dataset_id}/slots/{slot_id}` in [zones_edit.py](/Users/evaristo_ariza/ClastOS/backend/api/zones_edit.py)
 
 Next:
+- Live-check the rebuilt Scope panel in the running app and compare it against the expected April 12 behavior, especially wells/datasets/zones quick-picks and the local preview counts
 - Live-check the workflow properties dock on the running app and confirm `Scope (Query)` and `Vshale` now show their custom controls instead of an empty panel
 - Recover more lost workflow files if they surface in `git fsck --lost-found`, especially the richer Scope sections and workflow-runner files that were documented in `CODEMAP` but not fully recoverable in this pass
 - Investigate why the repo lint config is missing the `react-hooks/exhaustive-deps` rule so `npm run lint` can pass again
@@ -414,6 +421,7 @@ Next:
 - Fix the pre-existing `import-wizard` TypeScript errors.
 
 Warnings:
+- The rebuilt Scope panel is a reconstructed guided UI slice, not a byte-for-byte recovery of the original April 12 implementation, so visual/details may still differ from the lost version
 - Zone creator and import wizard source files were still not recoverable from lost-found in this pass; only the Scope/Vshale slice was restored
 - The restored Scope editor is a minimal working version, not the full decomposed April 12 builder described deeper in this handoff/CODEMAP
 - `npm run lint` is still red for an existing repo-wide ESLint configuration issue unrelated to this recovery

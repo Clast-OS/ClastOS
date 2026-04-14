@@ -257,7 +257,7 @@ Tables split into `backend/database/tables/`:
 - **components/WorkflowNodeCard.tsx** — custom React Flow node renderer
 - **components/WorkflowNodePortPairRow.tsx** — paired input/output row renderer
 - **components/WorkflowRunStatusPanel.tsx** — execution status panel with SSE streaming
-- **components/ScopeQueryEditor.tsx** — recovered minimal Scope query editor for wells/datasets/curve inputs and zone mode
+- **components/ScopeQueryEditor.tsx** — sectioned guided Scope query editor that composes summary, input, wells, datasets, interval, and preview sections
 - **components/ScopeWellsSection.tsx** — well selector section (operator, basin, name_like, name_in)
 - **components/ScopeDatasetSection.tsx** — dataset selector section
 - **components/ScopeSearchPicker.tsx** — reusable single-select scope picker with closed summaries, search menu, and direct drop support
