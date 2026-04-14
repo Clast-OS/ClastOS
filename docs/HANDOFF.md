@@ -1,36 +1,60 @@
-# ClastOS Handoff — Hooks Order Fixed in WellCanvasView
+# ClastOS Handoff — PWLS + Import Wizard Recovery
 
-**Last agent:** opencode (hooks order fix)
-**Date:** 2026-04-05
+**Last agent:** Codex
+**Date:** 2026-04-14
 
-## Completed (latest session)
-- **Fixed Rules of Hooks violation in WellCanvasView:** Moved the conditional `if (!canvasId) return <EmptyStateWithDrop />` to AFTER all hooks are called. Previously it was between `useEffect` and `useCanvasData`, causing React to detect a change in hook order between renders. All sub-hooks (`useCanvasData`, `useCanvasViewport`, `useCanvasEngine`, `useCurveFill`, `useBaselineDrag`, `useTrackReorder`, `useCanvasCallbacks`, `useCanvasKeyboard`, `useContextMenuHandlers`, etc.) were verified to handle `null` `activeCanvas`/`activeCanvasId` gracefully with internal null guards.
+## Completed
+- Reconstructed the lost PWLS/import-wizard implementation from the saved local transcript and restored it into the `main` worktree.
+- Added Layer 0 catalog infrastructure:
+  - [backend/database/tables/tables_catalog.py](/Users/evaristo_ariza/ClastOS/backend/database/tables/tables_catalog.py)
+  - [backend/database/seed_pwls.py](/Users/evaristo_ariza/ClastOS/backend/database/seed_pwls.py)
+  - schema wiring in [backend/database/schema.py](/Users/evaristo_ariza/ClastOS/backend/database/schema.py)
+- Added Layer 1 Import Wizard discrete-data schema:
+  - [backend/database/tables/tables_import_wizard.py](/Users/evaristo_ariza/ClastOS/backend/database/tables/tables_import_wizard.py)
+  - RCA / SCAL / sidecar / correction_log / file_fingerprints tables
+- Added Layer 2 resolver and validation services:
+  - [backend/services/measurement_resolver.py](/Users/evaristo_ariza/ClastOS/backend/services/measurement_resolver.py)
+  - [backend/services/unit_conversion.py](/Users/evaristo_ariza/ClastOS/backend/services/unit_conversion.py)
+  - [backend/services/dataset_validation.py](/Users/evaristo_ariza/ClastOS/backend/services/dataset_validation.py)
+- Added Layer 5/6 backend APIs:
+  - [backend/api/inventory.py](/Users/evaristo_ariza/ClastOS/backend/api/inventory.py)
+  - [backend/api/import_commit.py](/Users/evaristo_ariza/ClastOS/backend/api/import_commit.py)
+  - measurement edit / list support in [backend/api/curves.py](/Users/evaristo_ariza/ClastOS/backend/api/curves.py)
+- Restored LAS fallback measurement resolution in [backend/loaders/las_header_parser.py](/Users/evaristo_ariza/ClastOS/backend/loaders/las_header_parser.py).
+- Restored the frontend import wizard feature:
+  - [src/renderer/features/import-wizard/index.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/import-wizard/index.ts)
+  - [store/importWizardStore.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/import-wizard/store/importWizardStore.ts)
+  - [components/ImportWizardPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/import-wizard/components/ImportWizardPanel.tsx)
+  - [components/ColumnMappingGrid.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/import-wizard/components/ColumnMappingGrid.tsx)
+- Mounted the wizard into the app shell and restored entry points from:
+  - [src/renderer/features/app/components/MainLayout.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/app/components/MainLayout.tsx)
+  - [src/renderer/features/app/components/Toolbar.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/app/components/Toolbar.tsx)
+  - [src/renderer/features/project-browser/components/ProjectContextMenu.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/components/ProjectContextMenu.tsx)
+- Added backend tests:
+  - [backend/tests/test_measurement_resolver.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_measurement_resolver.py)
+  - [backend/tests/test_unit_conversion_validation.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_unit_conversion_validation.py)
 
-## Completed (previous sessions)
-- **No auto-canvas on startup:** Removed `get().createCanvas(nextDefaultCanvasName([]))` from `canvasPersistenceLoad.ts` and `loadCanvasesFromDB`. App opens with empty workspace — no canvas created automatically. WellCanvasView shows empty state hint text when no canvas exists.
-- **Pane switch preserves curves:** Removed `destroyInstance` cleanup from `usePlotInstance.ts` useEffect. Instances persist in memory while the app runs, preventing curve data loss when switching between panes.
-- **canvasId no longer auto-fallbacks:** `canvasId` is now `instance?.canvasId ?? null` — no automatic fallback to first canvas. Empty state shown when no canvas is assigned.
-- **DockingLayout render loop fix:** `useMemo` dependency changed to `[workspace?.id]` only.
-- **Properties system:** `PropertiesContext` types, `PropertiesRouter`, `PlaceholderProperties`, `propertiesStore`.
-- **Removed autosave:** All auto-save triggers removed. Manual save only (Cmd+S / 💾).
-- **Replaced react-mosaic-component with flexlayout-react:** Full docking workspace.
-- **Plot instance isolation:** Each plot tab has independent state via `plotInstanceStore`.
+## Verification
+- `cd backend && python -m pytest tests/ -v -q`
+  - Result: `93 passed, 1 skipped`
+- `npm run typecheck --silent`
+  - Result: passed
 
-## Files Modified
-- `src/renderer/views/WellCanvasView.tsx` — Conditional return moved after all hooks
-
-## Last Committed
-- "fix: hooks order in WellCanvasView, all hooks before conditional return"
-
-## Next Steps
-- **Implement real properties panels:** Move existing `PropertiesPanel` (curve/track/shading) into the properties system as routed panels.
-- **Crossplot state persistence:** Crossplot config in flexlayout tab `config` — verify survives app restart.
-- **Drag canvas from ProjectBrowser:** Update canvas drag handler to call `openPlotInWorkspace('well_canvas')`.
+## Next
+- Decide whether to commit the repo-root `PWLS/` bundle as the canonical checked-in source for catalog seeding.
+- Decide whether to add `python-multipart` to the backend environment.
+  - Current behavior: `/import/parse-xlsx` exists but returns `501` when multipart support is unavailable.
+- Wire source-unit capture from the frontend grid into `/import/commit`.
+  - The backend conversion path exists; the UI currently sends `source_unit: null`.
+- Add richer import preview UX from the spec:
+  - per-row editing
+  - OCR/PDF path
+  - sheet selection
+  - duplicate-sample detection beyond file fingerprinting
 
 ## Warnings
-- **Depth Precision:** Always use `round(depth, 4)`.
-- **Composite Key Format:** `well_id|depth` — do not change separator.
-- **API route split:** Project item deletion routes moved to `api/project_items.py`.
-- **DocumentType is `string`** — loses compile-time exhaustiveness checks.
-- **flexlayout-react uses `dark.css`** — imported in DockingLayout.tsx.
-- **Persist key:** `clastos-workspace-v2` with version 6.
+- The recovered implementation was replayed from transcript state, then adapted to the current repo and Python 3.9 runtime.
+- `backend/database/seed_pwls.py` now prefers the repo-root `PWLS/` directory and maps `properties.json` into the `pwls_properties` seed.
+- If the repo-root bundle is missing or incomplete, the seeder still falls back to a small built-in PWLS subset so the app boots and tests pass.
+- `backend/api/import_commit.py` conditionally exposes usable XLSX upload only when `python-multipart` is installed.
+- `backend/main.py` still uses FastAPI `@app.on_event(...)` and emits the existing deprecation warnings seen in test output.

@@ -2,6 +2,7 @@ import Toolbar from './Toolbar';
 import SidePanel from './SidePanel';
 import StatusBar from './StatusBar';
 import { LoadingPanel } from '../../loading/components/LoadingPanel';
+import { ImportWizardPanel } from '../../import-wizard';
 
 interface MainLayoutProps {
     children: React.ReactNode;
@@ -21,6 +22,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                 <main className="flex-1 overflow-hidden relative border-t border-[#30363D]">
                     {children}
                     <LoadingPanel />
+                    <ImportWizardPanel />
                 </main>
             </div>
 

@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-14 (backend workflow foundation + scope runner added)
+**Updated:** 2026-04-14 (PWLS/import wizard recovery restored)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -23,8 +23,8 @@
 - GET /wells/{well_id}/auto-layout — backend/api/curves.py:47
 - GET /admin/pwls-status — backend/api/curves.py:53
 - POST /admin/pwls-sync — backend/api/curves.py:60
-- PATCH /curves/{curve_id}/measurement — backend/api/curves.py:125
-- GET /measurements — backend/api/curves.py:135
+- PATCH /curves/{curve_id}/measurement — backend/api/curves.py:127
+- GET /measurements — backend/api/curves.py:137
 - POST /dev/set-active-project — backend/api/curves.py:196
 
 ### Projects
@@ -124,10 +124,10 @@
 - POST /formation-tops — backend/api/formation_tops_compat.py:22
 
 ### Import Wizard (NEW)
-- POST /import/fingerprint — backend/api/import_commit.py:342
-- POST /import/parse-xlsx — backend/api/import_commit.py:385
-- POST /import/validate — backend/api/import_commit.py:426
-- POST /import/commit — backend/api/import_commit.py:458
+- POST /import/fingerprint — backend/api/import_commit.py:298
+- POST /import/parse-xlsx — backend/api/import_commit.py:335
+- POST /import/validate — backend/api/import_commit.py:385
+- POST /import/commit — backend/api/import_commit.py:404
 
 ## Database Tables
 Tables split into `backend/database/tables/`:
@@ -142,7 +142,9 @@ Tables split into `backend/database/tables/`:
 - Zone tables — backend/database/tables/zones/ (zone_datasets.py, zone_slots.py, zone_edit_journal.py)
 - Seed data — backend/database/tables/seed_*.py (7 files)
 - Catalog tables — backend/database/tables/tables_catalog.py
+  - `measurement_pwls_map`, `quantity_units`, `lab_column_aliases`, `fields`, `curve_health_defaults`, `field_curve_health_overrides`
 - Import wizard tables — backend/database/tables/tables_import_wizard.py
+  - `rca_basic_properties`, `scal_relative_permeability`, `scal_curve_data`, sidecars, `correction_log`, `file_fingerprints`
 - Session tables — backend/database/tables/tables_sessions.py
 - Workflow runner tables — backend/database/tables/wf_runner.py
 - Display tables — backend/database/tables/tables_display.py
@@ -166,7 +168,7 @@ Tables split into `backend/database/tables/`:
 - **zoneCreatorStore** (NEW) — features/wellCanvas/ZoneCreator/zoneCreatorStore.ts
   - Zone creator panel state: selected well, dataset, slot editing
 - **importWizardStore** (NEW) — features/import-wizard/store/importWizardStore.ts
-  - Import wizard state: file parsing, column mapping, validation results
+  - Import wizard state: file parsing, fingerprint hits, column mapping, validation, commit flow
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types
@@ -368,12 +370,23 @@ Tables split into `backend/database/tables/`:
 - **Types** — types.ts (LasCurveData, LasCurve, LasWellMetadata, LasParserResult, etc.)
 
 ## Import Wizard (features/import-wizard/) (NEW)
-- **types.ts** — ImportWizard types (ParsedFile, ColumnMapping, ValidationIssue, CommitResult)
-- **api.ts** — HTTP client for /import/* endpoints
+- **types.ts** — resolver/result vocabulary mirrored from backend recovery
+- **api.ts** — HTTP client for `/project/inventory`, `/resolve/*`, `/import/*`, and `/measurements`
 - **index.ts** — public exports
-- **store/importWizardStore.ts** — wizard state (file, parsed data, mappings, validation)
-- **components/ImportWizardPanel.tsx** — main panel shell
-- **components/ColumnMappingGrid.tsx** — column-to-measurement mapping grid
+- **store/importWizardStore.ts** — wizard state (file, parsed data, mappings, validation, fingerprint, commit)
+- **components/ImportWizardPanel.tsx** — overlay shell, file drop, validation summary, duplicate warning
+- **components/ColumnMappingGrid.tsx** — column-to-measurement mapping grid with approve/skip actions
+
+## Recovery Additions (2026-04-14)
+- **backend/database/seed_pwls.py** — PWLS seeding that prefers repo-root `PWLS/` bundle, falls back to legacy `backend/database/data/`, then to a built-in minimal subset
+- **backend/services/measurement_resolver.py** — 5-step column-to-measurement resolver
+- **backend/services/unit_conversion.py** — measurement-aware unit normalization
+- **backend/services/dataset_validation.py** — range validation using `curve_health_defaults`
+- **PWLS/** — checked-in PWLS vendor bundle (`companies.json`, `tools.json`, `curves.json`, `curvesByTool.json`, `properties.json`, `loggingMethods.json`, `toolClasses.json`) used by `backend/database/seed_pwls.py`
+- **backend/loaders/las_header_parser.py** — LAS mnemonic fallback into `measurement_resolver`
+- **src/renderer/features/app/components/MainLayout.tsx** — mounts `ImportWizardPanel`
+- **src/renderer/features/app/components/Toolbar.tsx** — toolbar import entry point
+- **src/renderer/features/project-browser/components/ProjectContextMenu.tsx** — well-level import action
 
 ## Shared Components (src/renderer/components/)
 - **TopNav.tsx** — primary top navigation; Workflow opens from dedicated button (`src/renderer/components/TopNav.tsx:5`)

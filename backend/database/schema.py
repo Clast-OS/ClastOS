@@ -13,11 +13,16 @@ from database.tables import (
     create_vault_files_table, create_audit_log_table,
     create_workflows_table, create_canvas_documents_table,
     create_workflow_instances_table, create_workflow_executions_table,
-    create_workflow_runs_table, seed_null_values, seed_curve_ranges,
+    create_workflow_runs_table, create_catalog_tables,
+    create_import_wizard_tables, seed_null_values, seed_curve_ranges,
     seed_display_defaults, seed_critical_aliases,
 )
+from database.seed_pwls import seed_internal_vocabulary, seed_pwls_catalog
 
-def init_schema(conn: duckdb.DuckDBPyConnection) -> None:
+
+def init_schema(
+    conn: duckdb.DuckDBPyConnection, *, lightweight: bool = False
+) -> None:
     """Initialize complete ClastOS database schema using tables package."""
     # Users
     create_users_table(conn)
@@ -62,10 +67,20 @@ def init_schema(conn: duckdb.DuckDBPyConnection) -> None:
     create_workflow_executions_table(conn)
     create_workflow_runs_table(conn)
 
+    # Layer 0 / Layer 1 — semantic backbone + ImportWizard schema
+    create_catalog_tables(conn)
+    create_import_wizard_tables(conn)
+
     # Seed Data
     seed_null_values(conn)
     seed_curve_ranges(conn)
     seed_display_defaults(conn)
     seed_critical_aliases(conn)
+
+    # PWLS-backed semantic backbone
+    if not lightweight:
+        seed_pwls_catalog(conn)
+    seed_internal_vocabulary(conn)
+
 
 __all__ = ["init_schema"]

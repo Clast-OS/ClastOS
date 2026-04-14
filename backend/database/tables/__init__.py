@@ -33,6 +33,8 @@ from .workflows import (
     create_workflow_executions_table,
     create_workflow_runs_table,
 )
+from .tables_catalog import create_catalog_tables
+from .tables_import_wizard import create_import_wizard_tables
 from .seed_functions import (
     seed_null_values,
     seed_curve_ranges,
@@ -66,6 +68,8 @@ __all__ = [
     "create_workflow_instances_table",
     "create_workflow_executions_table",
     "create_workflow_runs_table",
+    "create_catalog_tables",
+    "create_import_wizard_tables",
     # Seed functions
     "seed_system_user",
     "seed_null_values",

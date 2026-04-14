@@ -1,7 +1,8 @@
 import React from 'react';
-import { Eye, Trash2 } from 'lucide-react';
+import { Eye, Trash2, Upload } from 'lucide-react';
 import type { ContextMenuState, DeleteConfirm } from '../types';
 import type { Well, Dataset, Curve } from '../types';
+import { useImportWizardStore } from '../../import-wizard';
 
 interface TopNode { value: string; curveId: string; depth: number; }
 interface CanvasNode { name: string; canvasId: string; }
@@ -14,6 +15,9 @@ interface Props {
 }
 
 const ProjectContextMenu: React.FC<Props> = ({ contextMenu, onOpenWell, onSetDeleteConfirm, onClose }) => {
+    const openImportWizard = useImportWizardStore((s) => s.open);
+    const setSelectedWell = useImportWizardStore((s) => s.setSelectedWell);
+
     if (!contextMenu) return null;
     const close = (confirm: DeleteConfirm) => { onClose(); onSetDeleteConfirm(confirm); };
     const { type, node, nodeId } = contextMenu;
@@ -22,6 +26,15 @@ const ProjectContextMenu: React.FC<Props> = ({ contextMenu, onOpenWell, onSetDel
     if (type === 'well') {
         const wellNode = node as Well;
         items.push({ icon: <Eye size={14} />, title: 'Open in Viewer', action: () => onOpenWell(wellNode.well_id, wellNode.well_name) });
+        items.push({
+            icon: <Upload size={14} />,
+            title: 'Import dataset into this well',
+            action: () => {
+                setSelectedWell(wellNode.well_id);
+                openImportWizard();
+                onClose();
+            },
+        });
         items.push({ icon: <Trash2 size={14} />, title: 'Delete Well', danger: true, action: () => close({ type: 'well', name: wellNode.well_name, id: wellNode.well_id, nodeId }) });
     } else if (type === 'dataset') {
         const datasetNode = node as Dataset;
