@@ -22,7 +22,7 @@ export function ScopeQueryEditor({ workflowId, nodeId, config }: Props) {
   return <div className="space-y-4">
     <div className={SCOPE_CARD_CLS}><p className="text-xs uppercase tracking-widest text-slate-500">Scope Query</p></div>
     <ScopeSummaryStats totalWells={wells.length} matchedWellCount={options.matchedWellCount} matchedDatasetCount={options.matchedDatasetCount} zoneCount={options.zoneCount} zoneMode={query.zone_mode ?? 'full_dataset'} />
-    <ScopeCurvesSection query={query} patch={patch} />
+    <ScopeCurvesSection measurementOptions={options.measurementOptions} mnemonicOptions={options.mnemonicOptions} query={query} patch={patch} />
     <ScopeWellsSection options={options.wellNames} query={query} patch={patch} />
     <ScopeDatasetSection options={options.datasetNames} query={query} patch={patch} />
     <ScopeZoneModeSection datasetOptions={options.zoneDatasetNames} query={query} patch={patch} zoneOptions={options.zoneNames} />

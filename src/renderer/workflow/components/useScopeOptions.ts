@@ -23,9 +23,13 @@ export function useScopeOptions(wells: Well[], query: ScopeQuery) {
     const zoneNames = zoneDatasets
       .filter((dataset) => !query.zone_dataset_name || dataset.name === query.zone_dataset_name)
       .flatMap((dataset) => dataset.zones?.map((zone) => zone.name) ?? [])
+    const measurements = matchedDatasets.flatMap((dataset) => dataset.curves.map((curve) => curve.measurement ?? '')).filter(Boolean)
+    const mnemonics = matchedDatasets.flatMap((dataset) => dataset.curves.map((curve) => curve.standard_mnemonic ?? curve.name))
     return {
       matchedWellCount: matchedWells.length,
       matchedDatasetCount: matchedDatasets.length,
+      measurementOptions: uniq(measurements),
+      mnemonicOptions: uniq(mnemonics),
       zoneCount: zoneNames.length,
       wellNames: uniq(wells.map((well) => well.well_name)),
       datasetNames: uniq(matchedWells.flatMap((well) => well.datasets.map((dataset) => dataset.name))),

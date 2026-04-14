@@ -1,6 +1,16 @@
 Last agent: Codex
 
 Completed:
+- Restored the missing Scope dropdown/picker behavior on top of the recovered Scope panel:
+  - [ScopeInlineMultiSelect.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeInlineMultiSelect.tsx) now provides the collapsible multi-select dropdown used for mnemonics, measurements, wells, datasets, and zone names
+  - [ScopeSearchPicker.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSearchPicker.tsx) now provides the searchable single-select dropdown used for zone datasets
+  - [scopePickerSummary.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/scopePickerSummary.ts) now centralizes the closed-state picker summary text
+  - [ScopeCurvesSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeCurvesSection.tsx), [ScopeWellsSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeWellsSection.tsx), [ScopeDatasetSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeDatasetSection.tsx), [ScopeZoneModeSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneModeSection.tsx), [useScopeOptions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeOptions.ts), and [ScopeQueryEditor.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeQueryEditor.tsx) now wire those dropdowns into the reconstructed Scope flow
+- Added regression coverage for the rebuilt Scope pickers:
+  - [ScopePickers.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopePickers.test.tsx) covers the multi-select summary flow and the searchable single-select dataset picker
+- Verification:
+  - `npm run typecheck --silent` passes
+  - `npm run test -- src/renderer/workflow/components/ScopePickers.test.tsx src/renderer/views/WorkflowView.test.tsx src/renderer/workflow/connectionValidator.test.ts src/renderer/workflow/components/VshalePreviewRows.test.tsx src/renderer/workflow/components/vshaleConfig.test.ts` passes
 - Rebuilt the Scope properties panel from the minimal fallback into the sectioned guided builder shape:
   - [ScopeQueryEditor.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeQueryEditor.tsx) now composes summary, input, wells, datasets, interval, and preview sections instead of the temporary flat fallback form
   - restored [ScopeSummaryStats.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSummaryStats.tsx), [ScopeCurvesSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeCurvesSection.tsx), [ScopeWellsSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeWellsSection.tsx), [ScopeDatasetSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeDatasetSection.tsx), [ScopeZoneModeSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneModeSection.tsx), [ScopeLivePreview.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeLivePreview.tsx), and [useScopeOptions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeOptions.ts) as the local guided Scope UI slice
@@ -320,6 +330,7 @@ Completed:
   - zone datasets and individual zones can be removed from Project Browser through [ProjectContextMenu.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/components/ProjectContextMenu.tsx), [useProjectBrowserDeleteActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/hooks/useProjectBrowserDeleteActions.ts), and backend `DELETE /zones/datasets/{dataset_id}/slots/{slot_id}` in [zones_edit.py](/Users/evaristo_ariza/ClastOS/backend/api/zones_edit.py)
 
 Next:
+- Live-check the rebuilt Scope dropdowns in the running app and confirm the restored picker behavior matches the expected flow for mnemonics, wells, datasets, zone dataset, and zone names
 - Live-check the rebuilt Scope panel in the running app and compare it against the expected April 12 behavior, especially wells/datasets/zones quick-picks and the local preview counts
 - Live-check the workflow properties dock on the running app and confirm `Scope (Query)` and `Vshale` now show their custom controls instead of an empty panel
 - Recover more lost workflow files if they surface in `git fsck --lost-found`, especially the richer Scope sections and workflow-runner files that were documented in `CODEMAP` but not fully recoverable in this pass
@@ -427,7 +438,6 @@ Warnings:
 - `npm run lint` is still red for an existing repo-wide ESLint configuration issue unrelated to this recovery
 - Selector filtering is still entirely client-side in [useScopeOptions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeOptions.ts), so very large projects will still need virtualization and likely backend-driven option resolution.
 - Multi-select behavior now lives in the inline selector, so any future fixes for wells/datasets/zone-names should go through [ScopeInlineMultiSelect.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeInlineMultiSelect.tsx), not the single-select picker.
-- I removed a temporary DOM interaction test for the picker because the repo’s current Vitest/jsdom setup was not configured well enough for reliable `act`-based interaction testing; if frontend interaction tests become a priority, add a stable React test harness first.
 - Scope selectors are now much clearer in code, but they still need live UI validation against the actual `Test` project because I could not safely attach to the already-running locked project instance from this thread.
 - `All` in the Scope dropdowns currently means “all filtered matches” for that picker, which is the intended batch behavior but should be explained visually in the UI later.
 - Workflow canvas browser-drop currently updates the first `scope` node in a workflow if one already exists; if multiple scope nodes become a supported pattern, this targeting rule will need refinement.
