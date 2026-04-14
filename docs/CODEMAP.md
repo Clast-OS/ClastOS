@@ -303,7 +303,7 @@ Tables split into `backend/database/tables/`:
 
 ## Workflow Plot Integration
 - **Workflow plot registration** — src/renderer/plots/workflow/index.ts:6
-- **Workflow properties panel** — src/renderer/plots/workflow/WorkflowProperties.tsx:6
+- **Workflow properties panel** — src/renderer/plots/workflow/WorkflowProperties.tsx:1, now routes selected workflow nodes through `WorkflowNodeProperties` so custom Scope/Vshale panels render
 - **Workflow properties tabs** — src/renderer/plots/workflow/WorkflowPropertiesTabs.tsx:6
 - **Workflow node properties** — src/renderer/plots/workflow/WorkflowNodeProperties.tsx
 - **Workflow node hints** — src/renderer/plots/workflow/WorkflowNodeHints.tsx:7

@@ -1,6 +1,12 @@
 Last agent: Codex
 
 Completed:
+- Fixed the empty Scope/Vshale properties regression after recovery:
+  - [WorkflowProperties.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/plots/workflow/WorkflowProperties.tsx) now delegates workflow-node rendering back through [WorkflowNodeProperties.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/plots/workflow/WorkflowNodeProperties.tsx) instead of the old generic-only form
+  - that restores the custom [ScopeQueryEditor.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeQueryEditor.tsx) and [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) content when a node is selected in the workflow graph
+- Verification:
+  - `npm run typecheck --silent` passes
+  - `npm run test -- src/renderer/views/WorkflowView.test.tsx src/renderer/workflow/connectionValidator.test.ts src/renderer/workflow/components/VshalePreviewRows.test.tsx src/renderer/workflow/components/vshaleConfig.test.ts` passes
 - Recovered the missing Scope/Vshale workflow slice into the current checkout:
   - [ScopeQueryEditor.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeQueryEditor.tsx) is back with a working minimal query editor for well names, datasets, curve mnemonics/measurements, and zone mode inputs
   - [scopeQueryTypes.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/scopeQueryTypes.ts) and [scopeOptionMatchers.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/scopeOptionMatchers.ts) are back so Scope/Vshale preview logic compiles again
@@ -308,6 +314,7 @@ Completed:
   - zone datasets and individual zones can be removed from Project Browser through [ProjectContextMenu.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/components/ProjectContextMenu.tsx), [useProjectBrowserDeleteActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/hooks/useProjectBrowserDeleteActions.ts), and backend `DELETE /zones/datasets/{dataset_id}/slots/{slot_id}` in [zones_edit.py](/Users/evaristo_ariza/ClastOS/backend/api/zones_edit.py)
 
 Next:
+- Live-check the workflow properties dock on the running app and confirm `Scope (Query)` and `Vshale` now show their custom controls instead of an empty panel
 - Recover more lost workflow files if they surface in `git fsck --lost-found`, especially the richer Scope sections and workflow-runner files that were documented in `CODEMAP` but not fully recoverable in this pass
 - Investigate why the repo lint config is missing the `react-hooks/exhaustive-deps` rule so `npm run lint` can pass again
 - Re-run the app manually and confirm the palette shows both `Scope (Query)` and `Vshale` in the current checkout
