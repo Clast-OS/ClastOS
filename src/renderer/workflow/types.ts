@@ -7,12 +7,15 @@ export type GlobalExecutionMode = 'eager' | 'lazy' | 'mixed'
 export type PortType =
   | 'well'
   | 'dataset'
+  | 'scope'
+  | 'scope_list'
   | 'curve_float'
   | 'curve_text'
   | 'depth_selection'
   | 'formation_tops'
   | 'model'
   | 'table'
+  | 'run_summary'
   | 'trigger'
 
 export type WorkflowNodeCategory =

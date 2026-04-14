@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-12 (workflow smart scope, agent manifest, zones, import wizard integrated)
+**Updated:** 2026-04-14 (recovered scope/vshale workflow slice in current checkout)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -236,7 +236,7 @@ Tables split into `backend/database/tables/`:
 - **connectionValidator.test.ts** — validation tests
 
 ### Node Registry
-- **nodes/index.ts** — node registry with getNodeByType/getNodesByCategory
+- **nodes/index.ts** — node registry with getNodeByType/getNodesByCategory; current checkout again registers `Scope (Query)` and `Vshale`
 - **nodes/index.test.ts** — registry unit tests
 - **nodes/types.ts** — node type definitions
 - **nodes/well_source.ts** — Well Context node
@@ -246,7 +246,7 @@ Tables split into `backend/database/tables/`:
 - **nodes/vsh_compute.ts** — Vshale (service-backed)
 - **nodes/curve_output.ts** — output node for saving curves
 - **nodes/canvas_view.ts** — visualization node
-- **nodes/scope.ts** — Scope query node with zone_mode
+- **nodes/scope.ts** — Scope query node with zone_mode and `Wells` / `Scope (single)` outputs
 - **nodes/scope_well.ts** — Scope well selector
 - **nodes/review.ts** — review/approval node
 - **nodes/review_save.ts** — review save helper
@@ -257,7 +257,7 @@ Tables split into `backend/database/tables/`:
 - **components/WorkflowNodeCard.tsx** — custom React Flow node renderer
 - **components/WorkflowNodePortPairRow.tsx** — paired input/output row renderer
 - **components/WorkflowRunStatusPanel.tsx** — execution status panel with SSE streaming
-- **components/ScopeQueryEditor.tsx** — decomposed scope query editor
+- **components/ScopeQueryEditor.tsx** — recovered minimal Scope query editor for wells/datasets/curve inputs and zone mode
 - **components/ScopeWellsSection.tsx** — well selector section (operator, basin, name_like, name_in)
 - **components/ScopeDatasetSection.tsx** — dataset selector section
 - **components/ScopeSearchPicker.tsx** — reusable single-select scope picker with closed summaries, search menu, and direct drop support
@@ -274,8 +274,8 @@ Tables split into `backend/database/tables/`:
 - **components/ScopeSummaryStats.tsx** — compact top summary cards for project/match/valid counts
 - **components/ScopeLivePreview.tsx** — live scope resolution preview with local estimates first, backend warnings/counts when available
 - **components/ScopeSuggestionRow.tsx** — quick-pick suggestion chips for matching datasets / zones (no 8-chip cap)
-- **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers for Scope option filtering
-- **components/scopeQueryTypes.ts** — ScopeQuery interface + PatchFn + INPUT_CLS/LABEL_CLS
+- **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers used by Scope/Vshale preview filtering
+- **components/scopeQueryTypes.ts** — recovered ScopeQuery interface for wells/datasets/curves/zones
 - **components/useScopeOptions.ts** — project-browser-driven dataset / zone option narrowing plus local preview counts for Scope
 - **components/useScopeResolvePreview.ts** — fast debounced POST /scope/resolve hook used as a silent enhancement for Preview; skips incomplete MD-range queries
 - **components/VshalePropertiesPanel.tsx** — custom Vshale properties panel with GR method/source controls, deferred inline well/zone search, memoized visible rows, filtered row counts, and direct row editing; left click edits manual endpoint values and right click opens row source/method menus
@@ -296,7 +296,7 @@ Tables split into `backend/database/tables/`:
 - **components/vshaleConfig.test.ts** — unit tests for Vshale bulk override helpers
 - **components/vshaleStats.ts** — endpoint-stat math helpers and source/value label mapping
 - **components/useVshaleStats.ts** — live curve-data-backed endpoint-stat loader for Vshale representative rows; now caches curve-data responses by curve id and reruns only when the actual visible-row signature changes
-- **components/resolveVshaleRows.ts** — derive Vshale preview rows from the connected Scope node and project-browser wells/zones
+- **components/resolveVshaleRows.ts** — derive Vshale preview rows from the connected Scope node; returns no rows when Scope is disconnected and filters datasets/measurements/zones before rendering
 
 ### Properties & Config
 - **resolveAutoBindings.ts** — project-browser curve matching helper for node input auto-binding
@@ -304,10 +304,10 @@ Tables split into `backend/database/tables/`:
 ## Workflow Plot Integration
 - **Workflow plot registration** — src/renderer/plots/workflow/index.ts:6
 - **Workflow properties panel** — src/renderer/plots/workflow/WorkflowProperties.tsx:6
-- **Workflow properties tabs** — src/renderer/plots/workflow/WorkflowPropertiesTabs.tsx
+- **Workflow properties tabs** — src/renderer/plots/workflow/WorkflowPropertiesTabs.tsx:6
 - **Workflow node properties** — src/renderer/plots/workflow/WorkflowNodeProperties.tsx
-- **Workflow node hints** — src/renderer/plots/workflow/WorkflowNodeHints.tsx
-- **Workflow scope preview** — src/renderer/plots/workflow/WorkflowScopePreview.tsx
+- **Workflow node hints** — src/renderer/plots/workflow/WorkflowNodeHints.tsx:7
+- **Workflow scope preview** — src/renderer/plots/workflow/WorkflowScopePreview.tsx:11
 - **Workflow well multi-field** — src/renderer/plots/workflow/WorkflowWellMultiField.tsx
 - **Workflow node config field** — src/renderer/plots/workflow/WorkflowNodeConfigField.tsx:8
 - **Workflow binding section** — src/renderer/plots/workflow/WorkflowBindingSection.tsx:8

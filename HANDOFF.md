@@ -1,6 +1,21 @@
 Last agent: Codex
 
 Completed:
+- Recovered the missing Scope/Vshale workflow slice into the current checkout:
+  - [ScopeQueryEditor.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeQueryEditor.tsx) is back with a working minimal query editor for well names, datasets, curve mnemonics/measurements, and zone mode inputs
+  - [scopeQueryTypes.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/scopeQueryTypes.ts) and [scopeOptionMatchers.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/scopeOptionMatchers.ts) are back so Scope/Vshale preview logic compiles again
+  - [scope.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/nodes/scope.ts) is back and [nodes/index.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/nodes/index.ts) now registers both `Scope (Query)` and `Vshale` in the palette
+  - [resolveVshaleRows.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/resolveVshaleRows.ts) again requires a connected Scope node and filters datasets/measurements/zones before building the Vshale preview rows
+  - [types.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/types.ts), [workflow/types.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/types.ts), and [connectionValidator.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/connectionValidator.ts) now include the scope/zone/run-summary metadata needed by the recovered nodes
+- Restored the small workflow properties helpers that the current checkout expected:
+  - [WorkflowNodeHints.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/plots/workflow/WorkflowNodeHints.tsx)
+  - [WorkflowPropertiesTabs.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/plots/workflow/WorkflowPropertiesTabs.tsx)
+  - [WorkflowScopePreview.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/plots/workflow/WorkflowScopePreview.tsx)
+- Verification:
+  - `python -m pytest tests/ -v -q` passes (`77 passed`)
+  - `npm run typecheck --silent` passes
+  - `npm run test` passes (`13 files, 38 tests`)
+  - `npm run lint` still fails in pre-existing canvas files because ESLint cannot resolve the `react-hooks/exhaustive-deps` rule in `src/renderer/features/canvas/hooks/useCanvasEngine/engineInit.ts` and `src/renderer/features/canvas/hooks/useCanvasMountEffects.ts`
 - Added filtered bulk actions to the inline Vshale editor:
   - [VshaleBulkButtons.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleBulkButtons.tsx) now provides `Apply filtered` and `Clear filtered` actions in the Vshale properties panel
   - [VshalePropertiesPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePropertiesPanel.tsx) now applies the current global method/endpoints to the filtered rows or clears filtered overrides through the same undoable history flow
@@ -293,6 +308,9 @@ Completed:
   - zone datasets and individual zones can be removed from Project Browser through [ProjectContextMenu.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/components/ProjectContextMenu.tsx), [useProjectBrowserDeleteActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/hooks/useProjectBrowserDeleteActions.ts), and backend `DELETE /zones/datasets/{dataset_id}/slots/{slot_id}` in [zones_edit.py](/Users/evaristo_ariza/ClastOS/backend/api/zones_edit.py)
 
 Next:
+- Recover more lost workflow files if they surface in `git fsck --lost-found`, especially the richer Scope sections and workflow-runner files that were documented in `CODEMAP` but not fully recoverable in this pass
+- Investigate why the repo lint config is missing the `react-hooks/exhaustive-deps` rule so `npm run lint` can pass again
+- Re-run the app manually and confirm the palette shows both `Scope (Query)` and `Vshale` in the current checkout
 - Polish the inline Vshale editor now that it is the primary flow:
   - add keyboard support and a more complete context menu / popover model for right-click and manual editing; current inline menus are mouse-first
   - decide whether to remove or repurpose [VshaleEndpointsModal.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleEndpointsModal.tsx) and [VshaleEndpointTable.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshaleEndpointTable.tsx)
@@ -389,6 +407,9 @@ Next:
 - Fix the pre-existing `import-wizard` TypeScript errors.
 
 Warnings:
+- Zone creator and import wizard source files were still not recoverable from lost-found in this pass; only the Scope/Vshale slice was restored
+- The restored Scope editor is a minimal working version, not the full decomposed April 12 builder described deeper in this handoff/CODEMAP
+- `npm run lint` is still red for an existing repo-wide ESLint configuration issue unrelated to this recovery
 - Selector filtering is still entirely client-side in [useScopeOptions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeOptions.ts), so very large projects will still need virtualization and likely backend-driven option resolution.
 - Multi-select behavior now lives in the inline selector, so any future fixes for wells/datasets/zone-names should go through [ScopeInlineMultiSelect.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeInlineMultiSelect.tsx), not the single-select picker.
 - I removed a temporary DOM interaction test for the picker because the repo’s current Vitest/jsdom setup was not configured well enough for reliable `act`-based interaction testing; if frontend interaction tests become a priority, add a stable React test harness first.

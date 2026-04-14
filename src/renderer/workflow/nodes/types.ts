@@ -24,4 +24,10 @@ export interface WorkflowNodeRegistration {
   inputBindings: Record<string, WorkflowInputBindingRule>
   customization: WorkflowCustomization
   defaultCanvasTemplate: NodeCanvasTemplate | null
+  scopeHints?: {
+    autoAttachScope?: boolean
+    zoneModeDefault?: string
+    requiredMeasurements?: string[]
+    hintText?: string
+  }
 }

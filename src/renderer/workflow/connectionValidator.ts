@@ -4,12 +4,15 @@ import type { ConnectionValidation, PortType } from './types'
 const COMPATIBLE: Record<PortType, PortType[]> = {
   well: ['well'],
   dataset: ['dataset', 'curve_float', 'curve_text'],
+  scope: ['scope'],
+  scope_list: ['scope', 'scope_list'],
   curve_float: ['curve_float'],
   curve_text: ['curve_text'],
   depth_selection: ['depth_selection'],
   formation_tops: ['formation_tops', 'dataset'],
   model: ['model'],
   table: ['table'],
+  run_summary: ['run_summary'],
   trigger: ['trigger'],
 }
 
