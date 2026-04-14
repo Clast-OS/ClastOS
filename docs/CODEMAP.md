@@ -379,10 +379,12 @@ Tables split into `backend/database/tables/`:
 
 ## Recovery Additions (2026-04-14)
 - **backend/database/seed_pwls.py** — PWLS seeding that prefers repo-root `PWLS/` bundle, falls back to legacy `backend/database/data/`, then to a built-in minimal subset
+- **backend/database/tables/tables_catalog.py** — Layer 0 catalog table creation plus legacy-column migration/backfill for recovered PWLS tables
 - **backend/services/measurement_resolver.py** — 5-step column-to-measurement resolver
 - **backend/services/unit_conversion.py** — measurement-aware unit normalization
 - **backend/services/dataset_validation.py** — range validation using `curve_health_defaults`
 - **PWLS/** — checked-in PWLS vendor bundle (`companies.json`, `tools.json`, `curves.json`, `curvesByTool.json`, `properties.json`, `loggingMethods.json`, `toolClasses.json`) used by `backend/database/seed_pwls.py`
+- **backend/tests/test_catalog_table_migrations.py** — regression coverage for upgrading older PWLS catalog table shapes
 - **backend/loaders/las_header_parser.py** — LAS mnemonic fallback into `measurement_resolver`
 - **src/renderer/features/app/components/MainLayout.tsx** — mounts `ImportWizardPanel`
 - **src/renderer/features/app/components/Toolbar.tsx** — toolbar import entry point

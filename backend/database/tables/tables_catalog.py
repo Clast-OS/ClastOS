@@ -124,6 +124,39 @@ def create_catalog_tables(conn) -> None:
         )
     """)
 
+    try:
+        conn.execute("ALTER TABLE pwls_curve_tool_map ADD COLUMN mnemonic_norm TEXT")
+    except Exception:
+        pass
+    try:
+        conn.execute("ALTER TABLE pwls_curve_tool_map ADD COLUMN company_code INTEGER")
+    except Exception:
+        pass
+    try:
+        conn.execute("ALTER TABLE pwls_curve_tool_map ADD COLUMN tool_code TEXT")
+    except Exception:
+        pass
+    try:
+        conn.execute("ALTER TABLE pwls_curve_aliases ADD COLUMN mnemonic_norm TEXT")
+    except Exception:
+        pass
+    try:
+        conn.execute("ALTER TABLE pwls_curve_aliases ADD COLUMN company_code INTEGER")
+    except Exception:
+        pass
+    try:
+        conn.execute("ALTER TABLE pwls_curve_aliases ADD COLUMN property_name TEXT")
+    except Exception:
+        pass
+    try:
+        conn.execute("ALTER TABLE pwls_curve_aliases ADD COLUMN quantity_name TEXT")
+    except Exception:
+        pass
+    try:
+        conn.execute("ALTER TABLE pwls_curve_aliases ADD COLUMN description TEXT")
+    except Exception:
+        pass
+
     # `pwls_properties` already exists from the legacy loader path. Add the
     # richer columns the new browse/tree APIs need without breaking older
     # code that still reads property_id/property_name/quantity_type/base_unit.
@@ -153,6 +186,23 @@ def create_catalog_tables(conn) -> None:
         pass
     try:
         conn.execute("ALTER TABLE curves ADD COLUMN tool_code TEXT")
+    except Exception:
+        pass
+
+    try:
+        conn.execute("""
+            UPDATE pwls_curve_tool_map
+            SET mnemonic_norm = regexp_replace(lower(COALESCE(mnemonic, '')), '[^a-z0-9]+', '', 'g')
+            WHERE mnemonic_norm IS NULL OR mnemonic_norm = ''
+        """)
+    except Exception:
+        pass
+    try:
+        conn.execute("""
+            UPDATE pwls_curve_aliases
+            SET mnemonic_norm = regexp_replace(lower(COALESCE(mnemonic, '')), '[^a-z0-9]+', '', 'g')
+            WHERE mnemonic_norm IS NULL OR mnemonic_norm = ''
+        """)
     except Exception:
         pass
 

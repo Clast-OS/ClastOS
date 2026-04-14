@@ -4,6 +4,9 @@
 **Date:** 2026-04-14
 
 ## Completed
+- Fixed legacy-project startup failure when opening existing DuckDB projects whose `pwls_curve_tool_map` / `pwls_curve_aliases` tables predated the recovered PWLS schema.
+  - [backend/database/tables/tables_catalog.py](/Users/evaristo_ariza/ClastOS/backend/database/tables/tables_catalog.py) now adds missing legacy columns and backfills `mnemonic_norm` before creating indexes.
+  - [backend/tests/test_catalog_table_migrations.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_catalog_table_migrations.py) locks the migration path with regression coverage.
 - Reconstructed the lost PWLS/import-wizard implementation from the saved local transcript and restored it into the `main` worktree.
 - Added Layer 0 catalog infrastructure:
   - [backend/database/tables/tables_catalog.py](/Users/evaristo_ariza/ClastOS/backend/database/tables/tables_catalog.py)
@@ -36,7 +39,7 @@
 
 ## Verification
 - `cd backend && python -m pytest tests/ -v -q`
-  - Result: `93 passed, 1 skipped`
+  - Result: `95 passed, 1 skipped`
 - `npm run typecheck --silent`
   - Result: passed
 
