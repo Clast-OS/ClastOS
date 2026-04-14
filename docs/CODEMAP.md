@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-14 (recovered scope/vshale workflow slice in current checkout)
+**Updated:** 2026-04-14 (backend workflow foundation + scope runner added)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -94,35 +94,12 @@
 
 ### Scope Resolution (NEW)
 - POST /scope/resolve — backend/api/scope.py:11
-  - returns clean 400s for incomplete `per_well_md` queries instead of bubbling ValueError
-
-### NL-to-Scope (NEW)
-- POST /agent/nl-to-scope — backend/api/nl_scope.py:66
-
-### Workflow Plan (NEW)
-- POST /workflow/plan — backend/api/workflow_plan.py:20
-  - returns clean 400s for incomplete `per_well_md` queries instead of bubbling ValueError
-
-### Workflow Compute (NEW)
-- POST /workflow/compute/vshale-linear — backend/api/workflow.py:22
-- POST /workflow/output/curve — backend/api/workflow.py:34
+  - minimal M1 resolver for well/dataset/curve/zone filtering against live project tables
 
 ### Workflow Runner (NEW)
-- GET /workflow/manifest — backend/api/workflow_runner.py:26
-- POST /workflow/run — backend/api/workflow_runner.py:31
-- POST /workflow/run-async — backend/api/workflow_runner.py:43
-- GET /workflow/run/{run_id} — backend/api/workflow_runner.py:61
-- GET /workflow/runs — backend/api/workflow_runner.py:69
-- POST /workflow/run/{run_id}/cancel — backend/api/workflow_runner.py:74
-- POST /workflow/run/{run_id}/retry-failed — backend/api/workflow_runner.py:82
-- GET /workflow/run/{run_id}/stream — backend/api/workflow_runner.py:122
-
-### Agent (NEW)
-- GET /agent/tools — backend/api/agent.py:127
-- GET /agent/manifest — backend/api/agent.py:132
-
-### Schemas (NEW)
-- GET /schemas/{name} — backend/api/schemas_api.py:14
+- GET /workflow/manifest — backend/api/workflow_runner.py:10
+- POST /workflow/run — backend/api/workflow_runner.py:15
+- GET /workflow/run/{run_id} — backend/api/workflow_runner.py:25
 - GET /schemas/ — backend/api/schemas_api.py:29
 
 ### Zones — Datasets (NEW)
@@ -414,28 +391,22 @@ Tables split into `backend/database/tables/`:
 - **App loading gate** — `App.tsx` shows a restoring-session screen while project re-open is in progress (`src/renderer/App.tsx:11`)
 
 ## Petrophysics Equations (backend/petrophysics/equations/vshale/)
-- **linear.py** — Linear Vshale equation
+- **__init__.py** — method registry for workflow Vshale execution
+- **base.py** — IGR normalization and NaN preservation helpers
 - **gr_linear.py** — Linear GR-Vshale relationship
-- **larionov_old.py** — Larionov (1969) Old Rock
-- **larionov_young.py** — Larionov (1969) Young Rock
-- **clavier.py** — Clavier (1971) equation
-- **steiber.py** — Steiber (1970) equation
-- Each file exports: EQUATION dataclass + compute() function
+- **larionov_old.py** — Larionov (older rocks)
+- **larionov_young.py** — Larionov (younger rocks)
+- **clavier.py** — Clavier equation
+- **steiber.py** — Steiber equation
+- Each method file exports `compute(igr: np.ndarray) -> np.ndarray`
 
 ## Backend Services (backend/services/)
-- **curve_aliases.py** — PWLS alias resolution
-- **measurement_resolver.py** — column-to-measurement resolution
-- **dataset_validation.py** — dataset validation rules
-- **unit_conversion.py** — unit conversion utilities
-- **project_datasets.py** — project dataset CRUD
-- **project_browser_zones.py** — zone data for browser tree
-- **workflow_curve_output.py** — save workflow curves
-- **workflow_curve_series.py** — curve series assembly
-- **workflow_output_dataset.py** — workflow output datasets
-- **workflow_vshale_multi.py** — multi-well Vshale
-- **workflow_vshale_service.py** — Vshale linear service
-- **catalog/** — well_catalog.py, predicates.py
-- **zones/** — 22 files (CRUD, apply ops, strategies, validation)
+- **curve_metadata.py** — well/dataset/curve metadata queries
+- **curve_data.py** — curve data and depth-range queries
+- **workflow_scope.py** — M1 scope resolution against wells, datasets, aliases, and formation_tops
+- **workflow_vshale.py** — M1 Vshale execution against a resolved scope payload
+- **workflow_curve_output.py** — M1 workflow curve persistence into datasets/curves/curve_data
+- **commit_helpers.py** — shared curve bulk-insert and project/user context helpers
 
 ## Electron Main Process (src/main/)
 - **main.ts** — Entry point (90 lines)
@@ -486,11 +457,18 @@ Tables split into `backend/database/tables/`:
 - backend/services/workflow_vshale_service.py — Vshale linear service
 
 ### Backend — Workflow Engine (backend/workflow/)
-- Core: spec.py, runner.py, executor.py, manifest.py, errors.py, persistence.py
-- Run tracking: run_record.py, run_stamp.py, run_store.py
-- Scope resolution: scope/ (9 files) — query, resolver, resolution, well_query, zone_intervals, curve_resolver, dataset_resolver, plan_hasher, result_types
-- Node contracts: scope_hints.py, nodes/ (12 files) — scope, scope_builder, scope_well, vshale, vsh_compute, vshale_hints, curve_output, crossplot_node, density_porosity, review
-- Schemas: backend/schemas/ — scope_query.json, execution_unit.json
+- **spec.py** — `WorkflowSpec`, `NodeSpec`, `EdgeSpec`, `OutputConfigSpec`
+- **errors.py** — `WorkflowSpecError`, `NodeRuntimeError`
+- **defs.py** — `PortDef`, `NodeDef`
+- **manifest.py** — workflow node manifest generation
+- **topology.py** — DAG topological sort + cycle detection
+- **validation.py** — node/edge/port validation and `scope_list -> scope` compatibility
+- **runner.py** — sync workflow execution over the serialized spec
+- **run_record.py** — run/node records + spec hashing
+- **store.py** — in-memory run store for `GET /workflow/run/{run_id}`
+- **nodes/scope.py** — resolves scope queries into `wells` + single-well `scope`
+- **nodes/vshale.py** — computes Vshale `result` + `summary`
+- **nodes/curve_output.py** — saves computed curves back to the project
 
 ### Frontend — Well Canvas Zones Track (WP8–WP10)
 - **Types**: src/renderer/features/wellCanvas/types/zoneTypes.ts (ZoneSlot, ZoneDataset, RenderableZoneSlot)
@@ -569,13 +547,9 @@ Tables split into `backend/database/tables/`:
 - **test_project_creation.py** — Project creation
 - **test_schema.py** — Schema initialization
 - **test_vault.py** — Vault operations
-- **test_scope_resolver.py** — ScopeQuery resolution, alias service (12 tests)
+- **test_workflow_runner.py** — workflow manifest/run/scope integration
 - **test_measurement_resolver.py** — Column-to-measurement resolution
 - **test_unit_conversion_validation.py** — Unit conversion validation
-- **test_workflow_runner.py** — Workflow execution (sync, async, cancel, retry)
-- **test_workflow_m4.py** — M4 workflow integration
-- **test_workflow_m5.py** — M5 workflow integration
-- **test_workflow_fanout.py** — Fan-out execution
 - **test_zones_*.py** — Zone CRUD, invariants, edit-ops, from-tops, apply-to-wells
 - **test_catalog.py** — Project catalog
 

@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from database.connection import get_db
 from database.pwls_sync import sync_pwls_in_background
-from api import auth, canvases, crossplot, curves, loading, projects, project_items, vault, formation_tops_compat
+from api import auth, canvases, crossplot, curves, loading, projects, project_items, vault, formation_tops_compat, scope, workflow_runner
 
 app = FastAPI(title="ClastOS Backend")
 
@@ -24,6 +24,8 @@ app.include_router(curves.router)
 app.include_router(canvases.router)
 app.include_router(crossplot.router)
 app.include_router(formation_tops_compat.router)
+app.include_router(scope.router)
+app.include_router(workflow_runner.router)
 
 @app.on_event("startup")
 def startup_event() -> None:

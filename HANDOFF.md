@@ -1,6 +1,34 @@
 Last agent: Codex
 
 Completed:
+- Added the missing backend workflow foundation that the current checkout did not actually have:
+  - [backend/workflow/spec.py](/Users/evaristo_ariza/ClastOS/backend/workflow/spec.py), [backend/workflow/runner.py](/Users/evaristo_ariza/ClastOS/backend/workflow/runner.py), [backend/workflow/manifest.py](/Users/evaristo_ariza/ClastOS/backend/workflow/manifest.py), [backend/workflow/topology.py](/Users/evaristo_ariza/ClastOS/backend/workflow/topology.py), [backend/workflow/validation.py](/Users/evaristo_ariza/ClastOS/backend/workflow/validation.py), [backend/workflow/run_record.py](/Users/evaristo_ariza/ClastOS/backend/workflow/run_record.py), and [backend/workflow/store.py](/Users/evaristo_ariza/ClastOS/backend/workflow/store.py)
+  - new workflow nodes in [backend/workflow/nodes/scope.py](/Users/evaristo_ariza/ClastOS/backend/workflow/nodes/scope.py), [backend/workflow/nodes/vshale.py](/Users/evaristo_ariza/ClastOS/backend/workflow/nodes/vshale.py), and [backend/workflow/nodes/curve_output.py](/Users/evaristo_ariza/ClastOS/backend/workflow/nodes/curve_output.py)
+  - service wrappers in [backend/services/workflow_scope.py](/Users/evaristo_ariza/ClastOS/backend/services/workflow_scope.py), [backend/services/workflow_vshale.py](/Users/evaristo_ariza/ClastOS/backend/services/workflow_vshale.py), and [backend/services/workflow_curve_output.py](/Users/evaristo_ariza/ClastOS/backend/services/workflow_curve_output.py)
+  - working Vshale formulas and registry in [backend/petrophysics/equations/vshale/__init__.py](/Users/evaristo_ariza/ClastOS/backend/petrophysics/equations/vshale/__init__.py), [base.py](/Users/evaristo_ariza/ClastOS/backend/petrophysics/equations/vshale/base.py), [gr_linear.py](/Users/evaristo_ariza/ClastOS/backend/petrophysics/equations/vshale/gr_linear.py), [larionov_old.py](/Users/evaristo_ariza/ClastOS/backend/petrophysics/equations/vshale/larionov_old.py), [larionov_young.py](/Users/evaristo_ariza/ClastOS/backend/petrophysics/equations/vshale/larionov_young.py), [clavier.py](/Users/evaristo_ariza/ClastOS/backend/petrophysics/equations/vshale/clavier.py), and [steiber.py](/Users/evaristo_ariza/ClastOS/backend/petrophysics/equations/vshale/steiber.py)
+- Exposed the first real workflow/scope backend APIs and registered them in [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py):
+  - [backend/api/workflow_runner.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_runner.py) adds `GET /workflow/manifest`, `POST /workflow/run`, and `GET /workflow/run/{run_id}`
+  - [backend/api/scope.py](/Users/evaristo_ariza/ClastOS/backend/api/scope.py) adds `POST /scope/resolve`
+- Added focused backend coverage in [backend/tests/workflow_fixtures.py](/Users/evaristo_ariza/ClastOS/backend/tests/workflow_fixtures.py) and [backend/tests/test_workflow_runner.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_workflow_runner.py)
+- Verification:
+  - `cd backend && python3 -m pytest tests -q` passes (`80 passed`)
+  - `python3 -m pytest backend/tests/test_workflow_runner.py -q` passes (`3 passed`)
+  - `npm run typecheck --silent` passes
+
+Next:
+- Wire the renderer workflow run buttons to the new backend sync runner instead of logging placeholders in [WorkflowToolbar.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/WorkflowToolbar.tsx) and [WorkflowNodeCard.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/WorkflowNodeCard.tsx)
+- Add a small frontend workflow client/adapter so current `scope`, `vshale`, and `curve_output` nodes can submit a serialized `WorkflowSpec`
+- Expand backend scope resolution beyond the current minimal M1 behavior:
+  - support `zone_dataset_name` semantically instead of ignoring it
+  - return skipped/missing-data reasons, not just matched wells
+  - add async/fanout execution if we want to match the larger milestone transcript
+
+Warnings:
+- The earlier chat transcript that mentions `backend/workflow/*` M1–M8 files was ahead of this checkout. This session implemented the first real backend workflow slice from scratch in the actual repo state.
+- Current backend workflow support is sync only. There is no async queue, SSE streaming, retry-failed, agent manifest, or DB-backed run history in this checkout yet.
+- `workflow_scope.py` currently resolves zones from `formation_tops`; frontend `zone_dataset_name` is still UI-only and not enforced server-side yet.
+
+Earlier session history:
 - Fixed the rebuilt Scope dropdown regression for zone selection:
   - [ScopeInlineMultiSelect.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeInlineMultiSelect.tsx) and [ScopeSearchPicker.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSearchPicker.tsx) now prevent internal menu clicks from being stolen during open-state transitions
   - [useScopeOptions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeOptions.ts) now returns `zoneNamesByDataset` so the zone selector can repopulate from the chosen zone dataset

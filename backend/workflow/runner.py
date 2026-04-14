@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+import time
+
+from workflow.errors import NodeRuntimeError
+from workflow.manifest import get_node_def
+from workflow.run_record import new_run_record
+from workflow.spec import WorkflowSpec
+from workflow.topology import topological_order
+from workflow.validation import validate_spec
+
+
+def run_workflow(conn, spec: WorkflowSpec):
+    validate_spec(spec)
+    record = new_run_record(spec)
+    nodes = {node.id: node for node in spec.nodes}
+    results: dict[str, dict] = {}
+    for node_id in topological_order(spec):
+        item = next(row for row in record.nodes if row.node_id == node_id)
+        node = nodes[node_id]
+        item.started_at = time.time()
+        item.skill_snapshot = node.skill or get_node_def(node.type).default_skill
+        try:
+            inputs = _inputs(spec, node_id, results)
+            item.outputs = get_node_def(node.type).execute(conn, node.config, inputs, node.output_config.model_dump())
+            results[node_id] = item.outputs
+            item.status = "done"
+        except Exception as exc:
+            error = _error(exc)
+            item.error = error
+            item.status = "error"
+            record.status = "error"
+            break
+        finally:
+            item.finished_at = time.time()
+            item.duration_ms = (item.finished_at - item.started_at) * 1000.0
+    if record.status != "error":
+        record.status = "done"
+    record.finished_at = time.time()
+    return record
+
+
+def _inputs(spec, node_id: str, results: dict[str, dict]) -> dict:
+    payload: dict[str, object] = {}
+    for edge in spec.edges:
+        if edge.target_node_id != node_id:
+            continue
+        value = results[edge.source_node_id][edge.source_port_id]
+        payload[edge.target_port_id] = _coerce(value, edge.source_port_id, edge.target_port_id)
+    return payload
+
+
+def _coerce(value, _source_port: str, _target_port: str):
+    if isinstance(value, list):
+        if len(value) != 1:
+            raise NodeRuntimeError("multi_well_unsupported", "Scope matched more than one well.")
+        return value[0]
+    return value
+
+
+def _error(exc: Exception) -> dict[str, str]:
+    if isinstance(exc, NodeRuntimeError):
+        return {"code": exc.code, "message": exc.message}
+    return {"code": type(exc).__name__, "message": str(exc)}
