@@ -1,15 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Save, Sparkles, Settings } from 'lucide-react';
+import { Save, Sparkles, Settings, Upload } from 'lucide-react';
 import { useAppStore } from '../../../shared/stores/appStore';
 import { useWorkspaceStore } from '../../../stores/workspaceStore';
 import { getPlotsByGroup } from '../../../plots';
 import type { PlotRegistration } from '../../../plots/types';
+import { useImportWizardStore } from '../../import-wizard';
 
 const Toolbar: React.FC = () => {
     const setCurrentView = useAppStore((s) => s.setCurrentView);
     const openPlotInWorkspace = useWorkspaceStore((s) => s.openPlotInWorkspace);
     const workspaces = useWorkspaceStore((s) => s.workspaces);
     const createWorkspace = useWorkspaceStore((s) => s.createWorkspace);
+    const openImportWizard = useImportWizardStore((s) => s.open);
     const [plotDropdownOpen, setPlotDropdownOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -87,6 +89,11 @@ const Toolbar: React.FC = () => {
 
             {/* Icons */}
             <div className="flex items-center gap-[4px]">
+                <ToolbarButton
+                    icon={Upload}
+                    tooltip="Import wizard"
+                    onClick={openImportWizard}
+                />
                 <ToolbarButton
                     icon={Save}
                     tooltip="Save (Cmd+S)"

@@ -38,18 +38,58 @@ def parse_well_section(section: str) -> Dict[str, Any]:
 
 
 def parse_curve_section(section: str, alias_map: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Parse ~C section into curve definitions."""
+    """Parse ~C section into curve definitions.
+
+    Fallback ladder: aliases table → measurement_resolver (PWLS bridge +
+    learned lab aliases). The resolver is only invoked for mnemonics the
+    legacy alias map couldn't handle, so the hot path for well-known
+    mnemonics stays untouched.
+    """
     curves = []
+    resolver = None
     for line in section.splitlines():
         item = parse_header_line(line)
         if item:
             mnem_orig, unit, api, desc = item
-            standard = alias_map.get(mnem_orig, {"mnemonic": mnem_orig, "id": None, "class": None})
+            standard = alias_map.get(
+                mnem_orig.upper() if mnem_orig else "",
+                {"mnemonic": mnem_orig, "id": None, "class": None, "measurement": None},
+            )
+            measurement = standard.get("measurement")
+            measurement_source = "inferred" if measurement else None
+
+            if not measurement and mnem_orig:
+                # Layer 2 fallback — only imported lazily to avoid a
+                # circular dep with the services layer at module load.
+                if resolver is None:
+                    try:
+                        from services.measurement_resolver import resolve_column
+                        from database.connection import get_db as _db
+                        resolver = (resolve_column, _db.get_connection())
+                    except Exception:
+                        resolver = (None, None)
+                fn, conn = resolver
+                if fn and conn is not None:
+                    try:
+                        hit = fn(conn, mnem_orig, dataset_type="las")
+                        if hit and hit.get("measurement"):
+                            measurement = hit["measurement"]
+                            via = hit.get("resolved_via", "resolver")
+                            measurement_source = (
+                                "pwls" if via == "pwls_bridge" else "learned"
+                                if str(via).startswith("exact:learned") or str(via).startswith("norm:learned")
+                                else "inferred"
+                            )
+                    except Exception:
+                        pass
+
             curves.append({
                 "mnemonic_original": mnem_orig,
                 "mnemonic_standard": standard["mnemonic"],
                 "pwls_property_id": standard["id"],
                 "pwls_tool_class": standard["class"],
+                "measurement": measurement,
+                "measurement_source": measurement_source,
                 "unit_original": unit,
                 "description": desc,
             })
