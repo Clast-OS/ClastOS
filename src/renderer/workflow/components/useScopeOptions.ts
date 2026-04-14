@@ -20,6 +20,10 @@ export function useScopeOptions(wells: Well[], query: ScopeQuery) {
       hasText(dataset.name, query.datasets?.name_like),
     )
     const zoneDatasets = matchedWells.flatMap((well) => well.datasets).filter((dataset) => (dataset.zones?.length ?? 0) > 0)
+    const zoneNamesByDataset = Object.fromEntries(zoneDatasets.map((dataset) => [
+      dataset.name,
+      uniq(dataset.zones?.map((zone) => zone.name) ?? []),
+    ]))
     const zoneNames = zoneDatasets
       .filter((dataset) => !query.zone_dataset_name || dataset.name === query.zone_dataset_name)
       .flatMap((dataset) => dataset.zones?.map((zone) => zone.name) ?? [])
@@ -33,6 +37,7 @@ export function useScopeOptions(wells: Well[], query: ScopeQuery) {
       zoneCount: zoneNames.length,
       wellNames: uniq(wells.map((well) => well.well_name)),
       datasetNames: uniq(matchedWells.flatMap((well) => well.datasets.map((dataset) => dataset.name))),
+      zoneNamesByDataset,
       zoneDatasetNames: uniq(zoneDatasets.map((dataset) => dataset.name)),
       zoneNames: uniq(zoneNames),
     }

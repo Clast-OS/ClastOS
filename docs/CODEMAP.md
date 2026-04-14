@@ -261,16 +261,16 @@ Tables split into `backend/database/tables/`:
 - **components/ScopeCurvesSection.tsx** — curve selector section using multi-select dropdowns for mnemonics and measurements
 - **components/ScopeWellsSection.tsx** — well selector section using the shared inline multi-select dropdown
 - **components/ScopeDatasetSection.tsx** — dataset selector section using the shared inline multi-select dropdown
-- **components/ScopeZoneModeSection.tsx** — interval section with zone_mode select, zone-dataset search picker, and zone-name multi-select
-- **components/ScopeSearchPicker.tsx** — reusable searchable single-select scope picker for zone-dataset selection
-- **components/ScopeInlineMultiSelect.tsx** — reusable collapsible searchable multi-select picker for scope fields
+- **components/ScopeZoneModeSection.tsx** — interval section with zone_mode select, zone-dataset search picker, and zone-name multi-select; selecting a valid zone dataset now repopulates zone names and re-enables the zone picker
+- **components/ScopeSearchPicker.tsx** — reusable searchable single-select scope picker for zone-dataset selection; internal option clicks now stay stable during open-state transitions
+- **components/ScopeInlineMultiSelect.tsx** — reusable collapsible searchable multi-select picker for scope fields; internal option clicks now stay stable during open-state transitions
 - **components/ScopePickers.test.tsx** — jsdom regression tests for multi-select summary updates and zone-dataset single-select
 - **components/scopePickerSummary.ts** — closed-state summary text helper for reconstructed Scope pickers
 - **components/ScopeSummaryStats.tsx** — compact top summary cards for project/match/valid counts
 - **components/ScopeLivePreview.tsx** — live scope resolution preview with local estimates first, backend warnings/counts when available
 - **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers used by Scope/Vshale preview filtering
 - **components/scopeQueryTypes.ts** — recovered ScopeQuery interface for wells/datasets/curves/zones
-- **components/useScopeOptions.ts** — project-browser-driven well, dataset, mnemonic, measurement, and zone option narrowing plus local preview counts for Scope
+- **components/useScopeOptions.ts** — project-browser-driven well, dataset, mnemonic, measurement, and zone option narrowing plus local preview counts for Scope, including `zoneNamesByDataset` for zone repopulation
 - **components/VshalePropertiesPanel.tsx** — custom Vshale properties panel with GR method/source controls, deferred inline well/zone search, memoized visible rows, filtered row counts, and direct row editing; left click edits manual endpoint values and right click opens row source/method menus
 - **components/VshaleEndpointsModal.tsx** — GR Endpoints modal with search, local row-level draft edits, and `Commit Changes` back into Vshale node config
 - **components/VshaleEndpointTable.tsx** — editable Vshale endpoint table with inline row controls for `GR Min`, `GR Max`, and `Method`

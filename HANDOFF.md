@@ -1,6 +1,14 @@
 Last agent: Codex
 
 Completed:
+- Fixed the rebuilt Scope dropdown regression for zone selection:
+  - [ScopeInlineMultiSelect.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeInlineMultiSelect.tsx) and [ScopeSearchPicker.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSearchPicker.tsx) now prevent internal menu clicks from being stolen during open-state transitions
+  - [useScopeOptions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/useScopeOptions.ts) now returns `zoneNamesByDataset` so the zone selector can repopulate from the chosen zone dataset
+  - [ScopeZoneModeSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeZoneModeSection.tsx) now auto-fills zone names from the selected zone dataset and disables the zone picker until the dataset is valid
+  - [ScopeQueryEditor.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeQueryEditor.tsx) now clears stale invalid `zone_dataset_name` / `zone_names` values when filters change, which fixes the `3 selected but no zone rows` state
+- Verification:
+  - `npm run typecheck --silent` passes
+  - `npm run test -- src/renderer/workflow/components/ScopePickers.test.tsx src/renderer/views/WorkflowView.test.tsx src/renderer/workflow/connectionValidator.test.ts` passes
 - Restored the missing Scope dropdown/picker behavior on top of the recovered Scope panel:
   - [ScopeInlineMultiSelect.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeInlineMultiSelect.tsx) now provides the collapsible multi-select dropdown used for mnemonics, measurements, wells, datasets, and zone names
   - [ScopeSearchPicker.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeSearchPicker.tsx) now provides the searchable single-select dropdown used for zone datasets
