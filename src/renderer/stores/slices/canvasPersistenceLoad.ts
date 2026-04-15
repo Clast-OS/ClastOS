@@ -14,11 +14,13 @@ interface CanvasApiResponse {
 }
 
 type GetState = () => CanvasState;
+type SetState = (
+    partial: Partial<CanvasState> | ((state: CanvasState) => Partial<CanvasState>),
+) => void;
 
-export async function loadCanvasesFromDB(
-    get: GetState,
-    set: (partial: Partial<CanvasState> | ((state: CanvasState) => Partial<CanvasState>)) => void,
-): Promise<void> {
+let inFlight: Promise<void> | null = null;
+
+async function runLoad(get: GetState, set: SetState): Promise<void> {
     const canvases = await fetchBackendJson<CanvasApiResponse[]>('/canvases');
     persistedCanvasIds.clear();
     lastPersistedSnapshots.clear();
@@ -33,15 +35,23 @@ export async function loadCanvasesFromDB(
     const nextCanvases = canvases.map((canvas) =>
         normalizeCanvasDocument(canvas.canvas_json, canvas.name),
     );
-    set({
-        canvases: nextCanvases,
-        activeCanvasId: nextCanvases[0]?.canvasId ?? null,
-        selectedTrackId: null,
-        selectedCurveInstanceId: null,
-        selectedCurveInstanceIds: [],
-        inspectorItem: null,
-        isPropertiesPanelOpen: false,
-    });
+
+    const currentCanvases = get().canvases;
+    const sameList =
+        currentCanvases.length === nextCanvases.length &&
+        currentCanvases.every((c, i) => c.canvasId === nextCanvases[i].canvasId);
+
+    if (!sameList) {
+        set({
+            canvases: nextCanvases,
+            activeCanvasId: nextCanvases[0]?.canvasId ?? null,
+            selectedTrackId: null,
+            selectedCurveInstanceId: null,
+            selectedCurveInstanceIds: [],
+            inspectorItem: null,
+            isPropertiesPanelOpen: false,
+        });
+    }
 
     if (nextCanvases.length === 0) {
         const { activeWellId, activeWellName } = get();
@@ -49,4 +59,18 @@ export async function loadCanvasesFromDB(
             await get().openWellCanvasForWell(activeWellId, activeWellName);
         }
     }
+}
+
+export async function loadCanvasesFromDB(
+    get: GetState,
+    set: SetState,
+): Promise<void> {
+    if (inFlight) {
+        await inFlight;
+        return;
+    }
+    inFlight = runLoad(get, set).finally(() => {
+        inFlight = null;
+    });
+    await inFlight;
 }

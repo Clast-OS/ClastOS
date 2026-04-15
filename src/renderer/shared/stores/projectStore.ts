@@ -61,6 +61,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
                 };
             }>('/projects/open', {
                 method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ project_path: path }),
             });
             get().setActiveProject({
