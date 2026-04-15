@@ -16,6 +16,8 @@ from api import (
     scope as scope_api,
     vault,
     workflow_runner,
+    zones_datasets,
+    zones_edit,
 )
 
 app = FastAPI(title="ClastOS Backend")
@@ -42,6 +44,8 @@ app.include_router(scope_api.router)
 app.include_router(workflow_runner.router)
 app.include_router(inventory_api.router)
 app.include_router(import_commit_api.router)
+app.include_router(zones_datasets.router)
+app.include_router(zones_edit.router)
 
 @app.on_event("startup")
 def startup_event() -> None:

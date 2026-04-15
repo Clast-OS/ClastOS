@@ -15,13 +15,18 @@ interface CanvasOverlayProps {
     selectedCurvePairForBetween: Array<{ panelId: string; trackId: string; curve: CurveOnTrack }> | null;
     ctxMenuHandlers: any; isJumpDepthOpen: boolean; activeCanvas: CanvasDocument | null;
     jumpDepthDraft: string; setJumpDepthDraft: (v: string) => void; submitJumpToDepth: () => void;
+    zoneCreationMode?: boolean;
 }
 
 export const CanvasOverlay: React.FC<CanvasOverlayProps> = (p) => (
     <>
+        {p.zoneCreationMode && (
+            <div className="absolute inset-0 cursor-crosshair pointer-events-none z-10"
+                style={{ borderTop: '2px solid #10B981', opacity: 0.4 }} />
+        )}
         <CanvasStatusOverlay loading={p.loading} error={p.error} cursorDepth={p.cursorDepth} />
         <CurveValueTooltip depth={p.cursorDepth} position={p.cursorPosition} values={p.tooltipValues} containerWidth={p.surfaceSize.width} containerHeight={p.surfaceSize.height} />
-        {p.canvasContextMenu && (
+        {p.canvasContextMenu && !p.zoneCreationMode && (
             <CanvasContextMenu x={p.canvasContextMenu.x} y={p.canvasContextMenu.y} crosshairEnabled={p.crosshairEnabled} showCurveFillActions={p.selectedCurveContexts.length === 1} showBetweenFillAction={p.selectedCurvePairForBetween !== null} {...p.ctxMenuHandlers} />
         )}
         {p.isJumpDepthOpen && p.activeCanvas && <JumpDepthDialog value={p.jumpDepthDraft} onChange={p.setJumpDepthDraft} onSubmit={p.submitJumpToDepth} />}
