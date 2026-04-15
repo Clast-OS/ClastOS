@@ -15,6 +15,7 @@ from database.tables import (
     create_workflow_instances_table, create_workflow_executions_table,
     create_workflow_runs_table, seed_null_values, seed_curve_ranges,
     seed_display_defaults, seed_critical_aliases,
+    create_zone_tables,
 )
 
 def init_schema(conn: duckdb.DuckDBPyConnection) -> None:
@@ -61,6 +62,9 @@ def init_schema(conn: duckdb.DuckDBPyConnection) -> None:
     create_workflow_instances_table(conn)
     create_workflow_executions_table(conn)
     create_workflow_runs_table(conn)
+
+    # Zone System
+    create_zone_tables(conn)
 
     # Seed Data
     seed_null_values(conn)

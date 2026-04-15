@@ -11,11 +11,13 @@ export function useWellCanvasViewState() {
     const [isJumpDepthOpen, setIsJumpDepthOpen] = useState(false);
     const [jumpDepthDraft, setJumpDepthDraft] = useState('');
     const [canvasContextMenu, setCanvasContextMenu] = useState<any>(null);
+    const [zoneCreationMode, setZoneCreationMode] = useState(false);
 
     return {
         surfaceRef, scrollRef, containerRef, pendingAdditiveSelectRef, fillOrderSeedRef,
         cursorPosition, setCursorPosition, surfaceSize, setSurfaceSize,
         isJumpDepthOpen, setIsJumpDepthOpen, jumpDepthDraft, setJumpDepthDraft,
         canvasContextMenu, setCanvasContextMenu,
+        zoneCreationMode, setZoneCreationMode,
     };
 }

@@ -1,4 +1,57 @@
-Last agent: Codex
+Last agent: Claude (claude/beautiful-brown worktree)
+
+Completed: Zone Creator — full implementation (backend + frontend, all three UI slices)
+
+Backend — Zone System:
+- [backend/database/tables/zones/] zone_datasets + zone_slots + zone_edit_journal tables with
+  partition invariant constraints (CHECK top_md < base_md, unique (well_id, name), etc.)
+- [backend/services/zones/] full service layer: validation.py (partition invariant checker),
+  sibling_group.py, db_loader.py, ops_helpers.py, op_split/merge/resize/name/subzones.py,
+  ops_persist.py (atomic journal + slot writes), apply_ops.py (optimistic concurrency),
+  zone_crud.py (CRUD), zone_journal.py (undo/redo)
+- [backend/api/zones_datasets.py] POST/GET/PATCH/DELETE /zones/datasets routes
+- [backend/api/zones_edit.py] POST /{id}/edit, POST /{id}/undo, GET /{id}/journal routes
+- [backend/api/zones_models.py] Pydantic models (CreateDatasetBody, EditOpsBody, etc.)
+- schema.py and main.py wired
+
+Frontend — Zone Infrastructure:
+- [src/renderer/features/wellCanvas/types/zoneTypes.ts] ZoneSlot, ZoneDataset, ZoneEditOp types
+- [src/renderer/features/wellCanvas/zonesApi.ts] fetchZoneDatasets, createZoneDataset, postZoneEdit etc.
+- [src/renderer/features/wellCanvas/trackTypes/zonesTrackModel.ts] ZonesTrack interface + factory
+- [src/renderer/features/wellCanvas/trackTypes/zonesSlotColors.ts] DEFAULT_PALETTE + color helpers
+- [src/renderer/features/wellCanvas/trackTypes/zonesTrackRenderer.ts] PIXI.js renderer
+- [src/renderer/features/wellCanvas/trackTypes/zonesTrackHitTest.ts] hit testing + snap
+- [src/renderer/features/wellCanvas/trackTypes/zonesTrackGestures.ts] pure op builders
+- [src/renderer/features/wellCanvas/trackTypes/useZonesTrackInteraction.ts] pointer interaction hook
+- [src/renderer/features/wellCanvas/zonesTrackStore.ts] Zustand store with selector hooks
+- [src/renderer/features/wellCanvas/ZoneCreator/zoneCreatorStore.ts] creator panel state
+
+Zone Creator UI (all three slices):
+- Slice 1 — Zones Tab:
+  - [ZoneDatasetCreateDialog.tsx] modal form (name, description, top/base MD)
+  - [ZonesTabPanel.tsx] top-level Zones tab panel
+  - [ProjectBrowserDock.tsx] now has Explorer | Zones tab switcher (FolderOpen + Layers icons)
+- Slice 2 — Canvas Creation Mode:
+  - [partitionSlots.ts] pure function: envelope + split MDs → SlotSpec[]
+  - [useZoneCreationMode.ts] activate/deactivate/addSplit hook
+  - [ZonesTrackHeader.tsx] dataset dropdown for zones track
+  - [TrackContextMenu.tsx] + "Create Zones" button (Layers icon, purple)
+  - [canvasHandleMouseMove.ts] green crosshair (0x10B981) when zoneCreationActive
+  - [canvasHandlePointerDown.ts] intercepts clicks in creation mode → addSplit(depth)
+  - [CanvasOverlay.tsx] zoneCreationMode prop → cursor-crosshair indicator overlay
+  - [useWellCanvasViewState.ts] + zoneCreationMode / setZoneCreationMode state
+- Slice 3 — Full Editor:
+  - [useLinkedBoundaries.ts] editTop/editBase/editName/editColor with linked boundary logic
+  - [ZoneColorPicker.tsx] DEFAULT_PALETTE swatch popover
+  - [ZoneSlotRow.tsx] editable row (inline name, color swatch, top/base display)
+  - [ZoneSlotList.tsx] ordered list + Auto-color + Add Zone actions
+
+Verification:
+- npm run typecheck --silent passes (0 errors)
+- python -m pytest backend/tests/ -v -q (77 passed, pre-existing measurement_resolver failures excluded)
+- All new files ≤80 lines
+
+Previous agent: Codex
 
 Completed:
 - Fixed the rebuilt Scope dropdown regression for zone selection:

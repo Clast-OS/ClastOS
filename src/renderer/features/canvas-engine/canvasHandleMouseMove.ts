@@ -11,6 +11,7 @@ export function handleMouseMove(
     canvasDocument: CanvasDocument | null,
     screenHeight: number,
     handlers: InteractionHandlers,
+    zoneCreationActive?: boolean,
 ): { cursorDepth: number | null; dirty: boolean } {
     if (!crosshairEnabled) return { cursorDepth: null, dirty: false };
     const primaryViewport = computePrimaryViewport(canvasDocument, screenHeight);
@@ -25,7 +26,8 @@ export function handleMouseMove(
     }
     const depth = primaryViewport.viewport.depthFrom + (mouseY - HEADER_HEIGHT) / primaryViewport.viewport.pixelsPerUnit;
     crosshair.clear();
-    crosshair.lineStyle(1, 0x3B82F6, 0.5);
+    const crosshairColor = zoneCreationActive ? 0x10B981 : 0x3B82F6;
+    crosshair.lineStyle(1, crosshairColor, 0.5);
     crosshair.moveTo(0, mouseY).lineTo(screenWidthFromEvent(event), mouseY);
     handlers.onCursorDepthChange?.(depth);
     handlers.onCursorPositionChange?.({ x: event.clientX - rect.left, y: mouseY });

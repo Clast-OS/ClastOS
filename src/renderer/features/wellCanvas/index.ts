@@ -1,3 +1,10 @@
 // ── wellCanvas public API ───────────────────────────────────────────────────
-// Placeholder: trackTypes and fills are not yet implemented.
-// Add exports here as this feature grows.
+export * from './types/zoneTypes'
+export * from './zonesApi'
+export * from './zonesTrackStore'
+export { ZoneCreatorPanel } from './ZoneCreator/ZoneCreatorPanel'
+export { ZonesTabPanel } from './ZoneCreator/ZonesTabPanel'
+export { ZonesTrackHeader } from './ZoneCreator/ZonesTrackHeader'
+export * from './ZoneCreator/zoneCreatorStore'
+export * from './ZoneCreator/useZoneCreationMode'
+export * from './ZoneCreator/partitionSlots'

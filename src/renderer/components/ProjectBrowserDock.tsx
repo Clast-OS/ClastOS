@@ -1,6 +1,10 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronLeft, ChevronRight, FolderOpen, Layers } from 'lucide-react'
 import ProjectBrowser from './ProjectBrowser'
 import { useDockResize } from './useDockResize'
+import { ZonesTabPanel } from '../features/wellCanvas/ZoneCreator/ZonesTabPanel'
+
+type Tab = 'explorer' | 'zones'
 
 interface Props {
   width: number
@@ -11,6 +15,7 @@ interface Props {
 
 export default function ProjectBrowserDock({ width, collapsed, onToggle, onResize }: Props) {
   const { onMouseDown } = useDockResize({ onResize, edge: 'right' })
+  const [tab, setTab] = useState<Tab>('explorer')
 
   if (collapsed) {
     return (
@@ -26,15 +31,25 @@ export default function ProjectBrowserDock({ width, collapsed, onToggle, onResiz
   return (
     <div className="relative h-full shrink-0" style={{ width }}>
       <div className="h-full bg-[#0F1117] border-r border-[#1E2530] overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between px-2 py-1 border-b border-[#1E2530] shrink-0">
-          <span className="text-[11px] text-slate-500 uppercase tracking-widest font-jetbrains">Explorer</span>
-          <button type="button" onClick={onToggle} aria-label="Collapse project browser"
-            className="p-1 text-slate-500 hover:text-slate-300 transition-colors">
-            <ChevronLeft className="w-3 h-3" />
+        <div className="flex items-center border-b border-[#1E2530] shrink-0">
+          <button type="button" onClick={() => setTab('explorer')} title="Explorer"
+            className={`flex items-center gap-1 px-3 py-1.5 text-[11px] border-b-2 transition-colors ${tab === 'explorer' ? 'border-blue-500 text-white' : 'border-transparent text-slate-500 hover:text-slate-300'}`}>
+            <FolderOpen className="w-3 h-3" /><span className="uppercase tracking-widest font-jetbrains">Explorer</span>
           </button>
+          <button type="button" onClick={() => setTab('zones')} title="Zones"
+            className={`flex items-center gap-1 px-3 py-1.5 text-[11px] border-b-2 transition-colors ${tab === 'zones' ? 'border-purple-500 text-white' : 'border-transparent text-slate-500 hover:text-slate-300'}`}>
+            <Layers className="w-3 h-3" /><span className="uppercase tracking-widest font-jetbrains">Zones</span>
+          </button>
+          <div className="ml-auto">
+            <button type="button" onClick={onToggle} aria-label="Collapse project browser"
+              className="p-1 mr-1 text-slate-500 hover:text-slate-300 transition-colors">
+              <ChevronLeft className="w-3 h-3" />
+            </button>
+          </div>
         </div>
         <div className="flex-1 overflow-hidden">
-          <ProjectBrowser />
+          {tab === 'explorer' && <ProjectBrowser />}
+          {tab === 'zones' && <ZonesTabPanel />}
         </div>
       </div>
       <div

@@ -39,6 +39,7 @@ from .seed_functions import (
     seed_display_defaults,
     seed_critical_aliases,
 )
+from .zones import create_zone_tables
 
 __all__ = [
     # Table creators
@@ -72,4 +73,6 @@ __all__ = [
     "seed_curve_ranges",
     "seed_display_defaults",
     "seed_critical_aliases",
+    # Zone System
+    "create_zone_tables",
 ]
