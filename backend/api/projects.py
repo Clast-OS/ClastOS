@@ -4,7 +4,6 @@ from database.project_service import (
     get_project_metadata, get_wells_with_datasets, discover_projects,
     get_project_id_and_name,
 )
-from database.pwls_sync import sync_pwls_in_background
 from database.connection import get_db
 from database.connection_project import set_active_project
 from typing import Dict, Any
@@ -51,7 +50,6 @@ async def open_proj(req: ProjectOpenRequest) -> Dict[str, Any]:
         if project:
             set_active_project(project[0], req.project_path, project[1])
             meta["project_id"] = project[0]
-            sync_pwls_in_background(conn)
         return {"status": "success", "project": meta}
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Project not found")

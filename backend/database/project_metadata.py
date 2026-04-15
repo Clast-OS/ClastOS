@@ -55,8 +55,6 @@ def open_project(project_path: str) -> Dict[str, Any]:
     if not os.path.exists(db_path):
         raise FileNotFoundError(f"Project database not found at {db_path}")
     get_db.initialize(db_path)
-    conn = get_db.get_connection()
-    cleanup_empty_datasets(conn)
     return get_project_metadata(project_path)
 
 

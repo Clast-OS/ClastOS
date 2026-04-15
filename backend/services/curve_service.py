@@ -7,7 +7,7 @@ from database.connection import get_db
 from database.connection_project import get_active_project
 from database.display_defaults import get_display_defaults
 from database.auto_layout import get_auto_layout
-from database.pwls_sync import get_pwls_status, sync_pwls_in_background, sync_pwls_properties
+from database.pwls_sync import get_pwls_status, sync_pwls_properties
 
 
 def _get_connection() -> duckdb.DuckDBPyConnection:
@@ -32,7 +32,6 @@ def set_active_project_from_path(project_path: str) -> tuple[str, str]:
         raise FileNotFoundError("Project metadata not found.")
     from database.connection_project import set_active_project
     set_active_project(project_row[0], project_path, project_row[1])
-    sync_pwls_in_background(conn)
     return project_row[0], project_row[1]
 
 
