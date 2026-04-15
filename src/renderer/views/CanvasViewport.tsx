@@ -19,12 +19,13 @@ interface CanvasViewportProps {
     onKeyDown: (e: React.KeyboardEvent<any>) => void;
     onMouseDown: (e: React.MouseEvent<any>) => void;
     handleTrackResizeStart: (panelId: string, trackId: string, e: React.MouseEvent<any>) => void;
+    zonesOverlay?: React.ReactNode;
 }
 
 export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     surfaceRef, scrollRef, containerRef, canvasWidth, activeCanvas, trackLayoutItems,
     isDragOver, onDragOver, onDragLeave, onDrop, onContextMenu, onKeyDown,
-    onMouseDown, handleTrackResizeStart,
+    onMouseDown, handleTrackResizeStart, zonesOverlay,
 }) => (
     <div
         ref={surfaceRef}
@@ -40,10 +41,11 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         <div ref={scrollRef} className="absolute inset-0 overflow-x-auto overflow-y-hidden">
             <div className="relative h-full" style={{ width: `${canvasWidth}px` }}>
                 <div ref={containerRef} className="absolute inset-0" />
+                {zonesOverlay}
                 {activeCanvas && trackLayoutItems.map((item) => (
                     <div
                         key={`resize-${item.trackId}`}
-                        className="absolute top-0 h-full w-[6px] cursor-col-resize z-10"
+                        className="absolute top-0 h-full w-[6px] cursor-col-resize z-30"
                         style={{ left: item.x + item.width - 3 }}
                         onMouseDown={(e) => handleTrackResizeStart(item.panelId, item.trackId, e)}
                     />

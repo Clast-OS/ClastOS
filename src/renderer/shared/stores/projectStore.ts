@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { fetchBackendJson } from '../../lib/backendClient';
+import { BackendRequestError } from '../../lib/backendErrors';
 import type { Well } from '../../features/project-browser/types';
 
 interface Project {
@@ -71,7 +72,13 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
             });
             await get().refreshProjectBrowser();
             return true;
-        } catch {
+        } catch (error) {
+            if (
+                error instanceof BackendRequestError &&
+                (error.status === 404 || error.status === 422)
+            ) {
+                await window.electronAPI.storeDelete('currentProjectPath');
+            }
             return false;
         } finally {
             set({ isRestoringProject: false });

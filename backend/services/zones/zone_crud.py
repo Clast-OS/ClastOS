@@ -40,6 +40,11 @@ def get_dataset(conn, dataset_id: str) -> dict:
     if row is None:
         raise KeyError(f"Dataset {dataset_id!r} not found")
     ds = _as_dict(conn, row)
+    seq_row = conn.execute(
+        "SELECT COALESCE(MAX(seq), 0) FROM zone_edit_journal WHERE dataset_id=?",
+        [dataset_id],
+    ).fetchone()
+    ds["seq"] = seq_row[0] if seq_row else 0
     _, _, slots = load_dataset_slots(conn, dataset_id)
     ds["slots"] = slots
     return ds

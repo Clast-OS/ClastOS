@@ -1,5 +1,5 @@
 export type TrackHeaderTemplate = 'classic' | 'compact';
-export type TrackType = 'curve' | 'depth';
+export type TrackType = 'curve' | 'depth' | 'zones';
 
 export interface CurveOnTrack {
     instanceId: string;

@@ -31,7 +31,7 @@ export const TrackContextMenu: React.FC<TrackContextMenuProps> = ({
             </button>
             {onCreateZones && (
                 <button type="button" title="Create Zones" onClick={handle(onCreateZones)}
-                    className={`${BTN_CLASS} text-purple-400 hover:text-purple-300`}>
+                    className={`${BTN_CLASS} text-emerald-400 hover:text-emerald-300`}>
                     <Layers size={16} />
                 </button>
             )}

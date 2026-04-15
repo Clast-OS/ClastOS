@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, screen } from 'electron';
 import * as path from 'path';
 import Store from 'electron-store';
 import { createBackendManager } from './backendManager';
@@ -16,9 +16,12 @@ let mainWindow: BrowserWindow | null = null;
 let backendManager: ReturnType<typeof createBackendManager> | null = null;
 
 const createMainWindow = () => {
+    const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     mainWindow = new BrowserWindow({
-        width: 1200,
-        height: 800,
+        x: workArea.x,
+        y: workArea.y,
+        width: workArea.width,
+        height: workArea.height,
         backgroundColor: '#0F1117',
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),

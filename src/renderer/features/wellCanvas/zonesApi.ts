@@ -1,5 +1,5 @@
 import { fetchBackendJson } from '../../lib/backendClient'
-import type { ZoneDatasetMeta, ZoneDataset, ZoneEditOp } from './types/zoneTypes'
+import type { ZoneDatasetMeta, ZoneDataset, ZoneEditOp, ZoneEditResult } from './types/zoneTypes'
 
 const BASE = '/zones/datasets'
 
@@ -18,8 +18,8 @@ export async function createZoneDataset(params: {
   envelope_top_md: number
   envelope_base_md: number
   description?: string
-}): Promise<ZoneDatasetMeta> {
-  return fetchBackendJson<ZoneDatasetMeta>(BASE, {
+}): Promise<ZoneDataset> {
+  return fetchBackendJson<ZoneDataset>(BASE, {
     method: 'POST',
     body: JSON.stringify(params),
   })
@@ -43,10 +43,13 @@ export async function postZoneEdit(
   datasetId: string,
   ops: ZoneEditOp[],
   base_seq: number,
-): Promise<ZoneDataset> {
-  return fetchBackendJson<ZoneDataset>(`${BASE}/${datasetId}/edit`, {
+): Promise<ZoneEditResult> {
+  return fetchBackendJson<ZoneEditResult>(`${BASE}/${datasetId}/edit`, {
     method: 'POST',
-    body: JSON.stringify({ ops, base_seq }),
+    body: JSON.stringify({
+      ops: ops.map((op) => ({ ...op, type: typeof op.type === 'string' ? op.type : op.op })),
+      base_seq,
+    }),
   })
 }
 

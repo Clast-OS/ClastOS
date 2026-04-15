@@ -7,6 +7,7 @@ interface ZonesTrackState {
   loadedDatasets: Record<string, ZoneDataset>
   loadDatasetsForWell: (wellId: string) => Promise<void>
   loadDataset: (datasetId: string) => Promise<void>
+  setLoadedDataset: (dataset: ZoneDataset) => void
   invalidate: (wellId: string) => void
 }
 
@@ -22,6 +23,10 @@ const useZonesTrackStore = create<ZonesTrackState>((set, get) => ({
   loadDataset: async (datasetId) => {
     const ds = await fetchZoneDataset(datasetId)
     set((s) => ({ loadedDatasets: { ...s.loadedDatasets, [datasetId]: ds } }))
+  },
+
+  setLoadedDataset: (dataset) => {
+    set((s) => ({ loadedDatasets: { ...s.loadedDatasets, [dataset.id]: dataset } }))
   },
 
   invalidate: (wellId) => {

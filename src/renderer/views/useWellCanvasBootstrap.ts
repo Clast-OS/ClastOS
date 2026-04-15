@@ -39,27 +39,39 @@ export function useWellCanvasBootstrap({ documentId, config, onConfigChange }: P
     const { currentProjectPath, activeProject } = useProjectStore(useShallow((st) => ({ currentProjectPath: st.currentProjectPath, activeProject: st.activeProject })));
     const store = useCanvasStoreSelectors();
     const nextCanvasName = useNextCanvasName(store.canvases);
-    const hasLoadedRef = useRef(false);
     const engineRef = useRef<CanvasEngine | null>(null);
     const curveMetadataByWellRef = useRef<Record<string, WellCanvasCurveMetadata[]>>({});
     const [, setLocalError] = useState<string | null>(null);
     const canvasId = instance?.canvasId ?? null;
 
-    useEffect(() => {
-        if (!instance) return;
-        if (instance.canvasId) return;
-        if (hasLoadedRef.current) return;
-        hasLoadedRef.current = true;
-        if (store.canvases.length === 0) {
-            useCanvasStore.getState().loadCanvasesFromDB().then(() => {
-                assignFreeCanvasOrCreateEmpty(updateInstance);
-            });
-            return;
-        }
-        assignFreeCanvasOrCreateEmpty(updateInstance);
-    }, []);
-
     const activeCanvas = canvasId ? store.canvases.find((c) => c.canvasId === canvasId) ?? null : null;
+
+    useEffect(() => {
+        if (!instance || !currentProjectPath) return;
+        const hasValidCanvas = instance.canvasId
+            ? store.canvases.some((canvas) => canvas.canvasId === instance.canvasId)
+            : false;
+        if (hasValidCanvas) return;
+        let cancelled = false;
+        const ensureCanvasBinding = async () => {
+            if (useCanvasStore.getState().canvases.length === 0) {
+                await useCanvasStore.getState().loadCanvasesFromDB();
+                if (cancelled) return;
+            }
+            const latestInstance = usePlotInstanceStore.getState().instances[documentId];
+            const latestCanvases = useCanvasStore.getState().canvases;
+            const latestCanvasId = latestInstance?.canvasId ?? null;
+            const stillValid = latestCanvasId
+                ? latestCanvases.some((canvas) => canvas.canvasId === latestCanvasId)
+                : false;
+            if (stillValid) return;
+            assignFreeCanvasOrCreateEmpty(updateInstance);
+        };
+        void ensureCanvasBinding();
+        return () => {
+            cancelled = true;
+        };
+    }, [currentProjectPath, documentId, instance, store.canvases, updateInstance]);
 
     return {
         instance, updateInstance, s, activeTheme, selectedDepths, selectionColor, currentProjectPath, activeProject,

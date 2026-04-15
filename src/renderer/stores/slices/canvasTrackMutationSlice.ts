@@ -7,11 +7,18 @@ export type TrackMutationSlice = Pick<CanvasState, 'addTrack' | 'removeTrack' | 
 
 const makeTrack = (type: TrackType): Track => ({
     trackId: crypto.randomUUID(),
-    width: type === 'depth' ? 60 : DEFAULT_TRACK_WIDTH,
+    width: type === 'depth' ? 60 : type === 'zones' ? 96 : DEFAULT_TRACK_WIDTH,
     curves: [],
     grid: { vertical: 'major', horizontal: true },
     headerTemplate: 'classic',
     trackType: type,
+    label: type === 'zones' ? 'Zonation' : undefined,
+    zoneDatasetId: type === 'zones' ? null : undefined,
+    zoneDatasetName: type === 'zones' ? 'Zonation' : undefined,
+    zoneWellId: type === 'zones' ? null : undefined,
+    zoneWellName: type === 'zones' ? null : undefined,
+    zoneEnvelopeTopMd: type === 'zones' ? null : undefined,
+    zoneEnvelopeBaseMd: type === 'zones' ? null : undefined,
 });
 
 const clampIdx = (len: number, idx?: number) =>

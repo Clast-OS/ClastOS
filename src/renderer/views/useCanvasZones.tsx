@@ -1,0 +1,535 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import { computePanelViewport } from '../features/canvas-engine/computePanelViewport';
+import { HEADER_HEIGHT } from '../features/canvas-engine/DepthTrack';
+import type { CanvasDocument, Track } from '../features/canvas-engine/models';
+import { useProjectStore } from '../shared/stores/projectStore';
+import { createZoneDataset, postZoneEdit } from '../features/wellCanvas/zonesApi';
+import { useZonesTrackStore } from '../features/wellCanvas/zonesTrackStore';
+import { DEFAULT_PALETTE } from '../features/wellCanvas/trackTypes/zonesSlotColors';
+import type {
+    ZoneDataset,
+    ZoneEditOp,
+    ZoneSlot,
+} from '../features/wellCanvas/types/zoneTypes';
+import type { TrackLayoutItem } from './useCanvasViewLayoutSelectors';
+
+const SNAP_PX = 10;
+const EPS = 1e-6;
+
+interface ZoneTrackView {
+    panelId: string;
+    panelName: string;
+    track: Track;
+    x: number;
+    width: number;
+    height: number;
+    depthFrom: number;
+    depthTo: number;
+    pixelsPerUnit: number;
+    dataset: ZoneDataset | null;
+    slots: ZoneSlot[];
+}
+
+interface BoundaryHit {
+    md: number;
+    topSlotId: string;
+    bottomSlotId: string;
+}
+
+interface DragState extends BoundaryHit {
+    trackId: string;
+    panelId: string;
+    currentMd: number;
+}
+
+interface ZoneState {
+    activeTrackId: string | null;
+    pendingMd: number | null;
+    hoverBoundary: DragState | null;
+    dragBoundary: DragState | null;
+    snapMd: number | null;
+    showExitDialog: boolean;
+}
+
+interface Params {
+    activeCanvas: CanvasDocument | null;
+    activeCanvasId: string | null;
+    primaryWellId: string | null;
+    primaryWellName: string | null;
+    surfaceHeight: number;
+    trackLayoutItems: TrackLayoutItem[];
+    updateTrackProperties: (canvasId: string, panelId: string, trackId: string, updates: Partial<Track>) => void;
+    removeTrack: (canvasId: string, panelId: string, trackId: string) => void;
+    setError: (message: string | null) => void;
+}
+
+function topLevelSlots(slots: ZoneSlot[]): ZoneSlot[] {
+    return slots.filter((slot) => slot.parent_slot_id === null).sort((a, b) => a.top_md - b.top_md);
+}
+
+function namedSlots(slots: ZoneSlot[]): ZoneSlot[] {
+    return topLevelSlots(slots).filter((slot) => Boolean(slot.zone_name));
+}
+
+function sameDepth(a: number, b: number): boolean {
+    return Math.abs(a - b) <= EPS;
+}
+
+function overlaps(aTop: number, aBase: number, bTop: number, bBase: number): boolean {
+    return Math.min(aBase, bBase) - Math.max(aTop, bTop) > EPS;
+}
+
+function getTrackView(trackId: string | null, views: ZoneTrackView[]): ZoneTrackView | null {
+    return trackId ? views.find((view) => view.track.trackId === trackId) ?? null : null;
+}
+
+function toBodyY(view: ZoneTrackView, md: number): number {
+    return (md - view.depthFrom) * view.pixelsPerUnit;
+}
+
+function toDepth(view: ZoneTrackView, localY: number): number {
+    return view.depthFrom + localY / Math.max(view.pixelsPerUnit, Number.MIN_VALUE);
+}
+
+function clampDepth(view: ZoneTrackView, md: number): number {
+    return Math.min(Math.max(md, view.depthFrom), view.depthTo);
+}
+
+function findContainingSlot(slots: ZoneSlot[], md: number): ZoneSlot | null {
+    return topLevelSlots(slots).find((slot) => md > slot.top_md + EPS && md < slot.base_md - EPS) ?? null;
+}
+
+function buildRenameOps(dataset: ZoneDataset, forceNamedIds: Set<string>, fillGaps: boolean): ZoneEditOp[] {
+    let index = 0;
+    return topLevelSlots(dataset.slots).flatMap((slot) => {
+        const shouldName = fillGaps || forceNamedIds.has(slot.id) || Boolean(slot.zone_name);
+        const nextName = shouldName ? `Zone ${++index}` : null;
+        const nextColor = shouldName ? DEFAULT_PALETTE[(index - 1) % DEFAULT_PALETTE.length] : null;
+        const ops: ZoneEditOp[] = [];
+        if (slot.zone_name !== nextName) ops.push({ op: 'rename', slot_id: slot.id, zone_name: nextName });
+        if (nextColor && slot.color !== nextColor) ops.push({ op: 'recolor', slot_id: slot.id, color: nextColor });
+        return ops;
+    });
+}
+
+function findBoundaryHit(view: ZoneTrackView, localY: number): BoundaryHit | null {
+    const slots = topLevelSlots(view.slots);
+    let hit: BoundaryHit | null = null;
+    for (let index = 0; index < slots.length - 1; index += 1) {
+        const topSlot = slots[index];
+        const bottomSlot = slots[index + 1];
+        if (!topSlot.zone_name && !bottomSlot.zone_name) continue;
+        const y = toBodyY(view, topSlot.base_md);
+        if (Math.abs(localY - y) <= SNAP_PX) {
+            hit = { md: topSlot.base_md, topSlotId: topSlot.id, bottomSlotId: bottomSlot.id };
+            break;
+        }
+    }
+    return hit;
+}
+
+function findSnapMd(view: ZoneTrackView, localY: number): number | null {
+    let match: number | null = null;
+    let best = SNAP_PX + 1;
+    namedSlots(view.slots).forEach((slot) => {
+        [slot.top_md, slot.base_md].forEach((md) => {
+            const distance = Math.abs(localY - toBodyY(view, md));
+            if (distance <= SNAP_PX && distance < best) {
+                best = distance;
+                match = md;
+            }
+        });
+    });
+    return match;
+}
+
+function canCreateZone(dataset: ZoneDataset, topMd: number, baseMd: number): void {
+    namedSlots(dataset.slots).forEach((slot) => {
+        if (overlaps(topMd, baseMd, slot.top_md, slot.base_md)) {
+            throw new Error('Zones cannot overlap existing zones.');
+        }
+    });
+}
+
+export function useCanvasZones(params: Params): {
+    beginZoneCreation: (trackId: string) => void;
+    zonesOverlay: ReactNode;
+    zoneCreationMode: boolean;
+} {
+    const {
+        activeCanvas,
+        activeCanvasId,
+        primaryWellId,
+        primaryWellName,
+        surfaceHeight,
+        trackLayoutItems,
+        updateTrackProperties,
+        removeTrack,
+        setError,
+    } = params;
+    const refreshProjectBrowser = useProjectStore((state) => state.refreshProjectBrowser);
+    const loadedDatasets = useZonesTrackStore((state) => state.loadedDatasets);
+    const loadDataset = useZonesTrackStore((state) => state.loadDataset);
+    const setLoadedDataset = useZonesTrackStore((state) => state.setLoadedDataset);
+    const [state, setState] = useState<ZoneState>({
+        activeTrackId: null,
+        pendingMd: null,
+        hoverBoundary: null,
+        dragBoundary: null,
+        snapMd: null,
+        showExitDialog: false,
+    });
+
+    const zoneTrackViews = useMemo(() => {
+        if (!activeCanvas || surfaceHeight <= HEADER_HEIGHT) return [];
+        return activeCanvas.panels.flatMap((panel) => {
+            const viewport = computePanelViewport(panel, surfaceHeight);
+            return panel.tracks
+                .filter((track) => track.trackType === 'zones')
+                .map((track) => {
+                    const layout = trackLayoutItems.find((item) => item.trackId === track.trackId);
+                    if (!layout) return null;
+                    const datasetId = track.zoneDatasetId ?? null;
+                    const dataset = datasetId ? loadedDatasets[datasetId] ?? null : null;
+                    return {
+                        panelId: panel.panelId,
+                        panelName: panel.name,
+                        track,
+                        x: layout.x,
+                        width: layout.width,
+                        height: surfaceHeight - HEADER_HEIGHT,
+                        depthFrom: viewport.depthFrom,
+                        depthTo: viewport.depthTo,
+                        pixelsPerUnit: viewport.pixelsPerUnit,
+                        dataset,
+                        slots: dataset?.slots ?? [],
+                    };
+                })
+                .filter((item): item is ZoneTrackView => item !== null);
+        });
+    }, [activeCanvas, loadedDatasets, surfaceHeight, trackLayoutItems]);
+
+    useEffect(() => {
+        zoneTrackViews.forEach((view) => {
+            if (view.track.zoneDatasetId && !view.dataset) void loadDataset(view.track.zoneDatasetId);
+        });
+    }, [loadDataset, zoneTrackViews]);
+
+    const beginZoneCreation = useCallback((trackId: string) => {
+        setState({
+            activeTrackId: trackId,
+            pendingMd: null,
+            hoverBoundary: null,
+            dragBoundary: null,
+            snapMd: null,
+            showExitDialog: false,
+        });
+    }, []);
+
+    const applyOps = useCallback(async (dataset: ZoneDataset, ops: ZoneEditOp[]) => {
+        if (ops.length === 0) return dataset;
+        const result = await postZoneEdit(dataset.id, ops, dataset.seq);
+        const next = { ...dataset, seq: result.new_seq, slots: result.slots };
+        setLoadedDataset(next);
+        return next;
+    }, [setLoadedDataset]);
+
+    const ensureBoundary = useCallback(async (dataset: ZoneDataset, md: number) => {
+        if (topLevelSlots(dataset.slots).some((slot) => sameDepth(slot.top_md, md) || sameDepth(slot.base_md, md))) {
+            return dataset;
+        }
+        const slot = findContainingSlot(dataset.slots, md);
+        if (!slot) throw new Error('Zone boundary must be placed inside an empty interval.');
+        return applyOps(dataset, [{ op: 'split', slot_id: slot.id, split_md: md }]);
+    }, [applyOps]);
+
+    const ensureDataset = useCallback(async (view: ZoneTrackView) => {
+        if (view.dataset) return view.dataset;
+        if (!primaryWellId) throw new Error('Open a plotted well before creating zones.');
+        const dataset = await createZoneDataset({
+            well_id: primaryWellId,
+            name: view.track.zoneDatasetName ?? 'Zonation',
+            kind: 'zonation',
+            envelope_top_md: view.track.zoneEnvelopeTopMd ?? view.depthFrom,
+            envelope_base_md: view.track.zoneEnvelopeBaseMd ?? view.depthTo,
+            description: primaryWellName ? `Canvas zonation for ${primaryWellName}` : 'Canvas zonation',
+        });
+        setLoadedDataset(dataset);
+        if (activeCanvasId) {
+            updateTrackProperties(activeCanvasId, view.panelId, view.track.trackId, {
+                zoneDatasetId: dataset.id,
+                zoneDatasetName: dataset.name,
+                zoneWellId: primaryWellId,
+                zoneWellName: primaryWellName,
+            });
+        }
+        await refreshProjectBrowser();
+        return dataset;
+    }, [
+        activeCanvasId,
+        primaryWellId,
+        primaryWellName,
+        refreshProjectBrowser,
+        setLoadedDataset,
+        updateTrackProperties,
+    ]);
+
+    const createZone = useCallback(async (view: ZoneTrackView, firstMd: number, secondMd: number) => {
+        const topMd = Math.min(firstMd, secondMd);
+        const baseMd = Math.max(firstMd, secondMd);
+        if (sameDepth(topMd, baseMd)) return;
+        let dataset = await ensureDataset(view);
+        canCreateZone(dataset, topMd, baseMd);
+        dataset = await ensureBoundary(dataset, topMd);
+        dataset = await ensureBoundary(dataset, baseMd);
+        const targetSlots = topLevelSlots(dataset.slots).filter((slot) => slot.top_md >= topMd - EPS && slot.base_md <= baseMd + EPS);
+        if (targetSlots.some((slot) => slot.zone_name)) throw new Error('Zones cannot overlap existing zones.');
+        if (targetSlots.length > 1) {
+            dataset = await applyOps(dataset, [{ op: 'merge', slot_ids: targetSlots.map((slot) => slot.id) }]);
+        }
+        const target = topLevelSlots(dataset.slots).find((slot) => sameDepth(slot.top_md, topMd) && sameDepth(slot.base_md, baseMd));
+        if (!target) throw new Error('Could not resolve the new zone interval.');
+        dataset = await applyOps(dataset, buildRenameOps(dataset, new Set([target.id]), false));
+        setState((current) => ({ ...current, pendingMd: null, snapMd: null }));
+        return dataset;
+    }, [applyOps, ensureBoundary, ensureDataset]);
+
+    const finalizeCreation = useCallback(async (fillGaps: boolean) => {
+        const view = getTrackView(state.activeTrackId, zoneTrackViews);
+        if (!view) {
+            setState((current) => ({ ...current, activeTrackId: null, showExitDialog: false, pendingMd: null }));
+            return;
+        }
+        try {
+            if (!view.track.zoneDatasetId || !view.dataset) {
+                if (activeCanvasId) removeTrack(activeCanvasId, view.panelId, view.track.trackId);
+            } else {
+                await applyOps(view.dataset, buildRenameOps(view.dataset, new Set(), fillGaps));
+            }
+            setState({
+                activeTrackId: null,
+                pendingMd: null,
+                hoverBoundary: null,
+                dragBoundary: null,
+                snapMd: null,
+                showExitDialog: false,
+            });
+        } catch (error) {
+            setError(error instanceof Error ? error.message : 'Failed to exit zone creation mode.');
+        }
+    }, [activeCanvasId, applyOps, removeTrack, setError, state.activeTrackId, zoneTrackViews]);
+
+    const commitDrag = useCallback(async () => {
+        const drag = state.dragBoundary;
+        if (!drag) return;
+        const view = getTrackView(drag.trackId, zoneTrackViews);
+        if (!view?.dataset) return;
+        try {
+            const dataset = await applyOps(view.dataset, [{
+                op: 'resize_boundary',
+                top_slot_id: drag.topSlotId,
+                bottom_slot_id: drag.bottomSlotId,
+                new_md: drag.currentMd,
+            }]);
+            await applyOps(dataset, buildRenameOps(dataset, new Set(), false));
+            setState((current) => ({ ...current, dragBoundary: null, hoverBoundary: null }));
+        } catch (error) {
+            setState((current) => ({ ...current, dragBoundary: null }));
+            setError(error instanceof Error ? error.message : 'Failed to move the zone boundary.');
+        }
+    }, [applyOps, setError, state.dragBoundary, zoneTrackViews]);
+
+    useEffect(() => {
+        if (!state.dragBoundary) return undefined;
+        const handleMouseUp = () => { void commitDrag(); };
+        window.addEventListener('mouseup', handleMouseUp);
+        return () => window.removeEventListener('mouseup', handleMouseUp);
+    }, [commitDrag, state.dragBoundary]);
+
+    const updateHover = useCallback((view: ZoneTrackView, localY: number) => {
+        const boundary = findBoundaryHit(view, localY);
+        setState((current) => ({
+            ...current,
+            hoverBoundary: boundary ? {
+                ...boundary,
+                trackId: view.track.trackId,
+                panelId: view.panelId,
+                currentMd: boundary.md,
+            } : null,
+            snapMd: current.activeTrackId === view.track.trackId ? findSnapMd(view, localY) : current.snapMd,
+        }));
+    }, []);
+
+    const handleTrackMove = useCallback((view: ZoneTrackView, event: ReactMouseEvent<HTMLDivElement>) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const localY = event.clientY - rect.top;
+        if (state.dragBoundary?.trackId === view.track.trackId) {
+            const topSlot = view.slots.find((slot) => slot.id === state.dragBoundary?.topSlotId);
+            const bottomSlot = view.slots.find((slot) => slot.id === state.dragBoundary?.bottomSlotId);
+            if (!topSlot || !bottomSlot) return;
+            const minMd = topSlot.top_md + EPS;
+            const maxMd = bottomSlot.base_md - EPS;
+            const nextMd = Math.min(Math.max(toDepth(view, localY), minMd), maxMd);
+            setState((current) => current.dragBoundary ? {
+                ...current,
+                dragBoundary: { ...current.dragBoundary, currentMd: nextMd },
+            } : current);
+            return;
+        }
+        updateHover(view, localY);
+    }, [state.dragBoundary, updateHover]);
+
+    const handleTrackLeave = useCallback(() => {
+        if (state.dragBoundary) return;
+        setState((current) => ({ ...current, hoverBoundary: null }));
+    }, [state.dragBoundary]);
+
+    const handleTrackDown = useCallback((view: ZoneTrackView, event: ReactMouseEvent<HTMLDivElement>) => {
+        if (event.button !== 0) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        const localY = event.clientY - rect.top;
+        const boundary = findBoundaryHit(view, localY);
+        if (!boundary) return;
+        setState((current) => ({
+            ...current,
+            dragBoundary: {
+                ...boundary,
+                trackId: view.track.trackId,
+                panelId: view.panelId,
+                currentMd: boundary.md,
+            },
+        }));
+    }, []);
+
+    const handleCanvasMove = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+        const activeView = getTrackView(state.activeTrackId, zoneTrackViews);
+        if (!activeView) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        const localY = event.clientY - rect.top;
+        setState((current) => ({
+            ...current,
+            hoverBoundary: null,
+            snapMd: findSnapMd(activeView, localY),
+        }));
+    }, [state.activeTrackId, zoneTrackViews]);
+
+    const handleCanvasClick = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+        if (event.button !== 0) return;
+        const activeView = getTrackView(state.activeTrackId, zoneTrackViews);
+        if (!activeView) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        const localY = event.clientY - rect.top;
+        const rawMd = clampDepth(activeView, toDepth(activeView, localY));
+        const nextMd = state.snapMd ?? rawMd;
+        if (state.pendingMd === null) {
+            setState((current) => ({ ...current, pendingMd: nextMd }));
+            return;
+        }
+        void createZone(activeView, state.pendingMd, nextMd).catch((error) => {
+            setError(error instanceof Error ? error.message : 'Failed to create the zone.');
+        });
+    }, [createZone, setError, state.activeTrackId, state.pendingMd, state.snapMd, zoneTrackViews]);
+
+    const creationView = getTrackView(state.activeTrackId, zoneTrackViews);
+    const activeBoundaryY = creationView && state.snapMd !== null ? toBodyY(creationView, state.snapMd) : null;
+    const dragBoundaryY = creationView && state.dragBoundary ? toBodyY(creationView, state.dragBoundary.currentMd) : null;
+    const pendingY = creationView && state.pendingMd !== null ? toBodyY(creationView, state.pendingMd) : null;
+    const zoneCreationMode = state.activeTrackId !== null;
+
+    return {
+        beginZoneCreation,
+        zoneCreationMode,
+        zonesOverlay: activeCanvas ? (
+            <div className="absolute inset-0">
+                {zoneTrackViews.map((view) => (
+                    <div key={`zones-${view.track.trackId}`} className="absolute z-10 pointer-events-none"
+                        style={{ left: view.x, top: HEADER_HEIGHT, width: view.width, height: view.height }}>
+                        {topLevelSlots(view.slots).filter((slot) => slot.zone_name).map((slot, index) => (
+                            <div key={slot.id} className="absolute left-[4px] right-[4px] rounded-[6px] border border-white/20 bg-white/10 px-2 py-1"
+                                style={{
+                                    top: `${toBodyY(view, slot.top_md)}px`,
+                                    height: `${Math.max((slot.base_md - slot.top_md) * view.pixelsPerUnit, 2)}px`,
+                                    backgroundColor: `${(slot.color ?? DEFAULT_PALETTE[index % DEFAULT_PALETTE.length])}66`,
+                                }}>
+                                <div className="text-[10px] text-white font-medium truncate">{slot.zone_name}</div>
+                            </div>
+                        ))}
+                        {creationView?.track.trackId === view.track.trackId && activeBoundaryY !== null && (
+                            <div className="absolute right-2 w-3 h-3 rotate-45 border border-[#34D399] bg-[#34D399]/25"
+                                style={{ top: `${activeBoundaryY - 6}px` }} />
+                        )}
+                        {!view.track.zoneDatasetId && creationView?.track.trackId === view.track.trackId && (
+                            <div className="absolute inset-x-2 top-3 rounded-[6px] border border-dashed border-[#34D399]/60 bg-[#052E2B]/80 px-2 py-2 text-[11px] text-[#D1FAE5]">
+                                {state.pendingMd === null ? 'Click the first zone edge.' : 'Click the second edge to create the zone.'}
+                            </div>
+                        )}
+                    </div>
+                ))}
+                {zoneCreationMode && (
+                    <div
+                        className="absolute left-0 right-0 bottom-0 z-20"
+                        style={{ top: HEADER_HEIGHT, cursor: 'crosshair' }}
+                        onMouseMove={handleCanvasMove}
+                        onMouseLeave={() => setState((current) => ({ ...current, hoverBoundary: null, snapMd: null }))}
+                        onMouseDown={handleCanvasClick}
+                        onContextMenu={(event) => {
+                            event.preventDefault();
+                            setState((current) => ({ ...current, showExitDialog: true }));
+                        }}
+                    >
+                        {pendingY !== null && (
+                            <div className="absolute left-0 right-0 border-t border-dashed border-[#34D399]"
+                                style={{ top: `${pendingY}px` }} />
+                        )}
+                        {dragBoundaryY !== null && (
+                            <div className="absolute left-0 right-0 border-t-2 border-[#F59E0B]"
+                                style={{ top: `${dragBoundaryY}px` }} />
+                        )}
+                    </div>
+                )}
+                {!zoneCreationMode && zoneTrackViews.map((view) => (
+                    <div
+                        key={`capture-${view.track.trackId}`}
+                        className="absolute z-20"
+                        style={{
+                            left: view.x,
+                            top: HEADER_HEIGHT,
+                            width: view.width,
+                            height: view.height,
+                            cursor: state.hoverBoundary?.trackId === view.track.trackId || state.dragBoundary?.trackId === view.track.trackId
+                                ? 'ns-resize'
+                                : 'default',
+                        }}
+                        onMouseMove={(event) => handleTrackMove(view, event)}
+                        onMouseLeave={handleTrackLeave}
+                        onMouseDown={(event) => handleTrackDown(view, event)}
+                        onMouseUp={() => void commitDrag()}
+                    />
+                ))}
+                {state.showExitDialog && (
+                    <div className="absolute top-4 left-1/2 z-30 -translate-x-1/2 w-[320px] rounded-[6px] border border-[#2D3748] bg-[#161B22]/95 p-3 shadow-xl backdrop-blur-sm">
+                        <div className="text-[12px] font-medium text-white">Exit zone creation mode?</div>
+                        <div className="mt-1 text-[11px] text-slate-400">
+                            Choose whether the empty depth intervals stay blank or become zones.
+                        </div>
+                        <div className="mt-3 flex gap-2">
+                            <button type="button" className="rounded-[6px] border border-[#2D3748] px-3 py-2 text-[11px] text-white"
+                                onClick={() => void finalizeCreation(false)}>
+                                Keep Discontinuous
+                            </button>
+                            <button type="button" className="rounded-[6px] bg-[#1D4ED8] px-3 py-2 text-[11px] text-white"
+                                onClick={() => void finalizeCreation(true)}>
+                                Fill Gaps
+                            </button>
+                            <button type="button" className="ml-auto rounded-[6px] px-3 py-2 text-[11px] text-slate-400"
+                                onClick={() => setState((current) => ({ ...current, showExitDialog: false }))}>
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
+        ) : null,
+    };
+}

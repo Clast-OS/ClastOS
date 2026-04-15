@@ -64,7 +64,7 @@ export async function handleDropCurve(params: DropParams) {
     if (dropTarget?.type === 'track') {
         const panel = canvas.panels.find((p) => p.panelId === dropTarget.panelId);
         const track = panel?.tracks.find((t) => t.trackId === dropTarget.trackId);
-        if (track?.trackType === 'depth') {
+        if (track?.trackType === 'depth' || track?.trackType === 'zones') {
             targetTrackId = null;
             const ti = panel?.tracks.findIndex((t) => t.trackId === dropTarget.trackId) ?? -1;
             if (ti >= 0) insertIndex = ti + 1;

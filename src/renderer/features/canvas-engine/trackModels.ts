@@ -4,7 +4,7 @@ export interface Track {
     trackId: string;
     width: number;
     curves: CurveOnTrack[];
-    trackType?: 'curve' | 'depth';
+    trackType?: 'curve' | 'depth' | 'zones';
     grid?: {
         vertical: 'none' | 'major' | 'minor' | 'custom';
         verticalDivisions?: number;
@@ -14,6 +14,12 @@ export interface Track {
     };
     label?: string;
     headerTemplate?: 'classic' | 'compact';
+    zoneDatasetId?: string | null;
+    zoneDatasetName?: string | null;
+    zoneWellId?: string | null;
+    zoneWellName?: string | null;
+    zoneEnvelopeTopMd?: number | null;
+    zoneEnvelopeBaseMd?: number | null;
 }
 
 export interface DepthTrack {

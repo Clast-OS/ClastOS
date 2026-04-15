@@ -24,10 +24,18 @@ export interface ZoneDatasetMeta {
 }
 
 export interface ZoneDataset extends ZoneDatasetMeta {
+  seq: number
   slots: ZoneSlot[]
 }
 
 export interface ZoneEditOp {
   op: string
   [key: string]: unknown
+}
+
+export interface ZoneEditResult {
+  dataset_id: string
+  new_seq: number
+  slot_count: number
+  slots: ZoneSlot[]
 }

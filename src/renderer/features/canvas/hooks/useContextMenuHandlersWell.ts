@@ -9,6 +9,9 @@ interface ContextMenuState {
 
 interface UseContextMenuHandlersWellParams {
     activeCanvasId: string | null;
+    activeDepthRange: { depthFrom: number; depthTo: number } | null;
+    primaryWellId: string | null;
+    primaryWellName: string | null;
     canvasContextMenu: ContextMenuState | null;
     nextCanvasName: string;
     createCanvas: (name: string) => string;
@@ -19,6 +22,13 @@ interface UseContextMenuHandlersWellParams {
         insertIndex?: number,
         type?: TrackType,
     ) => string | null;
+    updateTrackProperties: (
+        canvasId: string,
+        panelId: string,
+        trackId: string,
+        updates: Record<string, unknown>,
+    ) => void;
+    beginZoneCreation: (trackId: string) => void;
     setError: (msg: string | null) => void;
 }
 
@@ -27,11 +37,16 @@ export function useContextMenuHandlersWell(
 ) {
     const {
         activeCanvasId,
+        activeDepthRange,
+        primaryWellId,
+        primaryWellName,
         canvasContextMenu,
         nextCanvasName,
         createCanvas,
         setActiveCanvas,
         addTrack,
+        updateTrackProperties,
+        beginZoneCreation,
         setError,
     } = params;
 
@@ -69,5 +84,40 @@ export function useContextMenuHandlersWell(
         addTrack(canvasId, targetPanelId, insertIndex, 'depth');
     };
 
-    return { onAddTrack, onAddDepthTrack };
+    const onCreateZones = () => {
+        if (!primaryWellId || !activeDepthRange) {
+            setError('Open a plotted well before creating zones.');
+            return;
+        }
+        const canvasId = ensureCanvas(
+            activeCanvasId,
+            createCanvas,
+            setActiveCanvas,
+            nextCanvasName,
+        );
+        if (!canvasId) return;
+        const canvas = resolveCanvas(canvasId, setError);
+        if (!canvas) return;
+        const { targetPanelId, insertIndex } = resolveInsertTarget(
+            canvas,
+            canvasContextMenu?.dropTarget ?? null,
+        );
+        const trackId = addTrack(canvasId, targetPanelId, insertIndex, 'zones');
+        if (!trackId) {
+            setError('Could not create the zonation track.');
+            return;
+        }
+        updateTrackProperties(canvasId, targetPanelId, trackId, {
+            label: 'Zonation',
+            zoneDatasetId: null,
+            zoneDatasetName: 'Zonation',
+            zoneWellId: primaryWellId,
+            zoneWellName: primaryWellName,
+            zoneEnvelopeTopMd: activeDepthRange.depthFrom,
+            zoneEnvelopeBaseMd: activeDepthRange.depthTo,
+        });
+        beginZoneCreation(trackId);
+    };
+
+    return { onAddTrack, onAddDepthTrack, onCreateZones };
 }

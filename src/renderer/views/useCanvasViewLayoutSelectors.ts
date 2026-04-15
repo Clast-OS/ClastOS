@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { CurveOnTrack } from '../features/canvas-engine/models';
+import type { CurveOnTrack, TrackType } from '../features/canvas-engine/models';
 import { DEPTH_TRACK_WIDTH } from '../features/canvas-engine/DepthTrack';
 
 export interface TrackLayoutItem { panelId: string; trackId: string; x: number; width: number; }
@@ -7,7 +7,7 @@ export interface TrackLayoutItem { panelId: string; trackId: string; x: number; 
 interface CanvasWithPanels {
     panels: Array<{
         panelId: string;
-        tracks: Array<{ trackId: string; width: number; curves: CurveOnTrack[] }>;
+        tracks: Array<{ trackId: string; width: number; curves: CurveOnTrack[]; trackType?: TrackType }>;
     }>;
 }
 

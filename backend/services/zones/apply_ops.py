@@ -43,10 +43,10 @@ def apply_ops(conn, dataset_id: str, ops: list, base_seq: int, actor=None) -> di
         )
 
     before_slots = [dict(s) for s in slots]
-    op_type_summary = ",".join(op.get("type", "?") for op in ops)
+    op_type_summary = ",".join((op.get("type") or op.get("op") or "?") for op in ops)
 
     for i, op in enumerate(ops):
-        op_type = op.get("type")
+        op_type = op.get("type") or op.get("op")
         fn = _DISPATCH.get(op_type)
         if fn is None:
             raise ZoneOpError(f"Unknown op type {op_type!r}", i, op_type)

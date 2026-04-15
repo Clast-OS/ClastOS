@@ -28,7 +28,12 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onProjectCreated }) => {
             setIsLoading(true);
             try {
                 const homePath = await window.electronAPI.storeGet('projectsHomePath');
-                const recent = await window.electronAPI.storeGet('recentProjects') || [];
+                const rawRecent = (await window.electronAPI.storeGet('recentProjects')) || [];
+                const recent = rawRecent
+                    .filter((project: Project) => typeof project?.path === 'string' && project.path.length > 0);
+                if (recent.length !== rawRecent.length) {
+                    await window.electronAPI.storeSet('recentProjects', recent);
+                }
                 if (homePath) {
                     const port = await window.electronAPI.getBackendPort();
                     const res = await fetch(`http://127.0.0.1:${port}/projects/discover?path=${encodeURIComponent(homePath)}`);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useCanvasStore } from '../stores/canvasStore';
 import { useProjectStore } from '../shared/stores/projectStore';
@@ -20,10 +20,16 @@ export function useAppInitialization() {
     const { showHomeSetup, handleHomeSetupComplete } = useProjectsHomeSetup();
     const { isDragging, handleDragOver, handleDragLeave, handleDrop } = useFileDragDrop(currentProject);
     const [projectRestoreChecked, setProjectRestoreChecked] = useState(false);
+    const hasAttemptedRestoreRef = useRef(false);
 
     useEffect(() => {
         let cancelled = false;
         const restore = async () => {
+            if (hasAttemptedRestoreRef.current) {
+                setProjectRestoreChecked(true);
+                return;
+            }
+            hasAttemptedRestoreRef.current = true;
             if (currentProject) {
                 setProjectRestoreChecked(true);
                 return;
