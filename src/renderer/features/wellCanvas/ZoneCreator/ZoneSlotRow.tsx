@@ -5,12 +5,11 @@ import type { LinkedBoundaryActions } from './useLinkedBoundaries'
 
 interface Props {
   slot: ZoneSlot
-  isLast: boolean
   actions: LinkedBoundaryActions
-  onCommit: (ops: ReturnType<LinkedBoundaryActions['editName']>) => void
+  onCommit: (ops: ReturnType<LinkedBoundaryActions['editName']>) => void | Promise<void>
 }
 
-export function ZoneSlotRow({ slot, isLast, actions, onCommit }: Props) {
+export function ZoneSlotRow({ slot, actions, onCommit }: Props) {
   const [editingName, setEditingName] = useState(false)
   const [nameDraft, setNameDraft] = useState(slot.zone_name ?? '')
   const [showPicker, setShowPicker] = useState(false)
@@ -24,8 +23,9 @@ export function ZoneSlotRow({ slot, isLast, actions, onCommit }: Props) {
   const color = slot.color ?? '#607D8B'
 
   return (
-    <div className="flex items-center gap-1 px-2 py-1 hover:bg-slate-800 group relative">
-      <div className="relative shrink-0">
+    <div className="grid grid-cols-[minmax(0,1fr)_64px_64px] gap-2 px-2 py-1 hover:bg-slate-800 group relative items-center">
+      <div className="flex items-center gap-1 min-w-0">
+        <div className="relative shrink-0">
         <button type="button" onClick={() => setShowPicker((v) => !v)}
           className="w-4 h-4 rounded border border-gray-600"
           style={{ backgroundColor: color }} />
@@ -34,8 +34,8 @@ export function ZoneSlotRow({ slot, isLast, actions, onCommit }: Props) {
             onPick={(c) => { onCommit(actions.editColor(slot.id, c)); setShowPicker(false) }}
             onClose={() => setShowPicker(false)} />
         )}
-      </div>
-      <div className="flex-1 min-w-0">
+        </div>
+        <div className="min-w-0 flex-1">
         {editingName ? (
           <input autoFocus value={nameDraft} onChange={(e) => setNameDraft(e.target.value)}
             onBlur={confirmName}
@@ -47,10 +47,10 @@ export function ZoneSlotRow({ slot, isLast, actions, onCommit }: Props) {
             {slot.zone_name ?? <span className="italic text-slate-500">unnamed</span>}
           </span>
         )}
+        </div>
       </div>
-      <span className="text-[10px] text-slate-500 shrink-0">
-        {slot.top_md.toFixed(1)}–{isLast ? slot.base_md.toFixed(1) : ''}
-      </span>
+      <span className="text-[10px] text-slate-400 text-right font-mono">{slot.top_md.toFixed(1)}</span>
+      <span className="text-[10px] text-slate-400 text-right font-mono">{slot.base_md.toFixed(1)}</span>
     </div>
   )
 }

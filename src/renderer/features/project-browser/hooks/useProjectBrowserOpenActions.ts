@@ -22,7 +22,7 @@ export function useProjectBrowserOpenActions(projectUnit: string, setActiveWell:
     }, [projectUnit]);
 
     const handleDatasetDragStart = useCallback((e: React.DragEvent<HTMLDivElement>, well: Well, dataset: Dataset) => {
-        const payload: DatasetDragPayload = { datasetId: dataset.id, datasetName: dataset.name, wellId: well.well_id, wellName: well.well_name };
+        const payload: DatasetDragPayload = { datasetId: dataset.id, datasetName: dataset.name, datasetType: dataset.dataset_type, wellId: well.well_id, wellName: well.well_name };
         e.dataTransfer.effectAllowed = 'copy';
         e.dataTransfer.setData(DATASET_DRAG_MIME, JSON.stringify(payload));
         e.dataTransfer.setData('text/plain', dataset.name);

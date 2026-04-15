@@ -28,9 +28,9 @@ export function useProjectBrowserEffects({ containerRef, activeProject, wells, e
         if (wells.length > 0 && Object.keys(expandedNodes).length === 0) {
             const initial: Record<string, boolean> = {};
             wells.forEach((well) => {
-                initial[`well-${well.well_id}`] = true;
-                well.datasets.forEach((ds) => { initial[`dataset-${ds.id}`] = true; });
-                initial[`canvas-folder-${well.well_id}`] = true;
+                initial[`well-${well.well_id}`] = false;
+                well.datasets.forEach((ds) => { initial[`dataset-${ds.id}`] = false; });
+                initial[`canvas-folder-${well.well_id}`] = false;
             });
             setExpandedNodes(initial);
         }

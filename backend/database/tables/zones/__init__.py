@@ -18,8 +18,15 @@ def _migrate_zone_tables_if_needed(conn) -> None:
     """
     try:
         row = conn.execute("""
-            SELECT COUNT(*) FROM information_schema.table_constraints
-            WHERE table_name = 'zone_datasets' AND constraint_type = 'CHECK'
+            SELECT COUNT(*) FROM information_schema.check_constraints
+            WHERE constraint_name LIKE 'zone_%'
+              AND (
+                (LOWER(check_clause) LIKE '%envelope_top_md%'
+                 AND LOWER(check_clause) LIKE '%envelope_base_md%')
+                OR
+                (LOWER(check_clause) LIKE '%top_md%'
+                 AND LOWER(check_clause) LIKE '%base_md%')
+              )
         """).fetchone()
         if row and row[0] > 0:
             conn.execute("DROP TABLE IF EXISTS zone_edit_journal")

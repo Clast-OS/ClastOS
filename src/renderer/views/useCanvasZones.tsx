@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { computePanelViewport } from '../features/canvas-engine/computePanelViewport';
 import { HEADER_HEIGHT } from '../features/canvas-engine/DepthTrack';
@@ -7,6 +7,7 @@ import { useProjectStore } from '../shared/stores/projectStore';
 import { createZoneDataset, postZoneEdit } from '../features/wellCanvas/zonesApi';
 import { useZonesTrackStore } from '../features/wellCanvas/zonesTrackStore';
 import { DEFAULT_PALETTE } from '../features/wellCanvas/trackTypes/zonesSlotColors';
+import { nextZonationName } from '../features/wellCanvas/ZoneCreator/nextZonationName';
 import type {
     ZoneDataset,
     ZoneEditOp,
@@ -46,6 +47,7 @@ interface DragState extends BoundaryHit {
 interface ZoneState {
     activeTrackId: string | null;
     pendingMd: number | null;
+    cursorMd: number | null;
     hoverBoundary: DragState | null;
     dragBoundary: DragState | null;
     snapMd: number | null;
@@ -152,6 +154,10 @@ function canCreateZone(dataset: ZoneDataset, topMd: number, baseMd: number): voi
     });
 }
 
+function formatDepth(md: number): string {
+    return `MD ${md.toFixed(2)}`;
+}
+
 export function useCanvasZones(params: Params): {
     beginZoneCreation: (trackId: string) => void;
     zonesOverlay: ReactNode;
@@ -169,12 +175,16 @@ export function useCanvasZones(params: Params): {
         setError,
     } = params;
     const refreshProjectBrowser = useProjectStore((state) => state.refreshProjectBrowser);
+    const datasetsByWell = useZonesTrackStore((state) => state.datasetsByWell);
     const loadedDatasets = useZonesTrackStore((state) => state.loadedDatasets);
+    const loadDatasetsForWell = useZonesTrackStore((state) => state.loadDatasetsForWell);
     const loadDataset = useZonesTrackStore((state) => state.loadDataset);
     const setLoadedDataset = useZonesTrackStore((state) => state.setLoadedDataset);
+    const dragCommitInFlightRef = useRef(false);
     const [state, setState] = useState<ZoneState>({
         activeTrackId: null,
         pendingMd: null,
+        cursorMd: null,
         hoverBoundary: null,
         dragBoundary: null,
         snapMd: null,
@@ -216,10 +226,30 @@ export function useCanvasZones(params: Params): {
         });
     }, [loadDataset, zoneTrackViews]);
 
+    useEffect(() => {
+        if (!activeCanvasId) return;
+        zoneTrackViews.forEach((view) => {
+            if (!view.dataset) return;
+            if (
+                view.track.label === view.dataset.name
+                && view.track.zoneDatasetName === view.dataset.name
+                && view.track.zoneEnvelopeTopMd === view.dataset.envelope_top_md
+                && view.track.zoneEnvelopeBaseMd === view.dataset.envelope_base_md
+            ) return;
+            updateTrackProperties(activeCanvasId, view.panelId, view.track.trackId, {
+                label: view.dataset.name,
+                zoneDatasetName: view.dataset.name,
+                zoneEnvelopeTopMd: view.dataset.envelope_top_md,
+                zoneEnvelopeBaseMd: view.dataset.envelope_base_md,
+            });
+        });
+    }, [activeCanvasId, updateTrackProperties, zoneTrackViews]);
+
     const beginZoneCreation = useCallback((trackId: string) => {
         setState({
             activeTrackId: trackId,
             pendingMd: null,
+            cursorMd: null,
             hoverBoundary: null,
             dragBoundary: null,
             snapMd: null,
@@ -232,8 +262,9 @@ export function useCanvasZones(params: Params): {
         const result = await postZoneEdit(dataset.id, ops, dataset.seq);
         const next = { ...dataset, seq: result.new_seq, slots: result.slots };
         setLoadedDataset(next);
+        if (next.well_id) await loadDatasetsForWell(next.well_id);
         return next;
-    }, [setLoadedDataset]);
+    }, [loadDatasetsForWell, setLoadedDataset]);
 
     const ensureBoundary = useCallback(async (dataset: ZoneDataset, md: number) => {
         if (topLevelSlots(dataset.slots).some((slot) => sameDepth(slot.top_md, md) || sameDepth(slot.base_md, md))) {
@@ -247,9 +278,15 @@ export function useCanvasZones(params: Params): {
     const ensureDataset = useCallback(async (view: ZoneTrackView) => {
         if (view.dataset) return view.dataset;
         if (!primaryWellId) throw new Error('Open a plotted well before creating zones.');
+        await loadDatasetsForWell(primaryWellId);
+        const existing = useZonesTrackStore.getState().datasetsByWell[primaryWellId]
+            ?? datasetsByWell[primaryWellId]
+            ?? [];
         const dataset = await createZoneDataset({
             well_id: primaryWellId,
-            name: view.track.zoneDatasetName ?? 'Zonation',
+            name: view.track.zoneDatasetName && view.track.zoneDatasetName !== 'Zonation'
+                ? view.track.zoneDatasetName
+                : nextZonationName(existing),
             kind: 'zonation',
             envelope_top_md: view.track.zoneEnvelopeTopMd ?? view.depthFrom,
             envelope_base_md: view.track.zoneEnvelopeBaseMd ?? view.depthTo,
@@ -258,10 +295,13 @@ export function useCanvasZones(params: Params): {
         setLoadedDataset(dataset);
         if (activeCanvasId) {
             updateTrackProperties(activeCanvasId, view.panelId, view.track.trackId, {
+                label: dataset.name,
                 zoneDatasetId: dataset.id,
                 zoneDatasetName: dataset.name,
                 zoneWellId: primaryWellId,
                 zoneWellName: primaryWellName,
+                zoneEnvelopeTopMd: dataset.envelope_top_md,
+                zoneEnvelopeBaseMd: dataset.envelope_base_md,
             });
         }
         await refreshProjectBrowser();
@@ -271,8 +311,10 @@ export function useCanvasZones(params: Params): {
         primaryWellId,
         primaryWellName,
         refreshProjectBrowser,
+        loadDatasetsForWell,
         setLoadedDataset,
         updateTrackProperties,
+        datasetsByWell,
     ]);
 
     const createZone = useCallback(async (view: ZoneTrackView, firstMd: number, secondMd: number) => {
@@ -291,6 +333,7 @@ export function useCanvasZones(params: Params): {
         const target = topLevelSlots(dataset.slots).find((slot) => sameDepth(slot.top_md, topMd) && sameDepth(slot.base_md, baseMd));
         if (!target) throw new Error('Could not resolve the new zone interval.');
         dataset = await applyOps(dataset, buildRenameOps(dataset, new Set([target.id]), false));
+        await refreshProjectBrowser();
         setState((current) => ({ ...current, pendingMd: null, snapMd: null }));
         return dataset;
     }, [applyOps, ensureBoundary, ensureDataset]);
@@ -298,7 +341,7 @@ export function useCanvasZones(params: Params): {
     const finalizeCreation = useCallback(async (fillGaps: boolean) => {
         const view = getTrackView(state.activeTrackId, zoneTrackViews);
         if (!view) {
-            setState((current) => ({ ...current, activeTrackId: null, showExitDialog: false, pendingMd: null }));
+            setState((current) => ({ ...current, activeTrackId: null, pendingMd: null, cursorMd: null, showExitDialog: false }));
             return;
         }
         try {
@@ -310,6 +353,7 @@ export function useCanvasZones(params: Params): {
             setState({
                 activeTrackId: null,
                 pendingMd: null,
+                cursorMd: null,
                 hoverBoundary: null,
                 dragBoundary: null,
                 snapMd: null,
@@ -322,9 +366,10 @@ export function useCanvasZones(params: Params): {
 
     const commitDrag = useCallback(async () => {
         const drag = state.dragBoundary;
-        if (!drag) return;
+        if (!drag || dragCommitInFlightRef.current) return;
         const view = getTrackView(drag.trackId, zoneTrackViews);
         if (!view?.dataset) return;
+        dragCommitInFlightRef.current = true;
         try {
             const dataset = await applyOps(view.dataset, [{
                 op: 'resize_boundary',
@@ -333,12 +378,15 @@ export function useCanvasZones(params: Params): {
                 new_md: drag.currentMd,
             }]);
             await applyOps(dataset, buildRenameOps(dataset, new Set(), false));
+            await refreshProjectBrowser();
             setState((current) => ({ ...current, dragBoundary: null, hoverBoundary: null }));
         } catch (error) {
             setState((current) => ({ ...current, dragBoundary: null }));
             setError(error instanceof Error ? error.message : 'Failed to move the zone boundary.');
+        } finally {
+            dragCommitInFlightRef.current = false;
         }
-    }, [applyOps, setError, state.dragBoundary, zoneTrackViews]);
+    }, [applyOps, refreshProjectBrowser, setError, state.dragBoundary, zoneTrackViews]);
 
     useEffect(() => {
         if (!state.dragBoundary) return undefined;
@@ -407,8 +455,10 @@ export function useCanvasZones(params: Params): {
         if (!activeView) return;
         const rect = event.currentTarget.getBoundingClientRect();
         const localY = event.clientY - rect.top;
+        const cursorMd = clampDepth(activeView, toDepth(activeView, localY));
         setState((current) => ({
             ...current,
+            cursorMd,
             hoverBoundary: null,
             snapMd: findSnapMd(activeView, localY),
         }));
@@ -432,7 +482,10 @@ export function useCanvasZones(params: Params): {
     }, [createZone, setError, state.activeTrackId, state.pendingMd, state.snapMd, zoneTrackViews]);
 
     const creationView = getTrackView(state.activeTrackId, zoneTrackViews);
+    const cursorLineMd = state.snapMd ?? state.cursorMd;
+    const cursorDepthLabel = cursorLineMd === null ? null : formatDepth(cursorLineMd);
     const activeBoundaryY = creationView && state.snapMd !== null ? toBodyY(creationView, state.snapMd) : null;
+    const cursorLineY = creationView && cursorLineMd !== null ? toBodyY(creationView, cursorLineMd) : null;
     const dragBoundaryY = creationView && state.dragBoundary ? toBodyY(creationView, state.dragBoundary.currentMd) : null;
     const pendingY = creationView && state.pendingMd !== null ? toBodyY(creationView, state.pendingMd) : null;
     const zoneCreationMode = state.activeTrackId !== null;
@@ -471,13 +524,23 @@ export function useCanvasZones(params: Params): {
                         className="absolute left-0 right-0 bottom-0 z-20"
                         style={{ top: HEADER_HEIGHT, cursor: 'crosshair' }}
                         onMouseMove={handleCanvasMove}
-                        onMouseLeave={() => setState((current) => ({ ...current, hoverBoundary: null, snapMd: null }))}
+                        onMouseLeave={() => setState((current) => ({ ...current, cursorMd: null, hoverBoundary: null, snapMd: null }))}
                         onMouseDown={handleCanvasClick}
                         onContextMenu={(event) => {
                             event.preventDefault();
                             setState((current) => ({ ...current, showExitDialog: true }));
                         }}
                     >
+                        {cursorLineY !== null && (
+                            <div className="absolute left-0 right-0 border-t border-[#34D399]/70"
+                                style={{ top: `${cursorLineY}px` }} />
+                        )}
+                        {cursorLineY !== null && cursorDepthLabel !== null && (
+                            <div className="absolute right-2 rounded-[6px] border border-[#34D399]/60 bg-[#052E2B]/90 px-2 py-1 text-[11px] font-jetbrains text-[#D1FAE5]"
+                                style={{ top: `${Math.min(Math.max(cursorLineY - 12, 4), Math.max(surfaceHeight - HEADER_HEIGHT - 28, 4))}px` }}>
+                                {cursorDepthLabel}
+                            </div>
+                        )}
                         {pendingY !== null && (
                             <div className="absolute left-0 right-0 border-t border-dashed border-[#34D399]"
                                 style={{ top: `${pendingY}px` }} />
@@ -504,7 +567,6 @@ export function useCanvasZones(params: Params): {
                         onMouseMove={(event) => handleTrackMove(view, event)}
                         onMouseLeave={handleTrackLeave}
                         onMouseDown={(event) => handleTrackDown(view, event)}
-                        onMouseUp={() => void commitDrag()}
                     />
                 ))}
                 {state.showExitDialog && (

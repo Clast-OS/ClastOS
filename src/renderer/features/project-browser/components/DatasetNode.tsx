@@ -59,6 +59,14 @@ const DatasetNode: React.FC<Props> = ({ dataset, well, selectedNode, expandedNod
             {isExpanded && dataset.curves.map((curve) => (
                 <CurveNode key={curve.curve_id} curve={curve} dataset={dataset} well={well} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onDragStart={onCurveDragStart} onInspect={onCurveInspect} onContextMenu={onContextMenu} onToggleNode={onToggleNode} onSelectNode={onSelectNode} fetchFormationTops={fetchFormationTops} />
             ))}
+            {isExpanded && dataset.dataset_type === 'zonation' && (dataset.zones ?? []).map((zone) => (
+                <div key={zone.id} className="flex items-center justify-between h-[24px] select-none hover:bg-[#161B22]" style={{ paddingLeft: '36px', paddingRight: '8px' }}>
+                    <span className="text-[10px] text-[#94A3B8] font-inter truncate">{zone.name}</span>
+                    <span className="text-[10px] text-[#64748B] font-mono shrink-0">
+                        {zone.top_md?.toFixed(1)}-{zone.base_md?.toFixed(1)}
+                    </span>
+                </div>
+            ))}
         </div>
     );
 };

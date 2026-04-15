@@ -15,6 +15,13 @@ const buildBackendUrl = async (path: string): Promise<string> => {
     return `http://127.0.0.1:${port}${normalizedPath}`;
 };
 
+const withDefaultHeaders = (init?: RequestInit): RequestInit | undefined => {
+    if (typeof init?.body !== 'string') return init;
+    const headers = new Headers(init.headers);
+    if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+    return { ...init, headers };
+};
+
 const extractErrorMessage = async (response: Response): Promise<string> => {
     try {
         const payload = await response.json() as { detail?: string; message?: string };
@@ -28,8 +35,9 @@ export const fetchBackend = async (path: string, init?: RequestInit, attempts = 
     let lastError: unknown = null;
     for (let attempt = 0; attempt < attempts; attempt += 1) {
         const url = await buildBackendUrl(path);
+        const requestInit = withDefaultHeaders(init);
         try {
-            const response = await fetch(url, init);
+            const response = await fetch(url, requestInit);
             if (response.ok) return response;
             if (RETRYABLE_STATUS_CODES.has(response.status) && attempt < attempts - 1) { await delay(1000 * (attempt + 1)); continue; }
             throw new BackendRequestError(await extractErrorMessage(response), response.status);

@@ -20,10 +20,6 @@ interface CanvasOverlayProps {
 
 export const CanvasOverlay: React.FC<CanvasOverlayProps> = (p) => (
     <>
-        {p.zoneCreationMode && (
-            <div className="absolute inset-0 cursor-crosshair pointer-events-none z-10"
-                style={{ borderTop: '2px solid #10B981', opacity: 0.4 }} />
-        )}
         <CanvasStatusOverlay loading={p.loading} error={p.error} cursorDepth={p.cursorDepth} />
         <CurveValueTooltip depth={p.cursorDepth} position={p.cursorPosition} values={p.tooltipValues} containerWidth={p.surfaceSize.width} containerHeight={p.surfaceSize.height} />
         {p.canvasContextMenu && !p.zoneCreationMode && (

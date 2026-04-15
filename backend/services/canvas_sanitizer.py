@@ -15,6 +15,21 @@ def sanitize_canvas_json(conn, project_id: str, canvas_json: Dict[str, Any]) -> 
         row[0] for row in conn.execute("SELECT well_id FROM wells WHERE project_id = ? AND is_active = TRUE", [project_id],
         ).fetchall()
     }
+    zone_datasets = {
+        row[0]: {
+            "name": row[1],
+            "well_id": row[2],
+            "well_name": row[3],
+            "envelope_top_md": row[4],
+            "envelope_base_md": row[5],
+        }
+        for row in conn.execute(
+            "SELECT zd.id, zd.name, w.well_id, w.well_name, zd.envelope_top_md, "
+            "zd.envelope_base_md FROM zone_datasets zd JOIN wells w ON w.well_id = "
+            "zd.well_id WHERE w.project_id = ? AND w.is_active = TRUE",
+            [project_id],
+        ).fetchall()
+    }
 
     sanitized = deepcopy(canvas_json)
     panels = sanitized.get("panels", [])
@@ -29,6 +44,7 @@ def sanitize_canvas_json(conn, project_id: str, canvas_json: Dict[str, Any]) -> 
             tracks = []
         sanitized_tracks: List[Dict[str, Any]] = []
         for track in tracks:
+            track_type = track.get("trackType") if isinstance(track, dict) else None
             curves = track.get("curves", []) if isinstance(track, dict) else []
             if not isinstance(curves, list):
                 curves = []
@@ -36,9 +52,19 @@ def sanitize_canvas_json(conn, project_id: str, canvas_json: Dict[str, Any]) -> 
                 curve for curve in curves
                 if isinstance(curve, dict) and curve.get("curveId") in valid_curve_ids and curve.get("wellId") in valid_well_ids
             ]
-            if sanitized_curves:
+            if sanitized_curves or track_type in {"depth", "zones"}:
                 sanitized_track = dict(track)
                 sanitized_track["curves"] = sanitized_curves
+                if track_type == "zones":
+                    dataset_id = sanitized_track.get("zoneDatasetId")
+                    dataset = zone_datasets.get(dataset_id)
+                    if dataset is not None:
+                        sanitized_track["label"] = dataset["name"]
+                        sanitized_track["zoneDatasetName"] = dataset["name"]
+                        sanitized_track["zoneWellId"] = dataset["well_id"]
+                        sanitized_track["zoneWellName"] = dataset["well_name"]
+                        sanitized_track["zoneEnvelopeTopMd"] = dataset["envelope_top_md"]
+                        sanitized_track["zoneEnvelopeBaseMd"] = dataset["envelope_base_md"]
                 sanitized_tracks.append(sanitized_track)
         sanitized_panel = dict(panel) if isinstance(panel, dict) else {}
         sanitized_panel["tracks"] = sanitized_tracks

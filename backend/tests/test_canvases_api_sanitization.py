@@ -25,3 +25,29 @@ def test_get_canvases_sanitizes_stale_curve_references(canvas_client, seeded_can
     assert len(canvases) == 1
     curves = canvases[0]["canvas_json"]["panels"][0]["tracks"][0]["curves"]
     assert [curve["curveId"] for curve in curves] == [curve_id]
+
+
+def test_get_canvases_keeps_zone_tracks_without_curves(canvas_client, seeded_canvas_project):
+    conn = get_db.get_connection()
+    canvas_id = str(uuid.uuid4())
+    user_id = conn.execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
+    well_id = str(uuid.uuid4())
+    zone_id = str(uuid.uuid4())
+    conn.execute(
+        "INSERT INTO wells (well_id, project_id, well_name, loaded_by) VALUES (?, ?, 'Well A', ?)",
+        [well_id, seeded_canvas_project["project_id"], user_id],
+    )
+    conn.execute(
+        "INSERT INTO zone_datasets (id, well_id, name, kind, envelope_top_md, envelope_base_md, created_at, updated_at) VALUES (?, ?, 'zonation_1', 'zonation', 1000, 1100, NOW(), NOW())",
+        [zone_id, well_id],
+    )
+    conn.execute(
+        "INSERT INTO canvas_documents (canvas_id, project_id, name, canvas_json, is_active) VALUES (?, ?, 'Zones Canvas', ?, TRUE)",
+        [canvas_id, seeded_canvas_project["project_id"], '{"canvasId": "%s", "name": "Zones Canvas", "panels": [{"panelId": "panel-1", "name": "Panel 1", "depthTrack": {"width": 80}, "viewport": {"depthFrom": 1000, "depthTo": 1100}, "linkedToMaster": true, "tracks": [{"trackId": "track-zones", "trackType": "zones", "width": 96, "label": "Zonation", "curves": [], "zoneDatasetId": "%s", "zoneDatasetName": "Zonation"}]}], "masterViewport": {"depthFrom": 1000, "depthTo": 1100}}' % (canvas_id, zone_id)],
+    )
+    response = canvas_client.get("/canvases")
+    assert response.status_code == 200
+    tracks = response.json()[0]["canvas_json"]["panels"][0]["tracks"]
+    assert tracks[0]["trackType"] == "zones"
+    assert tracks[0]["label"] == "zonation_1"
+    assert tracks[0]["zoneDatasetName"] == "zonation_1"

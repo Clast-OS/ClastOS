@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-14 (PWLS/import wizard recovery restored)
+**Updated:** 2026-04-15 (Zonation UI and backend support finalized)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -237,6 +237,7 @@ Tables split into `backend/database/tables/`:
 - **nodes/review_save.ts** — review save helper
 
 ### Workflow UI Components
+- **fetchBackend.ts** — shared HTTP client for backend API with retries and default headers; src/renderer/lib/fetchBackend.ts, src/renderer/lib/fetchBackend.test.ts
 - **components/WorkflowToolbar.tsx** — top execution-mode toolbar
 - **components/WorkflowNodePalette.tsx** — left palette of draggable categorized workflow nodes
 - **components/WorkflowNodeCard.tsx** — custom React Flow node renderer
@@ -516,6 +517,7 @@ Tables split into `backend/database/tables/`:
 - **Slot editor**: src/renderer/features/wellCanvas/ZoneCreator/ZoneSlotList.tsx:10, ZoneSlotRow.tsx, ZoneColorPicker.tsx, useLinkedBoundaries.ts
 - **Canvas envelope helper**: src/renderer/features/wellCanvas/ZoneCreator/useZoneCanvasEnvelope.ts
 - **Creation mode ops**: src/renderer/features/wellCanvas/ZoneCreator/useZoneCreationMode.ts:7
+- **Auto-naming helper**: src/renderer/features/wellCanvas/ZoneCreator/nextZonationName.ts:9, nextZonationName.test.ts
 - **Track+dataset bootstrap for right-click Create Zones**: src/renderer/features/wellCanvas/ZoneCreator/startZoneCreation.ts:17
 - **Auto-color palette shuffle**: src/renderer/features/wellCanvas/ZoneCreator/partitionSlots.ts:13
 - **Zone Creator Panel files**: ZoneCreatorPanel.tsx, ZoneCreatorWellPicker.tsx, ZoneCreatorDatasetPicker.tsx, ZoneCreatorSlotInspector.tsx, zoneCreatorStore.ts

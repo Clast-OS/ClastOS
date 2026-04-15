@@ -15,13 +15,19 @@ def _as_dict(conn, row) -> dict:
 def create_dataset(conn, well_id, name, kind, env_top, env_base, description=None):
     """Create dataset + initial unnamed slot covering the envelope."""
     did, now = new_id(), ts()
-    conn.execute(
-        "INSERT INTO zone_datasets (id,well_id,name,kind,envelope_top_md,"
-        "envelope_base_md,description,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
-        [did, well_id, name, kind, env_top, env_base, description, now, now],
-    )
-    conn.execute(_INS_SLOT, [new_id(), did, None, 0, env_top, env_base,
-                              None, None, None, now, now])
+    conn.execute("BEGIN")
+    try:
+        conn.execute(
+            "INSERT INTO zone_datasets (id,well_id,name,kind,envelope_top_md,"
+            "envelope_base_md,description,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+            [did, well_id, name, kind, env_top, env_base, description, now, now],
+        )
+        conn.execute(_INS_SLOT, [new_id(), did, None, 0, env_top, env_base,
+                                  None, None, None, now, now])
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
     return get_dataset(conn, did)
 
 
@@ -57,15 +63,27 @@ def patch_dataset(conn, dataset_id: str, **kwargs) -> dict:
     if not updates:
         return get_dataset(conn, dataset_id)
     set_clause = ", ".join(f"{k}=?" for k in updates)
-    conn.execute(
-        f"UPDATE zone_datasets SET {set_clause}, updated_at=? WHERE id=?",
-        list(updates.values()) + [ts(), dataset_id],
-    )
+    conn.execute("BEGIN")
+    try:
+        conn.execute(
+            f"UPDATE zone_datasets SET {set_clause}, updated_at=? WHERE id=?",
+            list(updates.values()) + [ts(), dataset_id],
+        )
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
     return get_dataset(conn, dataset_id)
 
 
 def delete_dataset(conn, dataset_id: str) -> None:
     """Delete dataset, slots, and journal entries."""
-    conn.execute("DELETE FROM zone_slots WHERE dataset_id=?", [dataset_id])
-    conn.execute("DELETE FROM zone_edit_journal WHERE dataset_id=?", [dataset_id])
-    conn.execute("DELETE FROM zone_datasets WHERE id=?", [dataset_id])
+    conn.execute("BEGIN")
+    try:
+        conn.execute("DELETE FROM zone_slots WHERE dataset_id=?", [dataset_id])
+        conn.execute("DELETE FROM zone_edit_journal WHERE dataset_id=?", [dataset_id])
+        conn.execute("DELETE FROM zone_datasets WHERE id=?", [dataset_id])
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise

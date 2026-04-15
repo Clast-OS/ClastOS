@@ -1,8 +1,17 @@
 """Persist zone operations atomically to DuckDB."""
+import datetime
 import json
 from .ops_helpers import new_id, ts
 
 JOURNAL_CAP = 200
+
+
+def _snapshot_json(slots: list) -> str:
+    def default(value):
+        if isinstance(value, (datetime.date, datetime.datetime)):
+            return value.isoformat()
+        raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+    return json.dumps(slots, default=default)
 
 
 def persist_ops(
@@ -65,7 +74,7 @@ def persist_ops(
                (id, dataset_id, seq, op, before_json, after_json, actor, created_at)
                VALUES (?,?,?,?,?,?,?,?)""",
             [new_id(), dataset_id, new_seq, op_type,
-             json.dumps(before_slots), json.dumps(after_slots), actor, now],
+             _snapshot_json(before_slots), _snapshot_json(after_slots), actor, now],
         )
         conn.execute("COMMIT")
         return new_seq

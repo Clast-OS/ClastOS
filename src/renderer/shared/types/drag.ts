@@ -19,6 +19,7 @@ export interface WellDragPayload {
 export interface DatasetDragPayload {
     datasetId: string;
     datasetName: string;
+    datasetType: string;
     wellId: string;
     wellName: string;
 }

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { CanvasEngine } from '../../canvas-engine/CanvasEngine';
-import { CURVE_DRAG_MIME, type CurveDragPayload } from '../../../shared/types/drag';
-import type { CurveOnTrack } from '../../canvas-engine/models';
+import { CURVE_DRAG_MIME, DATASET_DRAG_MIME, type CurveDragPayload, type DatasetDragPayload } from '../../../shared/types/drag';
+import type { CurveOnTrack, TrackType } from '../../canvas-engine/models';
 import { handleDropCurve } from './dropCurveHandler';
+import { handleDropDataset } from './dropDatasetHandler';
 
 interface CurveMetadata {
     curve_id: string;
@@ -21,18 +22,19 @@ interface UseCanvasDragDropParams {
     createCanvas: (name: string) => string;
     setActiveCanvas: (canvasId: string) => void;
     setActiveWell: (wellId: string, wellName: string) => void;
-    addTrack: (canvasId: string, panelId: string, insertIndex?: number) => string | null;
+    addTrack: (canvasId: string, panelId: string, insertIndex?: number, type?: TrackType) => string | null;
+    updateTrackProperties: (canvasId: string, panelId: string, trackId: string, updates: Record<string, unknown>) => void;
     addCurveToTrack: (canvasId: string, panelId: string, trackId: string, curve: Omit<CurveOnTrack, 'instanceId'>) => void;
     setError: (error: string | null) => void;
     onCanvasCreated?: (canvasId: string) => void;
 }
 
 export function useCanvasDragDrop(params: UseCanvasDragDropParams) {
-    const { surfaceRef, scrollRef, engineRef, curveMetadataByWellRef, activeCanvas, nextCanvasName, createCanvas, setActiveCanvas, setActiveWell, addTrack, addCurveToTrack, setError, onCanvasCreated } = params;
+    const { surfaceRef, scrollRef, engineRef, curveMetadataByWellRef, activeCanvas, nextCanvasName, createCanvas, setActiveCanvas, setActiveWell, addTrack, updateTrackProperties, addCurveToTrack, setError, onCanvasCreated } = params;
     const [isDragOver, setIsDragOver] = useState(false);
 
     const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-        if (!event.dataTransfer.types.includes(CURVE_DRAG_MIME)) return;
+        if (!event.dataTransfer.types.includes(CURVE_DRAG_MIME) && !event.dataTransfer.types.includes(DATASET_DRAG_MIME)) return;
         event.preventDefault();
         setIsDragOver(true);
     };
@@ -45,18 +47,26 @@ export function useCanvasDragDrop(params: UseCanvasDragDropParams) {
     const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
         event.preventDefault();
         setIsDragOver(false);
-        const raw = event.dataTransfer.getData(CURVE_DRAG_MIME);
-        if (!raw) return;
         try {
-            const payload = JSON.parse(raw) as CurveDragPayload;
             const rect = surfaceRef.current?.getBoundingClientRect();
             const scrollLeft = scrollRef.current?.scrollLeft ?? 0;
             const localX = rect ? event.clientX - rect.left + scrollLeft : event.clientX;
+            const rawDataset = event.dataTransfer.getData(DATASET_DRAG_MIME);
+            if (rawDataset) {
+                const payload = JSON.parse(rawDataset) as DatasetDragPayload;
+                void handleDropDataset({ payload, dropX: localX, engineRef, activeCanvas, nextCanvasName, createCanvas, setActiveCanvas, setActiveWell, addTrack, updateTrackProperties, onCanvasCreated }).catch((err: unknown) => {
+                    setError(err instanceof Error ? err.message : 'Failed to add dataset to Well Canvas');
+                });
+                return;
+            }
+            const rawCurve = event.dataTransfer.getData(CURVE_DRAG_MIME);
+            if (!rawCurve) return;
+            const payload = JSON.parse(rawCurve) as CurveDragPayload;
             void handleDropCurve({ payload, dropX: localX, curveMetadataByWellRef, engineRef, activeCanvas, nextCanvasName, createCanvas, setActiveCanvas, setActiveWell, addTrack, addCurveToTrack, onCanvasCreated }).catch((err: unknown) => {
                 setError(err instanceof Error ? err.message : 'Failed to add curve to Well Canvas');
             });
         } catch {
-            setError('Could not read the dropped curve');
+            setError('Could not read the dropped item');
         }
     };
 

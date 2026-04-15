@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useZoneCreatorWell, useZoneCreatorActions } from './zoneCreatorStore'
-import { useZonesTrackStore } from '../zonesTrackStore'
+import { useWellZoneDatasets, useZonesTrackStore } from '../zonesTrackStore'
 import { createZoneDataset } from '../zonesApi'
+import { nextZonationName } from './nextZonationName'
 
 interface Props {
   envelopeTop: number
@@ -12,14 +13,24 @@ interface Props {
 export function ZoneDatasetCreateDialog({ envelopeTop, envelopeBase, onClose }: Props) {
   const wellId = useZoneCreatorWell()
   const { setDataset } = useZoneCreatorActions()
+  const datasets = useWellZoneDatasets(wellId ?? '')
   const loadDatasetsForWell = useZonesTrackStore((s) => s.loadDatasetsForWell)
   const loadDataset = useZonesTrackStore((s) => s.loadDataset)
 
-  const [name, setName] = useState('')
+  const [name, setName] = useState('zonation_1')
   const [description, setDescription] = useState('')
   const [top, setTop] = useState(envelopeTop)
   const [base, setBase] = useState(envelopeBase)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!wellId) return
+    void loadDatasetsForWell(wellId)
+  }, [loadDatasetsForWell, wellId])
+
+  useEffect(() => {
+    setName(nextZonationName(datasets))
+  }, [datasets])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()

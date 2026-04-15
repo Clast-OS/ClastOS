@@ -50,7 +50,7 @@ export async function postZoneEdit(
       ops: ops.map((op) => ({ ...op, type: typeof op.type === 'string' ? op.type : op.op })),
       base_seq,
     }),
-  })
+  }, 1)
 }
 
 export async function undoZoneEdit(datasetId: string): Promise<ZoneDataset> {

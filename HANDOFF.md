@@ -15,8 +15,22 @@ Warnings:
 - Broken DuckDB projects now fail with a stable plain-English WAL-recovery message, but the underlying database/WAL state is unchanged and may still need manual recovery
 - Full verification after this session: `cd backend && python -m pytest tests/ -v -q` => `97 passed, 1 skipped`; `npm run typecheck --silent` passes
 
-Last agent: Claude (claude/beautiful-brown worktree)
+Last agent: Gemini CLI
 
+Completed:
+- Investigated and audited Workflow Scope node functionality and dropdown menus.
+- Identified and reported on dropdown visibility caps (16/12) and MD range limitations.
+- Updated docs/CODEMAP.md to include nextZonationName.ts and fetchBackend.test.ts.
+- Verified system state with backend tests and frontend typecheck.
+- Committed all pending changes in the repository.
+
+Next:
+- Implement the proposed fixes for Scope dropdown result capping (increase to 100+ and add result count).
+- Consolidate well name input logic in Scope wells section.
+- Resolve 80-line rule violations in large files like useCanvasZones.tsx.
+
+Last agent: Claude (claude/beautiful-brown worktree)
+...
 Completed: Zone Creator — full implementation (backend + frontend, all three UI slices)
 
 Backend — Zone System:

@@ -50,7 +50,9 @@ export function useZoneCreationMode(): ZoneCreationMode {
         { op: 'replace_all', slots: specs },
       ]
       try {
-        await postZoneEdit(s.datasetId, ops, 0)
+        await loadDataset(s.datasetId)
+        const dataset = useZonesTrackStore.getState().loadedDatasets[s.datasetId]
+        await postZoneEdit(s.datasetId, ops, dataset?.seq ?? 0)
         await loadDataset(s.datasetId)
         invalidate(s.wellId)
       } catch { /* ignore mid-session errors */ }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useProjectStore } from '../../../shared/stores/projectStore'
 import { useZoneCreatorActiveSlot, useZoneCreatorDataset } from './zoneCreatorStore'
 import { useLoadedZoneDataset, useZonesTrackStore } from '../zonesTrackStore'
 import { postZoneEdit } from '../zonesApi'
@@ -7,8 +8,10 @@ import { buildRenameOp } from '../trackTypes/zonesTrackGestures'
 export function ZoneCreatorSlotInspector() {
   const slotId = useZoneCreatorActiveSlot()
   const datasetId = useZoneCreatorDataset()
+  const refreshProjectBrowser = useProjectStore((s) => s.refreshProjectBrowser)
   const dataset = useLoadedZoneDataset(datasetId ?? '')
   const loadDataset = useZonesTrackStore((s) => s.loadDataset)
+  const loadDatasetsForWell = useZonesTrackStore((s) => s.loadDatasetsForWell)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
 
@@ -21,10 +24,12 @@ export function ZoneCreatorSlotInspector() {
   }
 
   async function confirmEdit() {
-    if (!slotId) return
+    if (!slotId || !dataset) return
     setEditing(false)
-    await postZoneEdit(datasetId!, [buildRenameOp(slotId, draft || null)], 0)
+    await postZoneEdit(datasetId!, [buildRenameOp(slotId, draft || null)], dataset.seq)
     await loadDataset(datasetId!)
+    await loadDatasetsForWell(dataset.well_id)
+    await refreshProjectBrowser()
   }
 
   function cancelEdit() {
