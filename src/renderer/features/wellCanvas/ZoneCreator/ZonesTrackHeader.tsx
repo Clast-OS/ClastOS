@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useWellZoneDatasets, useZonesTrackStore } from '../zonesTrackStore'
 
 interface Props {
@@ -10,10 +11,9 @@ export function ZonesTrackHeader({ wellId, currentDatasetId, onDatasetChange }: 
   const datasets = useWellZoneDatasets(wellId)
   const loadDatasetsForWell = useZonesTrackStore((s) => s.loadDatasetsForWell)
 
-  // Trigger load if not already loaded
-  if (datasets.length === 0) {
-    void loadDatasetsForWell(wellId)
-  }
+  useEffect(() => {
+    if (datasets.length === 0) loadDatasetsForWell(wellId)
+  }, [wellId]) // loadDatasetsForWell is a stable Zustand action
 
   return (
     <div className="flex items-center px-1 h-full">

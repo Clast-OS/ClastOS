@@ -38,8 +38,10 @@ const useZonesTrackStore = create<ZonesTrackState>((set, get) => ({
   },
 }))
 
+const EMPTY_DATASETS: ZoneDatasetMeta[] = []
+
 export function useWellZoneDatasets(wellId: string): ZoneDatasetMeta[] {
-  return useZonesTrackStore((s) => s.datasetsByWell[wellId] ?? [])
+  return useZonesTrackStore((s) => s.datasetsByWell[wellId] ?? EMPTY_DATASETS)
 }
 
 export function useLoadedZoneDataset(datasetId: string): ZoneDataset | undefined {

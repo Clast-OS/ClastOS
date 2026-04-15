@@ -10,6 +10,7 @@ interface CanvasItem { canvasId: string; name: string; }
 function getDatasetIcon(type: string) {
     switch (type) {
         case 'formation_tops': return Layers;
+        case 'zonation': return Layers;
         case 'core': return FlaskConical;
         case 'interpreted': return GitBranch;
         case 'synthetic': return Cpu;

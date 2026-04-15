@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { ZoneSlotRow } from './ZoneSlotRow'
 import { useLinkedBoundaries } from './useLinkedBoundaries'
 import { useLoadedZoneDataset, useZonesTrackStore } from '../zonesTrackStore'
@@ -14,6 +14,10 @@ interface Props {
 export function ZoneSlotList({ datasetId }: Props) {
   const dataset = useLoadedZoneDataset(datasetId)
   const loadDataset = useZonesTrackStore((s) => s.loadDataset)
+
+  useEffect(() => {
+    loadDataset(datasetId)
+  }, [datasetId]) // loadDataset is a stable Zustand action
 
   const topLevelSlots = (dataset?.slots ?? [])
     .filter((s) => !s.parent_slot_id)

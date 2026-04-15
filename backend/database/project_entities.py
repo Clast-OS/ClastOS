@@ -23,6 +23,9 @@ def get_wells_with_datasets(conn: duckdb.DuckDBPyConnection) -> List[Dict[str, A
         for dr in ds_rows:
             c_rows = conn.execute("SELECT curve_id, curve_name, unit_original, curve_type, point_count FROM curves WHERE dataset_id = ? AND point_count > 0 ORDER BY curve_name", [dr[0]]).fetchall()
             datasets.append({"id": dr[0], "name": dr[1], "dataset_type": dr[2], "curves": [{"curve_id": c[0], "name": c[1], "unit": c[2], "category": c[3], "point_count": c[4]} for c in c_rows]})
+        zd_rows = conn.execute("SELECT id, name, kind FROM zone_datasets WHERE well_id = ? ORDER BY name", [well_id]).fetchall()
+        for zr in zd_rows:
+            datasets.append({"id": zr[0], "name": zr[1], "dataset_type": "zonation", "curves": []})
         wells.append({"well_id": well_id, "well_name": wr[1], "curve_count": wr[2], "depth_from": round(wr[3], 2) if wr[3] is not None else 0.0, "depth_to": round(wr[4], 2) if wr[4] is not None else 0.0, "unit_system": unit, "date_loaded": wr[5].isoformat() if wr[5] else None, "datasets": datasets})
     return wells
 

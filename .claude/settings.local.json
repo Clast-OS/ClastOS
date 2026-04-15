@@ -32,7 +32,11 @@
       "Bash(./node_modules/.bin/tsc --noEmit)",
       "Bash(export NVM_DIR=\"$HOME/.nvm\")",
       "Bash(. \"$NVM_DIR/nvm.sh\")",
-      "Bash(nvm use:*)"
+      "Bash(nvm use:*)",
+      "Bash(grep -n \"useZoneCreatorActions\" src/renderer/features/wellCanvas/ZoneCreator/*.tsx)",
+      "Bash(grep -B3 -A3 \"ZonesTabPanel\\\\|ZoneCreatorPanel\" /Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/ZoneCreator/*.tsx)",
+      "Bash(python3 -c \"import duckdb; print\\(duckdb.__version__\\)\")",
+      "Bash(pip3 show:*)"
     ]
   }
 }

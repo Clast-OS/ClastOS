@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git -C /Users/evaristo_ariza/ClastOS log --oneline -6)"
+    ]
+  }
+}

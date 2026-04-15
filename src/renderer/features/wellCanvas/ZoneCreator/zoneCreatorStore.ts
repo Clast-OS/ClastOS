@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 
 interface ZoneCreatorState {
   selectedWellId: string | null
@@ -31,11 +32,13 @@ export function useZoneCreatorActiveSlot(): string | null {
 }
 
 export function useZoneCreatorActions() {
-  return useZoneCreatorStore((s) => ({
-    setWell: s.setWell,
-    setDataset: s.setDataset,
-    setActiveSlot: s.setActiveSlot,
-  }))
+  return useZoneCreatorStore(
+    useShallow((s) => ({
+      setWell: s.setWell,
+      setDataset: s.setDataset,
+      setActiveSlot: s.setActiveSlot,
+    }))
+  )
 }
 
 export { useZoneCreatorStore }
