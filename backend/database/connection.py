@@ -1,10 +1,11 @@
 from contextlib import contextmanager
 import threading
-from typing import Dict, Iterator, Optional
+from typing import Iterator, Optional
 
 import duckdb
-from database.schema import init_schema
 from database.connection_project import set_active_project
+from database.project_db_connect import open_project_database
+from database.schema import init_schema
 
 
 class DuckDBConnectionManager:
@@ -32,7 +33,7 @@ class DuckDBConnectionManager:
 
             try:
                 print("[DB] Calling duckdb.connect()...")
-                self._connection = duckdb.connect(self._db_path)
+                self._connection = open_project_database(self._db_path)
                 print("[DB] ✓ Connection established.")
                 print("[DB] Initializing schema...")
                 init_schema(self._connection)

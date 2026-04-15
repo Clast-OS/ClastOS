@@ -3,6 +3,7 @@ import os
 import duckdb
 from typing import Dict, Any
 from .connection import get_db
+from .project_db_connect import open_project_database
 
 
 def get_project_metadata(project_path: str) -> Dict[str, Any]:
@@ -19,7 +20,7 @@ def get_project_metadata(project_path: str) -> Dict[str, Any]:
     except Exception:
         pass
     if conn is None:
-        conn = duckdb.connect(db_path)
+        conn = open_project_database(db_path)
         is_temp = True
     try:
         project = conn.execute("SELECT project_name, coordinate_system, unit_system, created_date, last_modified FROM projects LIMIT 1").fetchone()

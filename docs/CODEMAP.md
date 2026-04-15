@@ -149,6 +149,12 @@ Tables split into `backend/database/tables/`:
 - Workflow runner tables — backend/database/tables/wf_runner.py
 - Display tables — backend/database/tables/tables_display.py
 
+## Project Access
+- **project_db_connect.py** — backend/database/project_db_connect.py:7
+  - Shared `open_project_database(...)` helper that wraps `duckdb.connect(...)` and converts raw WAL-replay/internal-open failures into plain-English project-open errors for discovery and active-project initialization
+- **test_project_open_failures.py** — backend/tests/test_project_open_failures.py:13
+  - Regression coverage for sanitized WAL-recovery failures during `/projects/discover` metadata reads and `/projects/open` initialization
+
 ## Frontend Stores
 - **useCrossplotStore** — features/crossplot/crossplotStore.ts
 - **appStore** — shared/stores/appStore.ts

@@ -1,3 +1,20 @@
+Last agent: Codex
+
+Completed:
+- Added [backend/database/project_db_connect.py](/Users/evaristo_ariza/ClastOS/backend/database/project_db_connect.py) so project discovery/open uses one shared DuckDB open path with sanitized WAL-recovery/corruption errors instead of bubbling raw DuckDB internal assertions
+- Wired [backend/database/connection.py](/Users/evaristo_ariza/ClastOS/backend/database/connection.py) and [backend/database/project_metadata.py](/Users/evaristo_ariza/ClastOS/backend/database/project_metadata.py) through that helper, which covers welcome-screen discovery, `/projects/open`, and restore-on-restart flows
+- Added [backend/tests/test_project_open_failures.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_project_open_failures.py) to lock the WAL-failure behavior down
+- Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) with the new project-access helper/test entries
+
+Next:
+- If the user still needs the damaged project reopened, decide on a recovery path for the actual `project.duckdb.wal` file; this patch only improves detection/reporting and does not auto-repair or delete WAL files
+- Consider a user-facing recovery affordance for broken projects (for example, clearer alert text or a dedicated recovery action) if we want something beyond the backend’s sanitized error message
+- Keep the unrelated in-progress local changes intact; they were already present before this WAL-handling fix
+
+Warnings:
+- Broken DuckDB projects now fail with a stable plain-English WAL-recovery message, but the underlying database/WAL state is unchanged and may still need manual recovery
+- Full verification after this session: `cd backend && python -m pytest tests/ -v -q` => `97 passed, 1 skipped`; `npm run typecheck --silent` passes
+
 Last agent: Claude (claude/beautiful-brown worktree)
 
 Completed: Zone Creator — full implementation (backend + frontend, all three UI slices)
