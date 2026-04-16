@@ -146,7 +146,7 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const matchingCurveIds = universe?.curves.filter(c => c.satisfies_requirement).map(c => c.curve_id) || [];
 
   return (
-    <div className="flex flex-col gap-4 p-1 max-h-[70vh] overflow-y-auto overflow-x-hidden">
+    <div className="flex flex-col gap-4 p-1 overflow-y-auto overflow-x-hidden">
       <div className="flex flex-col gap-2">
         <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold px-1 sticky top-0 bg-slate-900/95 py-1 z-10">
           Scope Oracle

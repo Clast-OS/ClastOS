@@ -36,7 +36,10 @@
       "Bash(grep -n \"useZoneCreatorActions\" src/renderer/features/wellCanvas/ZoneCreator/*.tsx)",
       "Bash(grep -B3 -A3 \"ZonesTabPanel\\\\|ZoneCreatorPanel\" /Users/evaristo_ariza/ClastOS/src/renderer/features/wellCanvas/ZoneCreator/*.tsx)",
       "Bash(python3 -c \"import duckdb; print\\(duckdb.__version__\\)\")",
-      "Bash(pip3 show:*)"
+      "Bash(pip3 show:*)",
+      "Bash(git -C /Users/evaristo_ariza/ClastOS log --oneline)",
+      "Bash(git -C /Users/evaristo_ariza/ClastOS show f968dd9:src/renderer/workflow/nodes/scope.ts)",
+      "Bash(ls -la /Users/evaristo_ariza/ClastOS/backend/api/*.py)"
     ]
   }
 }

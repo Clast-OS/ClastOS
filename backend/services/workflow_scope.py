@@ -35,6 +35,7 @@ def _scope_payload(conn, well, query: Dict[str, Any]) -> Optional[Dict[str, Any]
     if not curves:
         return None
     curve = max(curves, key=lambda item: item["point_count"])
+    # Backward-compat: emit both `quantity_type` (legacy) and `measurement` (v1)
     return {
         "well_id": well_id,
         "well_name": well_name,
@@ -43,6 +44,7 @@ def _scope_payload(conn, well, query: Dict[str, Any]) -> Optional[Dict[str, Any]
         "curve_id": curve["curve_id"],
         "curve_name": curve["curve_name"],
         "standard_mnemonic": curve["standard_mnemonic"],
-        "quantity_type": curve["quantity_type"],
+        "quantity_type": curve.get("quantity_type"),
+        "measurement": curve.get("measurement") or curve.get("quantity_type"),
         "intervals": scope_intervals(conn, well_id, query),
     }

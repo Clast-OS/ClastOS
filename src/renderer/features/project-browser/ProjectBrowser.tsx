@@ -1,8 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useCallback } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useProjectStore } from '../../shared/stores/projectStore';
 import { useCanvasStore } from '../../stores/canvasStore';
 import { useAppStore } from '../../shared/stores/appStore';
+import { fetchBackend } from '../../lib/fetchBackend';
 import WellNode from './components/WellNode';
 import ProjectContextMenu from './components/ProjectContextMenu';
 import DeleteConfirmBox from './components/DeleteConfirmBox';
@@ -18,6 +19,8 @@ const ProjectBrowser: React.FC = () => {
     const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
     const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirm | null>(null);
     const [formationTops, setFormationTops] = useState<Record<string, { depth: number; value: string }[]>>({});
+    const [renaming, setRenaming] = useState<{ id: string; type: string; currentName: string } | null>(null);
+    const [newName, setNewName] = useState('');
 
     const { wells, refreshProjectBrowser, activeProject } = useProjectStore(useShallow((s) => ({ wells: s.wells, refreshProjectBrowser: s.refreshProjectBrowser, activeProject: s.activeProject })));
     const { canvases, saveStatusByCanvasId, setActiveCanvas, setActiveWell, inspectProjectCurve, inspectProjectDataset, inspectProjectWell, openWellCanvasForWell } = useCanvasStore(useShallow((s) => ({ canvases: s.canvases, saveStatusByCanvasId: s.saveStatusByCanvasId, setActiveCanvas: s.setActiveCanvas, setActiveWell: s.setActiveWell, inspectProjectCurve: s.inspectProjectCurve, inspectProjectDataset: s.inspectProjectDataset, inspectProjectWell: s.inspectProjectWell, openWellCanvasForWell: s.openWellCanvasForWell })));
@@ -27,11 +30,66 @@ const ProjectBrowser: React.FC = () => {
     useProjectBrowserEffects({ containerRef, activeProject, wells, expandedNodes, selectedNode, deleteConfirm, setLoading, setExpandedNodes, setContextMenu, setDeleteConfirm, refreshProjectBrowser });
 
     const { handleDelete } = useProjectBrowserDeleteActions(setDeleteConfirm, setSelectedNode, refreshProjectBrowser);
+
+    const handleRename = useCallback(async () => {
+        if (!renaming || !newName.trim()) return;
+        try {
+            const endpoint = renaming.type === 'well' ? `/projects/wells/${renaming.id}/rename`
+                : renaming.type === 'dataset' ? `/projects/datasets/${renaming.id}/rename`
+                : renaming.type === 'curve' ? `/projects/curves/${renaming.id}/rename`
+                : `/projects/zone-datasets/${renaming.id}/rename`;
+            await fetchBackend(endpoint, {
+                method: 'PATCH',
+                body: JSON.stringify({ new_name: newName.trim() }),
+            });
+            setRenaming(null);
+            setNewName('');
+            refreshProjectBrowser();
+        } catch (e) {
+            console.error('Rename failed:', e);
+        }
+    }, [renaming, newName, refreshProjectBrowser]);
+
+    const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+        if (renaming) {
+            if (e.key === 'Enter') handleRename();
+            else if (e.key === 'Escape') { setRenaming(null); setNewName(''); }
+            return;
+        }
+        if (e.key === 'F2' && selectedNode) {
+            e.preventDefault();
+            const parts = selectedNode.split('|');
+            if (parts.length >= 2) {
+                const type = parts[0];
+                const id = parts[1];
+                const name = parts[2];
+                setRenaming({ id, type, currentName: name });
+                setNewName(name);
+            }
+        }
+    }, [renaming, selectedNode, handleRename]);
     const { handleOpenWell, handleCurveDragStart, handleDatasetDragStart, handleWellDragStart, handleCanvasDragStart, toggleNode, toggleNodeById, handleNodeClick, handleContextMenu, fetchFormationTops, canvasesForWell } = useProjectBrowserOpenActions(projectUnit, setActiveWell, openWellCanvasForWell, setCurrentView, setContextMenu, setSelectedNode, setDeleteConfirm, setExpandedNodes, setFormationTops, canvases, saveStatusByCanvasId);
     const { handleCurveInspect, handleDatasetInspect, handleWellInspect } = useProjectBrowserInspectActions(projectUnit, setActiveWell, setCurrentView, inspectProjectCurve, inspectProjectDataset, inspectProjectWell, activeProject);
 
     return (
-        <div ref={containerRef} className="flex flex-col h-full w-[240px] bg-[#0D1117] border-r border-[#1E2530] relative" tabIndex={0} onMouseDown={() => containerRef.current?.focus()}>
+        <div ref={containerRef} className="flex flex-col h-full w-[240px] bg-[#0D1117] border-r border-[#1E2530] relative" tabIndex={0} onMouseDown={() => containerRef.current?.focus()} onKeyDown={handleKeyDown}>
+            {renaming && (
+                <div className="absolute left-0 right-0 top-10 mx-2 z-50 bg-[#161B22] border border-[#3B82F6] rounded-[6px] p-2 flex flex-col gap-2 shadow-2xl">
+                    <span className="text-[10px] text-[#94A3B8]">Rename to:</span>
+                    <input
+                        autoFocus
+                        value={newName}
+                        onChange={(e) => setNewName(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); if (e.key === 'Escape') { setRenaming(null); setNewName(''); } }}
+                        className="bg-[#0D1117] border border-[#30363D] rounded px-2 py-1 text-[12px] text-[#F0F4F8] outline-none focus:border-[#3B82F6]"
+                        placeholder="New name"
+                    />
+                    <div className="flex gap-2 justify-end">
+                        <button onClick={() => { setRenaming(null); setNewName(''); }} className="text-[10px] text-[#64748B] hover:text-[#94A3B8]">Cancel</button>
+                        <button onClick={handleRename} className="text-[10px] text-[#3B82F6] hover:text-[#60A5FA] font-medium">Save</button>
+                    </div>
+                </div>
+            )}
             <div className="px-3 py-2 flex-shrink-0"><span className="text-[10px] font-inter font-semibold uppercase text-[#64748B] tracking-widest">Project</span></div>
             <div className="flex-1 overflow-y-auto custom-scrollbar" style={{ padding: '8px 0' }}>
                 {loading
@@ -44,7 +102,7 @@ const ProjectBrowser: React.FC = () => {
                 }
             </div>
             <DeleteConfirmBox deleteConfirm={deleteConfirm} projectUnit={projectUnit} onConfirm={(c) => void handleDelete(c)} onCancel={() => setDeleteConfirm(null)} />
-            <ProjectContextMenu contextMenu={contextMenu} onOpenWell={handleOpenWell} onSetDeleteConfirm={setDeleteConfirm} onClose={() => setContextMenu(null)} />
+            <ProjectContextMenu contextMenu={contextMenu} onOpenWell={handleOpenWell} onSetDeleteConfirm={setDeleteConfirm} onClose={() => setContextMenu(null)} onRename={(id, type, name) => { setRenaming({ id, type, currentName: name }); setNewName(name); }} />
         </div>
     );
 };

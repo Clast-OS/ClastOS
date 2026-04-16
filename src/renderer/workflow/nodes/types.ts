@@ -24,6 +24,7 @@ export interface WorkflowNodeRegistration {
   inputBindings: Record<string, WorkflowInputBindingRule>
   customization: WorkflowCustomization
   defaultCanvasTemplate: NodeCanvasTemplate | null
+  editor?: React.ComponentType<{ workflowId: string; nodeId: string; config: Record<string, unknown> }>
   scopeHints?: {
     autoAttachScope?: boolean
     zoneModeDefault?: string

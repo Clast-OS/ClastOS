@@ -1,5 +1,5 @@
 import React from 'react';
-import { Eye, Trash2, Upload } from 'lucide-react';
+import { Eye, Trash2, Upload, Pencil } from 'lucide-react';
 import type { ContextMenuState, DeleteConfirm } from '../types';
 import type { Well, Dataset, Curve } from '../types';
 import { useImportWizardStore } from '../../import-wizard';
@@ -12,9 +12,10 @@ interface Props {
     onOpenWell: (wellId: string, wellName: string) => void;
     onSetDeleteConfirm: (confirm: DeleteConfirm) => void;
     onClose: () => void;
+    onRename?: (id: string, type: string, currentName: string) => void;
 }
 
-const ProjectContextMenu: React.FC<Props> = ({ contextMenu, onOpenWell, onSetDeleteConfirm, onClose }) => {
+const ProjectContextMenu: React.FC<Props> = ({ contextMenu, onOpenWell, onSetDeleteConfirm, onClose, onRename }) => {
     const openImportWizard = useImportWizardStore((s) => s.open);
     const setSelectedWell = useImportWizardStore((s) => s.setSelectedWell);
 
@@ -25,6 +26,7 @@ const ProjectContextMenu: React.FC<Props> = ({ contextMenu, onOpenWell, onSetDel
 
     if (type === 'well') {
         const wellNode = node as Well;
+        items.push({ icon: <Pencil size={14} />, title: 'Rename (F2)', action: () => { onClose(); onRename?.(wellNode.well_id, 'well', wellNode.well_name); } });
         items.push({ icon: <Eye size={14} />, title: 'Open in Viewer', action: () => onOpenWell(wellNode.well_id, wellNode.well_name) });
         items.push({
             icon: <Upload size={14} />,
@@ -38,9 +40,11 @@ const ProjectContextMenu: React.FC<Props> = ({ contextMenu, onOpenWell, onSetDel
         items.push({ icon: <Trash2 size={14} />, title: 'Delete Well', danger: true, action: () => close({ type: 'well', name: wellNode.well_name, id: wellNode.well_id, nodeId }) });
     } else if (type === 'dataset') {
         const datasetNode = node as Dataset;
+        items.push({ icon: <Pencil size={14} />, title: 'Rename (F2)', action: () => { onClose(); onRename?.(datasetNode.id, 'dataset', datasetNode.name); } });
         items.push({ icon: <Trash2 size={14} />, title: 'Remove Dataset', danger: true, action: () => close({ type: 'dataset', name: datasetNode.name, id: datasetNode.id, nodeId }) });
     } else if (type === 'curve') {
         const curveNode = node as Curve;
+        items.push({ icon: <Pencil size={14} />, title: 'Rename (F2)', action: () => { onClose(); onRename?.(curveNode.curve_id, 'curve', curveNode.name); } });
         items.push({ icon: <Trash2 size={14} />, title: 'Remove Curve', danger: true, action: () => close({ type: 'curve', name: curveNode.name, id: curveNode.curve_id, nodeId }) });
     } else if (type === 'top') {
         const topNode = node as unknown as TopNode;

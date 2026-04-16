@@ -16,6 +16,7 @@ from api import (
     scope as scope_api,
     vault,
     workflow_runner,
+    workflow_scope_oracle,
     zones_datasets,
     zones_edit,
 )
@@ -41,6 +42,7 @@ app.include_router(canvases.router)
 app.include_router(crossplot.router)
 app.include_router(formation_tops_compat.router)
 app.include_router(scope_api.router)
+app.include_router(workflow_scope_oracle.router)
 app.include_router(workflow_runner.router)
 app.include_router(inventory_api.router)
 app.include_router(import_commit_api.router)
