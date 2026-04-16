@@ -37,7 +37,7 @@ export function WorkflowNodeProperties(props: Props) {
   const config = <><WorkflowBindingSection bindings={props.bindings} labels={props.labels} onApply={props.onApplyBinding} />{props.registration.configFields.length > 0 && <div className="space-y-2"><p className="text-xs uppercase tracking-widest text-slate-500">Configuration</p>{props.registration.configFields.map((field) => <WorkflowNodeConfigField key={field.key} field={field} value={props.node.config[field.key]} onChange={(value) => props.onChangeField(field.key, value)} />)}</div>}</>
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4 p-4 overflow-y-auto h-full">
       {!isScopeNode && (
         <>
           <div><p className="mb-1 text-xs uppercase tracking-widest text-slate-500">{props.registration.displayName}</p><p className="text-xs text-slate-600">{props.registration.description}</p><p className="mt-2 text-[11px] text-slate-500">{props.registration.category} / {props.registration.kind}</p></div>
