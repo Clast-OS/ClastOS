@@ -5,7 +5,7 @@ import { WorkflowNodeHints } from './WorkflowNodeHints'
 import { WorkflowOutputConfigSection } from './WorkflowOutputConfigSection'
 import { WorkflowPropertiesTabs } from './WorkflowPropertiesTabs'
 import { WorkflowScopePreview } from './WorkflowScopePreview'
-import { ScopeQueryEditor } from '../../workflow/components/ScopeQueryEditor'
+import { ScopeOraclePanel } from '../../workflow/components/ScopeOraclePanel'
 import { VshalePropertiesPanel } from '../../workflow/components/VshalePropertiesPanel'
 import type { Well } from '../../features/project-browser/types'
 import type { WorkflowBindingMatch } from '../../workflow/resolveAutoBindings'
@@ -46,7 +46,7 @@ export function WorkflowNodeProperties(props: Props) {
         </>
       )}
       {props.registration.type === 'scope_well' && <WorkflowScopePreview activeWellId={props.activeWellId} computeConfig={props.consumerConfig} config={props.node.config} output={props.node.outputs.scope} wells={props.wells} />}
-      {props.registration.type === 'scope' && <ScopeQueryEditor workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />}
+      {props.registration.type === 'scope' && <ScopeOraclePanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />}
       {isVshaleNode && <VshalePropertiesPanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />}
       {!isVshaleNode && (showTabs ? <><WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} />{activeTab === 'config' ? config : <WorkflowOutputConfigSection value={props.node.outputConfig} onChange={props.onChangeOutput} />}</> : <>{showsOutputConfig && <WorkflowOutputConfigSection value={props.node.outputConfig} onChange={props.onChangeOutput} />}{config}</>)}
     </div>
