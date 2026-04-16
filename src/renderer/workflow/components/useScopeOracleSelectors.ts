@@ -23,6 +23,22 @@ export function useScopeOracleSelectors(
   const visibleWells = useMemo(() => {
     if (!universe) return [];
     
+    // If curves are selected, filter wells to only those containing any of the selected curves
+    if (selection.curve_ids.length > 0) {
+      const wellsWithSelectedCurves = new Set<string>();
+      universe.curves
+        .filter(c => selection.curve_ids.includes(c.curve_id))
+        .forEach(c => wellsWithSelectedCurves.add(c.well_id));
+      return universe.wells
+        .filter(w => wellsWithSelectedCurves.has(w.well_id))
+        .map(w => ({
+          id: w.well_id,
+          name: w.well_name,
+          satisfies: w.satisfies_requirement,
+          meta: `${w.operator} · ${w.field}`
+        }));
+    }
+    
     // If zones mode with selected zones, filter wells to only those with curves in zone depth range
     if (selection.interval.mode === 'zones' && zoneDepthRange && selection.interval.zone_ids.length > 0) {
       const wellsWithZoneCurves = new Set<string>();
@@ -46,14 +62,24 @@ export function useScopeOracleSelectors(
       satisfies: w.satisfies_requirement,
       meta: `${w.operator} · ${w.field}`
     }));
-  }, [universe, selection.interval, zoneDepthRange, selectedZones]);
+  }, [universe, selection.interval, zoneDepthRange, selectedZones, selection.curve_ids]);
 
-  const visibleDatasets = useMemo(() => {
+const visibleDatasets = useMemo(() => {
     if (!universe) return [];
     
     // Filter datasets to only those for selected wells
     let datasets = universe.datasets
       .filter(d => selection.well_ids.includes(d.well_id));
+    
+    // If curves are selected, also filter datasets to only those containing selected curves
+    if (selection.curve_ids.length > 0) {
+      const selectedDatasetIds = new Set(
+        universe.curves
+          .filter(c => selection.curve_ids.includes(c.curve_id))
+          .map(c => c.dataset_id)
+      );
+      datasets = datasets.filter(d => selectedDatasetIds.has(d.dataset_id));
+    }
     
     // If zones mode, also filter by zone depth overlap
     if (selection.interval.mode === 'zones' && zoneDepthRange && selection.interval.zone_ids.length > 0) {
@@ -65,13 +91,13 @@ export function useScopeOracleSelectors(
       });
     }
     
-return datasets.map(d => ({
-        id: d.dataset_id,
-        name: d.dataset_name,
-        satisfies: d.satisfies_requirement,
-        meta: `Well: ${d.well_id}`
-      }));
-  }, [universe, selection.well_ids, selection.interval, zoneDepthRange]);
+    return datasets.map(d => ({
+      id: d.dataset_id,
+      name: d.dataset_name,
+      satisfies: d.satisfies_requirement,
+      meta: `Well: ${d.well_id}`
+    }));
+  }, [universe, selection.well_ids, selection.interval, zoneDepthRange, selection.curve_ids]);
 
   const visibleCurves = useMemo(() => {
     if (!universe) return [];
