@@ -1,10 +1,11 @@
 import { Filter } from 'lucide-react'
 import type { WorkflowNodeRegistration } from './types'
+import { ScopeOraclePanel } from '../components/ScopeOraclePanel'
 
 export const ScopeNode: WorkflowNodeRegistration = {
   type: 'scope',
-  displayName: 'Scope (Query)',
-  description: 'Resolve wells and datasets from the project browser for downstream workflow nodes.',
+  displayName: 'Scope (Oracle)',
+  description: 'Proactively identify and select the best wells and curves for your workflow.',
   icon: Filter,
   category: 'Source',
   kind: 'source',
@@ -12,10 +13,11 @@ export const ScopeNode: WorkflowNodeRegistration = {
   inputs: [],
   outputs: [
     { id: 'wells', name: 'Wells', type: 'scope_list', required: true, multiple: false },
-    { id: 'scope', name: 'Scope (single)', type: 'scope', required: false, multiple: false },
+    { id: 'scope', name: 'Scope (v1)', type: 'scope', required: false, multiple: false },
   ],
-  defaultConfig: { query: { wells: { ids: [], name_in: [] }, datasets: { name_in: [] }, curves: { mnemonics: ['GR'], measurement_in: ['gamma_ray'], require_all: false }, zone_mode: 'full_dataset', zone_dataset_name: '', zone_names: [] } },
+  defaultConfig: {},
   configFields: [],
+  editor: ScopeOraclePanel,
   inputBindings: {},
   customization: { config: true, inputBinding: false, outputNaming: false },
   defaultCanvasTemplate: null,

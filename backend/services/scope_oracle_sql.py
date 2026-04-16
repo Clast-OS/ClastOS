@@ -1,0 +1,75 @@
+from typing import Dict, List, Any
+
+def get_annotated_entities_sql(axis: str) -> str:
+    filter_col = "measurement" if axis == "measurement" else "name"
+    return f"""
+    WITH matching_curves AS (
+        SELECT 
+            c.id as curve_id,
+            c.name as curve_name,
+            c.name as standard_mnemonic,
+            c.measurement,
+            c.point_count,
+            c.well_id,
+            c.dataset_id,
+            CASE WHEN c.{filter_col} = ? THEN TRUE ELSE FALSE END as satisfies_requirement
+        FROM curves c
+        JOIN datasets d ON c.dataset_id = d.id
+        JOIN wells w ON d.well_id = w.well_id
+        WHERE w.is_active = TRUE
+    ),
+    well_stats AS (
+        SELECT 
+            well_id,
+            COUNT(*) FILTER (WHERE satisfies_requirement) as matching_curve_count,
+            BOOL_OR(satisfies_requirement) as satisfies_requirement
+        FROM matching_curves
+        GROUP BY well_id
+    ),
+    dataset_stats AS (
+        SELECT 
+            dataset_id,
+            COUNT(*) FILTER (WHERE satisfies_requirement) as matching_curve_count,
+            BOOL_OR(satisfies_requirement) as satisfies_requirement
+        FROM matching_curves
+        GROUP BY dataset_id
+    )
+    SELECT 
+        w.well_id, w.well_name, NULL as field, NULL as operator,
+        COALESCE(ws.satisfies_requirement, FALSE) as well_satisfies,
+        COALESCE(ws.matching_curve_count, 0) as well_matching_count,
+        d.id as dataset_id, d.name as dataset_name, d.dataset_type,
+        COALESCE(ds.satisfies_requirement, FALSE) as dataset_satisfies,
+        COALESCE(ds.matching_curve_count, 0) as dataset_matching_count,
+        mc.curve_id, mc.curve_name, mc.standard_mnemonic, mc.measurement, mc.point_count,
+        COALESCE(mc.satisfies_requirement, FALSE) as curve_satisfies
+    FROM wells w
+    LEFT JOIN datasets d ON w.well_id = d.well_id
+    LEFT JOIN matching_curves mc ON d.id = mc.dataset_id
+    LEFT JOIN well_stats ws ON w.well_id = ws.well_id
+    LEFT JOIN dataset_stats ds ON d.id = ds.dataset_id
+    WHERE w.is_active = TRUE
+    """
+
+def get_annotated_zones_sql(axis: str) -> str:
+    filter_col = "measurement" if axis == "measurement" else "name"
+    return f"""
+    SELECT 
+        zs.id as zone_id, zs.zone_name, zs.top_md, zs.base_md,
+        zs.dataset_id as zonation_dataset_id, zd.well_id,
+        EXISTS (
+            SELECT 1 FROM curves c
+            WHERE c.well_id = zd.well_id
+            AND c.{filter_col} = ?
+            AND NOT (c.depth_to < zs.top_md OR c.depth_from > zs.base_md)
+        ) as satisfies_requirement,
+        (
+            SELECT GROUP_CONCAT(c.id) FROM curves c
+            WHERE c.well_id = zd.well_id
+            AND c.{filter_col} = ?
+            AND NOT (c.depth_to < zs.top_md OR c.depth_from > zs.base_md)
+        ) as overlapping_curve_ids
+    FROM zone_slots zs
+    JOIN zone_datasets zd ON zs.dataset_id = zd.id
+    WHERE zs.zone_name IS NOT NULL AND TRIM(zs.zone_name) <> ''
+    """
