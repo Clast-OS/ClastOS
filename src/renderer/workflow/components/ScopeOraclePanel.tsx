@@ -23,24 +23,48 @@ const DEFAULT_SELECTION: ScopeSelection = {
   },
 };
 
-export function ScopeOraclePanel({ workflowId, nodeId }: Props) {
+export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const updateNodeOutputs = useWorkflowStore((state) => state.updateNodeOutputs);
+  const updateNodeConfig = useWorkflowStore((state) => state.updateNodeConfig);
   const edges = useWorkflowStore((s) => s.getActiveWorkflow()?.edges || []);
   const nodes = useWorkflowStore((s) => s.getActiveWorkflow()?.nodes || []);
 
-  const [requirement, setRequirement] = useState<ScopeRequirement | null>(null);
+  // Initialize selection from config (persisted state)
+  const [requirement, setRequirement] = useState<ScopeRequirement | null>(
+    config.requirement as ScopeRequirement | null || null
+  );
   const [universe, setUniverse] = useState<OracleUniverse | null>(null);
-  const [selection, setSelection] = useState<ScopeSelection>(DEFAULT_SELECTION);
+  const [selection, setSelection] = useState<ScopeSelection>(
+    (config.selection as ScopeSelection) || DEFAULT_SELECTION
+  );
   const [isPassing, setIsPassing] = useState(false);
+
+  // Persist selection to config when it changes
+  const handleSelectionChange = useCallback((newSelection: ScopeSelection) => {
+    setSelection(newSelection);
+    updateNodeConfig(workflowId, nodeId, {
+      ...config,
+      selection: newSelection,
+    });
+  }, [workflowId, nodeId, config, updateNodeConfig]);
+
+  // Persist requirement to config when it changes
+  const handleRequirementChange = useCallback((newRequirement: ScopeRequirement | null) => {
+    setRequirement(newRequirement);
+    updateNodeConfig(workflowId, nodeId, {
+      ...config,
+      requirement: newRequirement,
+    });
+  }, [workflowId, nodeId, config, updateNodeConfig]);
 
   const { visibleWells, visibleDatasets, visibleCurves, readiness } = useScopeOracleSelectors(universe, selection, requirement);
 
-  useScopeOracleEffects(workflowId, nodeId, requirement, setRequirement, setUniverse, setSelection);
+  useScopeOracleEffects(workflowId, nodeId, requirement, handleRequirementChange, setUniverse, handleSelectionChange);
 
-  // Auto-seed selection when universe arrives
+  // Auto-seed selection when universe arrives (only if no saved selection)
   useEffect(() => {
-    if (universe) {
-      setSelection({
+    if (universe && selection.well_ids.length === 0 && selection.dataset_ids.length === 0 && selection.curve_ids.length === 0) {
+      handleSelectionChange({
         well_ids: universe.wells.filter(w => w.satisfies_requirement).map(w => w.well_id),
         dataset_ids: universe.datasets.filter(d => d.satisfies_requirement).map(d => d.dataset_id),
         curve_ids: universe.curves.filter(c => c.satisfies_requirement).map(c => c.curve_id),
@@ -68,13 +92,13 @@ export function ScopeOraclePanel({ workflowId, nodeId }: Props) {
     const reg = getNodeByType(targetNode.type);
     const hints = reg?.scopeHints;
     if (hints?.requiredMeasurements && hints.requiredMeasurements.length > 0) {
-      setRequirement({
+      handleRequirementChange({
         axis: 'measurement',
         value: hints.requiredMeasurements[0],
         source: 'vshale_hint',
       });
     }
-  }, [edges, nodes, nodeId]);
+  }, [edges, nodes, nodeId, handleRequirementChange]);
 
   const onPass = async () => {
     setIsPassing(true);
@@ -130,7 +154,7 @@ export function ScopeOraclePanel({ workflowId, nodeId }: Props) {
         <RequirementStrip
           requirement={requirement}
           isConnected={isConnected}
-          onClear={() => setRequirement(null)}
+          onClear={() => handleRequirementChange(null)}
           onRestore={handleRestore}
         />
       </div>
@@ -142,9 +166,9 @@ export function ScopeOraclePanel({ workflowId, nodeId }: Props) {
           label="Wells"
           rows={visibleWells}
           selected={selection.well_ids}
-          onToggle={(id) => setSelection(s => ({ ...s, well_ids: s.well_ids.includes(id) ? s.well_ids.filter(x => x !== id) : [...s.well_ids, id] }))}
-          onSelectAll={(ids) => setSelection(s => ({ ...s, well_ids: ids }))}
-          onClearAll={() => setSelection(s => ({ ...s, well_ids: [] }))}
+          onToggle={(id) => handleSelectionChange({ ...selection, well_ids: selection.well_ids.includes(id) ? selection.well_ids.filter(x => x !== id) : [...selection.well_ids, id] })}
+          onSelectAll={(ids) => handleSelectionChange({ ...selection, well_ids: ids })}
+          onClearAll={() => handleSelectionChange({ ...selection, well_ids: [] })}
           matchingIds={matchingWellIds}
         />
 
@@ -152,9 +176,9 @@ export function ScopeOraclePanel({ workflowId, nodeId }: Props) {
           label="Datasets"
           rows={visibleDatasets}
           selected={selection.dataset_ids}
-          onToggle={(id) => setSelection(s => ({ ...s, dataset_ids: s.dataset_ids.includes(id) ? s.dataset_ids.filter(x => x !== id) : [...s.dataset_ids, id] }))}
-          onSelectAll={(ids) => setSelection(s => ({ ...s, dataset_ids: ids }))}
-          onClearAll={() => setSelection(s => ({ ...s, dataset_ids: [] }))}
+          onToggle={(id) => handleSelectionChange({ ...selection, dataset_ids: selection.dataset_ids.includes(id) ? selection.dataset_ids.filter(x => x !== id) : [...selection.dataset_ids, id] })}
+          onSelectAll={(ids) => handleSelectionChange({ ...selection, dataset_ids: ids })}
+          onClearAll={() => handleSelectionChange({ ...selection, dataset_ids: [] })}
           matchingIds={matchingDatasetIds}
         />
 
@@ -162,16 +186,16 @@ export function ScopeOraclePanel({ workflowId, nodeId }: Props) {
           label="Curves"
           rows={visibleCurves}
           selected={selection.curve_ids}
-          onToggle={(id) => setSelection(s => ({ ...s, curve_ids: s.curve_ids.includes(id) ? s.curve_ids.filter(x => x !== id) : [...s.curve_ids, id] }))}
-          onSelectAll={(ids) => setSelection(s => ({ ...s, curve_ids: ids }))}
-          onClearAll={() => setSelection(s => ({ ...s, curve_ids: [] }))}
+          onToggle={(id) => handleSelectionChange({ ...selection, curve_ids: selection.curve_ids.includes(id) ? selection.curve_ids.filter(x => x !== id) : [...selection.curve_ids, id] })}
+          onSelectAll={(ids) => handleSelectionChange({ ...selection, curve_ids: ids })}
+          onClearAll={() => handleSelectionChange({ ...selection, curve_ids: [] })}
           matchingIds={matchingCurveIds}
         />
 
         <IntervalSelector
           selection={selection.interval}
           zones={universe?.zones || []}
-          onUpdate={(patch) => setSelection(s => ({ ...s, interval: { ...s.interval, ...patch } }))}
+          onUpdate={(patch) => handleSelectionChange({ ...selection, interval: { ...selection.interval, ...patch } })}
           wellNames={wellNamesMap}
         />
       </div>
