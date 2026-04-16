@@ -100,6 +100,8 @@ return datasets.map(d => ({
   const readiness = useMemo((): ScopeReadiness => {
     const blockers: string[] = [];
     const warnings: string[] = [];
+    const reqValue = requirement?.value || 'unknown';
+    const axisLabel = requirement?.axis === 'measurement' ? reqValue : reqValue;
 
     if (!requirement) {
       blockers.push('NO_REQUIREMENTS_SET');
@@ -111,7 +113,7 @@ return datasets.map(d => ({
     }
 
     if (universe.stats.matching_curves === 0) {
-      blockers.push('REQUIREMENT_UNSATISFIABLE_IN_PROJECT');
+      blockers.push(`No curves have ${axisLabel} — import data or edit curve measurement`);
     }
 
     if (selection.well_ids.length === 0) blockers.push('NO_WELLS_SELECTED');
@@ -120,46 +122,50 @@ return datasets.map(d => ({
 
     if (selection.well_ids.length > 0) {
         const selectedWells = universe.wells.filter(w => selection.well_ids.includes(w.well_id));
-        if (selectedWells.every(w => !w.satisfies_requirement)) {
-            blockers.push('SELECTED_WELLS_LACK_REQUIREMENT');
-        } else if (selectedWells.some(w => !w.satisfies_requirement)) {
-            warnings.push('SELECTION_INCLUDES_NON_MATCHING_WELLS');
+        const nonMatchingWells = selectedWells.filter(w => !w.satisfies_requirement);
+        if (nonMatchingWells.length === selectedWells.length) {
+            blockers.push(`None of the selected wells have ${axisLabel}`);
+        } else if (nonMatchingWells.length > 0) {
+            warnings.push(`${nonMatchingWells.length} selected well(s) don't have ${axisLabel} — they'll be skipped`);
         }
     }
 
     if (selection.dataset_ids.length > 0) {
         const selectedDatasets = universe.datasets.filter(d => selection.dataset_ids.includes(d.dataset_id));
-        if (selectedDatasets.every(d => !d.satisfies_requirement)) {
-            blockers.push('SELECTED_DATASETS_LACK_REQUIREMENT');
-        } else if (selectedDatasets.some(d => !d.satisfies_requirement)) {
-            warnings.push('SELECTION_INCLUDES_NON_MATCHING_DATASETS');
+        const nonMatchingDatasets = selectedDatasets.filter(d => !d.satisfies_requirement);
+        if (nonMatchingDatasets.length === selectedDatasets.length) {
+            blockers.push(`None of the selected datasets have ${axisLabel}`);
+        } else if (nonMatchingDatasets.length > 0) {
+            warnings.push(`${nonMatchingDatasets.length} selected dataset(s) don't have ${axisLabel} — they'll be skipped`);
         }
     }
 
     if (selection.curve_ids.length > 0) {
         const selectedCurves = universe.curves.filter(c => selection.curve_ids.includes(c.curve_id));
-        if (selectedCurves.every(c => !c.satisfies_requirement)) {
-            blockers.push('SELECTED_CURVES_LACK_REQUIREMENT');
-        } else if (selectedCurves.some(c => !c.satisfies_requirement)) {
-            warnings.push('SELECTION_INCLUDES_NON_MATCHING_CURVES');
+        const nonMatchingCurves = selectedCurves.filter(c => !c.satisfies_requirement);
+        if (nonMatchingCurves.length === selectedCurves.length) {
+            blockers.push(`None of the selected curves have ${axisLabel}`);
+        } else if (nonMatchingCurves.length > 0) {
+            warnings.push(`${nonMatchingCurves.length} selected curve(s) don't have ${axisLabel} — they'll be skipped`);
         }
     }
 
     if (selection.interval.mode === 'full_dataset') {
-        warnings.push('INTERVAL_DEFAULTED_TO_FULL_DATASET');
+        warnings.push('Interval defaulted to full dataset — confirm or switch to zones');
     }
 
     if (selection.interval.mode === 'zones') {
         if (!selection.interval.zonation_dataset_id) {
             blockers.push('ZONES_REQUESTED_BUT_NO_ZONATION_DATASET');
         } else if (selection.interval.zone_ids.length === 0) {
-            blockers.push('ZONES_REQUESTED_BUT_NONE_SELECTED');
+            blockers.push('Select at least one zone');
         } else {
             const selectedZones = universe.zones.filter(z => selection.interval.zone_ids.includes(z.zone_id));
-            if (selectedZones.every(z => !z.satisfies_requirement)) {
-                blockers.push('ALL_SELECTED_ZONES_LACK_REQUIREMENT');
-            } else if (selectedZones.some(z => !z.satisfies_requirement)) {
-                warnings.push('SELECTION_INCLUDES_NON_MATCHING_ZONES');
+            const nonMatchingZones = selectedZones.filter(z => !z.satisfies_requirement);
+            if (nonMatchingZones.length === selectedZones.length) {
+                blockers.push(`None of the selected zones have ${axisLabel} data`);
+            } else if (nonMatchingZones.length > 0) {
+                warnings.push(`${nonMatchingZones.length} selected zone(s) lack ${axisLabel} data — they'll be skipped`);
             }
         }
     }
