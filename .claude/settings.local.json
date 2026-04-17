@@ -39,7 +39,12 @@
       "Bash(pip3 show:*)",
       "Bash(git -C /Users/evaristo_ariza/ClastOS log --oneline)",
       "Bash(git -C /Users/evaristo_ariza/ClastOS show f968dd9:src/renderer/workflow/nodes/scope.ts)",
-      "Bash(ls -la /Users/evaristo_ariza/ClastOS/backend/api/*.py)"
+      "Bash(ls -la /Users/evaristo_ariza/ClastOS/backend/api/*.py)",
+      "Bash(python -m pytest tests/test_scope_oracle_service.py -v)",
+      "Bash(python -m pytest tests/test_scope_oracle_service.py tests/test_scope_oracle_endpoint.py -v)",
+      "Bash(python -m pytest tests/test_scope_oracle_endpoint.py::test_oracle_returns_universe_shape -v)",
+      "Bash(xargs ls *)",
+      "Bash(find /Users/evaristo_ariza/ClastOS/src/renderer/workflow -name \"*.tsx\" -exec grep -l \"outputs\\\\|badge\\\\|summary\\\\|sent\\\\|received\\\\|count\" {} \\\\;)"
     ]
   }
 }

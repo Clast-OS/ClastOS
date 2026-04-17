@@ -7,8 +7,13 @@ DEFAULT_SKILL = "Compute Vshale from a GR-family curve using the selected method
 
 
 def execute(conn, config, inputs, _output_config):
-    result = compute_vshale(conn, inputs["scope"], config)
-    return {"result": result, "summary": result["summary"]}
+    results = compute_vshale(conn, inputs["scope"], config)
+    if len(results) == 1:
+        return {"result": results[0], "summary": results[0]["summary"]}
+    return {
+        "result": results,
+        "summary": {"wells": [r["summary"] for r in results], "total_wells": len(results)},
+    }
 
 
 NODE = NodeDef(

@@ -8,40 +8,50 @@ from petrophysics.equations.vshale import METHODS
 from petrophysics.equations.vshale.base import normalize_igr
 
 
-def compute_vshale(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
-    # Contract v1 Bridge: handle new resolved[] shape vs legacy single-well shape
-    if "resolved" in scope and len(scope["resolved"]) > 0:
-        # For multi-well Vshale nodes, this would iterate; v1 linear Vshale 
-        # still processes the first row as the primary scope for the result.
-        primary = scope["resolved"][0]
-        curve_id = primary["curve_id"]
-        well_id = primary["well_id"]
-        well_name = primary["well_name"]
-        dataset_id = primary["dataset_id"]
-        intervals = primary.get("zones") or []
-    else:
-        # Legacy/Single-well Fallback
-        curve_id = scope["curve_id"]
-        well_id = scope["well_id"]
-        well_name = scope["well_name"]
-        dataset_id = scope["dataset_id"]
-        intervals = scope.get("intervals") or []
+def compute_vshale(
+    conn, scope: dict[str, Any], config: dict[str, Any]
+) -> list[dict[str, Any]]:
+    resolved = scope.get("resolved") or []
+    if resolved:
+        return [_compute_single(conn, row, config) for row in resolved]
+    # Legacy single-well scope dict
+    return [_compute_single(conn, scope, config)]
+
+
+def _compute_single(
+    conn, primary: dict[str, Any], config: dict[str, Any]
+) -> dict[str, Any]:
+    curve_id = primary["curve_id"]
+    well_id = primary["well_id"]
+    well_name = primary.get("well_name", "")
+    dataset_id = primary["dataset_id"]
+    # New format uses "zones"; legacy uses "intervals"
+    intervals = primary.get("zones") or primary.get("intervals") or []
 
     rows = conn.execute(
         "SELECT depth, value, quality_flag FROM curve_data WHERE curve_id = ? ORDER BY depth",
         [curve_id],
     ).fetchall()
     depths = np.array([row[0] for row in rows], dtype=float)
-    values = np.array([row[1] if row[2] < 3 and row[1] is not None else np.nan for row in rows], dtype=float)
+    values = np.array(
+        [row[1] if row[2] < 3 and row[1] is not None else np.nan for row in rows],
+        dtype=float,
+    )
     valid = np.isfinite(values)
     zone_mask = _zone_mask(depths, intervals)
-    end_mask = valid if config.get("zone_clipping") == "none" or not zone_mask.any() else valid & zone_mask
+    end_mask = (
+        valid
+        if config.get("zone_clipping") == "none" or not zone_mask.any()
+        else valid & zone_mask
+    )
     if not np.any(end_mask):
-        raise ValueError("No GR samples available in the selected scope.")
+        raise ValueError(
+            f"No GR samples available in the selected scope for well {well_name!r}."
+        )
     gr_min = float(config.get("gr_min") or np.nanpercentile(values[end_mask], 5))
     gr_max = float(config.get("gr_max") or np.nanpercentile(values[end_mask], 95))
     if gr_max <= gr_min:
-        raise ValueError("GR max must be greater than GR min.")
+        raise ValueError(f"GR max must be greater than GR min for well {well_name!r}.")
     method = METHODS.get(str(config.get("method") or "linear"))
     if method is None:
         raise ValueError(f"Unknown Vshale method: {config.get('method')}")
@@ -58,9 +68,12 @@ def compute_vshale(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[
         "depth": depths.tolist(),
         "value": result.tolist(),
         "summary": {
-            "well_id": well_id, "well_name": well_name,
-            "curve_id": curve_id, "method": config.get("method", "linear"),
-            "gr_min_used": gr_min, "gr_max_used": gr_max,
+            "well_id": well_id,
+            "well_name": well_name,
+            "curve_id": curve_id,
+            "method": config.get("method", "linear"),
+            "gr_min_used": gr_min,
+            "gr_max_used": gr_max,
             "point_count": int(np.isfinite(result).sum()),
         },
     }
