@@ -100,12 +100,15 @@ const visibleDatasets = useMemo(() => {
       });
     }
     
-    return datasets.map(d => ({
-      id: d.dataset_id,
-      name: d.dataset_name,
-      satisfies: d.satisfies_requirement,
-      meta: `Well: ${d.well_id}`
-    }));
+    return datasets.map(d => {
+      const well = universe.wells.find(w => w.well_id === d.well_id);
+      return {
+        id: d.dataset_id,
+        name: d.dataset_name,
+        satisfies: d.satisfies_requirement,
+        meta: `Well: ${well?.well_name || d.well_id.slice(0, 8)}`
+      };
+    });
   }, [universe, selection.well_ids, selection.interval, zoneDepthRange, selection.curve_ids, selectedZones]);
 
   const visibleCurves = useMemo(() => {
