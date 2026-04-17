@@ -22,13 +22,16 @@ export function IntervalSelector({ selection, zones, onUpdate, wellNames, select
   
   // Filter zonation datasets to only those from selected wells
   const zonationDatasets = useMemo(() => {
-    const dsMap: Record<string, { id: string, wellId: string }> = {};
-    // If wells are selected, only show zonation datasets for those wells
+    const dsMap: Record<string, { id: string; name: string; wellId: string }> = {};
     const relevantZones = selectedWellIds.length > 0
       ? zones.filter(z => selectedWellIds.includes(z.well_id))
       : zones;
     relevantZones.forEach(z => {
-      dsMap[z.zonation_dataset_id] = { id: z.zonation_dataset_id, wellId: z.well_id };
+      dsMap[z.zonation_dataset_id] = {
+        id: z.zonation_dataset_id,
+        name: z.zonation_dataset_name,
+        wellId: z.well_id,
+      };
     });
     return Object.values(dsMap);
   }, [zones, selectedWellIds]);
@@ -69,15 +72,21 @@ export function IntervalSelector({ selection, zones, onUpdate, wellNames, select
       {selection.mode === 'zones' && (
         <div className="flex flex-col bg-slate-900/30">
           <div className="p-2 border-b border-slate-800/50 space-y-2">
+            {zonationDatasets.length === 0 && (
+              <div className="p-2 text-[9px] text-amber-500 border border-amber-800/40 rounded bg-amber-900/10">
+                No zonation datasets found for the selected wells. Deselect wells or switch to Full interval.
+              </div>
+            )}
             <select
               value={selection.zonation_dataset_id ?? ''}
               onChange={(e) => onUpdate({ zonation_dataset_id: e.target.value, zone_ids: [] })}
               className="w-full bg-slate-800 border border-slate-700 text-slate-300 text-[10px] p-1 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+              disabled={zonationDatasets.length === 0}
             >
               <option value="">-- Select Zonation Dataset --</option>
               {zonationDatasets.map((ds) => (
                 <option key={ds.id} value={ds.id}>
-                  {wellNames[ds.wellId] || ds.wellId.slice(0, 8)} - Dataset {ds.id.slice(0, 4)}
+                  {wellNames[ds.wellId] || ds.wellId.slice(0, 8)} — {ds.name}
                 </option>
               ))}
             </select>
