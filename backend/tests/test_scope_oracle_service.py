@@ -101,3 +101,25 @@ def test_zones_with_overlap(conn):
     reservoir = [z for z in result["zones"] if z["zone_name"] == "Reservoir"]
     assert len(reservoir) == 1
     assert reservoir[0]["satisfies_requirement"] is True
+
+
+def test_curves_have_depth_range(conn):
+    _seed_wells(conn)
+    _seed_datasets(conn)
+    _seed_curves(conn)
+
+    result = build_universe(conn, "test", {"axis": "measurement", "value": "gamma_ray"})
+    c1 = next(c for c in result["curves"] if c["curve_id"] == "c1")
+    assert c1["depth_min_md"] == 100.0
+    assert c1["depth_max_md"] == 200.0
+
+
+def test_zones_have_dataset_name(conn):
+    _seed_wells(conn)
+    _seed_datasets(conn)
+    _seed_curves(conn)
+    _seed_zones(conn)
+
+    result = build_universe(conn, "test", {"axis": "measurement", "value": "gamma_ray"})
+    z = result["zones"][0]
+    assert z["zonation_dataset_name"] == "Zonation1"

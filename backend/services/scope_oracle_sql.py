@@ -4,12 +4,14 @@ def get_annotated_entities_sql(axis: str) -> str:
     filter_col = "measurement" if axis == "measurement" else "curve_name"
     return f"""
     WITH matching_curves AS (
-        SELECT 
+        SELECT
             c.curve_id,
             c.curve_name,
             c.curve_name as standard_mnemonic,
             c.measurement,
             c.point_count,
+            c.depth_from,
+            c.depth_to,
             c.well_id,
             c.dataset_id,
             CASE WHEN c.{filter_col} = ? THEN TRUE ELSE FALSE END as satisfies_requirement
@@ -19,7 +21,7 @@ def get_annotated_entities_sql(axis: str) -> str:
         WHERE w.is_active = TRUE
     ),
     well_stats AS (
-        SELECT 
+        SELECT
             well_id,
             COUNT(*) FILTER (WHERE satisfies_requirement) as matching_curve_count,
             BOOL_OR(satisfies_requirement) as satisfies_requirement
@@ -27,14 +29,14 @@ def get_annotated_entities_sql(axis: str) -> str:
         GROUP BY well_id
     ),
     dataset_stats AS (
-        SELECT 
+        SELECT
             dataset_id,
             COUNT(*) FILTER (WHERE satisfies_requirement) as matching_curve_count,
             BOOL_OR(satisfies_requirement) as satisfies_requirement
         FROM matching_curves
         GROUP BY dataset_id
     )
-    SELECT 
+    SELECT
         w.well_id, w.well_name, w.field, w.operator,
         COALESCE(ws.satisfies_requirement, FALSE) as well_satisfies,
         COALESCE(ws.matching_curve_count, 0) as well_matching_count,
@@ -42,6 +44,8 @@ def get_annotated_entities_sql(axis: str) -> str:
         COALESCE(ds.satisfies_requirement, FALSE) as dataset_satisfies,
         COALESCE(ds.matching_curve_count, 0) as dataset_matching_count,
         mc.curve_id, mc.curve_name, mc.standard_mnemonic, mc.measurement, mc.point_count,
+        COALESCE(mc.depth_from, 0.0) as depth_from,
+        COALESCE(mc.depth_to, 0.0) as depth_to,
         COALESCE(mc.satisfies_requirement, FALSE) as curve_satisfies
     FROM wells w
     LEFT JOIN datasets d ON w.well_id = d.well_id
@@ -54,9 +58,9 @@ def get_annotated_entities_sql(axis: str) -> str:
 def get_annotated_zones_sql(axis: str) -> str:
     filter_col = "measurement" if axis == "measurement" else "curve_name"
     return f"""
-    SELECT 
+    SELECT
         zs.id as zone_id, zs.zone_name, zs.top_md, zs.base_md,
-        zs.dataset_id as zonation_dataset_id, zd.well_id,
+        zs.dataset_id as zonation_dataset_id, zd.name as zonation_dataset_name, zd.well_id,
         EXISTS (
             SELECT 1 FROM curves c
             WHERE c.well_id = zd.well_id
