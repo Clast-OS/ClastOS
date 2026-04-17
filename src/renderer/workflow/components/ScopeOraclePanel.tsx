@@ -23,6 +23,25 @@ const DEFAULT_SELECTION: ScopeSelection = {
   },
 };
 
+/** Safely coerce a persisted config value into a valid ScopeSelection.
+ *  Handles stale configs that still carry old `curve_ids` / `dataset_ids` fields. */
+function coerceSelection(raw: unknown): ScopeSelection {
+  if (!raw || typeof raw !== 'object') return DEFAULT_SELECTION;
+  const s = raw as Record<string, unknown>;
+  return {
+    well_ids: Array.isArray(s.well_ids) ? (s.well_ids as string[]) : [],
+    dataset_name_filter: Array.isArray(s.dataset_name_filter)
+      ? (s.dataset_name_filter as string[])
+      : [],
+    curve_name_filter: Array.isArray(s.curve_name_filter)
+      ? (s.curve_name_filter as string[])
+      : [],
+    interval: s.interval && typeof s.interval === 'object'
+      ? (s.interval as ScopeSelection['interval'])
+      : DEFAULT_SELECTION.interval,
+  };
+}
+
 export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const updateNodeOutputs = useWorkflowStore((state) => state.updateNodeOutputs);
   const updateNodeConfig = useWorkflowStore((state) => state.updateNodeConfig);
@@ -34,7 +53,7 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   );
   const [universe, setUniverse] = useState<OracleUniverse | null>(null);
   const [selection, setSelection] = useState<ScopeSelection>(
-    (config.selection as ScopeSelection) || DEFAULT_SELECTION
+    coerceSelection(config.selection)
   );
   const [isPassing, setIsPassing] = useState(false);
 
