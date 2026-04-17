@@ -9,16 +9,29 @@ interface Props {
   wellNames: Record<string, string>;
 }
 
-export function IntervalSelector({ selection, zones, onUpdate, wellNames }: Props) {
+interface Props {
+  selection: ScopeIntervalSelection;
+  zones: AnnotatedZone[];
+  onUpdate: (patch: Partial<ScopeIntervalSelection>) => void;
+  wellNames: Record<string, string>;
+  selectedWellIds?: string[];
+}
+
+export function IntervalSelector({ selection, zones, onUpdate, wellNames, selectedWellIds = [] }: Props) {
   const [showNonMatching, setShowNonMatching] = useState(false);
   
+  // Filter zonation datasets to only those from selected wells
   const zonationDatasets = useMemo(() => {
     const dsMap: Record<string, { id: string, wellId: string }> = {};
-    zones.forEach(z => {
+    // If wells are selected, only show zonation datasets for those wells
+    const relevantZones = selectedWellIds.length > 0
+      ? zones.filter(z => selectedWellIds.includes(z.well_id))
+      : zones;
+    relevantZones.forEach(z => {
       dsMap[z.zonation_dataset_id] = { id: z.zonation_dataset_id, wellId: z.well_id };
     });
     return Object.values(dsMap);
-  }, [zones]);
+  }, [zones, selectedWellIds]);
   
   const currentZones = zones.filter((z) => z.zonation_dataset_id === selection.zonation_dataset_id);
   const visibleZones = showNonMatching ? currentZones : currentZones.filter((z) => z.satisfies_requirement);

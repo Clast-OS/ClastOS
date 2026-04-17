@@ -197,6 +197,7 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
           zones={universe?.zones || []}
           onUpdate={(patch) => handleSelectionChange({ ...selection, interval: { ...selection.interval, ...patch } })}
           wellNames={wellNamesMap}
+          selectedWellIds={selection.well_ids}
         />
       </div>
 
