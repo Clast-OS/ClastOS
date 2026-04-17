@@ -39,15 +39,27 @@ export function useScopeOracleSelectors(
         }));
     }
     
-    // If zones mode with selected zones, filter wells to only those with curves in zone depth range
-    if (selection.interval.mode === 'zones' && zoneDepthRange && selection.interval.zone_ids.length > 0) {
-      const wellsWithZoneCurves = new Set<string>();
-      universe.curves.forEach(c => {
-        const hasOverlap = selectedZones.some(z => z.well_id === c.well_id);
-        if (hasOverlap) wellsWithZoneCurves.add(c.well_id);
-      });
+    // If zones mode is active with a zonation dataset selected
+    if (selection.interval.mode === 'zones' && selection.interval.zonation_dataset_id) {
+      // If specific zones are selected, filter to wells that have those zones
+      if (selection.interval.zone_ids.length > 0 && selectedZones.length > 0) {
+        const wellsWithSelectedZones = new Set(selectedZones.map(z => z.well_id));
+        return universe.wells
+          .filter(w => wellsWithSelectedZones.has(w.well_id))
+          .map(w => ({
+            id: w.well_id,
+            name: w.well_name,
+            satisfies: w.satisfies_requirement,
+            meta: `${w.operator} · ${w.field}`
+          }));
+      }
+      // No zones selected yet - filter to wells that have the selected zonation dataset
+      const wellsWithZonation = new Set<string>();
+      universe.zones
+        .filter(z => z.zonation_dataset_id === selection.interval.zonation_dataset_id)
+        .forEach(z => wellsWithZonation.add(z.well_id));
       return universe.wells
-        .filter(w => wellsWithZoneCurves.has(w.well_id))
+        .filter(w => wellsWithZonation.has(w.well_id))
         .map(w => ({
           id: w.well_id,
           name: w.well_name,
@@ -62,7 +74,7 @@ export function useScopeOracleSelectors(
       satisfies: w.satisfies_requirement,
       meta: `${w.operator} · ${w.field}`
     }));
-  }, [universe, selection.interval, zoneDepthRange, selectedZones, selection.curve_ids]);
+  }, [universe, selection.interval, zoneDepthRange, selectedZones, selection.curve_ids, selection.interval.zonation_dataset_id]);
 
 const visibleDatasets = useMemo(() => {
     if (!universe) return [];
