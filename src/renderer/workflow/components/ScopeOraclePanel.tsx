@@ -208,10 +208,11 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
 
   const isConnected = edges.some(e => e.sourceNodeId === nodeId);
 
-  // Matching IDs/names for each EntityPanel's "Match" button
-  const matchingWellIds = universe?.wells.filter(w => w.satisfies_requirement).map(w => w.well_id) || [];
-  const matchingDatasetNames = universe?.dataset_groups.filter(g => g.satisfies_requirement).map(g => g.dataset_name) || [];
-  const matchingCurveNames = universe?.curve_groups.filter(g => g.satisfies_requirement).map(g => g.curve_name) || [];
+  // Matching IDs/names scoped to what's currently visible in each panel (after cross-filtering).
+  // This keeps the badge denominator and the "Match" button consistent with the visible rows.
+  const matchingCurveNames = visibleCurveGroups.filter(g => g.satisfies).map(g => g.id);
+  const matchingDatasetNames = visibleDatasetGroups.filter(g => g.satisfies).map(g => g.id);
+  const matchingWellIds = visibleWells.filter(w => w.satisfies).map(w => w.id);
 
   return (
     <div className="flex flex-col gap-4 p-1 overflow-y-auto overflow-x-hidden">

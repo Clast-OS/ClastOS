@@ -32,6 +32,8 @@ export function EntityPanel({
 
   const visibleRows = showNonMatching ? rows : rows.filter((r) => r.satisfies);
   const matchingCount = matchingIds.length;
+  // How many of the visible matching items are currently selected
+  const selectedMatchingCount = matchingIds.filter(id => selected.includes(id)).length;
 
   return (
     <div className="flex flex-col border border-slate-800 rounded overflow-hidden">
@@ -45,7 +47,7 @@ export function EntityPanel({
             {label}
           </span>
           <span className="text-[10px] text-slate-500 bg-slate-900 px-1 rounded flex-shrink-0">
-            {selected.length} / {matchingCount}
+            {selectedMatchingCount} / {matchingCount}
           </span>
         </div>
         <div className="flex items-center gap-1">
