@@ -192,10 +192,6 @@ const visibleDatasets = useMemo(() => {
         }
     }
 
-    if (selection.interval.mode === 'full_dataset') {
-        warnings.push('Interval defaulted to full dataset — confirm or switch to zones');
-    }
-
     if (selection.interval.mode === 'zones') {
         if (!selection.interval.zonation_dataset_id) {
             blockers.push('ZONES_REQUESTED_BUT_NO_ZONATION_DATASET');
