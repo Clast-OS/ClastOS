@@ -103,39 +103,66 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const onPass = async () => {
     setIsPassing(true);
     try {
-        const resolved = universe?.curves
-            .filter(c => selection.curve_ids.includes(c.curve_id))
-            .map(c => {
-                const well = universe.wells.find(w => w.well_id === c.well_id);
-                const ds = universe.datasets.find(d => d.dataset_id === c.dataset_id);
-                return {
-                    well_id: c.well_id,
-                    well_name: well?.well_name || '',
-                    dataset_id: c.dataset_id,
-                    dataset_name: ds?.dataset_name || '',
-                    curve_id: c.curve_id,
-                    curve_name: c.curve_name,
-                    measurement: c.measurement,
-                    point_count: c.point_count,
-                    depth_range_md: [0, 1000] as [number, number],
-                    zones: []
-                };
-            }) || [];
+      if (!universe) return;
 
-        const contract = {
-            contract_version: '1.0',
-            node: 'scope',
-            emitted_at: new Date().toISOString(),
-            requirement,
-            selection,
-            resolved,
-            readiness,
-            summary: `${selection.well_ids.length} wells · ${selection.curve_ids.length} curves · ${selection.interval.mode === 'zones' ? selection.interval.zone_ids.length + ' zones' : 'full interval'}`
-        };
+      // Build a fast lookup of selected zones per well (only in zones mode)
+      const selectedZonesPerWell: Record<string, typeof universe.zones> = {};
+      if (selection.interval.mode === 'zones' && selection.interval.zone_ids.length > 0) {
+        for (const zone of universe.zones) {
+          if (selection.interval.zone_ids.includes(zone.zone_id)) {
+            if (!selectedZonesPerWell[zone.well_id]) selectedZonesPerWell[zone.well_id] = [];
+            selectedZonesPerWell[zone.well_id].push(zone);
+          }
+        }
+      }
 
-        updateNodeOutputs(workflowId, nodeId, { scope: contract });
+      const resolved = universe.curves
+        .filter(c =>
+          selection.curve_ids.includes(c.curve_id) &&
+          selection.well_ids.includes(c.well_id) &&
+          selection.dataset_ids.includes(c.dataset_id)
+        )
+        .map(c => {
+          const well = universe.wells.find(w => w.well_id === c.well_id);
+          const ds = universe.datasets.find(d => d.dataset_id === c.dataset_id);
+          const zones = (selectedZonesPerWell[c.well_id] || []).map(z => ({
+            zone_id: z.zone_id,
+            zone_name: z.zone_name,
+            top_md: z.top_md,
+            base_md: z.base_md,
+          }));
+          return {
+            well_id: c.well_id,
+            well_name: well?.well_name || '',
+            dataset_id: c.dataset_id,
+            dataset_name: ds?.dataset_name || '',
+            curve_id: c.curve_id,
+            curve_name: c.curve_name,
+            measurement: c.measurement,
+            point_count: c.point_count,
+            depth_range_md: [c.depth_min_md, c.depth_max_md] as [number, number],
+            zones,
+          };
+        });
+
+      const contract = {
+        contract_version: '1.0',
+        node: 'scope',
+        emitted_at: new Date().toISOString(),
+        requirement,
+        selection,
+        resolved,
+        readiness,
+        summary: `${selection.well_ids.length} wells · ${selection.curve_ids.length} curves · ${
+          selection.interval.mode === 'zones'
+            ? selection.interval.zone_ids.length + ' zones'
+            : 'full interval'
+        }`,
+      };
+
+      updateNodeOutputs(workflowId, nodeId, { scope: contract });
     } finally {
-        setIsPassing(false);
+      setIsPassing(false);
     }
   };
 
