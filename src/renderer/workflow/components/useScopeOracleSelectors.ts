@@ -43,12 +43,24 @@ export function useScopeOracleSelectors(
       );
     }
 
-    return groups.map(g => ({
-      id: g.curve_name,
-      name: g.curve_name,
-      satisfies: g.satisfies_requirement,
-      meta: `[${g.measurement}] · ${g.instance_count} curve${g.instance_count !== 1 ? 's' : ''} across ${g.well_count} well${g.well_count !== 1 ? 's' : ''}`,
-    }));
+    return groups.map(g => {
+      // Count instances scoped to the current selection context
+      let ctx = g.instances;
+      if (selection.well_ids.length > 0)
+        ctx = ctx.filter(i => selection.well_ids.includes(i.well_id));
+      if (selection.dataset_name_filter.length > 0)
+        ctx = ctx.filter(i => selection.dataset_name_filter.includes(i.dataset_name));
+      if (selection.interval.mode === 'zones' && selection.interval.zone_ids.length > 0)
+        ctx = ctx.filter(i => zoneWellIds.has(i.well_id));
+      const ctxWells = new Set(ctx.map(i => i.well_id)).size;
+      const ctxCount = ctx.length;
+      return {
+        id: g.curve_name,
+        name: g.curve_name,
+        satisfies: g.satisfies_requirement,
+        meta: `[${g.measurement}] · ${ctxCount} curve${ctxCount !== 1 ? 's' : ''} across ${ctxWells} well${ctxWells !== 1 ? 's' : ''}`,
+      };
+    });
   }, [universe, selection.well_ids, selection.dataset_name_filter, selection.interval, zoneWellIds]);
 
   /**
@@ -72,12 +84,20 @@ export function useScopeOracleSelectors(
       );
     }
 
-    return groups.map(g => ({
-      id: g.dataset_name,
-      name: g.dataset_name,
-      satisfies: g.satisfies_requirement,
-      meta: `${g.well_count} well${g.well_count !== 1 ? 's' : ''}`,
-    }));
+    return groups.map(g => {
+      let ctx = g.instances;
+      if (selection.well_ids.length > 0)
+        ctx = ctx.filter(i => selection.well_ids.includes(i.well_id));
+      if (selection.interval.mode === 'zones' && selection.interval.zone_ids.length > 0)
+        ctx = ctx.filter(i => zoneWellIds.has(i.well_id));
+      const ctxWells = new Set(ctx.map(i => i.well_id)).size;
+      return {
+        id: g.dataset_name,
+        name: g.dataset_name,
+        satisfies: g.satisfies_requirement,
+        meta: `${ctxWells} well${ctxWells !== 1 ? 's' : ''}`,
+      };
+    });
   }, [universe, selection.well_ids, selection.interval, zoneWellIds]);
 
   const visibleWells = useMemo(() => {
