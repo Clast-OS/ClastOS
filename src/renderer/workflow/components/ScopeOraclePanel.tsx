@@ -39,14 +39,45 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   );
   const [isPassing, setIsPassing] = useState(false);
 
+  // Drop child IDs whose parent was deselected; clear stale zonation dataset
+  const reconcileSelection = useCallback(
+    (next: ScopeSelection): ScopeSelection => {
+      if (!universe) return next;
+
+      const validDatasetIds = next.dataset_ids.filter(did => {
+        const ds = universe.datasets.find(d => d.dataset_id === did);
+        return ds ? next.well_ids.includes(ds.well_id) : false;
+      });
+
+      const validCurveIds = next.curve_ids.filter(cid => {
+        const c = universe.curves.find(cv => cv.curve_id === cid);
+        return c
+          ? next.well_ids.includes(c.well_id) && validDatasetIds.includes(c.dataset_id)
+          : false;
+      });
+
+      let interval = next.interval;
+      if (interval.zonation_dataset_id) {
+        const zonDS = universe.zones.find(z => z.zonation_dataset_id === interval.zonation_dataset_id);
+        if (zonDS && !next.well_ids.includes(zonDS.well_id)) {
+          interval = { ...interval, zonation_dataset_id: null, zone_ids: [] };
+        }
+      }
+
+      return { ...next, dataset_ids: validDatasetIds, curve_ids: validCurveIds, interval };
+    },
+    [universe]
+  );
+
   // Persist selection to config when it changes
   const handleSelectionChange = useCallback((newSelection: ScopeSelection) => {
-    setSelection(newSelection);
+    const reconciled = reconcileSelection(newSelection);
+    setSelection(reconciled);
     updateNodeConfig(workflowId, nodeId, {
       ...config,
-      selection: newSelection,
+      selection: reconciled,
     });
-  }, [workflowId, nodeId, config, updateNodeConfig]);
+  }, [workflowId, nodeId, config, updateNodeConfig, reconcileSelection]);
 
   // Persist requirement to config when it changes
   const handleRequirementChange = useCallback((newRequirement: ScopeRequirement | null) => {
