@@ -1,6 +1,25 @@
 Last agent: Codex
 
 Completed:
+- Traced the Vshale GR Min / GR Max bug and confirmed the main runtime gap was backend-side: [backend/services/workflow_vshale.py](/Users/evaristo_ariza/ClastOS/backend/services/workflow_vshale.py) only honored numeric `gr_min` / `gr_max` and ignored the UI’s source model
+- Added [backend/services/workflow_vshale_endpoints.py](/Users/evaristo_ariza/ClastOS/backend/services/workflow_vshale_endpoints.py) so workflow runs now resolve `gr_min_source` / `gr_max_source`, manual endpoint values, default sources, stat-based sources, and full-row endpoint overrides
+- Updated [backend/services/workflow_vshale.py](/Users/evaristo_ariza/ClastOS/backend/services/workflow_vshale.py) to use that resolver during Vshale execution and emit the actual `gr_min_used` / `gr_max_used` from the resolved config
+- Added backend regression coverage in [backend/tests/test_workflow_runner.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_workflow_runner.py) for manual GR endpoints and full-row endpoint overrides
+- Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) with the new Vshale endpoint helper and expanded workflow test coverage
+
+Next:
+- Rework the Scope Oracle → backend Vshale contract if we want true per-zone row overrides to affect execution for multi-zone wells; today the backend still receives one resolved row per well/curve with a `zones` array, not one resolved row per preview row
+- Decide the intended runtime behavior for `zone_clipping = endpoints_only` when multiple zones on the same well each have different GR endpoint overrides; the current data model does not make that semantics explicit
+- Resolve the pre-existing frontend lint blocker for the missing `react-hooks/exhaustive-deps` rule in the canvas hooks so `npm run lint` can pass again
+
+Warnings:
+- Current fix fully covers global/manual GR endpoint edits and full-row overrides during workflow execution, but it does not yet provide true per-zone execution semantics when a single well has multiple selected zone rows
+- `npm run lint` still fails in pre-existing canvas files because ESLint cannot resolve the `react-hooks/exhaustive-deps` rule in `src/renderer/features/canvas/hooks/useCanvasEngine/engineInit.ts` and `src/renderer/features/canvas/hooks/useCanvasMountEffects.ts`
+- Verification after this session: `npm run typecheck --silent` passes; `npm run test` passes (`16 files, 43 tests`); `cd backend && python -m pytest tests/ -v -q` passes (`121 passed, 1 skipped`)
+
+Last agent: Codex
+
+Completed:
 - Fixed the Scope Oracle → Vshale stale-preview bug so Scope now auto-syncs its emitted `scope` and `wells` outputs whenever the oracle selection/requirement changes in [src/renderer/workflow/components/ScopeOraclePanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeOraclePanel.tsx)
 - Added a defensive stale-contract guard in [src/renderer/workflow/components/resolveVshaleRows.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/resolveVshaleRows.ts) so Vshale preview rows are ignored when the stored oracle contract no longer matches the current Scope config
 - Added regression coverage in [src/renderer/workflow/components/VshalePreviewRows.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.test.tsx) for the stale 3-well contract case

@@ -41,3 +41,36 @@ def test_workflow_run_rejects_multi_well_scope(workflow_client):
     assert res.status_code == 200
     assert res.json()["status"] == "error"
     assert res.json()["nodes"][1]["error"]["code"] == "multi_well_unsupported"
+
+
+def test_workflow_run_honors_manual_gr_endpoints(workflow_client):
+    spec = {
+        "name": "VSH Manual",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": {"query": {"wells": {"name_in": ["A-1"]}, "curves": {"mnemonics": ["GR"]}}}},
+            {"id": "vsh", "type": "vshale", "config": {"method": "linear", "gr_min_source": "manual", "gr_max_source": "manual", "gr_min_manual": 20, "gr_max_manual": 80}},
+        ],
+        "edges": [{"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "vsh", "targetPortId": "scope"}],
+    }
+    res = workflow_client.post("/workflow/run", json={"spec": spec})
+    assert res.status_code == 200
+    summary = res.json()["nodes"][1]["outputs"]["summary"]
+    assert summary["gr_min_used"] == 20.0
+    assert summary["gr_max_used"] == 80.0
+
+
+def test_workflow_run_honors_row_endpoint_overrides(workflow_client):
+    scope = workflow_client.post("/scope/resolve", json={"query": {"wells": {"name_in": ["A-1"]}, "curves": {"mnemonics": ["GR"]}}}).json()["wells"][0]
+    spec = {
+        "name": "VSH Row Override",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": {"query": {"wells": {"name_in": ["A-1"]}, "curves": {"mnemonics": ["GR"]}}}},
+            {"id": "vsh", "type": "vshale", "config": {"method": "linear", "endpoint_overrides": {f'{scope["well_id"]}:full': {"gr_min_source": "manual", "gr_max_source": "manual", "gr_min_manual": 15, "gr_max_manual": 70}}}},
+        ],
+        "edges": [{"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "vsh", "targetPortId": "scope"}],
+    }
+    res = workflow_client.post("/workflow/run", json={"spec": spec})
+    assert res.status_code == 200
+    summary = res.json()["nodes"][1]["outputs"]["summary"]
+    assert summary["gr_min_used"] == 15.0
+    assert summary["gr_max_used"] == 70.0

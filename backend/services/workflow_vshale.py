@@ -6,6 +6,7 @@ import numpy as np
 
 from petrophysics.equations.vshale import METHODS
 from petrophysics.equations.vshale.base import normalize_igr
+from services.workflow_vshale_endpoints import resolve_endpoint, row_config, stats
 
 
 def compute_vshale(
@@ -48,13 +49,16 @@ def _compute_single(
         raise ValueError(
             f"No GR samples available in the selected scope for well {well_name!r}."
         )
-    gr_min = float(config.get("gr_min") or np.nanpercentile(values[end_mask], 5))
-    gr_max = float(config.get("gr_max") or np.nanpercentile(values[end_mask], 95))
+    current = row_config(config, primary)
+    current_stats = stats(values[end_mask])
+    gr_min = resolve_endpoint("min", current, current_stats, current_stats)
+    gr_max = resolve_endpoint("max", current, current_stats, current_stats)
     if gr_max <= gr_min:
         raise ValueError(f"GR max must be greater than GR min for well {well_name!r}.")
-    method = METHODS.get(str(config.get("method") or "linear"))
+    method_name = str(current.get("method") or "linear")
+    method = METHODS.get(method_name)
     if method is None:
-        raise ValueError(f"Unknown Vshale method: {config.get('method')}")
+        raise ValueError(f"Unknown Vshale method: {current.get('method')}")
     igr = normalize_igr(values, gr_min, gr_max)
     result = method(igr)
     if config.get("zone_clipping") == "output_masked" and zone_mask.any():
@@ -71,7 +75,7 @@ def _compute_single(
             "well_id": well_id,
             "well_name": well_name,
             "curve_id": curve_id,
-            "method": config.get("method", "linear"),
+            "method": method_name,
             "gr_min_used": gr_min,
             "gr_max_used": gr_max,
             "point_count": int(np.isfinite(result).sum()),

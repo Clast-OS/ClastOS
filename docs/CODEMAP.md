@@ -427,7 +427,8 @@ Tables split into `backend/database/tables/`:
 - **curve_metadata.py** — well/dataset/curve metadata queries
 - **curve_data.py** — curve data and depth-range queries
 - **workflow_scope.py** — M1 scope resolution against wells, datasets, aliases, and formation_tops
-- **workflow_vshale.py** — M1 Vshale execution against a resolved scope payload
+- **workflow_vshale.py** — Vshale workflow execution; now honors `gr_min_source` / `gr_max_source`, manual endpoint inputs, and full-row endpoint overrides during workflow runs
+- **workflow_vshale_endpoints.py** — shared Vshale endpoint-source resolution for manual/default/stat/global endpoint selection and full-row override lookup
 - **workflow_curve_output.py** — M1 workflow curve persistence into datasets/curves/curve_data
 - **commit_helpers.py** — shared curve bulk-insert and project/user context helpers
 
@@ -571,7 +572,7 @@ Tables split into `backend/database/tables/`:
 - **test_project_creation.py** — Project creation
 - **test_schema.py** — Schema initialization
 - **test_vault.py** — Vault operations
-- **test_workflow_runner.py** — workflow manifest/run/scope integration
+- **test_workflow_runner.py** — workflow manifest/run/scope integration, including manual GR endpoint and row-override Vshale coverage
 - **test_measurement_resolver.py** — Column-to-measurement resolution
 - **test_unit_conversion_validation.py** — Unit conversion validation
 - **test_zones_*.py** — Zone CRUD, invariants, edit-ops, from-tops, apply-to-wells
