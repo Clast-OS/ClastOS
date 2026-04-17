@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useWorkflowStore } from '../../stores/workflowStore';
 import { RequirementStrip } from './RequirementStrip';
 import { StatsBar } from './StatsBar';
@@ -8,7 +8,7 @@ import { ReadinessCard } from './ReadinessCard';
 import { useScopeOracleSelectors } from './useScopeOracleSelectors';
 import { useScopeOracleEffects } from './useScopeOracleEffects';
 import { getNodeByType } from '../nodes';
-import type { OracleUniverse, ScopeSelection, ScopeRequirement } from '../contracts/scopeV1';
+import type { OracleUniverse, ScopeSelection, ScopeRequirement, ScopeReadiness, ScopeV1Contract } from '../contracts/scopeV1';
 
 interface Props { workflowId: string; nodeId: string; config: Record<string, unknown> }
 
@@ -21,6 +21,11 @@ const DEFAULT_SELECTION: ScopeSelection = {
     zonation_dataset_id: null,
     zone_ids: [],
   },
+};
+
+type ScopeOracleOutputs = {
+  wells: Array<{ well_id: string; well_name: string }>;
+  scope: Omit<ScopeV1Contract, 'emitted_at'>;
 };
 
 /** Safely coerce a persisted config value into a valid ScopeSelection.
@@ -42,6 +47,61 @@ function coerceSelection(raw: unknown): ScopeSelection {
   };
 }
 
+function buildScopeOracleOutputs(
+  universe: OracleUniverse | null,
+  selection: ScopeSelection,
+  requirement: ScopeRequirement | null,
+  readiness: ScopeReadiness
+): ScopeOracleOutputs | null {
+  if (!universe || !requirement) return null;
+  const selectedZonesPerWell: Record<string, typeof universe.zones> = {};
+  if (selection.interval.mode === 'zones' && selection.interval.zone_ids.length > 0) {
+    for (const zone of universe.zones) {
+      if (!selection.interval.zone_ids.includes(zone.zone_id)) continue;
+      if (!selectedZonesPerWell[zone.well_id]) selectedZonesPerWell[zone.well_id] = [];
+      selectedZonesPerWell[zone.well_id].push(zone);
+    }
+  }
+  const resolved = [];
+  for (const group of universe.curve_groups) {
+    if (!selection.curve_name_filter.includes(group.curve_name) || !group.satisfies_requirement) continue;
+    for (const inst of group.instances) {
+      if (!selection.well_ids.includes(inst.well_id)) continue;
+      if (selection.dataset_name_filter.length > 0 && !selection.dataset_name_filter.includes(inst.dataset_name)) continue;
+      const well = universe.wells.find((item) => item.well_id === inst.well_id);
+      resolved.push({
+        well_id: inst.well_id,
+        well_name: well?.well_name || '',
+        dataset_id: inst.dataset_id,
+        dataset_name: inst.dataset_name,
+        curve_id: inst.curve_id,
+        curve_name: group.curve_name,
+        measurement: group.measurement,
+        point_count: inst.point_count,
+        depth_range_md: [inst.depth_min_md, inst.depth_max_md] as [number, number],
+        zones: (selectedZonesPerWell[inst.well_id] || []).map((zone) => ({
+          zone_id: zone.zone_id,
+          zone_name: zone.zone_name,
+          top_md: zone.top_md,
+          base_md: zone.base_md,
+        })),
+      });
+    }
+  }
+  return {
+    wells: Array.from(new Map(resolved.map((row) => [row.well_id, { well_id: row.well_id, well_name: row.well_name }])).values()),
+    scope: {
+      contract_version: '1.0',
+      node: 'scope',
+      requirement,
+      selection,
+      resolved,
+      readiness,
+      summary: `${selection.well_ids.length} wells · ${selection.curve_name_filter.length} curve name${selection.curve_name_filter.length !== 1 ? 's' : ''} · ${selection.interval.mode === 'zones' ? selection.interval.zone_ids.length + ' zones' : 'full interval'}`,
+    },
+  };
+}
+
 export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const updateNodeOutputs = useWorkflowStore((state) => state.updateNodeOutputs);
   const updateNodeConfig = useWorkflowStore((state) => state.updateNodeConfig);
@@ -56,6 +116,7 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
     coerceSelection(config.selection)
   );
   const [isPassing, setIsPassing] = useState(false);
+  const lastSyncedSignature = useRef<string | null>(null);
 
   // Clear stale zonation dataset if its well is no longer selected
   const reconcileSelection = useCallback(
@@ -86,8 +147,24 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
 
   const { visibleCurveGroups, visibleDatasetGroups, visibleWells, readiness } =
     useScopeOracleSelectors(universe, selection, requirement);
+  const pendingOutputs = useMemo(
+    () => buildScopeOracleOutputs(universe, selection, requirement, readiness),
+    [readiness, requirement, selection, universe]
+  );
+  const pendingSignature = useMemo(() => JSON.stringify(pendingOutputs), [pendingOutputs]);
 
   useScopeOracleEffects(workflowId, nodeId, requirement, handleRequirementChange, setUniverse, handleSelectionChange);
+
+  const emitOutputs = useCallback((outputs: ScopeOracleOutputs | null) => {
+    if (!outputs) {
+      updateNodeOutputs(workflowId, nodeId, {});
+      return;
+    }
+    updateNodeOutputs(workflowId, nodeId, {
+      wells: outputs.wells,
+      scope: { ...outputs.scope, emitted_at: new Date().toISOString() },
+    });
+  }, [nodeId, updateNodeOutputs, workflowId]);
 
   // Auto-seed when universe arrives (only if nothing saved yet)
   useEffect(() => {
@@ -109,6 +186,12 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
       });
     }
   }, [universe]);
+
+  useEffect(() => {
+    if (pendingSignature === lastSyncedSignature.current) return;
+    lastSyncedSignature.current = pendingSignature;
+    emitOutputs(pendingOutputs);
+  }, [emitOutputs, pendingOutputs, pendingSignature]);
 
   const wellNamesMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -136,71 +219,8 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const onPass = async () => {
     setIsPassing(true);
     try {
-      if (!universe) return;
-
-      // Build per-well zones lookup for zones mode
-      const selectedZonesPerWell: Record<string, typeof universe.zones> = {};
-      if (selection.interval.mode === 'zones' && selection.interval.zone_ids.length > 0) {
-        for (const zone of universe.zones) {
-          if (selection.interval.zone_ids.includes(zone.zone_id)) {
-            if (!selectedZonesPerWell[zone.well_id]) selectedZonesPerWell[zone.well_id] = [];
-            selectedZonesPerWell[zone.well_id].push(zone);
-          }
-        }
-      }
-
-      // Expand name filters → individual curve instances
-      const resolved = [];
-      for (const group of universe.curve_groups) {
-        if (!selection.curve_name_filter.includes(group.curve_name)) continue;
-        if (!group.satisfies_requirement) continue;
-
-        for (const inst of group.instances) {
-          if (!selection.well_ids.includes(inst.well_id)) continue;
-          if (
-            selection.dataset_name_filter.length > 0 &&
-            !selection.dataset_name_filter.includes(inst.dataset_name)
-          ) continue;
-
-          const well = universe.wells.find(w => w.well_id === inst.well_id);
-          const zones = (selectedZonesPerWell[inst.well_id] || []).map(z => ({
-            zone_id: z.zone_id,
-            zone_name: z.zone_name,
-            top_md: z.top_md,
-            base_md: z.base_md,
-          }));
-
-          resolved.push({
-            well_id: inst.well_id,
-            well_name: well?.well_name || '',
-            dataset_id: inst.dataset_id,
-            dataset_name: inst.dataset_name,
-            curve_id: inst.curve_id,
-            curve_name: group.curve_name,
-            measurement: group.measurement,
-            point_count: inst.point_count,
-            depth_range_md: [inst.depth_min_md, inst.depth_max_md] as [number, number],
-            zones,
-          });
-        }
-      }
-
-      const contract = {
-        contract_version: '1.0',
-        node: 'scope',
-        emitted_at: new Date().toISOString(),
-        requirement,
-        selection,
-        resolved,
-        readiness,
-        summary: `${selection.well_ids.length} wells · ${selection.curve_name_filter.length} curve name${selection.curve_name_filter.length !== 1 ? 's' : ''} · ${
-          selection.interval.mode === 'zones'
-            ? selection.interval.zone_ids.length + ' zones'
-            : 'full interval'
-        }`,
-      };
-
-      updateNodeOutputs(workflowId, nodeId, { scope: contract });
+      lastSyncedSignature.current = pendingSignature;
+      emitOutputs(pendingOutputs);
     } finally {
       setIsPassing(false);
     }

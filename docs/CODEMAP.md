@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-15 (Zonation UI and backend support finalized)
+**Updated:** 2026-04-17 (Scope Oracle to Vshale sync fix)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -254,6 +254,7 @@ Tables split into `backend/database/tables/`:
 - **components/scopePickerSummary.ts** — closed-state summary text helper for reconstructed Scope pickers
 - **components/ScopeSummaryStats.tsx** — compact top summary cards for project/match/valid counts
 - **components/ScopeLivePreview.tsx** — live scope resolution preview with local estimates first, backend warnings/counts when available
+- **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs the emitted `scope`/`wells` outputs to the current selection so downstream nodes do not keep stale well lists after a scope edit
 - **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers used by Scope/Vshale preview filtering
 - **components/scopeQueryTypes.ts** — recovered ScopeQuery interface for wells/datasets/curves/zones
 - **components/useScopeOptions.ts** — project-browser-driven well, dataset, mnemonic, measurement, and zone option narrowing plus local preview counts for Scope, including `zoneNamesByDataset` for zone repopulation
@@ -261,7 +262,7 @@ Tables split into `backend/database/tables/`:
 - **components/VshaleEndpointsModal.tsx** — GR Endpoints modal with search, local row-level draft edits, and `Commit Changes` back into Vshale node config
 - **components/VshaleEndpointTable.tsx** — editable Vshale endpoint table with inline row controls for `GR Min`, `GR Max`, and `Method`
 - **components/VshalePreviewRows.tsx** — inline Vshale endpoint editor table with separate `Well` / `Zone` columns, same-row value / method editing, and blue overridden-row highlighting
-- **components/VshalePreviewRows.test.tsx** — jsdom regression test for inline Vshale source/method switching, propagation, and reset-to-global behavior
+- **components/VshalePreviewRows.test.tsx** — jsdom regression test for inline Vshale source/method switching, propagation, reset-to-global behavior, and stale-scope guard coverage
 - **components/VshaleEndpointValueCell.tsx** — inline GR endpoint cell; left click enters manual numeric edit, right click selects computed sources, supports `Reset to global`, and can propagate the current source selection up/down the filtered table
 - **components/VshaleMethodCell.tsx** — inline method cell with right-click equation picker, reset-to-global-method support, and method propagation up/down the filtered table
 - **components/VshaleInlineMenu.tsx** — compact inline context menu used by Vshale row editors
@@ -275,7 +276,7 @@ Tables split into `backend/database/tables/`:
 - **components/vshaleConfig.test.ts** — unit tests for Vshale bulk override helpers
 - **components/vshaleStats.ts** — endpoint-stat math helpers and source/value label mapping
 - **components/useVshaleStats.ts** — live curve-data-backed endpoint-stat loader for Vshale representative rows; now caches curve-data responses by curve id and reruns only when the actual visible-row signature changes
-- **components/resolveVshaleRows.ts** — derive Vshale preview rows from the connected Scope node; returns no rows when Scope is disconnected and filters datasets/measurements/zones before rendering
+- **components/resolveVshaleRows.ts** — derive Vshale preview rows from the connected Scope node; rejects stale oracle contracts whose selection/requirement no longer matches the Scope config and otherwise filters datasets/measurements/zones before rendering
 
 ### Properties & Config
 - **resolveAutoBindings.ts** — project-browser curve matching helper for node input auto-binding

@@ -3,7 +3,11 @@ import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
 import { VshalePreviewRows } from './VshalePreviewRows'
+import { resolveVshaleRows } from './resolveVshaleRows'
 import { mergeRowOverride, type VshaleConfig, type VshaleRowOverride } from './vshaleConfig'
+import type { Workflow } from '../types'
+import type { ScopeRequirement, ScopeSelection } from '../contracts/scopeV1'
+import type { Well } from '../../features/project-browser/types'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -61,5 +65,25 @@ describe('VshalePreviewRows', () => {
     expect(host.textContent).toContain('10.0')
     act(() => root.unmount())
     document.body.innerHTML = ''
+  })
+
+  it('ignores stale oracle rows after the scope selection changes', () => {
+    const selection: ScopeSelection = { well_ids: ['well_1'], dataset_name_filter: ['Main'], curve_name_filter: ['GR'], interval: { mode: 'zones', zonation_dataset_id: 'zonation_1', zone_ids: ['zone_1'] } }
+    const requirement: ScopeRequirement = { axis: 'measurement', value: 'gamma_ray', source: 'vshale_hint' }
+    const workflow: Workflow = {
+      id: 'workflow_1',
+      name: 'Workflow',
+      nodes: [
+        { id: 'scope_1', type: 'scope', position: { x: 0, y: 0 }, widthPx: 360, config: { selection, requirement }, executionMode: 'eager', status: 'done', error: null, outputs: { scope: { contract_version: '1.0', node: 'scope', emitted_at: '2026-04-17T00:00:00.000Z', requirement, selection: { ...selection, well_ids: ['well_1', 'well_2', 'well_3'] }, resolved: [{ well_id: 'well_1', well_name: 'Well 1', dataset_id: 'dataset_1', dataset_name: 'Main', curve_id: 'curve_1', curve_name: 'GR', measurement: 'gamma_ray', point_count: 10, depth_range_md: [1000, 1100], zones: [{ zone_id: 'zone_1', zone_name: 'A', top_md: 1000, base_md: 1010 }] }, { well_id: 'well_2', well_name: 'Well 2', dataset_id: 'dataset_2', dataset_name: 'Main', curve_id: 'curve_2', curve_name: 'GR', measurement: 'gamma_ray', point_count: 10, depth_range_md: [1000, 1100], zones: [{ zone_id: 'zone_2', zone_name: 'B', top_md: 1000, base_md: 1010 }] }] } }, outputConfig: { target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }, canvasState: 'none', canvasId: null, lastExecutedAt: null },
+        { id: 'vshale_1', type: 'vshale', position: { x: 1, y: 0 }, widthPx: 360, config: {}, executionMode: 'eager', status: 'idle', error: null, outputs: {}, outputConfig: { target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }, canvasState: 'none', canvasId: null, lastExecutedAt: null },
+      ],
+      edges: [{ id: 'edge_1', sourceNodeId: 'scope_1', sourcePortId: 'scope', targetNodeId: 'vshale_1', targetPortId: 'scope' }],
+      lastNodeWidthPx: 360,
+      globalExecutionMode: 'eager',
+      createdAt: 0,
+      modifiedAt: 0,
+    }
+    const wells: Well[] = []
+    expect(resolveVshaleRows(workflow, 'vshale_1', wells)).toEqual([])
   })
 })

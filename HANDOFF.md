@@ -1,6 +1,23 @@
 Last agent: Codex
 
 Completed:
+- Fixed the Scope Oracle → Vshale stale-preview bug so Scope now auto-syncs its emitted `scope` and `wells` outputs whenever the oracle selection/requirement changes in [src/renderer/workflow/components/ScopeOraclePanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/ScopeOraclePanel.tsx)
+- Added a defensive stale-contract guard in [src/renderer/workflow/components/resolveVshaleRows.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/resolveVshaleRows.ts) so Vshale preview rows are ignored when the stored oracle contract no longer matches the current Scope config
+- Added regression coverage in [src/renderer/workflow/components/VshalePreviewRows.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/components/VshalePreviewRows.test.tsx) for the stale 3-well contract case
+- Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) with the Scope Oracle auto-sync behavior and stale-contract guard notes
+
+Next:
+- If users want the Scope panel to be purely real-time, consider removing or repurposing the current manual `Pass` affordance now that outputs auto-sync on selection changes
+- Consider adding a dedicated Scope Oracle panel test so the auto-sync effect is covered directly instead of only via the Vshale row guard regression
+- Resolve the pre-existing frontend lint blocker for the missing `react-hooks/exhaustive-deps` rule in the canvas hooks so `npm run lint` can pass again
+
+Warnings:
+- `npm run lint` still fails in pre-existing canvas files because ESLint cannot resolve the `react-hooks/exhaustive-deps` rule in `src/renderer/features/canvas/hooks/useCanvasEngine/engineInit.ts` and `src/renderer/features/canvas/hooks/useCanvasMountEffects.ts`
+- Verification after this session: `npm run typecheck --silent` passes; `npm run test` passes (`16 files, 43 tests`); `cd backend && python -m pytest tests/ -v -q` passes (`119 passed, 1 skipped`)
+
+Last agent: Codex
+
+Completed:
 - Added [backend/database/project_db_connect.py](/Users/evaristo_ariza/ClastOS/backend/database/project_db_connect.py) so project discovery/open uses one shared DuckDB open path with sanitized WAL-recovery/corruption errors instead of bubbling raw DuckDB internal assertions
 - Wired [backend/database/connection.py](/Users/evaristo_ariza/ClastOS/backend/database/connection.py) and [backend/database/project_metadata.py](/Users/evaristo_ariza/ClastOS/backend/database/project_metadata.py) through that helper, which covers welcome-screen discovery, `/projects/open`, and restore-on-restart flows
 - Added [backend/tests/test_project_open_failures.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_project_open_failures.py) to lock the WAL-failure behavior down

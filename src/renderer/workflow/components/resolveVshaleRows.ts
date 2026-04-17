@@ -12,6 +12,9 @@ const getScopeNode = (workflow: Workflow | undefined, nodeId: string) =>
     node.id === workflow.edges.find((edge) => edge.targetNodeId === nodeId)?.sourceNodeId &&
     node.type === 'scope'
   )
+const contractMatchesScopeConfig = (contract: ScopeV1Contract, scopeNode: NonNullable<ReturnType<typeof getScopeNode>>) =>
+  JSON.stringify(contract.selection) === JSON.stringify(scopeNode.config.selection) &&
+  JSON.stringify(contract.requirement) === JSON.stringify(scopeNode.config.requirement)
 
 const validDatasets = (well: Well, query: ScopeQuery) => {
   const mnemonics = new Set((query.curves?.mnemonics ?? []).map((item) => item.toLowerCase()))
@@ -72,7 +75,7 @@ export function resolveVshaleRows(workflow: Workflow | undefined, nodeId: string
 
   // Oracle contract path: scope node has emitted a ScopeV1Contract
   const oracleContract = scopeNode.outputs?.scope as ScopeV1Contract | undefined
-  if (oracleContract?.resolved?.length) {
+  if (oracleContract?.resolved?.length && contractMatchesScopeConfig(oracleContract, scopeNode)) {
     return rowsFromOracle(oracleContract)
   }
 
