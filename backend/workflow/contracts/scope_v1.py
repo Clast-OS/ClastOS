@@ -14,8 +14,8 @@ class ScopeIntervalSelection(BaseModel):
 
 class ScopeSelection(BaseModel):
     well_ids: List[str]
-    dataset_ids: List[str]
-    curve_ids: List[str]
+    dataset_name_filter: List[str]   # [] = all dataset names; ["Raw LAS"] = only Raw LAS
+    curve_name_filter: List[str]     # [] = no curves; populated explicitly by the user
     interval: ScopeIntervalSelection
 
 class ResolvedZone(BaseModel):
@@ -34,7 +34,7 @@ class ResolvedScopeRow(BaseModel):
     standard_mnemonic: Optional[str] = None
     measurement: Optional[str] = None
     point_count: int
-    depth_range_md: List[float] = Field(..., min_items=2, max_items=2)
+    depth_range_md: List[float] = Field(..., min_length=2, max_length=2)
     zones: List[ResolvedZone] = []
 
 class ScopeReadiness(BaseModel):
