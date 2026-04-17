@@ -163,13 +163,13 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
 
       <div className="flex flex-col gap-3 pb-2">
         <EntityPanel
-          label="Wells"
-          rows={visibleWells}
-          selected={selection.well_ids}
-          onToggle={(id) => handleSelectionChange({ ...selection, well_ids: selection.well_ids.includes(id) ? selection.well_ids.filter(x => x !== id) : [...selection.well_ids, id] })}
-          onSelectAll={(ids) => handleSelectionChange({ ...selection, well_ids: ids })}
-          onClearAll={() => handleSelectionChange({ ...selection, well_ids: [] })}
-          matchingIds={matchingWellIds}
+          label="Curves"
+          rows={visibleCurves}
+          selected={selection.curve_ids}
+          onToggle={(id) => handleSelectionChange({ ...selection, curve_ids: selection.curve_ids.includes(id) ? selection.curve_ids.filter(x => x !== id) : [...selection.curve_ids, id] })}
+          onSelectAll={(ids) => handleSelectionChange({ ...selection, curve_ids: ids })}
+          onClearAll={() => handleSelectionChange({ ...selection, curve_ids: [] })}
+          matchingIds={matchingCurveIds}
         />
 
         <EntityPanel
@@ -183,13 +183,13 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
         />
 
         <EntityPanel
-          label="Curves"
-          rows={visibleCurves}
-          selected={selection.curve_ids}
-          onToggle={(id) => handleSelectionChange({ ...selection, curve_ids: selection.curve_ids.includes(id) ? selection.curve_ids.filter(x => x !== id) : [...selection.curve_ids, id] })}
-          onSelectAll={(ids) => handleSelectionChange({ ...selection, curve_ids: ids })}
-          onClearAll={() => handleSelectionChange({ ...selection, curve_ids: [] })}
-          matchingIds={matchingCurveIds}
+          label="Wells"
+          rows={visibleWells}
+          selected={selection.well_ids}
+          onToggle={(id) => handleSelectionChange({ ...selection, well_ids: selection.well_ids.includes(id) ? selection.well_ids.filter(x => x !== id) : [...selection.well_ids, id] })}
+          onSelectAll={(ids) => handleSelectionChange({ ...selection, well_ids: ids })}
+          onClearAll={() => handleSelectionChange({ ...selection, well_ids: [] })}
+          matchingIds={matchingWellIds}
         />
 
         <IntervalSelector
