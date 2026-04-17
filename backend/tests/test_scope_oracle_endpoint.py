@@ -51,8 +51,8 @@ def test_oracle_returns_universe_shape():
     if resp.status_code == 200:
         data = resp.json()
         assert "wells" in data
-        assert "datasets" in data
-        assert "curves" in data
+        assert "dataset_groups" in data
+        assert "curve_groups" in data
         assert "zones" in data
         assert "stats" in data
         assert "fetched_at" in data

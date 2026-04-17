@@ -15,13 +15,14 @@ export function StatsBar({ stats }: Props) {
         <span>{stats.total_wells} wells match</span>
       </div>
       <div className="flex items-center gap-1">
-        <span className="text-slate-300">{stats.matching_datasets}</span>
+        <span className="text-slate-300">{stats.matching_dataset_groups}</span>
         <span>/</span>
-        <span>{stats.total_datasets} datasets match</span>
+        <span>{stats.total_dataset_groups} dataset names match</span>
       </div>
       <div className="flex items-center gap-1">
-        <span className="text-slate-300">{stats.matching_curves}</span>
-        <span>matching curves</span>
+        <span className="text-slate-300">{stats.matching_curve_groups}</span>
+        <span>/</span>
+        <span>{stats.total_curve_groups} curve names match</span>
       </div>
       <div className="flex items-center gap-1">
         <span className="text-slate-300">{stats.zones_with_overlap}</span>

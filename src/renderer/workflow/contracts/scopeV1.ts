@@ -12,8 +12,10 @@ export interface ScopeIntervalSelection {
 
 export interface ScopeSelection {
   well_ids: string[];
-  dataset_ids: string[];
-  curve_ids: string[];
+  /** Explicit list of dataset names to include. Empty = no datasets selected. */
+  dataset_name_filter: string[];
+  /** Explicit list of curve names to include. Empty = no curves selected. */
+  curve_name_filter: string[];
   interval: ScopeIntervalSelection;
 }
 
@@ -55,6 +57,8 @@ export interface ScopeV1Contract {
   summary: string;
 }
 
+// --- Oracle universe types ---
+
 export interface AnnotatedWell {
   well_id: string;
   well_name: string;
@@ -64,26 +68,40 @@ export interface AnnotatedWell {
   matching_curve_count: number;
 }
 
-export interface AnnotatedDataset {
+/** One curve instance within a CurveGroup (carries the info needed for resolved rows). */
+export interface CurveInstance {
+  curve_id: string;
+  well_id: string;
   dataset_id: string;
   dataset_name: string;
-  dataset_type: string;
-  well_id: string;
-  satisfies_requirement: boolean;
-  matching_curve_count: number;
-}
-
-export interface AnnotatedCurve {
-  curve_id: string;
-  curve_name: string;
-  standard_mnemonic: string;
-  measurement: string;
   point_count: number;
   depth_min_md: number;
   depth_max_md: number;
-  well_id: string;
-  dataset_id: string;
+}
+
+/** All curves sharing the same name, aggregated across wells/datasets. */
+export interface AnnotatedCurveGroup {
+  curve_name: string;
+  measurement: string;
+  instance_count: number;
+  well_count: number;
   satisfies_requirement: boolean;
+  instances: CurveInstance[];
+}
+
+/** One dataset instance within a DatasetGroup. */
+export interface DatasetInstance {
+  dataset_id: string;
+  well_id: string;
+}
+
+/** All datasets sharing the same name, aggregated across wells. */
+export interface AnnotatedDatasetGroup {
+  dataset_name: string;
+  dataset_type: string;
+  well_count: number;
+  satisfies_requirement: boolean;
+  instances: DatasetInstance[];
 }
 
 export interface AnnotatedZone {
@@ -102,16 +120,16 @@ export interface OracleUniverse {
   requirement: { axis: 'measurement' | 'mnemonic'; value: string };
   fetched_at: string;
   wells: AnnotatedWell[];
-  datasets: AnnotatedDataset[];
-  curves: AnnotatedCurve[];
+  dataset_groups: AnnotatedDatasetGroup[];
+  curve_groups: AnnotatedCurveGroup[];
   zones: AnnotatedZone[];
   stats: {
     total_wells: number;
     matching_wells: number;
-    total_datasets: number;
-    matching_datasets: number;
-    total_curves: number;
-    matching_curves: number;
+    total_dataset_groups: number;
+    matching_dataset_groups: number;
+    total_curve_groups: number;
+    matching_curve_groups: number;
     total_zones: number;
     zones_with_overlap: number;
   };
