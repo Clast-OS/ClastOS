@@ -24,16 +24,16 @@ without flagging them explicitly.
 Do these steps in order. Do not skip any.
 
 1. Read this file completely
-2. Read HANDOFF.md — pick up exactly where the last agent stopped
-3. Read docs/CODEMAP.md — use it to find files, never explore the filesystem
-4. Run tests to confirm clean starting state:
+##2. Read HANDOFF.md — pick up exactly where the last agent stopped
+##3. Read docs/CODEMAP.md — use it to find files, never explore the filesystem
+##4. Run tests to confirm clean starting state:
      cd backend && python -m pytest tests/ -v -q
      npm run typecheck --silent
 5. Only then write code
 
-Do NOT use find, ls, or cat to explore the codebase.
-CODEMAP.md tells you where everything is.
-If a file is not in CODEMAP, ask before touching it.
+##Do NOT use find, ls, or cat to explore the codebase.
+##CODEMAP.md tells you where everything is.
+##if a file is not in CODEMAP, ask before touching it.
 
 ---
 

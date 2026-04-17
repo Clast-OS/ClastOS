@@ -1,12 +1,33 @@
 interface Props {
   activeTab: 'config' | 'save'
   onChange: (tab: 'config' | 'save') => void
+  configLabel?: string
+  saveLabel?: string
 }
 
-export function WorkflowPropertiesTabs({ activeTab, onChange }: Props) {
-  const cls = (tab: 'config' | 'save') => `rounded-[6px] px-3 py-1 text-xs ${activeTab === tab ? 'bg-slate-200 text-slate-900' : 'border border-[#1E2530] text-slate-300'}`
-  return <div className="flex gap-2">
-    <button type="button" className={cls('config')} onClick={() => onChange('config')}>Config</button>
-    <button type="button" className={cls('save')} onClick={() => onChange('save')}>Save</button>
-  </div>
+export function WorkflowPropertiesTabs({
+  activeTab,
+  onChange,
+  configLabel = 'Config',
+  saveLabel = 'Save',
+}: Props) {
+  const cls = (tab: 'config' | 'save') =>
+    `border-b-2 px-1 pb-3 pt-1 text-sm font-semibold tracking-[0.24em] uppercase transition-colors ${
+      activeTab === tab
+        ? 'border-[#3B82F6] text-white'
+        : 'border-transparent text-slate-500 hover:text-slate-300'
+    }`
+
+  return (
+    <div className="border-b border-[#1E2530]">
+      <div className="flex gap-6">
+        <button type="button" className={cls('config')} onClick={() => onChange('config')}>
+          {configLabel}
+        </button>
+        <button type="button" className={cls('save')} onClick={() => onChange('save')}>
+          {saveLabel}
+        </button>
+      </div>
+    </div>
+  )
 }

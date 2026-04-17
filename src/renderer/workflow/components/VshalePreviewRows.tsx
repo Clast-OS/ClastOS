@@ -4,9 +4,9 @@ import type { EndpointStats } from './vshaleStats'
 import { VshaleEndpointValueCell } from './VshaleEndpointValueCell'
 import { VshaleMethodCell } from './VshaleMethodCell'
 
-interface Props { rows: VshalePreviewRow[]; config: VshaleConfig; stats: Record<string, EndpointStats | null>; globalStats: EndpointStats | null; onRowChange: (key: string, patch: VshaleRowOverride) => void; onPropagate: (key: string, patch: VshaleRowOverride, direction: 'up' | 'down') => void }
+interface Props { rows: VshalePreviewRow[]; config: VshaleConfig; stats: Record<string, EndpointStats | null>; globalStats: EndpointStats | null; onRowChange: (key: string, patch: VshaleRowOverride) => void; onPropagate: (key: string, patch: VshaleRowOverride, direction: 'up' | 'down') => void; onPropagateZone: (key: string, patch: VshaleRowOverride) => void }
 
-export function VshalePreviewRows({ rows, config, stats, globalStats, onRowChange, onPropagate }: Props) {
+export function VshalePreviewRows({ rows, config, stats, globalStats, onRowChange, onPropagate, onPropagateZone }: Props) {
   return (
     <div className="rounded-[6px] border border-[#1E2530] bg-[#0D1117]">
       <div className="grid grid-cols-[1fr,1fr,1fr,1fr,1fr] gap-2 border-b border-[#1E2530] px-3 py-2 text-[10px] uppercase tracking-widest text-slate-500">
@@ -19,8 +19,8 @@ export function VshalePreviewRows({ rows, config, stats, globalStats, onRowChang
         return <div key={row.key} className={`grid grid-cols-[1fr,1fr,1fr,1fr,1fr] gap-2 px-3 py-2 text-[11px] text-slate-200 ${rowOverride ? 'border-l border-[#3B82F6] bg-[#111827]/40' : ''}`}>
           <span className="truncate font-semibold">{row.wellName}</span>
           <span className="truncate">{row.zoneName}</span>
-          <VshaleEndpointValueCell rowKey={row.key} kind="min" config={current} rowOverride={rowOverride} stats={local} globalStats={globalStats} onChange={onRowChange} onPropagate={onPropagate} />
-          <VshaleEndpointValueCell rowKey={row.key} kind="max" config={current} rowOverride={rowOverride} stats={local} globalStats={globalStats} onChange={onRowChange} onPropagate={onPropagate} />
+          <VshaleEndpointValueCell rowKey={row.key} kind="min" config={current} rowOverride={rowOverride} stats={local} globalStats={globalStats} onChange={onRowChange} onPropagate={onPropagate} onPropagateZone={onPropagateZone} />
+          <VshaleEndpointValueCell rowKey={row.key} kind="max" config={current} rowOverride={rowOverride} stats={local} globalStats={globalStats} onChange={onRowChange} onPropagate={onPropagate} onPropagateZone={onPropagateZone} />
           <VshaleMethodCell rowKey={row.key} method={current.method} rowOverride={rowOverride} onChange={onRowChange} onPropagate={onPropagate} />
         </div>
       })}

@@ -9,14 +9,17 @@ import { WorkflowNodeProperties } from './WorkflowNodeProperties'
 
 export default function WorkflowProperties() {
   const context = usePropertiesStore((state) => state.context)
-  const getNode = useWorkflowStore((state) => state.getNode)
+  const node = useWorkflowStore((state) =>
+    context?.type === 'workflow_node'
+      ? state.getNode(context.workflowId, context.nodeId)
+      : undefined
+  )
   const updateNodeConfig = useWorkflowStore((state) => state.updateNodeConfig)
   const setNodeOutputConfig = useWorkflowStore((state) => state.setNodeOutputConfig)
   const wells = useProjectStore((state) => state.wells)
   const activeWellId = useCanvasStore((state) => state.activeWellId)
   const activeWellName = useCanvasStore((state) => state.activeWellName)
   const isWorkflowNode = context?.type === 'workflow_node'
-  const node = isWorkflowNode ? getNode(context.workflowId, context.nodeId) : undefined
   const registration = node ? getNodeByType(node.type) : null
   const bindings = useMemo(() => (registration ? resolveAutoBindings(registration, wells) : {}), [registration, wells])
 

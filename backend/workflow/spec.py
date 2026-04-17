@@ -6,10 +6,17 @@ from pydantic import AliasChoices, BaseModel, Field, ConfigDict
 
 
 class OutputConfigSpec(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
     target: str = "parent"
-    dataset_name: str = ""
+    dataset_name: str = Field(
+        default="",
+        validation_alias=AliasChoices("datasetName", "dataset_name"),
+    )
     suffix: str = ""
-    on_conflict: str = "overwrite"
+    on_conflict: str = Field(
+        default="overwrite",
+        validation_alias=AliasChoices("onConflict", "on_conflict"),
+    )
 
 
 class NodeSpec(BaseModel):

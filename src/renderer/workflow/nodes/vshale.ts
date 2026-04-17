@@ -9,7 +9,7 @@ import type { WorkflowNodeRegistration } from './types'
  */
 export const VshaleNode: WorkflowNodeRegistration = {
   type: 'vshale',
-  displayName: 'Vshale',
+  displayName: 'VShale Gama Ray',
   description:
     'Computes Vshale from GR using a configurable equation. Honors scope interval for endpoint selection or output masking.',
   icon: Layers,
@@ -25,6 +25,8 @@ export const VshaleNode: WorkflowNodeRegistration = {
   ],
   defaultConfig: {
     method: 'linear',
+    curveName: 'Vsh_GR',
+    writeEnabled: true,
     gr_min: null,
     gr_max: null,
     gr_min_source: 'p5',
@@ -85,7 +87,7 @@ export const VshaleNode: WorkflowNodeRegistration = {
     },
   ],
   inputBindings: {},
-  customization: { config: true, inputBinding: false, outputNaming: false },
+  customization: { config: true, inputBinding: false, outputNaming: true },
   defaultCanvasTemplate: null,
   scopeHints: {
     autoAttachScope: true,

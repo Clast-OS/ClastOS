@@ -35,7 +35,6 @@ def _resolve_oracle_selection(
     """Expand oracle name-filter selection into concrete ResolvedScopeRow dicts."""
     axis = requirement.get("axis", "measurement")
     value = requirement.get("value", "")
-    filter_col = "measurement" if axis == "measurement" else "curve_name"
 
     well_ids = selection.get("well_ids") or []
     curve_name_filter = selection.get("curve_name_filter") or []
@@ -55,6 +54,22 @@ def _resolve_oracle_selection(
         ds_filter = f"AND d.dataset_name IN ({ds_ph})"
         params.extend(dataset_name_filter)
 
+    requirement_sql = (
+        "COALESCE(c.measurement, "
+        "(SELECT quantity_type FROM aliases a "
+        "WHERE UPPER(a.original_name)=UPPER(c.curve_name) "
+        "OR UPPER(a.mnemonic)=UPPER(c.curve_name) "
+        "OR UPPER(a.standard_mnemonic)=UPPER(c.curve_name) "
+        "LIMIT 1), '') = ?"
+        if axis == "measurement"
+        else
+        "COALESCE((SELECT standard_mnemonic FROM aliases a "
+        "WHERE UPPER(a.original_name)=UPPER(c.curve_name) "
+        "OR UPPER(a.mnemonic)=UPPER(c.curve_name) "
+        "OR UPPER(a.standard_mnemonic)=UPPER(c.curve_name) "
+        "LIMIT 1), c.curve_name) = ?"
+    )
+
     sql = f"""
         SELECT c.curve_id, c.curve_name, c.measurement, c.point_count,
                COALESCE(c.depth_from, 0.0), COALESCE(c.depth_to, 0.0),
@@ -64,7 +79,7 @@ def _resolve_oracle_selection(
         JOIN datasets d ON c.dataset_id = d.dataset_id
         JOIN wells w ON d.well_id = w.well_id
         WHERE w.is_active = TRUE
-          AND c.{filter_col} = ?
+          AND {requirement_sql}
           AND w.well_id IN ({well_ph})
           AND c.curve_name IN ({curve_ph})
           {ds_filter}

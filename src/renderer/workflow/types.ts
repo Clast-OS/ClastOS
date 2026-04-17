@@ -84,7 +84,7 @@ export interface WorkflowEdge {
   targetPortId: string
 }
 
-export type OutputTarget = 'parent' | 'new'
+export type OutputTarget = 'parent' | 'new' | 'existing'
 
 export type OutputConflict = 'overwrite' | 'version'
 

@@ -29,7 +29,31 @@ function Harness() {
     const targets = direction === 'up' ? rows.slice(0, at) : rows.slice(at + 1)
     setConfig((current) => ({ ...current, endpoint_overrides: targets.reduce<Record<string, VshaleRowOverride>>((overrides, row) => mergeRowOverride({ ...current, endpoint_overrides: overrides }, row.key, patch), current.endpoint_overrides ?? {}) }))
   }
-  return <VshalePreviewRows rows={rows} config={config} stats={stats} globalStats={{ p5: 13, p95: 99, min_value: 10, max_value: 150, mean: 49, median: 47 }} onRowChange={onRowChange} onPropagate={onPropagate} />
+  const onPropagateZone = () => {}
+  return <VshalePreviewRows rows={rows} config={config} stats={stats} globalStats={{ p5: 13, p95: 99, min_value: 10, max_value: 150, mean: 49, median: 47 }} onRowChange={onRowChange} onPropagate={onPropagate} onPropagateZone={onPropagateZone} />
+}
+
+function ZoneHarness() {
+  const [config, setConfig] = useState<VshaleConfig>({ method: 'linear', gr_min_source: 'default_10', gr_max_source: 'default_150', gr_min_manual: null, gr_max_manual: null, zone_clipping: 'endpoints_only', endpoint_overrides: {} })
+  const rows = [
+    { key: 'row_1', wellId: 'well_1', wellName: 'L05-06', zoneName: 'Zone 1', topMd: 1000, baseMd: 1100, grCurveId: 'curve_1', grCurveName: 'GR' },
+    { key: 'row_2', wellId: 'well_2', wellName: 'L05-07', zoneName: 'Zone 1', topMd: 1000, baseMd: 1100, grCurveId: 'curve_2', grCurveName: 'GR' },
+    { key: 'row_3', wellId: 'well_3', wellName: 'L05-08', zoneName: 'Zone 2', topMd: 1100, baseMd: 1200, grCurveId: 'curve_3', grCurveName: 'GR' },
+  ]
+  const stats = {
+    row_1: { p5: 8, p95: 98, min_value: 11, max_value: 145, mean: 50, median: 48 },
+    row_2: { p5: 18, p95: 108, min_value: 21, max_value: 155, mean: 60, median: 58 },
+    row_3: { p5: 28, p95: 118, min_value: 31, max_value: 165, mean: 70, median: 68 },
+  }
+  const onRowChange = (key: string, patch: VshaleRowOverride) => setConfig((current) => ({ ...current, endpoint_overrides: mergeRowOverride(current, key, patch) }))
+  const onPropagate = () => {}
+  const onPropagateZone = (key: string, patch: VshaleRowOverride) => {
+    const source = rows.find((row) => row.key === key)
+    if (!source) return
+    const targets = rows.filter((row) => row.zoneName === source.zoneName && row.wellId !== source.wellId)
+    setConfig((current) => ({ ...current, endpoint_overrides: targets.reduce<Record<string, VshaleRowOverride>>((overrides, row) => mergeRowOverride({ ...current, endpoint_overrides: overrides }, row.key, patch), current.endpoint_overrides ?? {}) }))
+  }
+  return <VshalePreviewRows rows={rows} config={config} stats={stats} globalStats={{ p5: 13, p95: 99, min_value: 10, max_value: 150, mean: 49, median: 47 }} onRowChange={onRowChange} onPropagate={onPropagate} onPropagateZone={onPropagateZone} />
 }
 
 const click = (node: Element | null | undefined) => act(() => { node?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
@@ -67,6 +91,41 @@ describe('VshalePreviewRows', () => {
     document.body.innerHTML = ''
   })
 
+  it('updates the displayed value after choosing a source while the cell is in edit mode', () => {
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    document.body.appendChild(host)
+    act(() => root.render(<Harness />))
+    const firstMinButton = Array.from(host.querySelectorAll('button')).find((item) => item.textContent?.includes('10.0'))
+    click(firstMinButton)
+    const input = host.querySelector('input[type="number"]')
+    act(() => { input?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 24, clientY: 24 })) })
+    click(Array.from(document.body.querySelectorAll('button')).find((item) => item.textContent === 'Mean'))
+    expect(host.textContent).toContain('50.0')
+    act(() => root.unmount())
+    document.body.innerHTML = ''
+  })
+
+  it('persists a manually typed endpoint value after blur', () => {
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    document.body.appendChild(host)
+    act(() => root.render(<Harness />))
+    const firstMinButton = Array.from(host.querySelectorAll('button')).find((item) => item.textContent?.includes('10.0'))
+    click(firstMinButton)
+    const input = host.querySelector('input[type="number"]') as HTMLInputElement | null
+    act(() => {
+      if (!input) return
+      input.value = '27'
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    expect(host.textContent).toContain('27.0')
+    act(() => root.unmount())
+    document.body.innerHTML = ''
+  })
+
   it('ignores stale oracle rows after the scope selection changes', () => {
     const selection: ScopeSelection = { well_ids: ['well_1'], dataset_name_filter: ['Main'], curve_name_filter: ['GR'], interval: { mode: 'zones', zonation_dataset_id: 'zonation_1', zone_ids: ['zone_1'] } }
     const requirement: ScopeRequirement = { axis: 'measurement', value: 'gamma_ray', source: 'vshale_hint' }
@@ -85,5 +144,22 @@ describe('VshalePreviewRows', () => {
     }
     const wells: Well[] = []
     expect(resolveVshaleRows(workflow, 'vshale_1', wells)).toEqual([])
+  })
+
+  it('propagates GR endpoint values to rows in other wells with the same zone name', () => {
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    document.body.appendChild(host)
+    act(() => root.render(<ZoneHarness />))
+    const zoneOneMin = Array.from(host.querySelectorAll('button')).find((item) => item.textContent?.includes('10.0'))
+    contextMenu(zoneOneMin)
+    click(Array.from(document.body.querySelectorAll('button')).find((item) => item.textContent === 'Mean'))
+    expect(host.textContent).toContain('50.0')
+    contextMenu(Array.from(host.querySelectorAll('button')).find((item) => item.textContent?.includes('50.0')))
+    click(Array.from(document.body.querySelectorAll('button')).find((item) => item.textContent === 'Propagate zone'))
+    expect(host.textContent).toContain('60.0')
+    expect(host.textContent).toContain('10.0')
+    act(() => root.unmount())
+    document.body.innerHTML = ''
   })
 })

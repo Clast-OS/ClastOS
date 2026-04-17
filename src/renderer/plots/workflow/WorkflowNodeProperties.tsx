@@ -32,8 +32,26 @@ export function WorkflowNodeProperties(props: Props) {
   const [activeTab, setActiveTab] = useState<'config' | 'save'>('config')
   const isScopeNode = props.registration.type === 'scope'
   const isVshaleNode = props.registration.type === 'vshale'
-  const showsOutputConfig = props.registration.customization.outputNaming && props.node.config.writeEnabled !== false
+  const showsOutputConfig = props.registration.customization.outputNaming
   const showTabs = showsOutputConfig && props.registration.configFields.length > 0
+  const defaultCurveName = typeof props.registration.defaultConfig.curveName === 'string'
+    ? props.registration.defaultConfig.curveName
+    : undefined
+  const defaultWriteEnabled = typeof props.registration.defaultConfig.writeEnabled === 'boolean'
+    ? props.registration.defaultConfig.writeEnabled
+    : undefined
+  const datasetOptions = Array.from(
+    new Set(props.wells.flatMap((well) => well.datasets.map((dataset) => dataset.name)))
+  ).sort((left, right) => left.localeCompare(right))
+  const save = <WorkflowOutputConfigSection
+    value={props.node.outputConfig}
+    onChange={props.onChangeOutput}
+    datasetOptions={datasetOptions}
+    curveName={typeof props.node.config.curveName === 'string' ? props.node.config.curveName : defaultCurveName}
+    writeEnabled={typeof props.node.config.writeEnabled === 'boolean' ? props.node.config.writeEnabled : defaultWriteEnabled}
+    onChangeCurveName={(value) => props.onChangeField('curveName', value)}
+    onChangeWriteEnabled={(value) => props.onChangeField('writeEnabled', value)}
+  />
   const config = <><WorkflowBindingSection bindings={props.bindings} labels={props.labels} onApply={props.onApplyBinding} />{props.registration.configFields.length > 0 && <div className="space-y-2"><p className="text-xs uppercase tracking-widest text-slate-500">Configuration</p>{props.registration.configFields.map((field) => <WorkflowNodeConfigField key={field.key} field={field} value={props.node.config[field.key]} onChange={(value) => props.onChangeField(field.key, value)} />)}</div>}</>
 
   return (
@@ -47,8 +65,15 @@ export function WorkflowNodeProperties(props: Props) {
       )}
       {props.registration.type === 'scope_well' && <WorkflowScopePreview activeWellId={props.activeWellId} computeConfig={props.consumerConfig} config={props.node.config} output={props.node.outputs.scope} wells={props.wells} />}
       {props.registration.type === 'scope' && <ScopeOraclePanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />}
-      {isVshaleNode && <VshalePropertiesPanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />}
-      {!isVshaleNode && (showTabs ? <><WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} />{activeTab === 'config' ? config : <WorkflowOutputConfigSection value={props.node.outputConfig} onChange={props.onChangeOutput} />}</> : <>{showsOutputConfig && <WorkflowOutputConfigSection value={props.node.outputConfig} onChange={props.onChangeOutput} />}{config}</>)}
+      {isVshaleNode && (
+        <>
+          <WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} configLabel="Models" saveLabel="Config" />
+          {activeTab === 'config'
+            ? <VshalePropertiesPanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />
+            : save}
+        </>
+      )}
+      {!isVshaleNode && (showTabs ? <><WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} />{activeTab === 'config' ? config : save}</> : <>{showsOutputConfig && save}{config}</>)}
     </div>
   )
 }

@@ -74,3 +74,99 @@ def test_workflow_run_honors_row_endpoint_overrides(workflow_client):
     summary = res.json()["nodes"][1]["outputs"]["summary"]
     assert summary["gr_min_used"] == 15.0
     assert summary["gr_max_used"] == 70.0
+
+
+def test_workflow_run_vshale_can_save_directly_to_parent_dataset(workflow_client):
+    spec = {
+        "name": "VSH Direct",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": {"query": {"wells": {"name_in": ["A-1"]}, "curves": {"mnemonics": ["GR"]}}}},
+            {
+                "id": "vsh",
+                "type": "vshale",
+                "config": {"method": "linear", "curveName": "VSH_D", "writeEnabled": True},
+                "outputConfig": {"target": "parent", "datasetName": "", "suffix": "", "onConflict": "overwrite"},
+            },
+        ],
+        "edges": [{"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "vsh", "targetPortId": "scope"}],
+    }
+    res = workflow_client.post("/workflow/run", json={"spec": spec})
+    assert res.status_code == 200
+    saved = workflow_client.get("/curves", params={"well_id": res.json()["nodes"][1]["outputs"]["result"]["well_id"]})
+    assert any(curve["curve_name"] == "VSH_D" for curve in saved.json())
+
+
+def test_workflow_run_vshale_defaults_saved_curve_name_to_vsh_gr(workflow_client):
+    spec = {
+        "name": "VSH Default",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": {"query": {"wells": {"name_in": ["A-1"]}, "curves": {"mnemonics": ["GR"]}}}},
+            {
+                "id": "vsh",
+                "type": "vshale",
+                "config": {"method": "linear", "writeEnabled": True},
+                "outputConfig": {"target": "parent", "datasetName": "", "suffix": "", "onConflict": "overwrite"},
+            },
+        ],
+        "edges": [{"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "vsh", "targetPortId": "scope"}],
+    }
+    res = workflow_client.post("/workflow/run", json={"spec": spec})
+    assert res.status_code == 200
+    saved = workflow_client.get("/curves", params={"well_id": res.json()["nodes"][1]["outputs"]["result"]["well_id"]})
+    assert any(curve["curve_name"] == "Vsh_GR" for curve in saved.json())
+
+
+def test_workflow_run_vshale_can_save_to_existing_dataset(workflow_client):
+    spec = {
+        "name": "VSH Existing",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": {"query": {"wells": {"name_in": ["A-1"]}, "curves": {"mnemonics": ["GR"]}}}},
+            {
+                "id": "vsh",
+                "type": "vshale",
+                "config": {"method": "linear", "curveName": "VSH_E", "writeEnabled": True},
+                "outputConfig": {"target": "existing", "datasetName": "FINAL", "suffix": "", "onConflict": "overwrite"},
+            },
+        ],
+        "edges": [{"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "vsh", "targetPortId": "scope"}],
+    }
+    res = workflow_client.post("/workflow/run", json={"spec": spec})
+    assert res.status_code == 200
+    saved = workflow_client.get("/curves", params={"well_id": res.json()["nodes"][1]["outputs"]["result"]["well_id"]})
+    assert any(curve["curve_name"] == "VSH_E" for curve in saved.json())
+
+
+def test_workflow_run_vshale_with_oracle_scope_saves_to_project_tree(workflow_client):
+    spec = {
+        "name": "VSH Oracle",
+        "nodes": [
+            {
+                "id": "scope",
+                "type": "scope",
+                "config": {
+                    "requirement": {"axis": "measurement", "value": "gamma_ray", "source": "vshale_hint"},
+                    "selection": {
+                        "well_ids": ["00000000-0000-0000-0000-000000000001"],
+                        "dataset_name_filter": ["FINAL"],
+                        "curve_name_filter": ["GAMMA"],
+                        "interval": {"mode": "full_dataset", "zonation_dataset_id": None, "zone_ids": []},
+                    },
+                },
+            },
+            {
+                "id": "vsh",
+                "type": "vshale",
+                "config": {"method": "linear", "curveName": "Vsh_GR", "writeEnabled": True},
+                "outputConfig": {"target": "parent", "datasetName": "", "suffix": "", "onConflict": "overwrite"},
+            },
+        ],
+        "edges": [{"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "vsh", "targetPortId": "scope"}],
+    }
+    first_well = workflow_client.get("/projects/wells").json()["wells"][0]
+    spec["nodes"][0]["config"]["selection"]["well_ids"] = [first_well["well_id"]]
+    res = workflow_client.post("/workflow/run", json={"spec": spec})
+    assert res.status_code == 200
+    assert res.json()["status"] == "done"
+    wells = workflow_client.get("/projects/wells").json()["wells"]
+    final_dataset = next(dataset for dataset in wells[0]["datasets"] if dataset["name"] == "FINAL")
+    assert any(curve["name"] == "Vsh_GR" for curve in final_dataset["curves"])

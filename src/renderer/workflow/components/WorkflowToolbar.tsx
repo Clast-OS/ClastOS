@@ -1,4 +1,6 @@
 import { Clock, Play, Zap } from 'lucide-react'
+import { useState } from 'react'
+import { runWorkflow } from '../runWorkflow'
 import { useWorkflowStore } from '../../stores/workflowStore'
 
 interface Props {
@@ -6,6 +8,7 @@ interface Props {
 }
 
 export function WorkflowToolbar({ workflowId }: Props) {
+  const [running, setRunning] = useState(false)
   const getWorkflow = useWorkflowStore((state) => state.getWorkflow)
   const setAllNodesExecutionMode = useWorkflowStore((state) => state.setAllNodesExecutionMode)
   const workflow = workflowId ? getWorkflow(workflowId) : null
@@ -30,9 +33,17 @@ export function WorkflowToolbar({ workflowId }: Props) {
         {allEager ? <Zap size={12} /> : <Clock size={12} />}
         {allEager ? 'Eager' : 'Lazy'}
       </button>
-      <button type="button" onClick={() => console.log('[workflow] Run All - PROMPT 3')} className="flex items-center gap-1 rounded-[6px] bg-[#3B82F6] px-3 py-1 text-xs text-white transition-colors hover:bg-[#2563EB]">
+      <button
+        type="button"
+        disabled={running}
+        onClick={() => {
+          setRunning(true)
+          void runWorkflow(workflow.id).finally(() => setRunning(false))
+        }}
+        className="flex items-center gap-1 rounded-[6px] bg-[#3B82F6] px-3 py-1 text-xs text-white transition-colors hover:bg-[#2563EB] disabled:cursor-not-allowed disabled:opacity-60"
+      >
         <Play size={12} />
-        Run All
+        {running ? 'Running' : 'Run All'}
       </button>
     </div>
   )

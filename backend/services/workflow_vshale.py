@@ -67,7 +67,7 @@ def _compute_single(
         "well_id": well_id,
         "dataset_id": dataset_id,
         "source_curve_id": curve_id,
-        "curve_name": "VSH",
+        "curve_name": str(config.get("curveName") or "Vsh_GR"),
         "unit": "v/v",
         "depth": depths.tolist(),
         "value": result.tolist(),

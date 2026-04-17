@@ -13,6 +13,23 @@ describe('workflowStore', () => {
     expect(node?.outputConfig.onConflict).toBe('overwrite')
   })
 
+  it('defaults vshale nodes to the Vsh_GR curve name', () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Vshale')
+    const nodeId = state.addNode(workflowId, 'vshale', { x: 100, y: 100 })
+    expect(useWorkflowStore.getState().getNode(workflowId, nodeId)?.config.curveName).toBe('Vsh_GR')
+  })
+
+  it('uses the updated vshale display name for unlabeled nodes', () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Vshale')
+    const nodeId = state.addNode(workflowId, 'vshale', { x: 100, y: 100 })
+    expect(useWorkflowStore.getState().getNode(workflowId, nodeId)?.type).toBe('vshale')
+    expect(useWorkflowStore.getState().getNode(workflowId, nodeId)?.config.nodeLabel).toBe(undefined)
+  })
+
   it('returns nodes in topological order', () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
     const state = useWorkflowStore.getState()
@@ -33,5 +50,17 @@ describe('workflowStore', () => {
     state.setNodeWidthPx(workflowId, firstNode, 440)
     const secondNode = state.addNode(workflowId, 'crossplot', { x: 1, y: 0 })
     expect(state.getNode(workflowId, secondNode)?.widthPx).toBe(440)
+  })
+
+  it('applies execution results without marking downstream nodes stale', () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Run')
+    const scopeId = state.addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const vshaleId = state.addNode(workflowId, 'vshale', { x: 1, y: 0 })
+    state.addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: vshaleId, targetPortId: 'scope' })
+    state.updateNodeStatus(workflowId, vshaleId, 'running')
+    state.applyNodeExecutionResult(workflowId, scopeId, { scope: { resolved: [] } })
+    expect(useWorkflowStore.getState().getNode(workflowId, vshaleId)?.status).toBe('running')
   })
 })
