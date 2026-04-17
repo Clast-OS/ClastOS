@@ -17,30 +17,37 @@ export function useScopeOracleEffects(
   const nodes = useWorkflowStore((s) => s.getActiveWorkflow()?.nodes || []);
   const activeProjectId = useProjectStore((s) => s.activeProject?.project_id);
 
-  // 1. Edge Connection Effect — auto-hydrate requirement from downstream node's scopeHints
+  // 1. Edge Connection Effect — auto-hydrate requirement from all downstream nodes' scopeHints
   useEffect(() => {
-    const outgoingEdge = edges.find((e) => e.sourceNodeId === nodeId);
-    if (!outgoingEdge) {
+    const outgoingEdges = edges.filter((e) => e.sourceNodeId === nodeId);
+    if (outgoingEdges.length === 0) {
       if (requirement && requirement.source !== 'manual_override') {
         setRequirement(null);
       }
       return;
     }
 
-    const targetNode = nodes.find((n) => n.id === outgoingEdge.targetNodeId);
-    if (!targetNode) return;
-
-    const reg = getNodeByType(targetNode.type);
-    const hints = reg?.scopeHints;
-    if (hints?.requiredMeasurements && hints.requiredMeasurements.length > 0) {
-      const newValue = hints.requiredMeasurements[0];
-      if (!requirement || requirement.value !== newValue) {
-        setRequirement({
-          axis: 'measurement',
-          value: newValue,
-          source: 'vshale_hint',
-        });
+    // Collect required measurements from all downstream nodes
+    const allMeasurements: string[] = [];
+    for (const edge of outgoingEdges) {
+      const targetNode = nodes.find((n) => n.id === edge.targetNodeId);
+      if (!targetNode) continue;
+      const reg = getNodeByType(targetNode.type);
+      const hints = reg?.scopeHints;
+      if (hints?.requiredMeasurements) {
+        allMeasurements.push(...hints.requiredMeasurements);
       }
+    }
+
+    if (allMeasurements.length === 0) return;
+
+    const newValue = allMeasurements[0];
+    if (!requirement || requirement.value !== newValue) {
+      setRequirement({
+        axis: 'measurement',
+        value: newValue,
+        source: 'vshale_hint',
+      });
     }
   }, [edges, nodes, nodeId, requirement, setRequirement]);
 
@@ -71,20 +78,25 @@ export function useScopeOracleEffects(
     fetchUniverse();
   }, [activeProjectId, requirement?.axis, requirement?.value, setUniverse]);
 
-  // 3. Restore requirement from hint
+  // 3. Restore requirement from hint (reads all downstream edges)
   const restoreFromHint = useCallback(() => {
     const edges = useWorkflowStore.getState().getActiveWorkflow()?.edges || [];
     const nodes = useWorkflowStore.getState().getActiveWorkflow()?.nodes || [];
-    const outgoingEdge = edges.find((e) => e.sourceNodeId === nodeId);
-    if (!outgoingEdge) return;
-    const targetNode = nodes.find((n) => n.id === outgoingEdge.targetNodeId);
-    if (!targetNode) return;
-    const reg = getNodeByType(targetNode.type);
-    const hints = reg?.scopeHints;
-    if (hints?.requiredMeasurements && hints.requiredMeasurements.length > 0) {
+    const outgoingEdges = edges.filter((e) => e.sourceNodeId === nodeId);
+    const allMeasurements: string[] = [];
+    for (const edge of outgoingEdges) {
+      const targetNode = nodes.find((n) => n.id === edge.targetNodeId);
+      if (!targetNode) continue;
+      const reg = getNodeByType(targetNode.type);
+      const hints = reg?.scopeHints;
+      if (hints?.requiredMeasurements) {
+        allMeasurements.push(...hints.requiredMeasurements);
+      }
+    }
+    if (allMeasurements.length > 0) {
       setRequirement({
         axis: 'measurement',
-        value: hints.requiredMeasurements[0],
+        value: allMeasurements[0],
         source: 'vshale_hint',
       });
     }
