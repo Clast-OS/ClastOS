@@ -79,6 +79,8 @@ export interface AnnotatedCurve {
   standard_mnemonic: string;
   measurement: string;
   point_count: number;
+  depth_min_md: number;
+  depth_max_md: number;
   well_id: string;
   dataset_id: string;
   satisfies_requirement: boolean;
@@ -90,6 +92,7 @@ export interface AnnotatedZone {
   top_md: number;
   base_md: number;
   zonation_dataset_id: string;
+  zonation_dataset_name: string;
   well_id: string;
   satisfies_requirement: boolean;
   overlapping_curve_ids: string[];
