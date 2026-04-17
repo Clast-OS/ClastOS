@@ -23,27 +23,33 @@ export function useScopeOracleSelectors(
   const visibleWells = useMemo(() => {
     if (!universe) return [];
     
-    // Flow: Curves -> Datasets -> Wells
-    let wells = universe.wells;
+    // Start with matching wells (containing requirement curves)
+    let wells = universe.wells.filter(w => w.satisfies_requirement);
     
-    // If curves are selected, filter wells to those containing selected curves
-    if (selection.curve_ids.length > 0) {
-      const curveWellIds = new Set(
-        universe.curves
-          .filter(c => selection.curve_ids.includes(c.curve_id))
-          .map(c => c.well_id)
-      );
-      wells = wells.filter(w => curveWellIds.has(w.well_id));
-    }
-    
-    // If datasets are selected, filter wells to those containing selected datasets
+    // Also include wells with explicitly selected datasets
     if (selection.dataset_ids.length > 0) {
       const datasetWellIds = new Set(
         universe.datasets
           .filter(d => selection.dataset_ids.includes(d.dataset_id))
           .map(d => d.well_id)
       );
-      wells = wells.filter(w => datasetWellIds.has(w.well_id));
+      const allWells = universe.wells.filter(w => 
+        w.satisfies_requirement || datasetWellIds.has(w.well_id)
+      );
+      wells = allWells;
+    }
+    
+    // Also include wells with explicitly selected curves
+    if (selection.curve_ids.length > 0) {
+      const curveWellIds = new Set(
+        universe.curves
+          .filter(c => selection.curve_ids.includes(c.curve_id))
+          .map(c => c.well_id)
+      );
+      const allWells = universe.wells.filter(w => 
+        w.satisfies_requirement || curveWellIds.has(w.well_id)
+      );
+      wells = allWells;
     }
     
     // If zones mode with selected zones, filter by zone overlap
@@ -63,25 +69,28 @@ export function useScopeOracleSelectors(
 const visibleDatasets = useMemo(() => {
     if (!universe) return [];
     
-    // Flow: Curves -> Datasets -> Wells
-    let datasets = universe.datasets;
+    // Start with matching datasets (containing requirement curves)
+    let datasets = universe.datasets.filter(d => d.satisfies_requirement);
     
-    // If curves are selected, filter datasets to those containing selected curves
+    // Also include datasets containing explicitly selected curves
     if (selection.curve_ids.length > 0) {
       const curveDatasetIds = new Set(
         universe.curves
           .filter(c => selection.curve_ids.includes(c.curve_id))
           .map(c => c.dataset_id)
       );
-      datasets = datasets.filter(d => curveDatasetIds.has(d.dataset_id));
+      // Include all matching + selected curve datasets
+      const allDatasets = universe.datasets.filter(d => 
+        d.satisfies_requirement || curveDatasetIds.has(d.dataset_id)
+      );
+      datasets = allDatasets;
     }
     
-    // If wells are selected, filter datasets to those in selected wells
+    // Then filter by downstream selections
     if (selection.well_ids.length > 0) {
       datasets = datasets.filter(d => selection.well_ids.includes(d.well_id));
     }
     
-    // If zones mode with selected zones, filter by zone overlap
     if (selection.interval.mode === 'zones' && selection.interval.zone_ids.length > 0 && selectedZones.length > 0) {
       datasets = datasets.filter(d => {
         const datasetCurves = universe.curves.filter(c => c.dataset_id === d.dataset_id);
@@ -97,25 +106,23 @@ const visibleDatasets = useMemo(() => {
       satisfies: d.satisfies_requirement,
       meta: `Well: ${d.well_id}`
     }));
-  }, [universe, selection.well_ids, selection.dataset_ids, selection.interval, zoneDepthRange, selection.curve_ids, selectedZones]);
+  }, [universe, selection.well_ids, selection.interval, zoneDepthRange, selection.curve_ids, selectedZones]);
 
   const visibleCurves = useMemo(() => {
     if (!universe) return [];
     
-    // Flow starts from curves - no pre-filter, show all curves first
-    let curves = universe.curves;
+    // Start with curves matching requirement (e.g., gamma_ray)
+    let curves = universe.curves.filter(c => c.satisfies_requirement);
     
-    // If datasets are selected, filter curves to those in selected datasets
+    // Then filter by downstream selections
     if (selection.dataset_ids.length > 0) {
       curves = curves.filter(c => selection.dataset_ids.includes(c.dataset_id));
     }
     
-    // If wells are selected, filter curves to those in selected wells
     if (selection.well_ids.length > 0) {
       curves = curves.filter(c => selection.well_ids.includes(c.well_id));
     }
     
-    // If zones mode, filter curves to those in selected zones
     if (selection.interval.mode === 'zones' && selectedZones.length > 0 && selection.interval.zone_ids.length > 0) {
       const zoneWellIds = new Set(selectedZones.map(z => z.well_id));
       curves = curves.filter(c => zoneWellIds.has(c.well_id));
