@@ -8,6 +8,7 @@ import { useImportWizardStore } from '../../import-wizard';
 
 const Toolbar: React.FC = () => {
     const setCurrentView = useAppStore((s) => s.setCurrentView);
+    const toggleAgentPanelOpen = useAppStore((s) => s.toggleAgentPanelOpen);
     const openPlotInWorkspace = useWorkspaceStore((s) => s.openPlotInWorkspace);
     const workspaces = useWorkspaceStore((s) => s.workspaces);
     const createWorkspace = useWorkspaceStore((s) => s.createWorkspace);
@@ -103,7 +104,7 @@ const Toolbar: React.FC = () => {
                     icon={Sparkles}
                     tooltip="AI Agent (Cmd+Space)"
                     color="#8B5CF6"
-                    onClick={() => console.log('Agent clicked')}
+                    onClick={toggleAgentPanelOpen}
                 />
                 <ToolbarButton
                     icon={Settings}

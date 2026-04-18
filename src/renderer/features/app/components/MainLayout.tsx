@@ -1,6 +1,7 @@
 import Toolbar from './Toolbar';
 import SidePanel from './SidePanel';
 import StatusBar from './StatusBar';
+import { AgentPanel } from '../../agent/components/AgentPanel';
 import { LoadingPanel } from '../../loading/components/LoadingPanel';
 import { ImportWizardPanel } from '../../import-wizard';
 
@@ -21,6 +22,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                 {/* Main Content Area */}
                 <main className="flex-1 overflow-hidden relative border-t border-[#30363D]">
                     {children}
+                    <AgentPanel />
                     <LoadingPanel />
                     <ImportWizardPanel />
                 </main>

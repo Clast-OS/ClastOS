@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-17 (Scope Oracle to Vshale sync fix)
+**Updated:** 2026-04-18 (Agent platform vertical slice)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -81,8 +81,22 @@
 - GET /pwls/browse — backend/api/inventory.py:203
 
 ### Agent (NEW)
-- GET /agent/tools — backend/api/agent.py:127
-- GET /agent/manifest — backend/api/agent.py:132
+- GET /agent/providers — backend/api/agent.py:9
+- GET /agent/profiles — backend/api/agent.py:11
+- POST /agent/profiles — backend/api/agent.py:13
+- PATCH /agent/profiles/{profile_id} — backend/api/agent.py:15
+- DELETE /agent/profiles/{profile_id} — backend/api/agent.py:17
+- GET /agent/models — backend/api/agent.py:21
+- POST /agent/profiles/{profile_id}/connect — backend/api/agent.py:25
+- POST /agent/profiles/{profile_id}/oauth/start — backend/api/agent.py:31
+- POST /agent/profiles/{profile_id}/oauth/complete — backend/api/agent.py:35
+- DELETE /agent/profiles/{profile_id}/auth — backend/api/agent.py:39
+- GET /agent/manifest — backend/api/agent.py:43
+- POST /agent/chat — backend/api/agent.py:47
+- GET /agent/threads/{thread_id} — backend/api/agent.py:54
+- GET /agent/threads/{thread_id}/events — backend/api/agent.py:61
+- POST /agent/tool-approvals/{approval_id} — backend/api/agent.py:69
+- POST /agent/tool-approvals/{approval_id}/reject — backend/api/agent.py:73
 
 ### Schemas (NEW)
 - GET /schemas/{name} — backend/api/schemas_api.py:14
@@ -158,6 +172,7 @@ Tables split into `backend/database/tables/`:
 ## Frontend Stores
 - **useCrossplotStore** — features/crossplot/crossplotStore.ts
 - **appStore** — shared/stores/appStore.ts
+  - Agent shell: `agentPanelOpen`, `setAgentPanelOpen`, `toggleAgentPanelOpen`
 - **authStore** — stores/authStore.ts
 - **loadingStore** — features/loading/store/loadingStore.ts
 - **projectStore** — shared/stores/projectStore.ts
@@ -175,6 +190,17 @@ Tables split into `backend/database/tables/`:
   - Zone creator panel state: selected well, dataset, slot editing
 - **importWizardStore** (NEW) — features/import-wizard/store/importWizardStore.ts
   - Import wizard state: file parsing, fingerprint hits, column mapping, validation, commit flow
+
+## Agent Feature (src/renderer/features/agent/)
+- **api.ts** — backend client helpers for profile CRUD, connection tests, model listing, and chat requests
+- **types.ts** — `AgentProfile`, `AgentThread`, message, and event contracts
+- **components/AgentPanel.tsx** — embedded right-side agent panel opened from the purple toolbar affordance
+- **components/AgentHeader.tsx** — active profile/model header and panel close affordance
+- **components/AgentMessages.tsx** — thread message rendering plus tool-event timeline
+- **components/AgentComposer.tsx** — threaded chat composer
+- **components/ModelProvidersSection.tsx** — settings section for profile creation, defaulting, connection testing, and deletion
+- **components/ProviderProfileForm.tsx** — profile creation form for provider kind, base URL, model, and API key
+- **components/ModelProvidersSection.test.tsx** — render regression for the new settings section
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types

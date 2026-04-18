@@ -1,0 +1,53 @@
+from __future__ import annotations
+
+import json
+import time
+import uuid
+from typing import Any, Optional
+
+from .paths import profile_path
+
+SECRET_KEYS = {"api_key", "oauth_access_token", "oauth_refresh_token"}
+
+
+def _read() -> list[dict[str, Any]]:
+    path = profile_path()
+    if not path.exists():
+        return []
+    return json.loads(path.read_text() or "[]")
+
+
+def _write(items: list[dict[str, Any]]) -> None:
+    profile_path().write_text(json.dumps(items, indent=2, sort_keys=True))
+
+
+def sanitize(item: dict[str, Any]) -> dict[str, Any]:
+    clean = {k: v for k, v in item.items() if k not in SECRET_KEYS}
+    clean["has_secret"] = any(item.get(key) for key in SECRET_KEYS)
+    return clean
+
+
+def all_profiles() -> list[dict[str, Any]]:
+    return [sanitize(item) for item in _read()]
+
+
+def get_profile(profile_id: str) -> dict[str, Any]:
+    for item in _read():
+        if item["id"] == profile_id:
+            return item
+    raise KeyError(profile_id)
+
+
+def upsert_profile(payload: dict[str, Any], profile_id: Optional[str] = None) -> dict[str, Any]:
+    items = _read()
+    item = {"id": profile_id or str(uuid.uuid4()), "updated_at": time.time(), **payload}
+    items = [row for row in items if row["id"] != item["id"]]
+    if item.get("is_default"):
+        items = [{**row, "is_default": False} for row in items]
+    items.append(item)
+    _write(items)
+    return sanitize(item)
+
+
+def delete_profile(profile_id: str) -> None:
+    _write([row for row in _read() if row["id"] != profile_id])

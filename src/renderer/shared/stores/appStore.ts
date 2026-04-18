@@ -6,6 +6,7 @@ export type AppView = 'home' | 'wellCanvas' | 'analysis' | 'workflow' | 'setting
 interface AppState {
     currentView: AppView;
     backendPort: number | null;
+    agentPanelOpen: boolean;
     cursorDepth: number | null;
     activeThemeId: string;
     activeTheme: CanvasTheme;
@@ -14,6 +15,8 @@ interface AppState {
     selectionSource: 'crossplot' | 'canvas' | 'agent' | null;
     selectionColor: string;
     setCurrentView: (view: AppView) => void;
+    setAgentPanelOpen: (open: boolean) => void;
+    toggleAgentPanelOpen: () => void;
     setCursorDepth: (depth: number | null) => void;
     refreshBackendPort: () => Promise<number>;
     setTheme: (themeId: string) => void;
@@ -24,6 +27,7 @@ interface AppState {
 export const useAppStore = create<AppState>((set) => ({
     currentView: 'home',
     backendPort: null,
+    agentPanelOpen: false,
     cursorDepth: null,
     activeThemeId: 'dark',
     activeTheme: {} as CanvasTheme, // Will be bound to real theme later
@@ -32,6 +36,8 @@ export const useAppStore = create<AppState>((set) => ({
     selectionSource: null,
     selectionColor: '#8B5CF6',
     setCurrentView: (view) => set({ currentView: view }),
+    setAgentPanelOpen: (open) => set({ agentPanelOpen: open }),
+    toggleAgentPanelOpen: () => set((state) => ({ agentPanelOpen: !state.agentPanelOpen })),
     setCursorDepth: (depth) => set({ cursorDepth: depth }),
     setTheme: (themeId) => set({ activeThemeId: themeId }),
     setSelection: (depths, wellId, source) => set({ selectedDepths: depths, selectedWellId: wellId, selectionSource: source }),

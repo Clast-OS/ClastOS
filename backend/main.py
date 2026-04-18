@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from database.connection import get_db
 from database.pwls_sync import sync_pwls_in_background
 from api import (
+    agent,
     auth,
     canvases,
     crossplot,
@@ -33,6 +34,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(agent.router)
 app.include_router(projects.router)
 app.include_router(project_items.router)
 app.include_router(vault.router)

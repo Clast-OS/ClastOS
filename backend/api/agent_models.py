@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+from typing import Any, Dict, List, Literal, Optional
+
+from pydantic import BaseModel, Field
+
+
+class AgentProfileBody(BaseModel):
+    name: str
+    provider_kind: str
+    auth_mode: Literal["api_key", "oauth"] = "api_key"
+    base_url: str = ""
+    model: str = ""
+    headers: Dict[str, str] = Field(default_factory=dict)
+    stability: Literal["GA", "Beta", "Experimental"] = "Experimental"
+    capabilities: List[str] = Field(default_factory=list)
+    is_default: bool = False
+    api_key: Optional[str] = None
+
+
+class AgentProfilePatch(BaseModel):
+    name: Optional[str] = None
+    provider_kind: Optional[str] = None
+    auth_mode: Optional[Literal["api_key", "oauth"]] = None
+    base_url: Optional[str] = None
+    model: Optional[str] = None
+    headers: Optional[Dict[str, str]] = None
+    stability: Optional[Literal["GA", "Beta", "Experimental"]] = None
+    capabilities: Optional[List[str]] = None
+    is_default: Optional[bool] = None
+    api_key: Optional[str] = None
+
+
+class AgentConnectBody(BaseModel):
+    api_key: Optional[str] = None
+
+
+class AgentChatBody(BaseModel):
+    profile_id: str
+    message: str
+    thread_id: Optional[str] = None
+
+
+class AgentOauthBody(BaseModel):
+    payload: Dict[str, Any] = Field(default_factory=dict)

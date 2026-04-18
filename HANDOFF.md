@@ -1,21 +1,26 @@
 Last agent: Codex
 
 Completed:
-- Traced the Vshale GR Min / GR Max bug and confirmed the main runtime gap was backend-side: [backend/services/workflow_vshale.py](/Users/evaristo_ariza/ClastOS/backend/services/workflow_vshale.py) only honored numeric `gr_min` / `gr_max` and ignored the UI’s source model
-- Added [backend/services/workflow_vshale_endpoints.py](/Users/evaristo_ariza/ClastOS/backend/services/workflow_vshale_endpoints.py) so workflow runs now resolve `gr_min_source` / `gr_max_source`, manual endpoint values, default sources, stat-based sources, and full-row endpoint overrides
-- Updated [backend/services/workflow_vshale.py](/Users/evaristo_ariza/ClastOS/backend/services/workflow_vshale.py) to use that resolver during Vshale execution and emit the actual `gr_min_used` / `gr_max_used` from the resolved config
-- Added backend regression coverage in [backend/tests/test_workflow_runner.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_workflow_runner.py) for manual GR endpoints and full-row endpoint overrides
-- Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) with the new Vshale endpoint helper and expanded workflow test coverage
+- Added a new backend agent slice under [backend/agent/](/Users/evaristo_ariza/ClastOS/backend/agent/) with provider definitions, JSON-backed profile persistence, model listing/connect helpers, read-only tool definitions, an in-memory thread store, and a tool-aware chat loop for the OpenAI-compatible family plus Ollama
+- Added [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py) and [backend/api/agent_models.py](/Users/evaristo_ariza/ClastOS/backend/api/agent_models.py), then wired the router into [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py) so `/agent/providers`, profile CRUD, `/agent/models`, `/agent/chat`, thread lookup, SSE event streaming, manifest, and placeholder approval endpoints are live
+- Added backend regression coverage in [backend/tests/test_agent_api.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_agent_api.py) for provider discovery, profile CRUD sanitization, model listing dispatch, and chat thread responses
+- Added a first in-app UI slice under [src/renderer/features/agent/](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/) with [AgentPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.tsx), [ModelProvidersSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/ModelProvidersSection.tsx), a simple profile form, backend API helpers, and shared agent types
+- Wired the purple toolbar button in [src/renderer/features/app/components/Toolbar.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/app/components/Toolbar.tsx) to a real panel toggle, mounted the panel in [src/renderer/features/app/components/MainLayout.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/app/components/MainLayout.tsx), added `agentPanelOpen` state to [src/renderer/shared/stores/appStore.ts](/Users/evaristo_ariza/ClastOS/src/renderer/shared/stores/appStore.ts), and inserted the provider-management section into [src/renderer/views/SettingsView.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/SettingsView.tsx)
+- Added a frontend render regression in [ModelProvidersSection.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/ModelProvidersSection.test.tsx) and updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) for the new agent surface
 
 Next:
-- Rework the Scope Oracle → backend Vshale contract if we want true per-zone row overrides to affect execution for multi-zone wells; today the backend still receives one resolved row per well/curve with a `zones` array, not one resolved row per preview row
-- Decide the intended runtime behavior for `zone_clipping = endpoints_only` when multiple zones on the same well each have different GR endpoint overrides; the current data model does not make that semantics explicit
+- Replace the backend-local JSON agent profile store with true Electron/main-process secure secret storage so provider credentials are not persisted under `~/.clastos/agent_profiles.json`
+- Implement real OAuth start/complete flows for supported providers; today `/agent/profiles/{id}/oauth/*` is intentionally gated/disabled and Qwen OAuth is not active
+- Expand the tool/action layer beyond read-only context queries, then wire real approval records + dry-run previews instead of the current placeholder 404 approval endpoints
+- Add model-picker UX that loads `/agent/models` into the provider form instead of relying on manual model entry
 - Resolve the pre-existing frontend lint blocker for the missing `react-hooks/exhaustive-deps` rule in the canvas hooks so `npm run lint` can pass again
 
 Warnings:
-- Current fix fully covers global/manual GR endpoint edits and full-row overrides during workflow execution, but it does not yet provide true per-zone execution semantics when a single well has multiple selected zone rows
+- Agent profile secrets are currently persisted in a backend-local JSON file controlled by `CLASTOS_AGENT_PROFILE_PATH` / `~/.clastos/agent_profiles.json`; this is functional for MVP wiring but not the secure-storage target from the original plan
+- Provider OAuth routes are intentionally stubbed as disabled in this build, and the Kilo/Qwen-specific paths currently rely on manual OpenAI-compatible style configuration rather than dedicated auth flows
+- The current chat runtime only exposes read-only typed tools (`get_app_context`, `list_wells`, `list_datasets`, `list_curves`, `scope_oracle`) and does not yet execute write/destructive actions or approval workflows
 - `npm run lint` still fails in pre-existing canvas files because ESLint cannot resolve the `react-hooks/exhaustive-deps` rule in `src/renderer/features/canvas/hooks/useCanvasEngine/engineInit.ts` and `src/renderer/features/canvas/hooks/useCanvasMountEffects.ts`
-- Verification after this session: `npm run typecheck --silent` passes; `npm run test` passes (`16 files, 43 tests`); `cd backend && python -m pytest tests/ -v -q` passes (`121 passed, 1 skipped`)
+- Verification after this session: `npm run typecheck --silent` passes; `npm run test` passes (`19 files, 55 tests`); `cd backend && python -m pytest tests/ -v -q` passes (`128 passed, 1 skipped`)
 
 Last agent: Codex
 
