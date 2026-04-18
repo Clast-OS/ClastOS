@@ -1,6 +1,7 @@
 Last agent: Codex
 
 Completed:
+- Fixed the visible purple agent button regression by wiring the actual live shell path instead of the unused alternate toolbar: [src/renderer/components/TopActions.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/components/TopActions.tsx) now toggles `agentPanelOpen`, and [src/renderer/components/AppShell.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/components/AppShell.tsx) now mounts [AgentPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.tsx) in the active workspace shell
 - Added a new backend agent slice under [backend/agent/](/Users/evaristo_ariza/ClastOS/backend/agent/) with provider definitions, JSON-backed profile persistence, model listing/connect helpers, read-only tool definitions, an in-memory thread store, and a tool-aware chat loop for the OpenAI-compatible family plus Ollama
 - Added [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py) and [backend/api/agent_models.py](/Users/evaristo_ariza/ClastOS/backend/api/agent_models.py), then wired the router into [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py) so `/agent/providers`, profile CRUD, `/agent/models`, `/agent/chat`, thread lookup, SSE event streaming, manifest, and placeholder approval endpoints are live
 - Added backend regression coverage in [backend/tests/test_agent_api.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_agent_api.py) for provider discovery, profile CRUD sanitization, model listing dispatch, and chat thread responses
@@ -16,6 +17,8 @@ Next:
 - Resolve the pre-existing frontend lint blocker for the missing `react-hooks/exhaustive-deps` rule in the canvas hooks so `npm run lint` can pass again
 
 Warnings:
+- The earlier agent-panel wiring in `src/renderer/features/app/components/MainLayout.tsx` / `Toolbar.tsx` was not sufficient because the running app currently renders `AppShell` + `TopActions`; future shell-level UI work should verify the active render path from [src/renderer/App.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/App.tsx)
+- There is an untracked local `fixed.json` in the repo root containing provider-style config data; it was left untouched and should not be committed blindly
 - Agent profile secrets are currently persisted in a backend-local JSON file controlled by `CLASTOS_AGENT_PROFILE_PATH` / `~/.clastos/agent_profiles.json`; this is functional for MVP wiring but not the secure-storage target from the original plan
 - Provider OAuth routes are intentionally stubbed as disabled in this build, and the Kilo/Qwen-specific paths currently rely on manual OpenAI-compatible style configuration rather than dedicated auth flows
 - The current chat runtime only exposes read-only typed tools (`get_app_context`, `list_wells`, `list_datasets`, `list_curves`, `scope_oracle`) and does not yet execute write/destructive actions or approval workflows

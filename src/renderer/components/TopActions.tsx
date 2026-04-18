@@ -5,6 +5,7 @@ import { useCanvasStore } from '../stores/canvasStore';
 
 const TopActions: React.FC = () => {
     const setCurrentView = useAppStore((s) => s.setCurrentView);
+    const toggleAgentPanelOpen = useAppStore((s) => s.toggleAgentPanelOpen);
 
     const handleSave = async () => {
         try {
@@ -17,7 +18,7 @@ const TopActions: React.FC = () => {
     return (
         <div className="flex items-center gap-[4px]">
             <ActionButton icon={Save} tooltip="Save (Cmd+S)" onClick={handleSave} />
-            <ActionButton icon={Sparkles} tooltip="AI Agent (Cmd+Space)" color="#8B5CF6" onClick={() => console.log('Agent clicked')} />
+            <ActionButton icon={Sparkles} tooltip="AI Agent (Cmd+Space)" color="#8B5CF6" onClick={toggleAgentPanelOpen} />
             <ActionButton icon={Settings} tooltip="Settings (Cmd+,)" onClick={() => setCurrentView('settings')} />
         </div>
     );

@@ -409,7 +409,7 @@ Tables split into `backend/database/tables/`:
 - **PWLS/** — checked-in PWLS vendor bundle (`companies.json`, `tools.json`, `curves.json`, `curvesByTool.json`, `properties.json`, `loggingMethods.json`, `toolClasses.json`) used by `backend/database/seed_pwls.py`
 - **backend/tests/test_catalog_table_migrations.py** — regression coverage for upgrading older PWLS catalog table shapes
 - **backend/loaders/las_header_parser.py** — LAS mnemonic fallback into `measurement_resolver`
-- **src/renderer/features/app/components/MainLayout.tsx** — mounts `ImportWizardPanel`
+- **src/renderer/features/app/components/MainLayout.tsx** — alternate shell path; mounts `ImportWizardPanel` and `AgentPanel`, but the current app entry does not route through it
 - **src/renderer/features/app/components/Toolbar.tsx** — toolbar import entry point
 - **src/renderer/features/project-browser/components/ProjectContextMenu.tsx** — well-level import action
 
@@ -423,7 +423,7 @@ Tables split into `backend/database/tables/`:
 - **PropertiesDockContent.tsx** — scroll container for long properties tabs before routing to node/canvas property views
 - **DocumentPane.tsx** — DocumentTabBar.tsx, DocumentRenderer.tsx, DocumentPaneLaunchButtons.tsx
 - **EPSGDropdown.tsx** — EpsgDropdownPanel.tsx, EpsgRow.tsx, EpsgSearchList.tsx, epsgDropdownLogic.ts
-- **Other** — AppShell.tsx, NewProjectPanel.tsx, ProjectsHomeSetup.tsx, UnitSystemToggle.tsx
+- **Other** — AppShell.tsx (current live shell; mounts `TopActions` and the visible `AgentPanel`), TopActions.tsx (current visible top-right purple agent button), NewProjectPanel.tsx, ProjectsHomeSetup.tsx, UnitSystemToggle.tsx
 - **Hooks** — useDockResize.ts, useNewProjectForm.ts
 - **App startup** — `useAppInitialization.ts` now always lands on the welcome/open-project flow on startup; it no longer auto-restores the last `currentProjectPath` in the renderer (`src/renderer/hooks/useAppInitialization.ts:8`)
 - **App loading gate** — `App.tsx` shows a restoring-session screen while project re-open is in progress (`src/renderer/App.tsx:11`)

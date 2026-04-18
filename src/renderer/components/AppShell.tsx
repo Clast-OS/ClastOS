@@ -5,6 +5,7 @@ import WorkspaceTabs from './WorkspaceTabs'
 import DockingLayout from './DockingLayout'
 import TopNav from './TopNav'
 import TopActions from './TopActions'
+import { AgentPanel } from '../features/agent/components/AgentPanel'
 import StatusBar from '../features/app/components/StatusBar'
 import { LoadingPanel } from '../features/loading/components/LoadingPanel'
 
@@ -59,6 +60,7 @@ export default function AppShell() {
           </div>
           <div className="relative flex-1 overflow-hidden">
             <DockingLayout />
+            <AgentPanel />
             <LoadingPanel />
           </div>
         </div>
