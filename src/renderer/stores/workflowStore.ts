@@ -19,6 +19,15 @@ const DEFAULT_OUTPUT_CONFIG: OutputConfig = {
   suffix: '',
   onConflict: 'overwrite',
 }
+const REMOVED_NODE_TYPES = new Set([
+  'canvas_view',
+  'crossplot',
+  'curve_output',
+  'curve_selector',
+  'vshale_linear',
+  'well_canvas',
+  'well_source',
+])
 const DEFAULT_NODE_WIDTH_PX = 360
 const MIN_NODE_WIDTH_PX = 280
 const MAX_NODE_WIDTH_PX = 520
@@ -29,6 +38,16 @@ const normalizeNodeConfig = (type: string, config: Record<string, unknown> | und
   ...getDefaultNodeConfig(type),
   ...(config ?? {}),
 })
+const filterRemovedNodes = (workflow: Workflow): Workflow => {
+  const nodeIds = new Set(
+    workflow.nodes
+      .filter((node) => !REMOVED_NODE_TYPES.has(node.type))
+      .map((node) => node.id)
+  )
+  const nodes = workflow.nodes.filter((node) => nodeIds.has(node.id))
+  const edges = workflow.edges.filter((edge) => nodeIds.has(edge.sourceNodeId) && nodeIds.has(edge.targetNodeId))
+  return { ...workflow, nodes, edges, globalExecutionMode: getGlobalMode(nodes) }
+}
 
 interface WorkflowStore {
   workflows: Workflow[]
@@ -465,7 +484,7 @@ export const useWorkflowStore = create<WorkflowStore>()(
     }),
     {
       name: 'clastos-workflows',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => electronStorage),
       migrate: (persistedState) => {
         type LegacyNode = Omit<WorkflowNode, 'widthPx'> & { widthPx?: number; widthPercent?: number }
@@ -480,7 +499,7 @@ export const useWorkflowStore = create<WorkflowStore>()(
         }
         return {
           activeWorkflowId: store.activeWorkflowId ?? null,
-          workflows: (store.workflows ?? []).map((workflow) => ({
+          workflows: (store.workflows ?? []).map((workflow) => filterRemovedNodes({
             ...workflow,
             lastNodeWidthPx: workflow.lastNodeWidthPx
               ?? fromLegacyPercent(workflow.lastNodeWidthPercent ?? LEGACY_DEFAULT_PERCENT),

@@ -4,7 +4,7 @@ interface Props {
   workflowId: string | null
 }
 
-const CATEGORY_ORDER = ['Selection', 'Source', 'Computation', 'Output', 'Visualization', 'Utility', 'QC', 'ML', 'Control'] as const
+const CATEGORY_ORDER = ['Source', 'Computation'] as const
 
 export function WorkflowNodePalette({ workflowId }: Props) {
   const nodesByCategory = getNodesByCategory()

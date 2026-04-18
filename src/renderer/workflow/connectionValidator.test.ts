@@ -2,24 +2,24 @@ import { describe, expect, it } from 'vitest'
 import { validateConnection } from './connectionValidator'
 
 describe('validateConnection', () => {
-  it('accepts well canvas to crossplot on the well port', () => {
-    expect(validateConnection('well_canvas', 'well', 'crossplot', 'well')).toEqual({
+  it('accepts scope output on the vshale scope port', () => {
+    expect(validateConnection('scope', 'scope', 'vshale', 'scope')).toEqual({
       valid: true,
       reason: null,
     })
   })
 
-  it('accepts curve_float to curve_float', () => {
-    expect(validateConnection('vshale_linear', 'vsh_curve', 'vshale_linear', 'gr_curve')).toEqual({
+  it('accepts scope list output on the vshale scope port', () => {
+    expect(validateConnection('scope', 'wells', 'vshale', 'scope')).toEqual({
       valid: true,
       reason: null,
     })
   })
 
-  it('rejects well to curve_float', () => {
-    expect(validateConnection('well_source', 'well', 'vshale_linear', 'gr_curve')).toEqual({
+  it('rejects run summary to scope', () => {
+    expect(validateConnection('vshale', 'summary', 'vshale', 'scope')).toEqual({
       valid: false,
-      reason: 'Cannot connect well to curve_float',
+      reason: 'Cannot connect run_summary to scope',
     })
   })
 })

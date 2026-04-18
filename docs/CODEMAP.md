@@ -221,20 +221,10 @@ Tables split into `backend/database/tables/`:
 - **connectionValidator.test.ts** — validation tests
 
 ### Node Registry
-- **nodes/index.ts** — node registry with getNodeByType/getNodesByCategory; current checkout again registers `Scope (Query)` and `Vshale`
-- **nodes/index.test.ts** — registry unit tests
+- **nodes/index.ts** — active node registry; now exposes only `Scope (Oracle)` and `Vshale`, while filtering legacy plot-backed workflow nodes (`Crossplot`, `Well Canvas`)
 - **nodes/types.ts** — node type definitions
-- **nodes/well_source.ts** — Well Context node
-- **nodes/curve_selector.ts** — curve selection node
-- **nodes/vshale_linear.ts** — Vshale Linear (classical)
 - **nodes/vshale.ts** — Vshale (alias-based)
-- **nodes/vsh_compute.ts** — Vshale (service-backed)
-- **nodes/curve_output.ts** — output node for saving curves
-- **nodes/canvas_view.ts** — visualization node
-- **nodes/scope.ts** — Scope query node with zone_mode and `Wells` / `Scope (single)` outputs
-- **nodes/scope_well.ts** — Scope well selector
-- **nodes/review.ts** — review/approval node
-- **nodes/review_save.ts** — review save helper
+- **nodes/scope.ts** — Scope Oracle node with `Wells` and `Scope (v1)` outputs
 
 ### Workflow UI Components
 - **fetchBackend.ts** — shared HTTP client for backend API with retries and default headers; src/renderer/lib/fetchBackend.ts, src/renderer/lib/fetchBackend.test.ts
@@ -294,7 +284,6 @@ Tables split into `backend/database/tables/`:
 - **Workflow output config section** — src/renderer/plots/workflow/WorkflowOutputConfigSection.tsx:8
 - **Workflow graph view** — src/renderer/views/WorkflowView.tsx:38
 - **Plot registry helpers** — src/renderer/plots/index.tsx:20 (`getPlotsByGroup` excludes `workflow` from Plot menus), src/renderer/plots/index.tsx:29 (`getWorkflowNodes`)
-- **Well Canvas workflow output** — src/renderer/plots/well_canvas/index.ts:26 now includes `well` output for graph connections
 - **Properties router** — src/renderer/properties/PropertiesRouter.tsx:27 routes `workflow_node` context
 - **Workflow delete sync** — `WorkflowView.tsx` removes deleted React Flow nodes from store in `onNodesDelete`
 - **Workflow canvas sizing** — workflow nodes use persisted pixel width (`widthPx`) with inheritance
@@ -492,7 +481,6 @@ Tables split into `backend/database/tables/`:
 - **store.py** — in-memory run store for `GET /workflow/run/{run_id}`
 - **nodes/scope.py** — resolves scope queries into `wells` + single-well `scope`
 - **nodes/vshale.py** — computes Vshale `result` + `summary`
-- **nodes/curve_output.py** — saves computed curves back to the project
 
 ### Frontend — Well Canvas Zones Track (WP8–WP10)
 - **Types**: src/renderer/features/wellCanvas/types/zoneTypes.ts (ZoneSlot, ZoneDataset, RenderableZoneSlot)

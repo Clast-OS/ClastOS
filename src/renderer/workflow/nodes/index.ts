@@ -1,27 +1,18 @@
-import { CanvasViewNode } from './canvas_view'
 import { getPlotRegistration, getWorkflowNodes as getPlotWorkflowNodes } from '../../plots'
-import { CurveSelectorNode } from './curve_selector'
-import { CurveOutputNode } from './curve_output'
 import { ScopeNode } from './scope'
-import { WellSourceNode } from './well_source'
 import { VshaleNode } from './vshale'
-import { VshaleLinearNode } from './vshale_linear'
 import type { WorkflowNodeRegistration } from './types'
 
 const NODE_REGISTRY: WorkflowNodeRegistration[] = [
-  WellSourceNode,
   ScopeNode,
-  CurveSelectorNode,
   VshaleNode,
-  VshaleLinearNode,
-  CurveOutputNode,
-  CanvasViewNode,
 ]
+const LEGACY_PLOT_NODE_TYPES = new Set(['crossplot', 'well_canvas'])
 const isNode = (node: WorkflowNodeRegistration | undefined): node is WorkflowNodeRegistration => Boolean(node)
 
 function adaptPlotNode(type: string): WorkflowNodeRegistration | undefined {
   const plot = getPlotRegistration(type)
-  if (!plot || plot.type === 'workflow') return undefined
+  if (!plot || plot.type === 'workflow' || LEGACY_PLOT_NODE_TYPES.has(plot.type)) return undefined
   return {
     type: plot.type,
     displayName: plot.displayName,

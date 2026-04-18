@@ -17,7 +17,7 @@ interface WorkflowRunRecord {
   nodes: WorkflowRunNodeRecord[]
 }
 
-const BACKEND_RUNNABLE_TYPES = new Set(['scope', 'vshale', 'curve_output'])
+const BACKEND_RUNNABLE_TYPES = new Set(['scope', 'vshale'])
 const DEFAULT_OUTPUT_CONFIG = { target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' } as const
 
 const normalizeNodeConfig = (type: string, config: Record<string, unknown>) => ({
