@@ -1,6 +1,10 @@
 Last agent: Codex
 
 Completed:
+- Expanded the agent tool surface in [backend/agent/tool_defs.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_defs.py) and [backend/agent/tool_exec.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_exec.py) so the agent can now inspect the workflow manifest, run read-only workflow previews, and fetch workflow run records through typed app actions instead of stopping at inventory lookups
+- Added a safety gate to agent-triggered workflow execution: `run_workflow` now validates the incoming `WorkflowSpec` and blocks any node with `writeEnabled: true` until the approval layer exists, while still allowing real preview runs for read-only workflow specs
+- Enriched agent tool timeline events in [backend/agent/chat_loop.py](/Users/evaristo_ariza/ClastOS/backend/agent/chat_loop.py) and [src/renderer/features/agent/components/AgentMessages.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentMessages.tsx) so workflow tool calls show their tool name plus run status / run id hints in the panel instead of a generic `tool` label
+- Added [backend/tests/test_agent_tools.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_agent_tools.py) to cover the new workflow-aware agent tools and the write-enabled workflow block
 - Fixed a backend profile-update bug in [backend/agent/store.py](/Users/evaristo_ariza/ClastOS/backend/agent/store.py) so `PATCH /agent/profiles/{id}` now merges with the existing saved profile instead of replacing it wholesale; this keeps actions like “Set Default” from stripping provider fields, and [backend/tests/test_agent_api.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_agent_api.py) now locks that behavior down
 - Upgraded the provider settings flow to use live provider metadata from `/agent/providers` via [src/renderer/features/agent/api.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/api.ts) and [src/renderer/features/agent/types.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/types.ts), adding explicit `AgentProvider` / `AgentModel` contracts for the frontend
 - Reworked [src/renderer/features/agent/components/ModelProvidersSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/ModelProvidersSection.tsx) so users can edit existing profiles, set defaults without corrupting the profile payload, test connections with model-count feedback, and keep the current profile selected after save/update
@@ -16,7 +20,8 @@ Completed:
 Next:
 - Replace the backend-local JSON agent profile store with true Electron/main-process secure secret storage so provider credentials are not persisted under `~/.clastos/agent_profiles.json`
 - Implement real OAuth start/complete flows for supported providers; today `/agent/profiles/{id}/oauth/*` is intentionally gated/disabled and Qwen OAuth is not active
-- Expand the tool/action layer beyond read-only context queries, then wire real approval records + dry-run previews instead of the current placeholder 404 approval endpoints
+- Wire a real approval record/store for write-capable agent tools so workflow writes and future zone/metadata mutations can move beyond the current read-only preview gate
+- Expand the tool/action layer beyond workflow previews into more typed app operations such as workflow-run retrieval UX, zone dataset actions, and safe metadata edits
 - Resolve the pre-existing frontend lint blocker for the missing `react-hooks/exhaustive-deps` rule in the canvas hooks so `npm run lint` can pass again
 
 Warnings:
@@ -24,9 +29,9 @@ Warnings:
 - There is an untracked local `fixed.json` in the repo root containing provider-style config data; it was left untouched and should not be committed blindly
 - Agent profile secrets are currently persisted in a backend-local JSON file controlled by `CLASTOS_AGENT_PROFILE_PATH` / `~/.clastos/agent_profiles.json`; this is functional for MVP wiring but not the secure-storage target from the original plan
 - Provider OAuth routes are intentionally stubbed as disabled in this build, and the Kilo/Qwen-specific paths currently rely on manual OpenAI-compatible style configuration rather than dedicated auth flows
-- The current chat runtime only exposes read-only typed tools (`get_app_context`, `list_wells`, `list_datasets`, `list_curves`, `scope_oracle`) and does not yet execute write/destructive actions or approval workflows
+- The current chat runtime now includes workflow preview tools (`get_workflow_manifest`, `run_workflow`, `get_workflow_run`), but it still blocks write-enabled workflow specs and does not yet execute write/destructive actions or approval workflows
 - `npm run lint` still fails in pre-existing canvas files because ESLint cannot resolve the `react-hooks/exhaustive-deps` rule in `src/renderer/features/canvas/hooks/useCanvasEngine/engineInit.ts` and `src/renderer/features/canvas/hooks/useCanvasMountEffects.ts`
-- Verification after this session: `npm run typecheck --silent` passes; `npm run test` passes (`19 files, 55 tests`); `cd backend && python -m pytest tests/ -v -q` passes (`129 passed, 1 skipped`)
+- Verification after this session: `npm run typecheck --silent` passes; `npm run test` passes (`19 files, 55 tests`); `cd backend && python -m pytest tests/ -v -q` passes (`129 passed, 1 skipped`); `npm run lint` still fails only on the pre-existing missing `react-hooks/exhaustive-deps` rule in the canvas hooks
 
 Last agent: Codex
 

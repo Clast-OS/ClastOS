@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-18 (Agent platform vertical slice)
+**Updated:** 2026-04-18 (Agent workflow preview tools)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -196,13 +196,19 @@ Tables split into `backend/database/tables/`:
 - **types.ts** — `AgentProfile`, `AgentProvider`, `AgentModel`, `AgentThread`, message, and event contracts
 - **components/AgentPanel.tsx** — embedded right-side agent panel opened from the purple toolbar affordance
 - **components/AgentHeader.tsx** — active profile/model header and panel close affordance
-- **components/AgentMessages.tsx** — thread message rendering plus tool-event timeline
+- **components/AgentMessages.tsx** — thread message rendering plus tool-event timeline with workflow run status / id hints
 - **components/AgentComposer.tsx** — threaded chat composer
 - **components/ModelProvidersSection.tsx** — settings section for provider discovery, profile creation/editing, defaulting, connection testing, and deletion
 - **components/ProviderProfileForm.tsx** — provider-driven profile editor for preset metadata, base URL, model, and API key
 - **components/ProviderProfileCard.tsx** — per-profile settings card with edit/default/test/delete actions
 - **components/ProviderModelPicker.tsx** — manual model input plus `/agent/models` discovery picker for saved profiles
 - **components/ModelProvidersSection.test.tsx** — render regression for the new settings section
+
+## Agent Backend (backend/agent/)
+- **tool_defs.py** — agent manifest + tool schemas for inventory, scope-oracle, and workflow preview tools
+- **tool_exec.py** — typed tool execution against app services, including read-only workflow previews with a write-enabled safety block
+- **chat_loop.py** — tool-calling chat loop with timeline event payloads for workflow status/run ids
+- **tests/test_agent_tools.py** — regression coverage for workflow-aware agent tools and the write-enabled workflow block
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types

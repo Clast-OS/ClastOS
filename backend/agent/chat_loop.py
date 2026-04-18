@@ -23,6 +23,18 @@ def _chat_once(profile: dict, messages: list[dict], tools: Optional[list[dict]])
     return request_json("POST", _chat_url(profile), body, _auth_headers(profile))
 
 
+def _event_payload(name: str, arguments: dict, result: dict) -> dict:
+    payload = {"name": name, "arguments": arguments}
+    if name == "run_workflow":
+        payload["status"] = result.get("status")
+        payload["run_id"] = result.get("run_id")
+    if name == "get_workflow_run":
+        run = result.get("run") or {}
+        payload["status"] = run.get("status")
+        payload["run_id"] = run.get("run_id")
+    return payload
+
+
 def run_chat(profile: dict, thread_id: str, message: str) -> dict:
     thread = thread_store.get(thread_id) or thread_store.create(profile["id"])
     thread["messages"].append({"role": "user", "content": message})
@@ -43,5 +55,5 @@ def run_chat(profile: dict, thread_id: str, message: str) -> dict:
                 args = json.loads(args or "{}")
             result = execute_tool(call["function"]["name"], args)
             thread["messages"].append({"role": "tool", "tool_call_id": call.get("id"), "name": call["function"]["name"], "content": json.dumps(result)})
-            thread_store.event(thread["thread_id"], "tool", {"name": call["function"]["name"]})
+            thread_store.event(thread["thread_id"], "tool", _event_payload(call["function"]["name"], args, result))
     raise RuntimeError("Agent tool loop exceeded maximum steps")
