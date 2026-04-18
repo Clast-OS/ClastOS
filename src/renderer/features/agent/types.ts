@@ -10,6 +10,20 @@ export interface AgentProfile {
   has_secret: boolean
 }
 
+export interface AgentProvider {
+  kind: string
+  label: string
+  stability: 'GA' | 'Beta' | 'Experimental'
+  base_url: string
+  supports_oauth: boolean
+}
+
+export interface AgentModel {
+  id: string
+  name: string
+  supports_tools?: boolean
+}
+
 export interface AgentMessage {
   role: string
   content?: string

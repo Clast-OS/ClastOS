@@ -48,3 +48,14 @@ def test_agent_chat_route_returns_thread(monkeypatch, tmp_path):
     res = client.post("/agent/chat", json={"profile_id": profile["id"], "message": "hello"})
     assert res.status_code == 200
     assert res.json()["messages"][0]["content"] == "hello"
+
+
+def test_agent_profile_patch_merges_existing_fields(tmp_path):
+    os.environ["CLASTOS_AGENT_PROFILE_PATH"] = str(tmp_path / "agent_profiles.json")
+    profile = client.post("/agent/profiles", json={"name": "OpenRouter", "provider_kind": "openrouter", "base_url": "https://openrouter.ai/api/v1", "model": "openai/gpt-4.1"}).json()
+    updated = client.patch(f'/agent/profiles/{profile["id"]}', json={"is_default": True})
+    assert updated.status_code == 200
+    assert updated.json()["provider_kind"] == "openrouter"
+    assert updated.json()["model"] == "openai/gpt-4.1"
+    listed = client.get("/agent/profiles")
+    assert listed.json()["profiles"][0]["is_default"] is True

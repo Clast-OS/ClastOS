@@ -1,6 +1,10 @@
 Last agent: Codex
 
 Completed:
+- Fixed a backend profile-update bug in [backend/agent/store.py](/Users/evaristo_ariza/ClastOS/backend/agent/store.py) so `PATCH /agent/profiles/{id}` now merges with the existing saved profile instead of replacing it wholesale; this keeps actions like “Set Default” from stripping provider fields, and [backend/tests/test_agent_api.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_agent_api.py) now locks that behavior down
+- Upgraded the provider settings flow to use live provider metadata from `/agent/providers` via [src/renderer/features/agent/api.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/api.ts) and [src/renderer/features/agent/types.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/types.ts), adding explicit `AgentProvider` / `AgentModel` contracts for the frontend
+- Reworked [src/renderer/features/agent/components/ModelProvidersSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/ModelProvidersSection.tsx) so users can edit existing profiles, set defaults without corrupting the profile payload, test connections with model-count feedback, and keep the current profile selected after save/update
+- Replaced the simple free-text provider form with a provider-driven editor in [src/renderer/features/agent/components/ProviderProfileForm.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/ProviderProfileForm.tsx), plus new [ProviderProfileCard.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/ProviderProfileCard.tsx) and [ProviderModelPicker.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/ProviderModelPicker.tsx) components for per-profile actions and `/agent/models` loading inside the settings UX
 - Fixed the visible purple agent button regression by wiring the actual live shell path instead of the unused alternate toolbar: [src/renderer/components/TopActions.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/components/TopActions.tsx) now toggles `agentPanelOpen`, and [src/renderer/components/AppShell.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/components/AppShell.tsx) now mounts [AgentPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.tsx) in the active workspace shell
 - Added a new backend agent slice under [backend/agent/](/Users/evaristo_ariza/ClastOS/backend/agent/) with provider definitions, JSON-backed profile persistence, model listing/connect helpers, read-only tool definitions, an in-memory thread store, and a tool-aware chat loop for the OpenAI-compatible family plus Ollama
 - Added [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py) and [backend/api/agent_models.py](/Users/evaristo_ariza/ClastOS/backend/api/agent_models.py), then wired the router into [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py) so `/agent/providers`, profile CRUD, `/agent/models`, `/agent/chat`, thread lookup, SSE event streaming, manifest, and placeholder approval endpoints are live
@@ -13,7 +17,6 @@ Next:
 - Replace the backend-local JSON agent profile store with true Electron/main-process secure secret storage so provider credentials are not persisted under `~/.clastos/agent_profiles.json`
 - Implement real OAuth start/complete flows for supported providers; today `/agent/profiles/{id}/oauth/*` is intentionally gated/disabled and Qwen OAuth is not active
 - Expand the tool/action layer beyond read-only context queries, then wire real approval records + dry-run previews instead of the current placeholder 404 approval endpoints
-- Add model-picker UX that loads `/agent/models` into the provider form instead of relying on manual model entry
 - Resolve the pre-existing frontend lint blocker for the missing `react-hooks/exhaustive-deps` rule in the canvas hooks so `npm run lint` can pass again
 
 Warnings:
@@ -23,7 +26,7 @@ Warnings:
 - Provider OAuth routes are intentionally stubbed as disabled in this build, and the Kilo/Qwen-specific paths currently rely on manual OpenAI-compatible style configuration rather than dedicated auth flows
 - The current chat runtime only exposes read-only typed tools (`get_app_context`, `list_wells`, `list_datasets`, `list_curves`, `scope_oracle`) and does not yet execute write/destructive actions or approval workflows
 - `npm run lint` still fails in pre-existing canvas files because ESLint cannot resolve the `react-hooks/exhaustive-deps` rule in `src/renderer/features/canvas/hooks/useCanvasEngine/engineInit.ts` and `src/renderer/features/canvas/hooks/useCanvasMountEffects.ts`
-- Verification after this session: `npm run typecheck --silent` passes; `npm run test` passes (`19 files, 55 tests`); `cd backend && python -m pytest tests/ -v -q` passes (`128 passed, 1 skipped`)
+- Verification after this session: `npm run typecheck --silent` passes; `npm run test` passes (`19 files, 55 tests`); `cd backend && python -m pytest tests/ -v -q` passes (`129 passed, 1 skipped`)
 
 Last agent: Codex
 

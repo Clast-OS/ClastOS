@@ -192,14 +192,16 @@ Tables split into `backend/database/tables/`:
   - Import wizard state: file parsing, fingerprint hits, column mapping, validation, commit flow
 
 ## Agent Feature (src/renderer/features/agent/)
-- **api.ts** — backend client helpers for profile CRUD, connection tests, model listing, and chat requests
-- **types.ts** — `AgentProfile`, `AgentThread`, message, and event contracts
+- **api.ts** — backend client helpers for provider discovery, profile CRUD, connection tests, model listing, and chat requests
+- **types.ts** — `AgentProfile`, `AgentProvider`, `AgentModel`, `AgentThread`, message, and event contracts
 - **components/AgentPanel.tsx** — embedded right-side agent panel opened from the purple toolbar affordance
 - **components/AgentHeader.tsx** — active profile/model header and panel close affordance
 - **components/AgentMessages.tsx** — thread message rendering plus tool-event timeline
 - **components/AgentComposer.tsx** — threaded chat composer
-- **components/ModelProvidersSection.tsx** — settings section for profile creation, defaulting, connection testing, and deletion
-- **components/ProviderProfileForm.tsx** — profile creation form for provider kind, base URL, model, and API key
+- **components/ModelProvidersSection.tsx** — settings section for provider discovery, profile creation/editing, defaulting, connection testing, and deletion
+- **components/ProviderProfileForm.tsx** — provider-driven profile editor for preset metadata, base URL, model, and API key
+- **components/ProviderProfileCard.tsx** — per-profile settings card with edit/default/test/delete actions
+- **components/ProviderModelPicker.tsx** — manual model input plus `/agent/models` discovery picker for saved profiles
 - **components/ModelProvidersSection.test.tsx** — render regression for the new settings section
 
 ## Project Browser (src/renderer/features/project-browser/)

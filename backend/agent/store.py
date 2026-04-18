@@ -40,7 +40,8 @@ def get_profile(profile_id: str) -> dict[str, Any]:
 
 def upsert_profile(payload: dict[str, Any], profile_id: Optional[str] = None) -> dict[str, Any]:
     items = _read()
-    item = {"id": profile_id or str(uuid.uuid4()), "updated_at": time.time(), **payload}
+    existing = next((row for row in items if row["id"] == profile_id), {}) if profile_id else {}
+    item = {**existing, "id": profile_id or str(uuid.uuid4()), "updated_at": time.time(), **payload}
     items = [row for row in items if row["id"] != item["id"]]
     if item.get("is_default"):
         items = [{**row, "is_default": False} for row in items]
