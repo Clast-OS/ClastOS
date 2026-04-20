@@ -19,6 +19,5 @@ export function useCanvasMountEffects(surfaceRef: React.RefObject<HTMLDivElement
         });
         observer.observe(surfaceRef.current);
         return () => observer.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [setSurfaceSize, surfaceRef]);
 }

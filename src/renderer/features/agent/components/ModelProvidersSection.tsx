@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { connectProfile, deleteProfile, listProfiles, listProviders, patchProfile, saveProfile } from '../api'
+import { connectProfile, deleteProfile, deleteSecret, listProfiles, listProviders, patchProfile, saveProfile } from '../api'
 import type { AgentProfile, AgentProvider } from '../types'
 import { ProviderProfileForm } from './ProviderProfileForm'
 import { ProviderProfileCard } from './ProviderProfileCard'
@@ -16,10 +16,11 @@ export function ModelProvidersSection() {
     setEditing(saved)
     setMessage(profileId ? 'Profile updated.' : 'Profile saved. Load models when you are ready.')
     reloadProfiles()
+    return saved
   }
   const setDefault = async (profile: AgentProfile) => { await patchProfile(profile.id, { is_default: true }); setMessage(`${profile.name} is now the default provider.`); reloadProfiles() }
   const testProfile = async (profile: AgentProfile) => { const result = await connectProfile(profile.id); setMessage(result.status === 'connected' ? `Connection successful (${result.model_count || 0} models).` : result.message || 'Connection failed') }
-  const onDelete = async (profile: AgentProfile) => { await deleteProfile(profile.id); if (editing?.id === profile.id) setEditing(null); setMessage(`${profile.name} deleted.`); reloadProfiles() }
+  const onDelete = async (profile: AgentProfile) => { await deleteSecret(profile.id).catch(() => undefined); await deleteProfile(profile.id); if (editing?.id === profile.id) setEditing(null); setMessage(`${profile.name} deleted.`); reloadProfiles() }
   return (
     <section className="space-y-6">
       <div className="flex items-center gap-3 border-b border-[#30363D] pb-3"><span className="text-xl text-[#8B5CF6]">✦</span><h2 className="text-lg font-semibold text-white font-inter">Model Providers</h2></div>

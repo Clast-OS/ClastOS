@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-18 (Agent workflow preview tools)
+**Updated:** 2026-04-20 (Agent readiness pass)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -87,6 +87,7 @@
 - PATCH /agent/profiles/{profile_id} — backend/api/agent.py:15
 - DELETE /agent/profiles/{profile_id} — backend/api/agent.py:17
 - GET /agent/models — backend/api/agent.py:21
+- POST /agent/models — backend/api/agent.py:54
 - POST /agent/profiles/{profile_id}/connect — backend/api/agent.py:25
 - POST /agent/profiles/{profile_id}/oauth/start — backend/api/agent.py:31
 - POST /agent/profiles/{profile_id}/oauth/complete — backend/api/agent.py:35
@@ -192,17 +193,29 @@ Tables split into `backend/database/tables/`:
   - Import wizard state: file parsing, fingerprint hits, column mapping, validation, commit flow
 
 ## Agent Feature (src/renderer/features/agent/)
-- **api.ts** — backend client helpers for provider discovery, profile CRUD, connection tests, model listing, and chat requests
+- **api.ts** — backend client helpers for provider discovery, profile CRUD, secret-aware connection tests/model listing, and chat requests
+- **dispatchUiAction.ts** — imperative cross-store handler for agent-driven UI actions such as opening the import wizard and navigating to a well canvas
 - **types.ts** — `AgentProfile`, `AgentProvider`, `AgentModel`, `AgentThread`, message, and event contracts
-- **components/AgentPanel.tsx** — embedded right-side agent panel opened from the purple toolbar affordance
+- **components/AgentPanel.tsx** — embedded right-side agent panel opened from the purple toolbar affordance; now delegates `ui_action` events through `dispatchUiAction.ts`
 - **components/AgentHeader.tsx** — active profile/model header and panel close affordance
 - **components/AgentMessages.tsx** — thread message rendering plus tool-event timeline with workflow run status / id hints
 - **components/AgentComposer.tsx** — threaded chat composer
-- **components/ModelProvidersSection.tsx** — settings section for provider discovery, profile creation/editing, defaulting, connection testing, and deletion
+- **components/ModelProvidersSection.tsx** — settings section for provider discovery, profile creation/editing, defaulting, connection testing, and deletion; clears Electron-stored secrets on profile delete
 - **components/ProviderProfileForm.tsx** — provider-driven profile editor for preset metadata, base URL, model, and API key
 - **components/ProviderProfileCard.tsx** — per-profile settings card with edit/default/test/delete actions
 - **components/ProviderModelPicker.tsx** — manual model input plus `/agent/models` discovery picker for saved profiles
+- **api.test.ts** — frontend regression coverage for secret-aware connect/model loading calls
+- **dispatchUiAction.test.ts** — frontend regression coverage for import-wizard and well-navigation agent UI actions
 - **components/ModelProvidersSection.test.tsx** — render regression for the new settings section
+
+## App Shell
+- **components/AppShell.tsx** — live renderer shell; now mounts `ImportWizardPanel` alongside `AgentPanel` and `LoadingPanel` so agent UI actions surface in the active app path
+
+## Import Wizard
+- **features/import-wizard/api.ts** — frontend import-wizard API client; `fetchWells()` now unwraps the `/projects/wells` `{ wells: [...] }` payload shape correctly
+
+## Frontend Tooling
+- **vitest.d.ts** — local Vitest type shim; now includes `afterEach`, `vi`, and basic mock matcher typings used by frontend tests
 
 ## Agent Backend (backend/agent/)
 - **tool_defs.py** — agent manifest + tool schemas for inventory, scope-oracle, and workflow preview tools

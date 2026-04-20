@@ -85,8 +85,7 @@ export function useEngineInit(
             engineRef.current = null;
             setEngineReady(false);
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [instanceCanvasId]);
+    }, [containerRef, instanceCanvasId, pendingAdditiveSelectRef, setCursorPosition]);
 
     return { engineRef, engineReady };
 }

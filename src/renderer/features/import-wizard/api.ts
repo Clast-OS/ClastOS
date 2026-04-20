@@ -97,7 +97,9 @@ export interface WellLite {
 }
 
 export const fetchWells = async (): Promise<WellLite[]> =>
-  fetchBackend('/projects/wells').then(json<WellLite[]>);
+  fetchBackend('/projects/wells')
+    .then(json<{ wells?: WellLite[] }>)
+    .then((payload) => payload.wells || []);
 
 export interface ValidationReport {
   per_column: Record<string, {

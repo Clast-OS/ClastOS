@@ -35,10 +35,21 @@ class AgentConnectBody(BaseModel):
     api_key: Optional[str] = None
 
 
+class AgentModelsBody(BaseModel):
+    profile_id: str
+    api_key: Optional[str] = None
+
+
 class AgentChatBody(BaseModel):
     profile_id: str
     message: str
     thread_id: Optional[str] = None
+    api_key: Optional[str] = None  # injected by renderer from secure storage
+
+
+class AgentChatResponse(BaseModel):
+    thread_id: str
+    status: str
 
 
 class AgentOauthBody(BaseModel):
