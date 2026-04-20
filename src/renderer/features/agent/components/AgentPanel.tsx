@@ -33,6 +33,7 @@ export function AgentPanel() {
   const [panelView, setPanelView] = useState<PanelView>('chat')
 
   const unsubRef = useRef<(() => void) | null>(null)
+  const eventCountRef = useRef(0)
 
   const profile = profiles.find((p) => p.is_default) ?? profiles[0] ?? null
 
@@ -55,6 +56,7 @@ export function AgentPanel() {
 
   // ── Event handler ───────────────────────────────────────────────────────────
   const handleEvent = useCallback((event: AgentEvent) => {
+    eventCountRef.current += 1
     const { kind, payload } = event
 
     if (kind === 'user') {
@@ -119,9 +121,10 @@ export function AgentPanel() {
 
     try {
       const { thread_id } = await startChat(profile.id, message, threadId ?? undefined)
+      const since = thread_id === threadId ? eventCountRef.current : 0
       setThreadId(thread_id)
       unsubRef.current?.()
-      unsubRef.current = subscribeToEvents(thread_id, handleEvent)
+      unsubRef.current = subscribeToEvents(thread_id, handleEvent, since)
     } catch (err) {
       setMessages((prev) => [
         ...prev,
@@ -159,6 +162,7 @@ export function AgentPanel() {
   const onNewThread = () => {
     unsubRef.current?.()
     unsubRef.current = null
+    eventCountRef.current = 0
     setThreadId(null)
     setThreadTitle('')
     setMessages([])

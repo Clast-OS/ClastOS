@@ -196,10 +196,11 @@ Tables split into `backend/database/tables/`:
 - **api.ts** — backend client helpers for provider discovery, profile CRUD, secret-aware connection tests/model listing, and chat requests
 - **dispatchUiAction.ts** — imperative cross-store handler for agent-driven UI actions such as opening the import wizard and navigating to a well canvas
 - **types.ts** — `AgentProfile`, `AgentProvider`, `AgentModel`, `AgentThread`, message, and event contracts
-- **components/AgentPanel.tsx** — embedded right-side agent panel opened from the purple toolbar affordance; now delegates `ui_action` events through `dispatchUiAction.ts`
+- **components/AgentPanel.tsx** — embedded right-side agent panel opened from the purple toolbar affordance; now tracks an event cursor so follow-up turns on existing threads subscribe only to unread SSE events
 - **components/AgentHeader.tsx** — active profile/model header and panel close affordance
 - **components/AgentMessages.tsx** — thread message rendering plus tool-event timeline with workflow run status / id hints
 - **components/AgentComposer.tsx** — threaded chat composer
+- **components/AgentPanel.test.tsx** — regression coverage for multi-turn agent chat on an existing thread, preventing historical `done` events from cutting off follow-up replies
 - **components/ModelProvidersSection.tsx** — settings section for provider discovery, profile creation/editing, defaulting, connection testing, and deletion; clears Electron-stored secrets on profile delete
 - **components/ProviderProfileForm.tsx** — provider-driven profile editor for preset metadata, base URL, model, and API key
 - **components/ProviderProfileCard.tsx** — per-profile settings card with edit/default/test/delete actions

@@ -1,24 +1,21 @@
-# ClastOS Handoff — Legacy Workflow Nodes Removed
+# ClastOS Handoff — Agent Multi-Turn Chat Replay Fixed
 
 **Last agent:** Codex
-**Date:** 2026-04-18
+**Date:** 2026-04-20
 
 ## Completed
 
-- Removed legacy workflow node registrations for `Well Context`, `Curve Selector`, `Vshale Linear`, `Curve Output`, and `Canvas View`
-- Removed legacy plot-backed workflow nodes for `Well Canvas` and `Crossplot`
-- Added workflow-store migration cleanup so persisted legacy nodes and attached edges are pruned on rehydrate
-- Reduced the workflow palette to active categories only (`Source`, `Computation`)
-- Updated workflow/frontend/backend tests and workflow node docs to match the active registry
+- Fixed the agent panel multi-turn chat bug where existing threads replayed SSE history from `since=0`
+- Added an event cursor in `AgentPanel` so follow-up turns subscribe only to unread events and do not close on a historical `done`
+- Added `AgentPanel.test.tsx` regression coverage for second-turn sends on the same thread
+- Re-ran backend pytest, frontend typecheck, frontend vitest, and frontend lint successfully
 
 ## Next
 
-- Smoke-test an existing saved workflow in the desktop app to confirm the migration removes legacy nodes cleanly
-- Decide whether old workflow docs/examples should be rewritten around `Scope (Oracle)` and `Vshale`
-- Clean up any remaining stale CODEMAP entries outside the workflow-node section
+- Smoke-test the agent panel against a live provider profile to confirm multi-turn chat works end-to-end in the desktop app
+- If chat still feels brittle, consider rehydrating existing threads from `/agent/threads/{thread_id}` instead of replaying SSE history on open
+- Continue the earlier workflow migration smoke-test for saved workflows if that work resumes
 
 ## Warnings
 
-- Persisted workflows containing removed node types will silently lose those nodes during store migration
-- `Curve Output` is no longer part of the backend workflow manifest; saving now flows through `vshale` output config only
-- `npm run lint` currently fails on pre-existing `react-hooks/exhaustive-deps` rule resolution errors in `src/renderer/features/canvas/hooks/useCanvasEngine/engineInit.ts` and `src/renderer/features/canvas/hooks/useCanvasMountEffects.ts`
+- Multi-turn chat behavior is covered by a mocked frontend test, but the live provider path still needs a desktop smoke test
