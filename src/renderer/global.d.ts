@@ -13,6 +13,9 @@ declare global {
             storeSet: (key: string, value: any) => Promise<void>;
             storeDelete: (key: string) => Promise<void>;
             getFilePath: (file: File) => Promise<string>;
+            agentSetSecret: (profileId: string, secret: string) => Promise<void>;
+            agentGetSecret: (profileId: string) => Promise<string | null>;
+            agentDeleteSecret: (profileId: string) => Promise<void>;
         };
     }
 }

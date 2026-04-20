@@ -19,7 +19,7 @@ class _Lock:
 
 
 def test_projects_open_does_not_start_pwls_sync(monkeypatch):
-    monkeypatch.setattr(projects_module, "open_project", lambda _p: {"name": "P"})
+    monkeypatch.setattr(projects_module, "open_project", lambda _p, force=False: {"name": "P"})
     monkeypatch.setattr(projects_module.get_db, "get_connection", lambda: _Conn())
     monkeypatch.setattr(projects_module, "get_project_id_and_name", lambda _c: ("p1", "P"))
     monkeypatch.setattr(projects_module, "set_active_project", lambda *_a: None)
@@ -40,7 +40,7 @@ def test_open_project_skips_cleanup_on_open(monkeypatch, tmp_path):
     project = tmp_path / "project"
     project.mkdir()
     (project / "project.duckdb").write_text("")
-    monkeypatch.setattr("database.project_metadata.get_db.initialize", lambda _p: None)
+    monkeypatch.setattr("database.project_metadata.get_db.initialize", lambda _p, force=False: None)
     monkeypatch.setattr("database.project_metadata.get_project_metadata", lambda _p: {"name": "P"})
     called = {"value": False}
     monkeypatch.setattr(

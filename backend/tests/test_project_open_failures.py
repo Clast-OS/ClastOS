@@ -32,7 +32,7 @@ def test_open_project_surfaces_sanitized_wal_failure(tmp_path, monkeypatch):
     get_db.close()
     monkeypatch.setattr(
         "database.connection.open_project_database",
-        lambda _path: (_ for _ in ()).throw(RuntimeError(WAL_ERROR)),
+        lambda _path, force=False: (_ for _ in ()).throw(RuntimeError(WAL_ERROR)),
     )
     with pytest.raises(RuntimeError, match="WAL recovery failed"):
         open_project(str(project))

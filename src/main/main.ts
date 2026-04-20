@@ -1,8 +1,8 @@
-import { app, BrowserWindow, ipcMain, dialog, screen } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, screen, safeStorage } from 'electron';
 import * as path from 'path';
 import Store from 'electron-store';
 import { createBackendManager } from './backendManager';
-import { resolvePythonExecutable } from './pythonResolver';
+import { devBackendPath, resolvePythonExecutable } from './pythonResolver';
 import type { ElectronStore } from './backendManagerTypes';
 
 // electron-store v11 requires projectName at runtime but it's missing from types
@@ -52,6 +52,29 @@ const createMainWindow = () => {
     ipcMain.handle('store:set', (_event, key, value) => store.set(key, value));
     ipcMain.handle('store:delete', (_event, key) => store.delete(key));
 
+    // Secrets encrypted with OS keychain via safeStorage
+    ipcMain.handle('agent:setSecret', (_event, profileId: string, secret: string) => {
+        if (!safeStorage.isEncryptionAvailable()) {
+            store.set(`agent_secret_${profileId}`, secret);
+            return;
+        }
+        const encrypted = safeStorage.encryptString(secret).toString('base64');
+        store.set(`agent_secret_${profileId}`, encrypted);
+    });
+    ipcMain.handle('agent:getSecret', (_event, profileId: string) => {
+        const stored = store.get(`agent_secret_${profileId}`) as string | undefined;
+        if (!stored) return null;
+        if (!safeStorage.isEncryptionAvailable()) return stored;
+        try {
+            return safeStorage.decryptString(Buffer.from(stored, 'base64'));
+        } catch {
+            return null;
+        }
+    });
+    ipcMain.handle('agent:deleteSecret', (_event, profileId: string) => {
+        store.delete(`agent_secret_${profileId}`);
+    });
+
     // Depending on whether we are in dev or prod, load the correct URL
     if (!app.isPackaged && process.env.NODE_ENV !== 'production') {
         mainWindow.loadURL('http://localhost:5173');
@@ -67,7 +90,8 @@ const createMainWindow = () => {
 app.whenReady().then(async () => {
     try {
         const pythonExecutable = resolvePythonExecutable();
-        const backendPath = path.join(app.getPath('home'), 'ClastOS/backend');
+        // backendPath is only used in dev; packaged mode uses the bundled binary directly
+        const backendPath = app.isPackaged ? '' : devBackendPath();
         backendManager = createBackendManager(pythonExecutable, backendPath, store);
         await backendManager.start();
         createMainWindow();

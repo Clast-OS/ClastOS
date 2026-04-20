@@ -44,7 +44,7 @@ async def discover(path: str) -> list[Dict[str, Any]]:
 @router.post("/open")
 async def open_proj(req: ProjectOpenRequest) -> Dict[str, Any]:
     try:
-        meta = open_project(req.project_path)
+        meta = open_project(req.project_path, force=req.force_open)
         conn = get_db.get_connection()
         project = get_project_id_and_name(conn)
         if project:

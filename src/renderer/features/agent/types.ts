@@ -8,6 +8,7 @@ export interface AgentProfile {
   stability: 'GA' | 'Beta' | 'Experimental'
   is_default: boolean
   has_secret: boolean
+  supports_tools?: boolean
 }
 
 export interface AgentProvider {
@@ -35,9 +36,46 @@ export interface AgentEvent {
   at: number
 }
 
+export interface AgentApproval {
+  approval_id: string
+  name: string
+  arguments: Record<string, unknown>
+  kind: 'write' | 'destructive'
+  preview?: string
+}
+
+export interface AgentUiAction {
+  action: string
+  params: Record<string, unknown>
+}
+
 export interface AgentThread {
   thread_id: string
   profile_id: string
+  title?: string
   messages: AgentMessage[]
   events: AgentEvent[]
+  created_at?: number
+}
+
+export interface AgentThreadSummary {
+  thread_id: string
+  profile_id: string
+  title: string
+  created_at: number
+}
+
+export interface ChatStartResponse {
+  thread_id: string
+  status: string
+}
+
+/** Rendered UI message (built from event stream, not raw thread messages) */
+export interface UiMessage {
+  id: string
+  role: 'user' | 'assistant' | 'tool' | 'error'
+  content: string
+  toolName?: string
+  toolCallId?: string
+  toolCalls?: unknown[]
 }

@@ -20,7 +20,7 @@ class DuckDBConnectionManager:
             cls._instance._lock = threading.RLock()
         return cls._instance
 
-    def initialize(self, db_path: str) -> None:
+    def initialize(self, db_path: str, force: bool = False) -> None:
         with self._lock:
             print(f"[DB] Initializing connection to: {db_path}")
             self._db_path = db_path
@@ -33,7 +33,7 @@ class DuckDBConnectionManager:
 
             try:
                 print("[DB] Calling duckdb.connect()...")
-                self._connection = open_project_database(self._db_path)
+                self._connection = open_project_database(self._db_path, force=force)
                 print("[DB] ✓ Connection established.")
                 print("[DB] Initializing schema...")
                 init_schema(self._connection)

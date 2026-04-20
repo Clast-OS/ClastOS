@@ -1,5 +1,6 @@
 import { fetchBackend } from '../../lib/fetchBackend'
 import { fetchBackendJson } from '../../lib/backendJson'
+import { BackendRequestError } from '../../lib/backendErrors'
 import type { AgentModel, AgentProfile, AgentProvider, AgentThread, AgentThreadSummary, ChatStartResponse } from './types'
 
 export const listProviders = async () => {
@@ -10,6 +11,18 @@ export const listProviders = async () => {
 export const listProfiles = async () => {
   const data = await fetchBackendJson<{ profiles: AgentProfile[] }>('/agent/profiles')
   return data.profiles
+}
+
+export const listProfilesWithSecrets = async () => {
+  const profiles = await listProfiles()
+  const secrets = await Promise.all(profiles.map(async (profile) => ({
+    id: profile.id,
+    has_secret: Boolean(await getSecret(profile.id)),
+  })))
+  return profiles.map((profile) => ({
+    ...profile,
+    has_secret: secrets.find((item) => item.id === profile.id)?.has_secret ?? profile.has_secret,
+  }))
 }
 
 export const saveProfile = async (body: Record<string, unknown>) =>
@@ -31,10 +44,17 @@ export const connectProfile = async (profileId: string, apiKey?: string) => {
 
 export const listModels = async (profileId: string) => {
   const secret = await getSecret(profileId)
-  return (await fetchBackendJson<{ models: AgentModel[] }>(
-    '/agent/models',
-    { method: 'POST', body: JSON.stringify({ profile_id: profileId, api_key: secret ?? null }) },
-  )).models
+  try {
+    return (await fetchBackendJson<{ models: AgentModel[] }>(
+      '/agent/models',
+      { method: 'POST', body: JSON.stringify({ profile_id: profileId, api_key: secret ?? null }) },
+    )).models
+  } catch (error) {
+    if (!(error instanceof BackendRequestError) || error.status !== 405) throw error
+    return (await fetchBackendJson<{ models: AgentModel[] }>(
+      `/agent/models?profile_id=${encodeURIComponent(profileId)}`,
+    )).models
+  }
 }
 
 /** Save api_key to Electron secure storage (never written to backend profile JSON). */

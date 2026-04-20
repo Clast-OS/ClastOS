@@ -63,8 +63,8 @@ def post_agent_models(body: AgentModelsBody):
 def post_agent_connect(profile_id: str, body: AgentConnectBody):
     profile = get_profile(profile_id) if body.api_key is None else {**get_profile(profile_id), "api_key": body.api_key}
     result = connect_profile(profile)
-    if result.get("status") == "connected" and result.get("tool_capable_count", 0) > 0:
-        upsert_profile({"supports_tools": True}, profile_id)
+    if result.get("status") == "connected":
+        upsert_profile({"supports_tools": bool(result.get("selected_model_supports_tools"))}, profile_id)
     return result
 
 

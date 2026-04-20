@@ -17,3 +17,4 @@ class ProjectSettingsUpdateRequest(BaseModel):
 
 class ProjectOpenRequest(BaseModel):
     project_path: str
+    force_open: bool = False

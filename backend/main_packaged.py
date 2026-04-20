@@ -1,0 +1,23 @@
+"""Entry point used by the PyInstaller bundle.
+
+Accepts --host and --port CLI args so Electron can pass the dynamic port.
+"""
+import sys
+import uvicorn
+
+
+def _parse_args() -> tuple[str, int]:
+    host = "127.0.0.1"
+    port = 8000
+    args = sys.argv[1:]
+    for i, arg in enumerate(args):
+        if arg == "--host" and i + 1 < len(args):
+            host = args[i + 1]
+        elif arg == "--port" and i + 1 < len(args):
+            port = int(args[i + 1])
+    return host, port
+
+
+if __name__ == "__main__":
+    host, port = _parse_args()
+    uvicorn.run("main:app", host=host, port=port, log_level="info")

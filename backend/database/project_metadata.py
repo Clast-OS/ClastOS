@@ -49,12 +49,12 @@ def discover_projects(base_path: str) -> list[Dict[str, Any]]:
     return projects
 
 
-def open_project(project_path: str) -> Dict[str, Any]:
+def open_project(project_path: str, force: bool = False) -> Dict[str, Any]:
     """Open a project by initializing the global connection."""
     db_path = os.path.join(project_path, 'project.duckdb')
     if not os.path.exists(db_path):
         raise FileNotFoundError(f"Project database not found at {db_path}")
-    get_db.initialize(db_path)
+    get_db.initialize(db_path, force=force)
     return get_project_metadata(project_path)
 
 

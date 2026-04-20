@@ -6,7 +6,7 @@ import DeveloperSettingsSection from './DeveloperSettingsSection';
 
 const SettingsView: React.FC = () => {
     return (
-        <div className="flex-1 overflow-y-auto p-12 bg-[#0F1117] animate-in fade-in duration-300">
+        <div className="h-full overflow-y-auto p-12 bg-[#0F1117] animate-in fade-in duration-300">
             <div className="max-w-2xl mx-auto space-y-12">
                 <div className="space-y-2">
                     <h1 className="text-3xl font-bold text-white font-inter">Settings</h1>

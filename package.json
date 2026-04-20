@@ -12,7 +12,45 @@
     "start": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && concurrently \"vite\" \"wait-on tcp:5173 && ./node_modules/.bin/electron .\"",
     "build": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && vite build",
     "typecheck": "tsc --noEmit",
-    "prepare": "simple-git-hooks"
+    "prepare": "simple-git-hooks",
+    "build:backend": "./scripts/build-backend.sh",
+    "dist": "npm run build && electron-builder",
+    "dist:mac": "npm run build && electron-builder --mac",
+    "dist:win": "npm run build && electron-builder --win"
+  },
+  "build": {
+    "appId": "com.clastos.app",
+    "productName": "ClastOS",
+    "copyright": "Copyright © 2025 ClastOS",
+    "asar": true,
+    "files": [
+      "dist/**/*",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "dist-python/",
+        "to": "backend/",
+        "filter": ["**/*"]
+      }
+    ],
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+      "category": "public.app-category.productivity",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist"
+    },
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "publish": null
   },
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged && npm run typecheck"
@@ -59,6 +97,7 @@
     "autoprefixer": "^10.4.27",
     "concurrently": "^7.6.0",
     "electron": "^40.7.0",
+    "electron-builder": "^25.1.8",
     "eslint": "^10.1.0",
     "jsdom": "^24.1.3",
     "lint-staged": "^16.4.0",

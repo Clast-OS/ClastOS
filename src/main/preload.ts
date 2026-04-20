@@ -11,4 +11,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         const { webUtils } = require('electron');
         return webUtils.getPathForFile(file);
     },
+    agentSetSecret: (profileId: string, secret: string) => ipcRenderer.invoke('agent:setSecret', profileId, secret),
+    agentGetSecret: (profileId: string) => ipcRenderer.invoke('agent:getSecret', profileId),
+    agentDeleteSecret: (profileId: string) => ipcRenderer.invoke('agent:deleteSecret', profileId),
 });
