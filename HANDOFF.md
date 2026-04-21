@@ -1,6 +1,37 @@
 Last agent: Codex
 
 Completed:
+- Reduced noisy agent workflow chatter in the embedded panel:
+  - [src/renderer/features/agent/components/AgentMessages.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentMessages.tsx) now groups repeated tool rows and hides low-signal successful background reads (`get_app_context`, `get_workflow_manifest`) behind a `Show background steps` toggle
+  - added [src/renderer/features/agent/components/toolEventSummary.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/toolEventSummary.ts) to centralize tool-event parsing, grouping, summaries, and hide/show rules
+  - added [src/renderer/features/agent/components/toolEventSummary.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/toolEventSummary.test.ts) to lock the grouping/hiding behavior down
+- Hardened workflow-tool execution for model-emitted JSON string specs:
+  - [backend/agent/tool_exec.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_exec.py) now accepts `preview_workflow` / `commit_workflow` specs as either parsed objects or JSON strings before validating `WorkflowSpec`
+  - [backend/tests/test_agent_tools.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_agent_tools.py) now covers the stringified `spec` case that previously triggered repeated preview retries
+- Tightened agent runtime/user-facing failure behavior:
+  - [backend/agent/langgraph_runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/langgraph_runtime.py) now explicitly tells the model to reuse prior tool results in-turn and to repair a failed workflow spec instead of looping on the same call
+  - [backend/agent/error_text.py](/Users/evaristo_ariza/ClastOS/backend/agent/error_text.py) now maps recursion-limit failures to a plain-English explanation instead of surfacing the raw LangGraph error
+
+Next:
+- Consider exposing a first-class “workflow progress” summary event from the backend so the panel can show intent-level steps like `Resolving scope` or `Previewing Vshale` instead of inferring from raw tool results
+- Decide whether `scope_oracle` should also be hidden by default when it succeeds repeatedly, or whether its well-count summary is important enough to keep visible
+- Investigate the pre-existing backend warnings seen during full pytest:
+  - FastAPI `on_event` deprecation warnings in [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py)
+  - Pydantic `dict()` deprecation in [backend/api/workflow_scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_scope_oracle.py)
+  - intermittent PWLS background-thread warning during [backend/tests/test_workflow_runner.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_workflow_runner.py)
+
+Warnings:
+- The worktree was already dirty in unrelated files before this pass, including [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py), [backend/agent/tool_defs.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_defs.py), [backend/agent/runtime_store.py](/Users/evaristo_ariza/ClastOS/backend/agent/runtime_store.py), [backend/api/curves.py](/Users/evaristo_ariza/ClastOS/backend/api/curves.py), [backend/database/project_entities.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities.py), [backend/services/commit_las_service.py](/Users/evaristo_ariza/ClastOS/backend/services/commit_las_service.py), and [src/renderer/features/agent/components/AgentPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.tsx); keep those intact unless the next task explicitly targets them
+- [backend/agent/tool_exec.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_exec.py) already contained uncommitted local changes outside this usability fix, so any future commit from that file should be reviewed carefully
+- Verification after this session:
+  - `python -m pytest backend/tests/ -v -q` passes (`243 passed, 1 skipped`)
+  - `npm run typecheck --silent` passes
+  - `npm run test` passes (`23 files, 64 tests`)
+  - `npm run lint` passes
+
+Last agent: Codex
+
+Completed:
 - Added secret-aware provider setup paths so saved Electron secrets are reused outside chat:
   - [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py) now exposes `POST /agent/models`
   - [backend/api/agent_models.py](/Users/evaristo_ariza/ClastOS/backend/api/agent_models.py) adds `AgentModelsBody`

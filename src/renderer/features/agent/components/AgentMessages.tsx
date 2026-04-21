@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AgentApproval, AgentEvent, UiMessage } from '../types'
+import { buildToolEventRows, type ToolEventRow } from './toolEventSummary'
 
 interface Props {
   messages: UiMessage[]
@@ -67,55 +68,31 @@ function statusDot(status: string | undefined) {
   return 'bg-emerald-400'
 }
 
-function tryParseContent(raw: unknown): Record<string, unknown> {
-  if (!raw) return {}
-  try {
-    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
-    return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
-}
-
-function ToolEventRow({ event }: { event: AgentEvent }) {
+function ToolEventRowItem({ row }: { row: ToolEventRow }) {
   const [expanded, setExpanded] = useState(false)
-  const name = String(event.payload.name ?? '')
-  const status = event.payload.status as string | undefined
-  const content = tryParseContent(event.payload.content)
-  const hasDetail = Object.keys(content).length > 0
-
-  // Surface a quick summary line from the result
-  let summary = ''
-  if (content.error) summary = `Error: ${String(content.error)}`
-  else if (content.status === 'rejected') summary = 'Rejected by user'
-  else if (content.status === 'dispatched') summary = `UI: ${String(content.action ?? '')}`
-  else if (typeof content.wells === 'object' && Array.isArray(content.wells))
-    summary = `${content.wells.length} well(s)`
-  else if (typeof content.curves === 'object' && Array.isArray(content.curves))
-    summary = `${content.curves.length} curve(s)`
-  else if (typeof content.datasets === 'object' && Array.isArray(content.datasets))
-    summary = `${content.datasets.length} dataset(s)`
-  else if (content.status === 'success') summary = 'Success'
-  else if (content.status === 'done') summary = 'Done'
-  else if (content.found === false) summary = 'Not found'
 
   return (
     <div>
       <button
-        onClick={() => hasDetail && setExpanded((p) => !p)}
-        className={`flex w-full items-center gap-2 text-left text-xs ${hasDetail ? 'cursor-pointer hover:opacity-80' : 'cursor-default'}`}
+        onClick={() => row.hasDetail && setExpanded((p) => !p)}
+        className={`flex w-full items-center gap-2 text-left text-xs ${row.hasDetail ? 'cursor-pointer hover:opacity-80' : 'cursor-default'}`}
       >
-        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDot(status)}`} />
-        <span className="text-[#94A3B8]">{toolIcon(name)}</span>
-        <span className={`font-mono ${statusColor(status)}`}>{name}</span>
-        {summary && <span className="ml-auto truncate text-[#4B5563]">{summary}</span>}
-        {hasDetail && (
+        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDot(row.status)}`} />
+        <span className="text-[#94A3B8]">{toolIcon(row.name)}</span>
+        <span className={`font-mono ${statusColor(row.status)}`}>{row.name}</span>
+        {row.count > 1 && (
+          <span className="rounded bg-[#11161F] px-1.5 py-0.5 text-[10px] text-[#94A3B8]">
+            x{row.count}
+          </span>
+        )}
+        {row.summary && <span className="ml-auto truncate text-[#4B5563]">{row.summary}</span>}
+        {row.hasDetail && (
           <span className="ml-1 shrink-0 text-[#4B5563]">{expanded ? '▴' : '▾'}</span>
         )}
       </button>
-      {expanded && hasDetail && (
+      {expanded && row.hasDetail && (
         <pre className="mt-1 max-h-40 overflow-auto rounded bg-[#0A0E17] p-2 text-[10px] text-[#94A3B8]">
-          {JSON.stringify(content, null, 2)}
+          {JSON.stringify(row.content, null, 2)}
         </pre>
       )}
     </div>
@@ -252,6 +229,9 @@ export function AgentMessages({
   onReject,
 }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null)
+  const [showBackgroundTools, setShowBackgroundTools] = useState(false)
+  const { rows, hiddenCount } = buildToolEventRows(toolEvents)
+  const visibleRows = showBackgroundTools ? rows : rows.filter((row) => !row.hidden)
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -267,14 +247,24 @@ export function AgentMessages({
         <MessageBubble key={message.id} message={message} />
       ))}
 
-      {toolEvents.length > 0 && (
+      {(visibleRows.length > 0 || hiddenCount > 0) && (
         <div className="rounded-[6px] border border-[#1E2530] bg-[#0B0F17] p-3">
-          <div className="mb-2 text-[11px] uppercase tracking-wide text-[#4B5563]">
-            Tool Activity
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <div className="text-[11px] uppercase tracking-wide text-[#4B5563]">
+              Tool Activity
+            </div>
+            {hiddenCount > 0 && (
+              <button
+                className="text-[11px] text-[#64748B] hover:text-[#94A3B8]"
+                onClick={() => setShowBackgroundTools((prev) => !prev)}
+              >
+                {showBackgroundTools ? 'Hide background steps' : `Show ${hiddenCount} background step${hiddenCount === 1 ? '' : 's'}`}
+              </button>
+            )}
           </div>
           <div className="space-y-1.5">
-            {toolEvents.map((event, i) => (
-              <ToolEventRow key={i} event={event} />
+            {visibleRows.map((row, i) => (
+              <ToolEventRowItem key={`${row.name}-${row.summary}-${i}`} row={row} />
             ))}
           </div>
         </div>

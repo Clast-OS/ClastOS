@@ -1,3 +1,5 @@
+import json
+
 from agent.tool_defs import manifest, TOOL_KINDS
 from agent.tool_exec import execute_tool
 from tests.workflow_fixtures import workflow_client
@@ -43,6 +45,19 @@ def test_agent_preview_workflow_strips_write_enabled_nodes(workflow_client):
         "edges": [{"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "vsh", "targetPortId": "scope"}],
     }
     record = execute_tool("preview_workflow", {"spec": spec})
+    assert record["status"] == "done"
+
+
+def test_agent_preview_workflow_accepts_stringified_spec(workflow_client):
+    spec = {
+        "name": "Agent Preview String",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": {"query": {"wells": {"name_in": ["A-1"]}, "curves": {"mnemonics": ["GR"]}}}},
+            {"id": "vsh", "type": "vshale", "config": {"method": "linear"}},
+        ],
+        "edges": [{"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "vsh", "targetPortId": "scope"}],
+    }
+    record = execute_tool("preview_workflow", {"spec": json.dumps(spec)})
     assert record["status"] == "done"
 
 

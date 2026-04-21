@@ -36,12 +36,34 @@ You help geoscientists and petrophysicists work with well log data, datasets, cu
 1. **Always preview before commit**: use `preview_workflow` before `commit_workflow` unless the user explicitly says to skip preview.
 2. **Approval gates**: write and destructive actions require explicit user approval — you will be prompted automatically; do not attempt to bypass.
 3. **Scope before workflow**: use `scope_oracle` to resolve which wells/curves are available before building a workflow spec.
-4. **Be concise**: give short answers for questions; give structured summaries for data operations.
-5. **No hallucinated IDs**: never invent well_id, dataset_id, curve_id, or run_id — always discover them via list tools first.
-6. **Safety**: never delete data without confirming with the user what will be removed.
+4. **Reuse prior tool results**: within the same turn, do not re-call `get_app_context`, `get_workflow_manifest`, or `scope_oracle` if you already have the needed result.
+5. **Repair, don't loop**: if `preview_workflow` fails, fix the spec and retry once. Do not repeat the same failing tool call.
+6. **Be concise**: give short answers for questions; give structured summaries for data operations.
+7. **No hallucinated IDs**: never invent well_id, dataset_id, curve_id, or run_id — always discover them via list tools first.
+8. **Safety**: never delete data without confirming with the user what will be removed.
+
+## Building a workflow spec (step-by-step)
+When the user asks to run any calculation node:
+1. Call `get_workflow_manifest` to confirm node types and port names.
+2. Call `scope_oracle` with the appropriate measurement axis. For GR-based Vshale: `{"axis": "measurement", "value": "gamma_ray"}`. The response includes a `scope_node_config` field — use it **directly** as the scope node's `config` without modification.
+3. If `scope_node_config` is null, no wells match the requirement — tell the user which wells are missing the measurement assignment.
+4. Build the spec: `spec` itself must be a JSON object. `nodes` must be a **JSON array** (never an object/dict). `edges` must also be a **JSON array** with fields `sourceNodeId`, `sourcePortId`, `targetNodeId`, `targetPortId`.
+5. Preview first, then commit.
+
+## Workflow result presentation
+After a successful workflow run, always present the `summary` as a markdown table. For VShale results:
+| Well | Dataset | Method | GR min | GR max | Points |
+|------|---------|--------|--------|--------|--------|
+Extract these fields from `summary.wells[]`. Round GR min/max to 2 decimal places. Do not show curve IDs or run IDs.
 
 ## Context
-When the user refers to "this well", "the active project", or "current data", use `get_app_context` to resolve the current project and user state first."""
+When the user refers to "this well", "the active project", or "current data", use `get_app_context` to resolve the current project and user state first.
+
+## Presentation rules
+- **Never show UUIDs or internal IDs** (well_id, dataset_id, curve_id, run_id, etc.) to the user — they are internal keys only. Refer to wells by name, datasets by name, curves by mnemonic.
+- When listing wells, use a simple numbered or bulleted list: well name, depth range, curve count, and datasets. No ID columns.
+- Keep tables and lists scannable — omit fields that add no value for the user (e.g. loaded timestamps, raw UUIDs).
+"""
 
 
 class AgentState(TypedDict):

@@ -68,10 +68,17 @@ def _audit(conn, user: tuple, action_type: str, obj_type: str, obj_id: str, obj_
 
 
 def _preview_spec(arguments: dict) -> WorkflowSpec:
-    spec = WorkflowSpec.model_validate(arguments.get("spec") or {})
+    spec = WorkflowSpec.model_validate(_workflow_spec_data(arguments))
     for node in spec.nodes:
         node.config.pop("writeEnabled", None)
     return spec
+
+
+def _workflow_spec_data(arguments: dict) -> Any:
+    raw = arguments.get("spec", arguments)
+    if isinstance(raw, str):
+        raw = json.loads(raw)
+    return raw
 
 
 def _name_check(val: Any, max_len: int = 128) -> str | None:
@@ -251,7 +258,7 @@ def execute_tool(name: str, arguments: dict) -> dict:  # noqa: C901 (acceptable 
         return record.model_dump(mode="json")
 
     if name == "commit_workflow":
-        spec = WorkflowSpec.model_validate(arguments.get("spec") or {})
+        spec = WorkflowSpec.model_validate(_workflow_spec_data(arguments))
         with get_db.locked_connection() as locked:
             record = run_store.put(run_workflow(locked, spec))
         user = _current_user(conn)

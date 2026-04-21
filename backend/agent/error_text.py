@@ -21,4 +21,6 @@ def provider_error_text(exc: Exception) -> str:
         return "Could not reach the provider. Make sure it is running and reachable."
     if "timeout" in lower:
         return "The provider request timed out. Try again in a moment."
+    if "recursion limit" in lower:
+        return "The agent got stuck retrying the same plan. This usually means the workflow spec needs to be corrected before trying again."
     return detail or "The provider request failed."

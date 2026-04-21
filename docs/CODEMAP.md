@@ -198,9 +198,11 @@ Tables split into `backend/database/tables/`:
 - **types.ts** — `AgentProfile`, `AgentProvider`, `AgentModel`, `AgentThread`, message, and event contracts
 - **components/AgentPanel.tsx** — embedded right-side agent panel opened from the purple toolbar affordance; now tracks an event cursor so follow-up turns on existing threads subscribe only to unread SSE events
 - **components/AgentHeader.tsx** — active profile/model header and panel close affordance
-- **components/AgentMessages.tsx** — thread message rendering plus tool-event timeline with workflow run status / id hints
+- **components/AgentMessages.tsx** — thread message rendering plus a condensed tool-activity timeline that groups repeated steps and hides low-signal background reads behind a toggle
+- **components/toolEventSummary.ts** — tool-event parsing/grouping helper used to summarize repeated tool activity and decide which successful background reads stay hidden by default
 - **components/AgentComposer.tsx** — threaded chat composer
 - **components/AgentPanel.test.tsx** — regression coverage for multi-turn agent chat on an existing thread, preventing historical `done` events from cutting off follow-up replies
+- **components/toolEventSummary.test.ts** — regression coverage for grouped tool rows and hidden background-step counting
 - **components/ModelProvidersSection.tsx** — settings section for provider discovery, profile creation/editing, defaulting, connection testing, and deletion; clears Electron-stored secrets on profile delete
 - **components/ProviderProfileForm.tsx** — provider-driven profile editor for preset metadata, base URL, model, and API key
 - **components/ProviderProfileCard.tsx** — per-profile settings card with edit/default/test/delete actions
@@ -220,9 +222,11 @@ Tables split into `backend/database/tables/`:
 
 ## Agent Backend (backend/agent/)
 - **tool_defs.py** — agent manifest + tool schemas for inventory, scope-oracle, and workflow preview tools
-- **tool_exec.py** — typed tool execution against app services, including read-only workflow previews with a write-enabled safety block
+- **tool_exec.py** — typed tool execution against app services, including read-only workflow previews with a write-enabled safety block and stringified-JSON workflow spec coercion for `preview_workflow` / `commit_workflow`
+- **langgraph_runtime.py** — tool-calling runtime + system prompt; now instructs the model to reuse in-turn tool results and repair failed workflow specs instead of looping on the same preview call
+- **error_text.py** — plain-English error mapper for provider/runtime failures, including recursion-limit failures from stalled workflow planning loops
 - **chat_loop.py** — tool-calling chat loop with timeline event payloads for workflow status/run ids
-- **tests/test_agent_tools.py** — regression coverage for workflow-aware agent tools and the write-enabled workflow block
+- **tests/test_agent_tools.py** — regression coverage for workflow-aware agent tools, the write-enabled workflow block, and stringified workflow-spec previews
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types
