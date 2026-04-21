@@ -243,7 +243,10 @@ export function AgentMessages({
 
   return (
     <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
-      {messages.map((message) => (
+      {messages.filter((message) => {
+        if (message.role !== 'assistant') return true
+        return (message.toolCalls?.length ?? 0) === 0
+      }).map((message) => (
         <MessageBubble key={message.id} message={message} />
       ))}
 

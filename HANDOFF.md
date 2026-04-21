@@ -1,6 +1,27 @@
 Last agent: Codex
 
 Completed:
+- Reduced the remaining agent “Turn 1 — Gathering Information” chatter for workflow/tool turns:
+  - tightened [backend/agent/langgraph_runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/langgraph_runtime.py) so the system prompt now tells the model to call tools without narrating planning steps and to wait for a real preview/blocker before sending a user-facing answer
+  - updated [src/renderer/features/agent/components/AgentMessages.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentMessages.tsx) so assistant messages carrying only tool-call scaffolding are not rendered as chat bubbles; the tool activity timeline still shows the actual work
+- Added UI regression coverage in [src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx) for the exact “Gathering Information” tool-call preamble case
+
+Next:
+- If the provider still emits verbose planning text inside final assistant messages, consider a small renderer-side sanitizer for common scaffolding phrases, but only after confirming it will not hide legitimate answers
+- Consider exposing an explicit backend event kind for “planning/tool-call scaffold” vs. “user-visible assistant answer” so the renderer does not need to infer from `tool_calls`
+- Clean up the pre-existing deprecation/thread warnings seen in backend pytest, especially [backend/api/workflow_scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_scope_oracle.py) and the PWLS background thread warning in [backend/tests/test_workflow_runner.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_workflow_runner.py)
+
+Warnings:
+- The worktree is still dirty in unrelated files outside this fix, including several backend agent files and [src/renderer/features/agent/components/ProviderProfileForm.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/ProviderProfileForm.tsx); keep any future staging narrow
+- Verification after this session:
+  - `cd backend && python -m pytest tests/ -v -q` passes (`255 passed, 1 skipped`)
+  - `npm run lint` passes
+  - `npm run test` passes (`25 files, 66 tests`)
+  - `npm run typecheck --silent` passes
+
+Last agent: Codex
+
+Completed:
 - Fixed the agent `scope_oracle` path so GR-based Vshale requests can resolve wells even when `curves.measurement` is blank and the match must come from alias/PWLS metadata:
   - added [backend/services/curve_requirement_sql.py](/Users/evaristo_ariza/ClastOS/backend/services/curve_requirement_sql.py) to centralize alias-backed measurement/mnemonic SQL expressions
   - updated [backend/services/scope_oracle_sql.py](/Users/evaristo_ariza/ClastOS/backend/services/scope_oracle_sql.py) and [backend/services/scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/services/scope_oracle.py) so oracle matching now uses that shared logic and filters to the requested `project_id`
