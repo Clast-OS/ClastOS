@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from services.curve_requirement_sql import requirement_expr
 from workflow.defs import NodeDef, PortDef
 from services.workflow_scope import resolve_scope
 
@@ -54,21 +55,7 @@ def _resolve_oracle_selection(
         ds_filter = f"AND d.dataset_name IN ({ds_ph})"
         params.extend(dataset_name_filter)
 
-    requirement_sql = (
-        "COALESCE(c.measurement, "
-        "(SELECT quantity_type FROM aliases a "
-        "WHERE UPPER(a.original_name)=UPPER(c.curve_name) "
-        "OR UPPER(a.mnemonic)=UPPER(c.curve_name) "
-        "OR UPPER(a.standard_mnemonic)=UPPER(c.curve_name) "
-        "LIMIT 1), '') = ?"
-        if axis == "measurement"
-        else
-        "COALESCE((SELECT standard_mnemonic FROM aliases a "
-        "WHERE UPPER(a.original_name)=UPPER(c.curve_name) "
-        "OR UPPER(a.mnemonic)=UPPER(c.curve_name) "
-        "OR UPPER(a.standard_mnemonic)=UPPER(c.curve_name) "
-        "LIMIT 1), c.curve_name) = ?"
-    )
+    requirement_sql = requirement_expr(axis, "c")
 
     sql = f"""
         SELECT c.curve_id, c.curve_name, c.measurement, c.point_count,

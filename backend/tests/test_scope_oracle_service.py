@@ -75,6 +75,56 @@ def test_mnemonic_axis(conn):
     assert result["stats"]["matching_curve_groups"] == 1  # curve_name "GR" matches
 
 
+def test_measurement_axis_uses_alias_when_curve_measurement_is_missing(conn):
+    _seed_wells(conn)
+    _seed_datasets(conn)
+    _seed_curves(conn)
+    conn.execute(
+        "INSERT INTO aliases (alias_id, original_name, mnemonic, standard_mnemonic, quantity_type, confidence, source) "
+        "VALUES (?, 'GAMMA', 'GAMMA', 'GR', 'gamma_ray', 'high', 'pwls')",
+        [str(uuid.uuid4())],
+    )
+    conn.execute(
+        "INSERT INTO datasets (dataset_id, dataset_name, dataset_type, well_id, depth_type, loaded_by) "
+        "VALUES ('d4','Raw-C','las','w3','MD','tester')"
+    )
+    conn.execute(
+        "INSERT INTO curves (curve_id, curve_name, curve_type, unit, depth_from, depth_to, point_count, well_id, dataset_id, measurement, loaded_by) "
+        "VALUES ('c5','GAMMA','raw','GAPI',100.0,200.0,1000,'w3','d4',NULL,'tester')"
+    )
+
+    result = build_universe(conn, "test", {"axis": "measurement", "value": "gamma_ray"})
+    assert result["stats"]["matching_wells"] == 3
+    gamma = next(g for g in result["curve_groups"] if g["curve_name"] == "GAMMA")
+    assert gamma["measurement"] == "gamma_ray"
+
+
+def test_scope_oracle_filters_wells_to_project(conn):
+    _seed_wells(conn)
+    _seed_datasets(conn)
+    _seed_curves(conn)
+    conn.execute(
+        "INSERT INTO projects (project_id, project_name, coordinate_system, depth_reference, unit_system, created_by, software_version) "
+        "VALUES ('other', 'Other Project', 'EPSG:4326', 'KB', 'm', 'tester', '0.1.0')"
+    )
+    conn.execute(
+        "INSERT INTO wells (well_id, well_name, project_id, field, operator, basin, loaded_by, is_active) "
+        "VALUES ('other-well','Well-Z','other','F9','Op9','B9','tester',TRUE)"
+    )
+    conn.execute(
+        "INSERT INTO datasets (dataset_id, dataset_name, dataset_type, well_id, depth_type, loaded_by) "
+        "VALUES ('other-ds','Raw-Z','las','other-well','MD','tester')"
+    )
+    conn.execute(
+        "INSERT INTO curves (curve_id, curve_name, curve_type, unit, depth_from, depth_to, point_count, well_id, dataset_id, measurement, loaded_by) "
+        "VALUES ('other-curve','GR','raw','GAPI',100.0,200.0,1000,'other-well','other-ds','gamma_ray','tester')"
+    )
+
+    result = build_universe(conn, "test", {"axis": "measurement", "value": "gamma_ray"})
+    assert result["stats"]["total_wells"] == 3
+    assert all(well["well_id"] != "other-well" for well in result["wells"])
+
+
 # --- curve groups ---
 
 def test_curve_groups_deduplicated_by_name(conn):

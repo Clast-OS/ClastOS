@@ -8,7 +8,10 @@ def build_universe(conn, project_id: str, requirement: Dict[str, str]) -> Dict[s
     value = requirement["value"]
 
     # Flat rows: one per (well, dataset, curve) instance
-    rows = conn.execute(get_annotated_entities_sql(axis), [value]).fetchall()
+    rows = conn.execute(
+        get_annotated_entities_sql(axis),
+        [value, project_id, project_id],
+    ).fetchall()
 
     wells_map: Dict[str, Any] = {}
     # Keyed by dataset_name for grouping
@@ -83,7 +86,10 @@ def build_universe(conn, project_id: str, requirement: Dict[str, str]) -> Dict[s
         g["well_count"] = len({i["well_id"] for i in g["instances"]})
 
     # Annotated zones (unchanged)
-    zone_rows = conn.execute(get_annotated_zones_sql(axis), [value, value]).fetchall()
+    zone_rows = conn.execute(
+        get_annotated_zones_sql(axis),
+        [value, value, project_id],
+    ).fetchall()
     zones = []
     for zr in zone_rows:
         zones.append({

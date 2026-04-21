@@ -1,6 +1,29 @@
 Last agent: Codex
 
 Completed:
+- Fixed the agent `scope_oracle` path so GR-based Vshale requests can resolve wells even when `curves.measurement` is blank and the match must come from alias/PWLS metadata:
+  - added [backend/services/curve_requirement_sql.py](/Users/evaristo_ariza/ClastOS/backend/services/curve_requirement_sql.py) to centralize alias-backed measurement/mnemonic SQL expressions
+  - updated [backend/services/scope_oracle_sql.py](/Users/evaristo_ariza/ClastOS/backend/services/scope_oracle_sql.py) and [backend/services/scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/services/scope_oracle.py) so oracle matching now uses that shared logic and filters to the requested `project_id`
+  - updated [backend/workflow/nodes/scope.py](/Users/evaristo_ariza/ClastOS/backend/workflow/nodes/scope.py) to reuse the same requirement expression helper as the oracle path
+- Added regression coverage for the broken agent scenario:
+  - [backend/tests/test_agent_tools.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_agent_tools.py) now asserts `scope_oracle` produces a usable `scope_node_config` for alias-backed GR curves
+  - [backend/tests/test_scope_oracle_service.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_scope_oracle_service.py) now covers alias-derived `gamma_ray` matching and project scoping
+
+Next:
+- If the agent still feels too “chatty” before it previews Vshale, tighten the runtime/system prompt or add a more direct workflow-construction helper so the model moves from oracle results to preview with less deliberation
+- Consider enriching `scope_oracle` with a recommended single curve per well when multiple GR-family curves match, to reduce ambiguous multi-curve previews
+- Clean up the pre-existing deprecation/thread warnings seen in backend pytest, especially [backend/api/workflow_scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_scope_oracle.py) and the PWLS background thread warning in [backend/tests/test_workflow_runner.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_workflow_runner.py)
+
+Warnings:
+- The worktree is still dirty in unrelated files outside this fix, including [backend/agent/tool_exec.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_exec.py), [backend/agent/tool_defs.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_defs.py), [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py), and several renderer agent files; review carefully before any broad stage/commit
+- Verification after this session:
+  - `cd backend && python -m pytest tests/ -v -q` passes (`255 passed, 1 skipped`)
+  - `python -m pytest backend/tests/test_scope_oracle_service.py backend/tests/test_agent_tools.py backend/tests/test_agent_errors.py -q` passes (`30 passed`)
+  - `npm run typecheck --silent` passes
+
+Last agent: Codex
+
+Completed:
 - Reduced noisy agent workflow chatter in the embedded panel:
   - [src/renderer/features/agent/components/AgentMessages.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentMessages.tsx) now groups repeated tool rows and hides low-signal successful background reads (`get_app_context`, `get_workflow_manifest`) behind a `Show background steps` toggle
   - added [src/renderer/features/agent/components/toolEventSummary.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/toolEventSummary.ts) to centralize tool-event parsing, grouping, summaries, and hide/show rules

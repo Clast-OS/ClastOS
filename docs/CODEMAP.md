@@ -110,6 +110,12 @@
 ### Scope Resolution (NEW)
 - POST /scope/resolve — backend/api/scope.py:11
   - minimal M1 resolver for well/dataset/curve/zone filtering against live project tables
+- **scope_oracle.py** — backend/services/scope_oracle.py:6
+  - Builds the oracle universe for agent/workflow scope selection; now parameterizes queries by `project_id` so “all wells” stays inside the active project
+- **curve_requirement_sql.py** — backend/services/curve_requirement_sql.py:4
+  - Shared alias/PWLS-backed SQL expressions for canonical measurement and mnemonic matching used by the scope oracle and workflow scope node
+- **test_scope_oracle_service.py** — backend/tests/test_scope_oracle_service.py:78
+  - Covers alias-derived `gamma_ray` matching for curves with null `measurement`, plus project-scoped filtering
 
 ### Workflow Runner (NEW)
 - GET /workflow/manifest — backend/api/workflow_runner.py:10
@@ -227,6 +233,7 @@ Tables split into `backend/database/tables/`:
 - **error_text.py** — plain-English error mapper for provider/runtime failures, including recursion-limit failures from stalled workflow planning loops
 - **chat_loop.py** — tool-calling chat loop with timeline event payloads for workflow status/run ids
 - **tests/test_agent_tools.py** — regression coverage for workflow-aware agent tools, the write-enabled workflow block, and stringified workflow-spec previews
+  - Includes alias-backed GR coverage so `scope_oracle` emits a usable `scope_node_config` for agent-built Vshale previews
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types
@@ -258,6 +265,10 @@ Tables split into `backend/database/tables/`:
 - **scopeText.ts** — scope query text serialization
 - **resolveIntervalRange.ts** — MD interval resolution
 - **resolveScopeWells.ts** — well selector resolution
+
+## Workflow Backend Nodes (backend/workflow/nodes/)
+- **scope.py** — backend/workflow/nodes/scope.py:12
+  - Oracle-backed scope execution now shares the same alias-aware requirement matching helper as `scope_oracle`, keeping agent previews and workflow execution consistent for GR/Vshale requests
 - **resolveScopedCurveDecision.ts** — curve binding strategy
 - **selectScopeDatasets.ts** — dataset selection helper
 - **getScopeConsumerHints.ts** — downstream node scope-hint lookup for smart Scope defaults

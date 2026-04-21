@@ -73,3 +73,24 @@ def test_agent_commit_workflow_runs_write_enabled_spec(workflow_client):
     }
     record = execute_tool("commit_workflow", {"spec": spec})
     assert record["status"] == "done"
+
+
+def test_agent_scope_oracle_defaults_to_gamma_ray_when_args_missing(workflow_client):
+    result = execute_tool("scope_oracle", {})
+    assert result["requirement"] == {"axis": "measurement", "value": "gamma_ray"}
+    assert result["requirement_inferred"] is True
+    assert "stats" in result
+
+
+def test_agent_scope_oracle_reports_missing_partial_requirement(workflow_client):
+    result = execute_tool("scope_oracle", {"axis": "measurement"})
+    assert result["status"] == "error"
+    assert "requires both 'axis' and 'value'" in result["message"]
+
+
+def test_agent_scope_oracle_builds_scope_node_config_from_alias_backed_gr(workflow_client):
+    result = execute_tool("scope_oracle", {"axis": "measurement", "value": "gamma_ray"})
+    assert result["stats"]["matching_wells"] == 2
+    assert result["scope_node_config"] is not None
+    assert result["scope_node_config"]["selection"]["curve_name_filter"] == ["GAMMA"]
+    assert len(result["scope_node_config"]["selection"]["well_ids"]) == 2

@@ -1,24 +1,30 @@
-from typing import Dict, List, Any
+from services.curve_requirement_sql import (
+    measurement_expr,
+    mnemonic_expr,
+    requirement_expr,
+)
 
 def get_annotated_entities_sql(axis: str) -> str:
-    filter_col = "measurement" if axis == "measurement" else "curve_name"
+    resolved_measurement = measurement_expr("c")
+    resolved_mnemonic = mnemonic_expr("c")
+    requirement = requirement_expr(axis, "c")
     return f"""
     WITH matching_curves AS (
         SELECT
             c.curve_id,
             c.curve_name,
-            c.curve_name as standard_mnemonic,
-            c.measurement,
+            {resolved_mnemonic} as standard_mnemonic,
+            {resolved_measurement} as measurement,
             c.point_count,
             c.depth_from,
             c.depth_to,
             c.well_id,
             c.dataset_id,
-            CASE WHEN c.{filter_col} = ? THEN TRUE ELSE FALSE END as satisfies_requirement
+            CASE WHEN {requirement} THEN TRUE ELSE FALSE END as satisfies_requirement
         FROM curves c
         JOIN datasets d ON c.dataset_id = d.dataset_id
         JOIN wells w ON d.well_id = w.well_id
-        WHERE w.is_active = TRUE
+        WHERE w.project_id = ? AND w.is_active = TRUE
     ),
     well_stats AS (
         SELECT
@@ -52,11 +58,11 @@ def get_annotated_entities_sql(axis: str) -> str:
     LEFT JOIN matching_curves mc ON d.dataset_id = mc.dataset_id
     LEFT JOIN well_stats ws ON w.well_id = ws.well_id
     LEFT JOIN dataset_stats ds ON d.dataset_id = ds.dataset_id
-    WHERE w.is_active = TRUE
+    WHERE w.project_id = ? AND w.is_active = TRUE
     """
 
 def get_annotated_zones_sql(axis: str) -> str:
-    filter_col = "measurement" if axis == "measurement" else "curve_name"
+    requirement = requirement_expr(axis, "c")
     return f"""
     SELECT
         zs.id as zone_id, zs.zone_name, zs.top_md, zs.base_md,
@@ -64,16 +70,18 @@ def get_annotated_zones_sql(axis: str) -> str:
         EXISTS (
             SELECT 1 FROM curves c
             WHERE c.well_id = zd.well_id
-            AND c.{filter_col} = ?
+            AND {requirement}
             AND NOT (c.depth_to < zs.top_md OR c.depth_from > zs.base_md)
         ) as satisfies_requirement,
         (
             SELECT GROUP_CONCAT(c.curve_id) FROM curves c
             WHERE c.well_id = zd.well_id
-            AND c.{filter_col} = ?
+            AND {requirement}
             AND NOT (c.depth_to < zs.top_md OR c.depth_from > zs.base_md)
         ) as overlapping_curve_ids
     FROM zone_slots zs
     JOIN zone_datasets zd ON zs.dataset_id = zd.id
+    JOIN wells w ON zd.well_id = w.well_id
     WHERE zs.zone_name IS NOT NULL AND TRIM(zs.zone_name) <> ''
+      AND w.project_id = ?
     """
