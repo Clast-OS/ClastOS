@@ -20,10 +20,14 @@ def test_calculate_vshale_schema_uses_typed_fields():
     params = _calculate_vshale_schema()["parameters"]
     assert params["properties"]["gr_min"]["type"] == "number"
     assert params["properties"]["gr_max"]["type"] == "number"
-    assert params["properties"]["well_ids"]["type"] == "array"
+    assert params["properties"]["well_names_or_ids"]["type"] == "array"
+    assert "well name or UUID" in params["properties"]["well_names_or_ids"]["description"]
     assert params["properties"]["output_dataset"]["default"] == "Vsh_Results"
 
 
 def test_system_prompt_prefers_operator_tools():
     assert "calculate_*" in SYSTEM_PROMPT
     assert "standard petrophysics requests like Vshale" in SYSTEM_PROMPT
+    assert "call `calculate_vshale` directly" in SYSTEM_PROMPT
+    assert "Gather first" not in SYSTEM_PROMPT
+    assert "For GR-based Vshale" not in SYSTEM_PROMPT

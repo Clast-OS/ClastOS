@@ -10,3 +10,11 @@ def test_execute_tool_calculate_vshale_returns_table_ready_results(workflow_clie
     assert {"well_name", "dataset_name", "method", "gr_min_used", "gr_max_used", "point_count"} <= set(
         result["results"][0]
     )
+
+
+def test_execute_tool_calculate_vshale_accepts_well_name_alias(workflow_client):
+    well = execute_tool("list_wells", {})["wells"][0]
+    result = execute_tool("calculate_vshale", {"gr_min": 10, "gr_max": 100, "well_name": well["well_name"]})
+    assert result["status"] == "success"
+    assert result["wells_processed"] == 1
+    assert result["results"][0]["well_name"] == well["well_name"]

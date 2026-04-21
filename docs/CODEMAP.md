@@ -228,7 +228,7 @@ Tables split into `backend/database/tables/`:
 - **vitest.d.ts** — local Vitest type shim; now includes `afterEach`, `vi`, and basic mock matcher typings used by frontend tests
 
 ## Agent Backend (backend/agent/)
-- **tool_defs.py** — agent manifest + tool schemas for inventory, scope-oracle, workflow tools, and the typed `calculate_vshale` operator tool generated from a Pydantic model
+- **tool_defs.py** — agent manifest + tool schemas for inventory, scope-oracle, workflow tools, and the typed `calculate_vshale` operator tool generated from a Pydantic model; the public schema now exposes `well_names_or_ids`
 - **tool_exec.py** — typed tool execution against app services, including read-only workflow previews, stringified-JSON workflow-spec coercion, and direct dispatch into the Vshale petrophysics operator
 - **langgraph_runtime.py** — tool-calling runtime + system prompt; now tells the model to prefer `calculate_*` operator tools for standard petrophysics requests before dropping to low-level workflow construction
 - **model_tool_schema.py** — helper that converts a Pydantic model into an OpenAI function-tool JSON schema for agent tools
@@ -236,8 +236,8 @@ Tables split into `backend/database/tables/`:
 - **chat_loop.py** — tool-calling chat loop with timeline event payloads for workflow status/run ids
 - **tests/test_agent_tools.py** — regression coverage for workflow-aware agent tools, the write-enabled workflow block, and stringified workflow-spec previews
   - Includes alias-backed GR coverage so `scope_oracle` emits a usable `scope_node_config` for agent-built Vshale previews
-- **tests/test_agent_calculate_vshale_schema.py** — regression coverage for manifest/kind/schema exposure of the new typed Vshale operator tool and the prompt guidance that prefers operator tools
-- **tests/test_agent_calculate_vshale_exec.py** — regression coverage for `execute_tool("calculate_vshale", ...)` returning aggregated table-ready results
+- **tests/test_agent_calculate_vshale_schema.py** — regression coverage for manifest/kind/schema exposure of the typed Vshale operator tool and the prompt guidance that prefers operator tools
+- **tests/test_agent_calculate_vshale_exec.py** — regression coverage for `execute_tool("calculate_vshale", ...)` returning aggregated table-ready results, including singular `well_name` alias input
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types
@@ -487,14 +487,14 @@ Tables split into `backend/database/tables/`:
 - **workflow_vshale_endpoints.py** — shared Vshale endpoint-source resolution for manual/default/stat/global endpoint selection, full-row override lookup, and shorthand `gr_min` / `gr_max` normalization
 - **workflow_vshale_config.py** — normalizes shorthand Vshale config into the existing endpoint-source/manual shape before workflow execution
 - **petrophysics_operator/** — agent-facing orchestration package that resolves GR-capable wells, builds one single-well Vshale workflow spec per target, executes the runs, and aggregates an operator-level summary
-  - `models.py` — Pydantic input/output contracts for the operator (`VshaleOperatorInput`, `OperatorSummary`, failures, per-well results)
-  - `discovery.py` — active-well selection plus GR-capable target discovery using the existing scope oracle
+  - `models.py` — Pydantic input/output contracts for the operator (`VshaleOperatorInput`, `OperatorSummary`, failures, per-well results); input accepts well names or UUIDs and forbids unknown fields
+  - `discovery.py` — active-well selection plus GR-capable target discovery using the existing scope oracle; resolves explicit target tokens by well UUID or exact well name
   - `specs.py` — Vshale workflow-spec builder for operator-driven single-well runs
   - `runner.py` — executes one operator-built Vshale spec and converts the workflow record into a per-well operator result
   - `service.py` — public `calculate_vshale(...)` entrypoint that batches wells and aggregates final status
 - **workflow_curve_output.py** — M1 workflow curve persistence into datasets/curves/curve_data
 - **commit_helpers.py** — shared curve bulk-insert and project/user context helpers
-- **tests/test_petrophysics_operator_success.py** — service-level success coverage for single-well and all-wells Vshale orchestration
+- **tests/test_petrophysics_operator_success.py** — service-level success coverage for single-well, single-well-name, and all-wells Vshale orchestration
 - **tests/test_petrophysics_operator_failures.py** — service-level failure coverage for `no_data` and explicit missing-GR well reporting
 - **tests/test_workflow_vshale_shorthand.py** — regression coverage proving shorthand `gr_min` / `gr_max` maps to the same workflow summary outputs as the legacy manual-endpoint path
 

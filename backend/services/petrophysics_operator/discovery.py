@@ -5,22 +5,36 @@ from services.scope_oracle import build_universe
 REQUIREMENT = {"axis": "measurement", "value": "gamma_ray"}
 
 
-def requested_wells(conn, project_id: str, well_ids: list[str]) -> dict[str, str]:
-    if not well_ids:
-        rows = conn.execute(
-            "SELECT well_id, well_name FROM wells WHERE project_id = ? "
-            "AND is_active = TRUE ORDER BY well_name",
-            [project_id],
-        ).fetchall()
-        return {row[0]: row[1] for row in rows}
-    placeholders = ",".join("?" * len(well_ids))
+def requested_wells(conn, project_id: str, tokens: list[str]) -> tuple[dict[str, str], list[tuple[str, str]]]:
     rows = conn.execute(
-        f"SELECT well_id, well_name FROM wells WHERE project_id = ? "
-        f"AND is_active = TRUE AND well_id IN ({placeholders})",
-        [project_id, *well_ids],
+        "SELECT well_id, well_name FROM wells WHERE project_id = ? "
+        "AND is_active = TRUE ORDER BY well_name",
+        [project_id],
     ).fetchall()
-    names = {row[0]: row[1] for row in rows}
-    return {well_id: names.get(well_id, well_id) for well_id in well_ids}
+    if not tokens:
+        return {row[0]: row[1] for row in rows}, []
+    by_id = {row[0]: (row[0], row[1]) for row in rows}
+    by_name: dict[str, list[tuple[str, str]]] = {}
+    for row in rows:
+        by_name.setdefault(row[1], []).append((row[0], row[1]))
+    resolved: dict[str, str] = {}
+    failures: list[tuple[str, str]] = []
+    for token in tokens:
+        current = str(token).strip()
+        if current in by_id:
+            well_id, well_name = by_id[current]
+            resolved[well_id] = well_name
+            continue
+        matches = by_name.get(current, [])
+        if len(matches) == 1:
+            well_id, well_name = matches[0]
+            resolved[well_id] = well_name
+            continue
+        if len(matches) > 1:
+            failures.append((current, "Ambiguous well name; use the well UUID instead."))
+            continue
+        failures.append((current, "Well not found in the active project."))
+    return resolved, failures
 
 
 def available_targets(conn, project_id: str) -> dict[str, dict]:

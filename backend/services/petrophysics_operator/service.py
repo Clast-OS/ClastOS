@@ -11,10 +11,13 @@ def calculate_vshale(conn, project_id: str, payload: dict) -> OperatorSummary:
     if not project_id:
         raise ValueError("No active project is open.")
     data = VshaleOperatorInput.model_validate(payload)
-    requested = requested_wells(conn, project_id, data.well_ids)
+    requested, resolution_failures = requested_wells(conn, project_id, data.well_names_or_ids)
     targets = available_targets(conn, project_id)
     results = []
-    failures = []
+    failures = [
+        OperatorFailure(well_name=token, error=message)
+        for token, message in resolution_failures
+    ]
     for well_id, well_name in requested.items():
         target = targets.get(well_id)
         if target is None:

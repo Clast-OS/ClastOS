@@ -2,18 +2,22 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from petrophysics.equations.vshale import METHODS
 
 
 class VshaleOperatorInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     gr_min: float = Field(..., description="Clean sand baseline value.")
     gr_max: float = Field(..., description="Shale baseline value.")
     method: str = Field("linear", description="Vshale calculation method.")
-    well_ids: list[str] = Field(
+    well_names_or_ids: list[str] = Field(
         default_factory=list,
-        description="Target wells. Leave empty or use ['all'] for project-wide.",
+        validation_alias=AliasChoices(
+            "well_names_or_ids", "well_ids", "well_name", "well_names", "well_id"
+        ),
+        description="Target wells by well name or UUID. Leave empty or use ['all'] for project-wide.",
     )
     output_dataset: str = Field("Vsh_Results", description="Name of the output dataset.")
 
@@ -24,7 +28,12 @@ class VshaleOperatorInput(BaseModel):
             raise ValueError(f"Unknown Vshale method: {value}")
         return value
 
-    @field_validator("well_ids")
+    @field_validator("well_names_or_ids", mode="before")
+    @classmethod
+    def coerce_targets(cls, value):
+        return [] if value is None else [value] if isinstance(value, str) else value
+
+    @field_validator("well_names_or_ids")
     @classmethod
     def normalize_all_wells(cls, value: list[str]) -> list[str]:
         return [] if any(str(item).strip().lower() == "all" for item in value) else value
