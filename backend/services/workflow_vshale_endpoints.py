@@ -4,6 +4,8 @@ from typing import Any
 
 import numpy as np
 
+from services.workflow_vshale_config import normalize_vshale_config
+
 
 def row_key(primary: dict[str, Any]) -> str:
     zones = primary.get("zones") or primary.get("intervals") or []
@@ -14,7 +16,7 @@ def row_key(primary: dict[str, Any]) -> str:
 
 def row_config(config: dict[str, Any], primary: dict[str, Any]) -> dict[str, Any]:
     patch = (config.get("endpoint_overrides") or {}).get(row_key(primary), {})
-    return {**config, **patch}
+    return normalize_vshale_config({**config, **patch})
 
 
 def stats(values: np.ndarray) -> dict[str, float] | None:

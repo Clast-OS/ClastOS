@@ -30,6 +30,7 @@ from services.curve_service import (
     get_pwls_status_service, sync_pwls_service,
 )
 from services.measurement_resolver import learn_alias, resolve_columns
+from services.petrophysics_operator import calculate_vshale
 from services.scope_oracle import build_universe
 from services.zones import (
     apply_ops, create_dataset as zone_create_dataset,
@@ -76,9 +77,31 @@ def _preview_spec(arguments: dict) -> WorkflowSpec:
 
 def _workflow_spec_data(arguments: dict) -> Any:
     raw = arguments.get("spec", arguments)
-    if isinstance(raw, str):
-        raw = json.loads(raw)
+    while isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                "spec must be a native dict object in the tool call, not a JSON-encoded string. "
+                "Do not serialize spec to JSON — pass it directly as a nested object. "
+                f"(Parse error: {exc})"
+            ) from exc
     return raw
+
+
+def _scope_requirement(arguments: dict) -> tuple[dict[str, str] | None, bool]:
+    axis = arguments.get("axis")
+    value = arguments.get("value")
+    inferred = False
+    if axis is None and value is None:
+        axis = "measurement"
+        value = "gamma_ray"
+        inferred = True
+    if not axis or not value:
+        return None, inferred
+    if axis not in ("measurement", "mnemonic"):
+        raise ValueError("scope_oracle axis must be 'measurement' or 'mnemonic'")
+    return {"axis": axis, "value": value}, inferred
 
 
 def _name_check(val: Any, max_len: int = 128) -> str | None:
@@ -230,7 +253,33 @@ def execute_tool(name: str, arguments: dict) -> dict:  # noqa: C901 (acceptable 
     # ── Scope & workflow ──────────────────────────────────────────────────────
 
     if name == "scope_oracle":
-        return build_universe(conn, _project_id(), arguments)
+        requirement, inferred = _scope_requirement(arguments)
+        if requirement is None:
+            return {
+                "status": "error",
+                "message": "scope_oracle requires both 'axis' and 'value'",
+                "expected": {"axis": "measurement|mnemonic", "value": "gamma_ray or GR"},
+                "tool": name,
+            }
+        universe = build_universe(conn, _project_id(), requirement)
+        # Attach a ready-to-use scope node config so the agent can pass it
+        # directly into the scope node without manually extracting IDs.
+        well_ids = [w["well_id"] for w in universe.get("wells", []) if w.get("satisfies_requirement")]
+        curve_names = [g["curve_name"] for g in universe.get("curve_groups", []) if g.get("satisfies_requirement")]
+        if well_ids and curve_names:
+            universe["scope_node_config"] = {
+                "selection": {
+                    "well_ids": well_ids,
+                    "curve_name_filter": curve_names,
+                    "interval": {"mode": "full_dataset"},
+                },
+                "requirement": requirement,
+            }
+        else:
+            universe["scope_node_config"] = None
+        if inferred:
+            universe["requirement_inferred"] = True
+        return universe
 
     if name == "get_workflow_manifest":
         return {"nodes": get_manifest()}
@@ -265,6 +314,14 @@ def execute_tool(name: str, arguments: dict) -> dict:  # noqa: C901 (acceptable 
         _audit(conn, user, "agent_workflow", "workflow", record.run_id, "agent_workflow",
                f"Agent committed workflow run {record.run_id}")
         return record.model_dump(mode="json")
+
+    if name == "calculate_vshale":
+        with get_db.locked_connection() as locked:
+            summary = calculate_vshale(locked, _project_id(), arguments)
+        user = _current_user(conn)
+        _audit(conn, user, "agent_operator", "petrophysics", summary.run_id, "calculate_vshale",
+               f"Agent ran Vshale operator for {summary.wells_processed} wells")
+        return summary.model_dump(mode="json")
 
     # ── Zones ─────────────────────────────────────────────────────────────────
 
@@ -592,16 +649,20 @@ def execute_tool(name: str, arguments: dict) -> dict:  # noqa: C901 (acceptable 
         if row is None:
             return {"status": "error", "message": "Curve not found"}
         old_measurement = row[1]
-        if measurement is None:
-            conn.execute(
-                "UPDATE curves SET measurement = NULL, measurement_source = NULL WHERE curve_id = ?",
-                [curve_id],
-            )
-        else:
-            conn.execute(
-                "UPDATE curves SET measurement = ?, measurement_source = 'user' WHERE curve_id = ?",
-                [measurement, curve_id],
-            )
+        conn.execute("SET enable_foreign_keys = false")
+        try:
+            if measurement is None:
+                conn.execute(
+                    "UPDATE curves SET measurement = NULL, measurement_source = NULL WHERE curve_id = ?",
+                    [curve_id],
+                )
+            else:
+                conn.execute(
+                    "UPDATE curves SET measurement = ?, measurement_source = 'user' WHERE curve_id = ?",
+                    [measurement, curve_id],
+                )
+        finally:
+            conn.execute("SET enable_foreign_keys = true")
         user = _current_user(conn)
         _audit(conn, user, "update", "curve", curve_id, row[0],
                f"Agent updated measurement '{old_measurement}' -> '{measurement}'",

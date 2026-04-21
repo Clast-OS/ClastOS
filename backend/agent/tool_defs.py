@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from typing import Any, List, Optional
 
+from agent.model_tool_schema import model_tool_schema
+from services.petrophysics_operator import VshaleOperatorInput
+
 # Maps tool name -> action kind for approval routing
 TOOL_KINDS: dict[str, str] = {
     # ── Context & project ────────────────────────────────────────────────────
@@ -35,6 +38,7 @@ TOOL_KINDS: dict[str, str] = {
     "get_scope_output": "read",
     "preview_workflow": "read",
     "commit_workflow": "write",
+    "calculate_vshale": "write",
     # ── Zones ────────────────────────────────────────────────────────────────
     "list_zone_datasets": "read",
     "get_zone_dataset": "read",
@@ -83,6 +87,47 @@ TOOL_KINDS: dict[str, str] = {
 
 def manifest() -> list[dict[str, Any]]:
     return [{"name": name, "kind": kind} for name, kind in TOOL_KINDS.items()]
+
+
+def _workflow_spec_schema(description: str) -> dict:
+    node_schema = {
+        "type": "object",
+        "properties": {
+            "id": {"type": "string", "description": "Unique node identifier (e.g. 'scope_node', 'vshale_node')"},
+            "type": {"type": "string", "description": "Node type from get_workflow_manifest (e.g. 'scope', 'vshale')"},
+            "config": {"type": "object", "description": "Node configuration key/value pairs"},
+            "skill": {"type": "string"},
+            "outputConfig": {
+                "type": "object",
+                "properties": {
+                    "datasetName": {"type": "string"},
+                    "suffix": {"type": "string"},
+                    "onConflict": {"type": "string", "enum": ["overwrite", "skip", "error"]},
+                },
+            },
+        },
+        "required": ["id", "type"],
+    }
+    edge_schema = {
+        "type": "object",
+        "properties": {
+            "sourceNodeId": {"type": "string", "description": "ID of the source node"},
+            "sourcePortId": {"type": "string", "description": "Output port name on the source node"},
+            "targetNodeId": {"type": "string", "description": "ID of the target node"},
+            "targetPortId": {"type": "string", "description": "Input port name on the target node"},
+        },
+        "required": ["sourceNodeId", "sourcePortId", "targetNodeId", "targetPortId"],
+    }
+    return {
+        "type": "object",
+        "description": description,
+        "properties": {
+            "name": {"type": "string"},
+            "nodes": {"type": "array", "items": node_schema, "description": "MUST be an array, not an object"},
+            "edges": {"type": "array", "items": edge_schema, "description": "MUST be an array, not an object"},
+        },
+        "required": ["nodes"],
+    }
 
 
 def tool_schemas() -> list[dict[str, Any]]:
@@ -147,9 +192,14 @@ def tool_schemas() -> list[dict[str, Any]]:
         fn("get_scope_output", "Get resolved scope output from a completed workflow run.",
            {"run_id": {"type": "string"}}, ["run_id"]),
         fn("preview_workflow", "Run a workflow in read-only preview mode. Write nodes are blocked.",
-           {"spec": {"type": "object", "description": "Workflow spec with nodes and edges"}}, ["spec"]),
+           {"spec": _workflow_spec_schema("Workflow spec — nodes is a LIST of node objects; edges is a LIST of edge objects.")}, ["spec"]),
         fn("commit_workflow", "Execute a workflow and save results to the project. Requires approval.",
-           {"spec": {"type": "object", "description": "Workflow spec including write-enabled output nodes"}}, ["spec"]),
+           {"spec": _workflow_spec_schema("Workflow spec including write-enabled output nodes — nodes is a LIST; edges is a LIST.")}, ["spec"]),
+        model_tool_schema(
+            "calculate_vshale",
+            "Run Vshale across one well or multiple wells without building a workflow graph manually.",
+            VshaleOperatorInput,
+        ),
 
         # ── Zones ────────────────────────────────────────────────────────────
         fn("list_zone_datasets", "List zone datasets for a well.",

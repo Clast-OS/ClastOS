@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 import uuid
 from typing import Any, TypedDict
@@ -24,6 +25,7 @@ You help geoscientists and petrophysicists work with well log data, datasets, cu
 
 ## Capabilities
 - **Read project data**: list wells, datasets, curves, measurements, zone datasets
+- **Run operator tools**: use `calculate_*` tools for standard petrophysics calculations
 - **Run workflows**: preview (read-only) or commit (write) petrophysics calculation pipelines
 - **Manage metadata**: rename wells/datasets/curves, update PWLS measurement types
 - **Inventory & import**: analyze project inventory, analyze LAS files, commit imports
@@ -35,14 +37,15 @@ You help geoscientists and petrophysicists work with well log data, datasets, cu
 ## Operating policy
 1. **Always preview before commit**: use `preview_workflow` before `commit_workflow` unless the user explicitly says to skip preview.
 2. **Approval gates**: write and destructive actions require explicit user approval — you will be prompted automatically; do not attempt to bypass.
-3. **Scope before workflow**: use `scope_oracle` to resolve which wells/curves are available before building a workflow spec.
-4. **Reuse prior tool results**: call `scope_oracle`, `get_workflow_manifest`, and `get_app_context` at most once per user request — their results are stable. Do not re-call them after a `preview_workflow` failure; reuse the data you already have.
-5. **Repair, don't loop**: if `preview_workflow` fails, fix the spec and retry **once** in the next turn. Never call `preview_workflow` more than once per response turn. Do not repeat the same failing tool call.
-6. **Be concise**: give short answers for questions; give structured summaries for data operations.
-7. **No hallucinated IDs**: never invent well_id, dataset_id, curve_id, or run_id — always discover them via list tools first.
-8. **Safety**: never delete data without confirming with the user what will be removed.
-9. **Do not narrate tool planning**: when you need tools, call them directly without writing “Turn 1”, “Gathering Information”, or similar preambles.
-10. **Single visible answer per request**: after tool use, only give the user-facing answer once you have either a preview result, an approval request, or a concrete blocker.
+3. **Prefer operator tools first**: for standard petrophysics requests like Vshale, call `calculate_*` tools before considering low-level workflow tools.
+4. **Scope before workflow**: use `scope_oracle` only when you truly need to build or debug a workflow spec.
+5. **Reuse prior tool results**: call `scope_oracle`, `get_workflow_manifest`, and `get_app_context` at most once per user request — their results are stable. Do not re-call them after a `preview_workflow` failure; reuse the data you already have.
+6. **Repair, don't loop**: if `preview_workflow` fails, fix the spec and retry **once** in the next turn. Never call `preview_workflow` more than once per response turn. Do not repeat the same failing tool call.
+7. **Be concise**: give short answers for questions; give structured summaries for data operations.
+8. **No hallucinated IDs**: never invent well_id, dataset_id, curve_id, or run_id — always discover them via list tools first.
+9. **Safety**: never delete data without confirming with the user what will be removed.
+10. **Do not narrate tool planning**: when you need tools, call them directly without writing “Turn 1”, “Gathering Information”, or similar preambles.
+11. **Single visible answer per request**: after tool use, only give the user-facing answer once you have either a preview result, an approval request, or a concrete blocker.
 
 ## Building a workflow spec
 When the user asks to run any calculation node, resolve it within the same request whenever possible:
@@ -138,6 +141,73 @@ def _should_continue(state: AgentState) -> str:
     return "execute_tools" if last.get("tool_calls") else END
 
 
+def _latest_tool_payload(messages: list[dict], tool_name: str) -> dict[str, Any] | None:
+    for msg in reversed(messages):
+        if msg.get("role") != "tool" or msg.get("name") != tool_name:
+            continue
+        raw = msg.get("content") or ""
+        try:
+            payload = json.loads(raw) if isinstance(raw, str) else raw
+        except Exception:
+            continue
+        if isinstance(payload, dict):
+            return payload
+    return None
+
+
+def _latest_user_text(messages: list[dict]) -> str:
+    for msg in reversed(messages):
+        if msg.get("role") == "user" and isinstance(msg.get("content"), str):
+            return msg["content"]
+    return ""
+
+
+def _extract_manual_gr_bounds(text: str) -> tuple[float | None, float | None]:
+    min_match = re.search(r"gr[_\s-]*min(?:imum)?\D*(-?\d+(?:\.\d+)?)", text, re.IGNORECASE)
+    max_match = re.search(r"gr[_\s-]*max(?:imum)?\D*(-?\d+(?:\.\d+)?)", text, re.IGNORECASE)
+    gr_min = float(min_match.group(1)) if min_match else None
+    gr_max = float(max_match.group(1)) if max_match else None
+    return gr_min, gr_max
+
+
+def _repair_workflow_args(name: str, args: dict, messages: list[dict]) -> dict:
+    if name != "preview_workflow" or args:
+        return args
+    scope_payload = _latest_tool_payload(messages, "scope_oracle") or {}
+    scope_node_config = scope_payload.get("scope_node_config")
+    if not isinstance(scope_node_config, dict):
+        return args
+    user_text = _latest_user_text(messages)
+    gr_min, gr_max = _extract_manual_gr_bounds(user_text)
+    if gr_min is None or gr_max is None:
+        return args
+    return {
+        "spec": {
+            "name": "Agent VShale Preview",
+            "nodes": [
+                {"id": "scope", "type": "scope", "config": scope_node_config},
+                {
+                    "id": "vsh",
+                    "type": "vshale",
+                    "config": {
+                        "method": "linear",
+                        "gr_min_source": "manual",
+                        "gr_max_source": "manual",
+                        "gr_min_manual": gr_min,
+                        "gr_max_manual": gr_max,
+                    },
+                },
+            ],
+            "edges": [{
+                "sourceNodeId": "scope",
+                "sourcePortId": "scope",
+                "targetNodeId": "vsh",
+                "targetPortId": "scope",
+            }],
+        }
+    }
+
+
 def _execute_tools(state: AgentState) -> dict:
     last = state["messages"][-1]
     tool_calls = last.get("tool_calls") or []
@@ -149,6 +219,7 @@ def _execute_tools(state: AgentState) -> dict:
         args = fn.get("arguments") or {}
         if isinstance(args, str):
             args = json.loads(args or "{}")
+        args = _repair_workflow_args(name, args, state["messages"])
 
         kind = TOOL_KINDS.get(name, "read")
         if kind in ("write", "destructive"):
@@ -181,7 +252,7 @@ def _execute_tools(state: AgentState) -> dict:
             "role": "tool",
             "tool_call_id": call.get("id"),
             "name": name,
-            "content": json.dumps(result),
+            "content": json.dumps(result, default=str),
         })
 
     return {"messages": state["messages"] + new_messages}
@@ -350,14 +421,14 @@ def run_in_thread(profile: dict, thread_id: str, message: str) -> None:
     _push(thread_id, "user", {"content": message})
 
     messages = thread_store.get_messages(thread_id)
-    config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 12}
+    config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 25}
     state_input: AgentState = {"messages": messages, "profile": profile}
 
     threading.Thread(target=_run, args=(thread_id, state_input, config), daemon=True).start()
 
 
 def resume_in_thread(thread_id: str, approved: bool) -> None:
-    config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 12}
+    config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 25}
     threading.Thread(
         target=_run,
         args=(thread_id, Command(resume={"approved": approved}), config),
