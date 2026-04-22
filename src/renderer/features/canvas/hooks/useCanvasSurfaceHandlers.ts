@@ -48,7 +48,7 @@ export function useCanvasSurfaceHandlers({ surfaceRef, scrollRef, activeCanvas, 
             if (curve.fill?.mode !== 'reference') continue;
             const baselineX = targetTrackLayout.x + valueToPixel(resolveReferenceValue(curve), curve.scaleMin, curve.scaleMax, targetTrackLayout.width, 0, curve.scaleType, curve.scaleReversed);
             const distance = Math.abs(localX - baselineX);
-            if (distance <= 6 && (!nearest || distance < nearest.distance)) nearest = { curve, distance };
+            if (distance <= 12 && (!nearest || distance < nearest.distance)) nearest = { curve, distance };
         }
         if (nearest) handleBaselineDragStart(panel.panelId, track.trackId, nearest.curve);
     };

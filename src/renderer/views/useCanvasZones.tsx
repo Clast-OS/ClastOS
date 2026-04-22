@@ -494,7 +494,7 @@ export function useCanvasZones(params: Params): {
         beginZoneCreation,
         zoneCreationMode,
         zonesOverlay: activeCanvas ? (
-            <div className="absolute inset-0">
+            <div className="absolute inset-0 pointer-events-none">
                 {zoneTrackViews.map((view) => (
                     <div key={`zones-${view.track.trackId}`} className="absolute z-10 pointer-events-none"
                         style={{ left: view.x, top: HEADER_HEIGHT, width: view.width, height: view.height }}>

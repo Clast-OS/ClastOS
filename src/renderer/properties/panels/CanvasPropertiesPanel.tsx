@@ -3,6 +3,7 @@ import type { PropertiesContext } from '../types'
 import { useCanvasStore } from '../../stores/canvasStore'
 import PropertiesPanel from '../../features/canvas-engine/PropertiesPanel'
 import { usePropertiesPanelHandlers } from '../../features/canvas/hooks/usePropertiesPanelHandlers'
+import { resolveReferenceFillDefaults } from '../../features/canvas/hooks/useCurveFill'
 
 export default function CanvasPropertiesPanel({ context }: { context: PropertiesContext }) {
   const canvasId = context?.type === 'curve' || context?.type === 'shading' || context?.type === 'track'
@@ -84,6 +85,19 @@ export default function CanvasPropertiesPanel({ context }: { context: Properties
     )
   }
 
+  const onApplyFill = useMemo(() => {
+    if (!canvas || !curveContext) return undefined;
+    return (mode: 'left' | 'right' | 'reference') => {
+      const { panelId, track: t, curve } = curveContext;
+      const defaults = resolveReferenceFillDefaults(curve);
+      const order = curve.fill?.order ?? 0;
+      useCanvasStore.getState().updateCurveProperties(
+        canvas.canvasId, panelId, t.trackId, curve.instanceId,
+        { fill: { mode, ...defaults, order } },
+      );
+    };
+  }, [canvas, curveContext]);
+
   return (
     <PropertiesPanel
       curve={hasCurve ? curveContext!.curve : null}
@@ -93,6 +107,7 @@ export default function CanvasPropertiesPanel({ context }: { context: Properties
       subItem={isShading ? 'shading' : undefined}
       onClose={() => {}}
       {...handlers}
+      onApplyFill={onApplyFill}
       curveIndex={hasCurve ? curveContext!.track.curves.findIndex(c => c.instanceId === curveContext!.curve.instanceId) : undefined}
       totalCurves={hasCurve ? curveContext!.track.curves.length : undefined}
     />

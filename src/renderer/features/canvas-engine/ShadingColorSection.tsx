@@ -13,7 +13,9 @@ const ShadingColorSection: React.FC<ShadingColorSectionProps> = ({ curve, onUpda
     const fill = curve.fill;
     if (!fill) return null;
     const color = isPositive ? (fill.positiveColor ?? fill.color ?? curve.color) : (fill.negativeColor ?? fill.color ?? curve.color);
-    const title = isPositive ? 'Left Color' : 'Right Color';
+    const title = isPositive
+        ? (fill.mode === 'reference' ? 'Above Baseline' : fill.mode === 'between' ? 'Left Color' : 'Fill Color')
+        : (fill.mode === 'reference' ? 'Below Baseline' : 'Right Color');
     return (
         <section className="space-y-4">
             <div className="text-xs tracking-[0.16em] uppercase text-[#64748B] font-inter">{title}</div>

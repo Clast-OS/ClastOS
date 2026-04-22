@@ -10,11 +10,15 @@ export function renderBoundaryFill(
     points: Point[], fill: NonNullable<RenderTrack['curves'][0]['fill']>,
     posColor: number, negColor: number, fillOpacity: number, canvasHeight: number,
 ): void {
-    let boundaryX = 0;
-    if (fill.mode === 'right') { boundaryX = track.width; g.beginFill(posColor, fillOpacity); }
-    else if (fill.mode === 'left') { boundaryX = 0; g.beginFill(posColor, fillOpacity); }
-    else if (fill.mode === 'reference') {
-        boundaryX = valueToPixel(fill.referenceValue ?? 0, curve.scaleMin, curve.scaleMax, track.width, 0, curve.scaleType, curve.scaleReversed);
+    if (fill.mode === 'right' || fill.mode === 'left') {
+        const boundaryX = fill.mode === 'right' ? track.width : 0;
+        g.beginFill(posColor, fillOpacity);
+        g.moveTo(boundaryX, points[0].y);
+        points.forEach((pt) => g.lineTo(pt.x, pt.y));
+        g.lineTo(boundaryX, points[points.length - 1].y);
+        g.endFill();
+    } else if (fill.mode === 'reference') {
+        const boundaryX = valueToPixel(fill.referenceValue ?? 0, curve.scaleMin, curve.scaleMax, track.width, 0, curve.scaleType, curve.scaleReversed);
         buildRefSegments(points, boundaryX).forEach((seg) => {
             g.beginFill(seg.positive ? posColor : negColor, fillOpacity);
             g.moveTo(boundaryX, seg.pts[0].y);
@@ -23,10 +27,5 @@ export function renderBoundaryFill(
             g.endFill();
         });
         g.lineStyle(2, posColor, 0.6).moveTo(boundaryX, HEADER_HEIGHT).lineTo(boundaryX, canvasHeight);
-    } else {
-        g.moveTo(boundaryX, points[0].y);
-        points.forEach((pt) => g.lineTo(pt.x, pt.y));
-        g.lineTo(boundaryX, points[points.length - 1].y);
-        g.endFill();
     }
 }

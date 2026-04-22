@@ -16,7 +16,7 @@ interface DropParams {
     dropX: number;
     curveMetadataByWellRef: React.RefObject<Record<string, CurveMetadata[]>>;
     engineRef: React.RefObject<CanvasEngine | null>;
-    activeCanvas: { canvasId: string; panels: Array<{ panelId: string; tracks: Array<{ trackId: string; trackType?: string; curves: CurveOnTrack[] }> }> } | null;
+    activeCanvas: { canvasId: string; panels: Array<{ panelId: string; tracks: Array<{ trackId: string; trackType?: string; width: number; curves: CurveOnTrack[] }> }> } | null;
     nextCanvasName: string;
     createCanvas: (name: string) => string;
     setActiveCanvas: (canvasId: string) => void;
@@ -57,7 +57,26 @@ export async function handleDropCurve(params: DropParams) {
     const primaryPanel = canvas.panels[0];
     if (!primaryPanel) throw new Error('Well Canvas is missing its primary panel');
     const meta = await fetchCurveMetadata(payload, curveMetadataByWellRef);
-    const dropTarget = engineRef.current?.getDropTargetAtX(dropX) ?? null;
+    let dropTarget = engineRef.current?.getDropTargetAtX(dropX) ?? null;
+    // Fallback: engine may not be synced yet; resolve target from canvas document directly.
+    if (!dropTarget) {
+        const DEPTH_TRACK_WIDTH = 80;
+        let cx = DEPTH_TRACK_WIDTH;
+        outer: for (const panel of canvas.panels) {
+            for (const track of panel.tracks) {
+                if (dropX >= cx && dropX < cx + track.width) {
+                    const edgeThreshold = Math.max(8, Math.min(24, track.width * 0.12));
+                    const localX = dropX - cx;
+                    const ti = panel.tracks.findIndex((t) => t.trackId === track.trackId);
+                    if (localX <= edgeThreshold) dropTarget = { type: 'insert', panelId: panel.panelId, insertIndex: ti };
+                    else if (localX >= track.width - edgeThreshold) dropTarget = { type: 'insert', panelId: panel.panelId, insertIndex: ti + 1 };
+                    else dropTarget = { type: 'track', panelId: panel.panelId, trackId: track.trackId };
+                    break outer;
+                }
+                cx += track.width;
+            }
+        }
+    }
     let targetPanelId = dropTarget?.panelId ?? primaryPanel.panelId;
     let targetTrackId: string | null = dropTarget?.type === 'track' ? dropTarget.trackId : null;
     let insertIndex: number | undefined;

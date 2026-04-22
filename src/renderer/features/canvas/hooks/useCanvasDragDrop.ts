@@ -17,7 +17,7 @@ interface UseCanvasDragDropParams {
     scrollRef: React.RefObject<HTMLDivElement | null>;
     engineRef: React.RefObject<CanvasEngine | null>;
     curveMetadataByWellRef: React.RefObject<Record<string, CurveMetadata[]>>;
-    activeCanvas: { canvasId: string; panels: Array<{ panelId: string; tracks: Array<{ trackId: string; trackType?: string; curves: CurveOnTrack[] }> }> } | null;
+    activeCanvas: { canvasId: string; panels: Array<{ panelId: string; tracks: Array<{ trackId: string; trackType?: string; width: number; curves: CurveOnTrack[] }> }> } | null;
     nextCanvasName: string;
     createCanvas: (name: string) => string;
     setActiveCanvas: (canvasId: string) => void;

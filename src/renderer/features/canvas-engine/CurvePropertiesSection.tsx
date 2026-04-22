@@ -21,12 +21,13 @@ interface CurvePropertiesSectionProps {
     onApplyPreset: (presetId: CurvePresetId) => void;
     onRemoveCurve: () => void;
     onReorderCurve?: (direction: -1 | 1) => void;
+    onApplyFill?: (mode: 'left' | 'right' | 'reference') => void;
     curveIndex?: number;
     totalCurves?: number;
 }
 
 const CurvePropertiesSection: React.FC<CurvePropertiesSectionProps> = ({
-    curve, curveData, curveMetadata, onUpdateCurve, onApplyPreset, onRemoveCurve, onReorderCurve, curveIndex, totalCurves,
+    curve, curveData, curveMetadata, onUpdateCurve, onApplyPreset, onRemoveCurve, onReorderCurve, onApplyFill, curveIndex, totalCurves,
 }) => (
     <div className="p-4 space-y-6">
         <CurveIdentitySection
@@ -55,6 +56,23 @@ const CurvePropertiesSection: React.FC<CurvePropertiesSectionProps> = ({
             </div>
         </section>
         <RenderOrderButtons curveIndex={curveIndex} totalCurves={totalCurves} onReorderCurve={onReorderCurve} />
+        {onApplyFill && (
+            <section className="space-y-2">
+                <div className="text-xs tracking-[0.16em] uppercase text-[#64748B] font-inter">Fill</div>
+                {curve.fill && curve.fill.mode !== 'none' ? (
+                    <div className="flex gap-2">
+                        <span className="text-[#94A3B8] text-xs self-center font-inter capitalize">{curve.fill.mode === 'reference' ? 'Baseline' : curve.fill.mode} fill active</span>
+                        <button type="button" onClick={() => onUpdateCurve({ fill: { mode: 'none' } })} className="ml-auto px-2 py-1 bg-[#161B22] border border-[#2D3748] rounded-[6px] text-[#FCA5A5] text-xs font-inter">Remove</button>
+                    </div>
+                ) : (
+                    <div className="flex gap-2">
+                        <button type="button" title="Fill to left border" onClick={() => onApplyFill('left')} className="flex-1 px-2 py-1 bg-[#161B22] border border-[#2D3748] rounded-[6px] text-[#C9D1D9] text-xs font-inter hover:border-[#3B82F6]">Left</button>
+                        <button type="button" title="Fill to right border" onClick={() => onApplyFill('right')} className="flex-1 px-2 py-1 bg-[#161B22] border border-[#2D3748] rounded-[6px] text-[#C9D1D9] text-xs font-inter hover:border-[#3B82F6]">Right</button>
+                        <button type="button" title="Fill from baseline (median)" onClick={() => onApplyFill('reference')} className="flex-1 px-2 py-1 bg-[#161B22] border border-[#2D3748] rounded-[6px] text-[#C9D1D9] text-xs font-inter hover:border-[#3B82F6]">Baseline</button>
+                    </div>
+                )}
+            </section>
+        )}
         <section className="space-y-2">
             <div className="text-xs tracking-[0.16em] uppercase text-[#64748B] font-inter">Actions</div>
             <button type="button" onClick={onRemoveCurve} className="w-full px-3 py-2 bg-[#161B22] border border-[#2D3748] rounded-[6px] text-left text-[#FCA5A5] font-inter">Remove from track</button>

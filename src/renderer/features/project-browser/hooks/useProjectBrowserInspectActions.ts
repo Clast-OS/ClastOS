@@ -4,6 +4,7 @@ import { fetchBackendJson } from '../../../lib/backendClient';
 import type { AppView } from '../../../shared/stores/appStore';
 import type { ProjectDatasetInspector, ProjectWellInspector } from '../../../stores/slices/canvasStore.types/canvasStore.types';
 import { usePropertiesStore } from '../../../stores/propertiesStore';
+import { useCanvasStore } from '../../../stores/canvasStore';
 
 interface InspectCurvePayload { curveId: string; curveName: string; unit: string; wellId: string; wellName: string; datasetName: string; pointCount: number; depthFrom?: number; depthTo?: number; minValue?: number; maxValue?: number; meanValue?: number; statsLoading: boolean; category: string; }
 
@@ -26,7 +27,25 @@ export function useProjectBrowserInspectActions(projectUnit: string, setActiveWe
     const handleCurveInspect = useCallback((curve: Curve, dataset: Dataset, well: Well, nodeId: string) => {
         handleNodeClick(nodeId);
         setActiveWell(well.well_id, well.well_name);
-        usePropertiesStore.getState().setContext({ type: 'db_curve', curveId: curve.curve_id });
+        // If the curve is already on a canvas track, show its canvas rendering properties.
+        // Otherwise fall back to the project-browser metadata view.
+        const canvasState = useCanvasStore.getState();
+        const canvasCtx = (() => {
+            for (const canvas of canvasState.canvases) {
+                for (const panel of canvas.panels) {
+                    for (const track of panel.tracks) {
+                        const hit = track.curves.find(c => c.curveId === curve.curve_id);
+                        if (hit) return { canvasId: canvas.canvasId, trackId: track.trackId, instanceId: hit.instanceId };
+                    }
+                }
+            }
+            return null;
+        })();
+        if (canvasCtx) {
+            usePropertiesStore.getState().setContext({ type: 'curve', canvasId: canvasCtx.canvasId, trackId: canvasCtx.trackId, instanceId: canvasCtx.instanceId });
+        } else {
+            usePropertiesStore.getState().setContext({ type: 'db_curve', curveId: curve.curve_id });
+        }
         const cached = curveMetaCacheRef.current[well.well_id];
         const meta = cached?.find((item: CurveMeta) => item.curve_id === curve.curve_id);
         const unit = curve.curve_type === 'text' ? 'text' : (meta?.unit || projectUnit);

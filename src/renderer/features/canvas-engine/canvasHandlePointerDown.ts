@@ -34,6 +34,6 @@ export function handlePointerDown(
     const curveTrack = curveTracks.get(track.trackId);
     if (!curveTrack) return;
     const hit = curveTrack.hitTest(localX - track.x, localY);
-    if (hit.curveInstanceId) handlers.onCurveSelect?.(hit.curveInstanceId, 'curve', event.metaKey || event.ctrlKey);
+    if (hit.curveInstanceId) handlers.onCurveSelect?.(hit.curveInstanceId, hit.subItem ?? 'curve', event.metaKey || event.ctrlKey);
     else { handlers.onTrackSelect?.(hit.trackId); handlers.onCurveSelect?.(null); }
 }

@@ -24,11 +24,13 @@ const ShadingPropertiesSection: React.FC<ShadingPropertiesSectionProps> = ({ cur
                         <span className="text-[#94A3B8] text-[11px] font-inter">Display Name</span>
                         <input value={fill.displayName ?? ''} placeholder="Auto" onChange={(event) => { onUpdateCurve({ fill: { ...fill, displayName: event.target.value || undefined } }); }} className="bg-[#161B22] border border-[#2D3748] rounded-[6px] px-2 py-1 w-full" />
                     </div>
-                    <div className="pt-1">Type: {fill.mode === 'between' ? 'Between Curves' : 'Reference Baseline'}</div>
+                    <div className="pt-1">Type: {fill.mode === 'between' ? 'Between Curves' : fill.mode === 'reference' ? 'Reference Baseline' : fill.mode === 'left' ? 'Left Fill' : 'Right Fill'}</div>
                 </div>
             </section>
             <ShadingColorSection curve={curve} onUpdateCurve={onUpdateCurve} isPositive={true} keyPrefix="pos-" />
-            <ShadingColorSection curve={curve} onUpdateCurve={onUpdateCurve} isPositive={false} keyPrefix="neg-" />
+            {(fill.mode === 'reference' || fill.mode === 'between') && (
+                <ShadingColorSection curve={curve} onUpdateCurve={onUpdateCurve} isPositive={false} keyPrefix="neg-" />
+            )}
             <ShadingSettingsSection curve={curve} onUpdateCurve={onUpdateCurve} />
             <TextPropertiesFields fontSize={fill.labelFontSize ?? 10} fontWeight={fill.labelFontWeight} fontStyle={fill.labelFontStyle} onFontSizeChange={(size) => onUpdateCurve({ fill: { ...fill, labelFontSize: size } })} onFontWeightChange={(weight) => onUpdateCurve({ fill: { ...fill, labelFontWeight: weight } })} onFontStyleChange={(style) => onUpdateCurve({ fill: { ...fill, labelFontStyle: style } })} />
             <RenderOrderButtons curveIndex={curveIndex} totalCurves={totalCurves} onReorderCurve={onReorderCurve} />
