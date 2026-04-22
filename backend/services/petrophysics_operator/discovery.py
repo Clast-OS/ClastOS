@@ -11,7 +11,7 @@ def requested_wells(conn, project_id: str, tokens: list[str]) -> tuple[dict[str,
         "AND is_active = TRUE ORDER BY well_name",
         [project_id],
     ).fetchall()
-    if not tokens:
+    if not tokens or _all_wells(tokens):
         return {row[0]: row[1] for row in rows}, []
     by_id = {row[0]: (row[0], row[1]) for row in rows}
     by_name: dict[str, list[tuple[str, str]]] = {}
@@ -35,6 +35,10 @@ def requested_wells(conn, project_id: str, tokens: list[str]) -> tuple[dict[str,
             continue
         failures.append((current, "Well not found in the active project."))
     return resolved, failures
+
+
+def _all_wells(tokens: list[str]) -> bool:
+    return any(str(token).strip().lower() == "all" for token in tokens)
 
 
 def available_targets(conn, project_id: str) -> dict[str, dict]:

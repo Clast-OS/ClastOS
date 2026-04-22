@@ -1,23 +1,22 @@
 Last agent: Codex
 
 Completed:
-- Solved the Python-version blocker for the PydanticAI migration:
-  - added [/.python-version](/Users/evaristo_ariza/ClastOS/.python-version) so repo-root `python` now resolves to `3.11.9`, matching [backend/.python-version](/Users/evaristo_ariza/ClastOS/backend/.python-version)
-  - installed `pydantic-ai-slim[openai,anthropic,google]` into the pyenv `3.11.9` interpreter
-  - fixed the local shell resolution outside the repo so login/non-interactive shells now pick the pyenv interpreter instead of Miniforge for this workspace
-- Added the next PydanticAI migration foundation in parallel with the live LangGraph runtime:
-  - [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py) now builds PydanticAI models for `openai_compatible`, `openrouter`, `anthropic`, `google_ai_studio`, `ollama`, `qwen_model_studio`, and `vllm`
-  - [backend/agent/streaming.py](/Users/evaristo_ariza/ClastOS/backend/agent/streaming.py) translates PydanticAI tool-call/result events into the existing SSE tool event shape and builds approval payloads from `DeferredToolRequests`
-  - [backend/agent/runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/runtime.py) adds a minimal `build_agent(...)` + `run_turn(...)` scaffold that uses `AgentDeps`, `SYSTEM_PROMPT`, native deferred approvals, and the new streaming handler
-- Added regression coverage for the new foundation:
-  - [backend/tests/test_model_factory.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_model_factory.py) covers provider-kind → model/provider mapping and tool-disabled rejection
-  - [backend/tests/test_runtime_pydantic_ai.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_ai.py) covers tool started/completed events plus final assistant emission
-  - [backend/tests/test_approval_deferred.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_approval_deferred.py) covers deferred approval pause + resume via `DeferredToolResults`
+- Moved the first real tool slice onto the new PydanticAI runtime scaffold:
+  - [backend/agent/runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/runtime.py) now defaults to the new tool registry and includes `resume_turn(...)` via native `DeferredToolResults`
+  - added [backend/agent/tools/__init__.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/__init__.py), [backend/agent/tools/schemas.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/schemas.py), and [backend/agent/tools/petrophysics.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/petrophysics.py) as the start of the per-domain PydanticAI tool package
+  - `calculate_vshale` now runs as a real PydanticAI `Tool(...)` against the existing operator service instead of only through the earlier ad hoc test tools
+- Fixed the `['all']` Vshale shorthand so it still works with the new required/min-length schema:
+  - [backend/services/petrophysics_operator/models.py](/Users/evaristo_ariza/ClastOS/backend/services/petrophysics_operator/models.py) now preserves `["all"]` during validation instead of collapsing it to `[]`
+  - [backend/services/petrophysics_operator/discovery.py](/Users/evaristo_ariza/ClastOS/backend/services/petrophysics_operator/discovery.py) now treats the explicit `"all"` token as project-wide well selection
+- Extended regression coverage for this vertical slice:
+  - [backend/tests/test_approval_deferred.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_approval_deferred.py) now exercises the new `resume_turn(...)` helper
+  - added [backend/tests/test_runtime_pydantic_vshale.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_vshale.py) to run the real `calculate_vshale` tool through the PydanticAI runtime scaffold
+  - [backend/tests/test_agent_calculate_vshale_schema.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_agent_calculate_vshale_schema.py) now locks down the `["all"]` shorthand alongside the required-well constraint
 
 Next:
 - Replace the remaining live runtime seams incrementally:
-  - add a real PydanticAI-backed `resume_turn(...)` helper to [backend/agent/runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/runtime.py)
-  - start moving one real tool family onto the new runtime path, with `calculate_vshale` first
+  - add `run_in_thread(...)` / `resume_in_thread(...)` persistence wiring in [backend/agent/runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/runtime.py)
+  - keep migrating tool families into [backend/agent/tools/](/Users/evaristo_ariza/ClastOS/backend/agent/tools/__init__.py), starting with read-only/project inventory waves after petrophysics
 - Upgrade the connection tests toward the new stack:
   - refactor [backend/agent/model_ops.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_ops.py) to probe connectivity through the PydanticAI model object instead of raw request builders
 - After those are green:
@@ -28,10 +27,10 @@ Warnings:
 - Full backend verification now runs under `Python 3.11.9`, but there are still pre-existing warnings unrelated to this slice:
   - FastAPI `on_event` deprecations in [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py)
   - Pydantic `dict()` deprecation in [backend/api/workflow_scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_scope_oracle.py)
-  - PWLS background-thread warning in [backend/tests/test_workflow_runner.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_workflow_runner.py)
+  - PWLS background-thread warning still appears during the full suite from the set-active-project path, including the new [backend/tests/test_runtime_pydantic_vshale.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_vshale.py) run
   - PydanticAI’s deprecation warning for `OpenAIModel` naming inside [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py); the factory still works, but we may want to move to `OpenAIChatModel`
 - Verification after this session:
-  - `cd backend && python -m pytest tests/ -v -q` passes (`278 passed, 1 skipped`)
+  - `cd backend && python -m pytest tests/ -v -q` passes (`280 passed, 1 skipped`)
   - `npm run typecheck --silent` passes
 
 Last agent: Codex

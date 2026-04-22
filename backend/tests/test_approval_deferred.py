@@ -2,10 +2,9 @@ import asyncio
 
 from pydantic_ai import RunContext, Tool
 from pydantic_ai.models.test import TestModel
-from pydantic_ai.tools import DeferredToolResults
 
 from agent.deps import AgentDeps
-from agent.runtime import run_turn
+from agent.runtime import resume_turn, run_turn
 
 
 async def danger(ctx: RunContext[AgentDeps], name: str) -> str:
@@ -30,9 +29,9 @@ def test_run_turn_pauses_for_approval_and_resumes():
     async def second_push(kind, payload):
         second_events.append((kind, payload))
 
-    asyncio.run(run_turn(
-        profile, None, deps, second_push, tools=[tool], history=first.all_messages(),
-        deferred=DeferredToolResults(approvals={approval_id: True}), model=TestModel(call_tools=["danger"]),
+    asyncio.run(resume_turn(
+        profile, deps, second_push, approval_id=approval_id, approved=True,
+        history=first.all_messages(), tools=[tool], model=TestModel(call_tools=["danger"]),
     ))
     assert [kind for kind, _ in second_events] == ["tool", "tool", "assistant", "done"]
     assert second_events[0][1]["status"] == "started"

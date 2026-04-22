@@ -8,16 +8,17 @@ from .deps import AgentDeps
 from .model_factory import build_model
 from .streaming import approval_payload, event_stream_handler
 from .system_prompt import SYSTEM_PROMPT
+from .tools import get_tools
 
 
-def build_agent(profile: dict[str, Any], *, tools: Sequence[Any] = (), model: Any = None) -> Agent[AgentDeps, Any]:
+def build_agent(profile: dict[str, Any], *, tools: Sequence[Any] | None = None, model: Any = None) -> Agent[AgentDeps, Any]:
     return Agent(
         model or build_model(profile),
         deps_type=AgentDeps,
         system_prompt=SYSTEM_PROMPT,
         output_type=[str, DeferredToolRequests],
         retries=2,
-        tools=tools,
+        tools=list(tools) if tools is not None else get_tools(),
         defer_model_check=True,
     )
 
@@ -28,8 +29,12 @@ def load_messages(raw: bytes | str | None) -> list[ModelMessage]:
     return ModelMessagesTypeAdapter.validate_json(raw.encode() if isinstance(raw, str) else raw)
 
 
+def approval_results(approval_id: str, approved: bool) -> DeferredToolResults:
+    return DeferredToolResults(approvals={approval_id: approved})
+
+
 async def run_turn(
-    profile: dict[str, Any], message: str | None, deps: AgentDeps, push, *, tools: Sequence[Any] = (),
+    profile: dict[str, Any], message: str | None, deps: AgentDeps, push, *, tools: Sequence[Any] | None = None,
     history: Sequence[ModelMessage] | None = None, deferred: DeferredToolResults | None = None, model: Any = None,
 ):
     result = await build_agent(profile, tools=tools, model=model).run(
@@ -45,3 +50,13 @@ async def run_turn(
         await push("assistant", {"content": result.output, "tool_calls": []})
     await push("done", {})
     return result
+
+
+async def resume_turn(
+    profile: dict[str, Any], deps: AgentDeps, push, *, approval_id: str, approved: bool,
+    history: Sequence[ModelMessage], tools: Sequence[Any] | None = None, model: Any = None,
+):
+    return await run_turn(
+        profile, None, deps, push, tools=tools, history=history,
+        deferred=approval_results(approval_id, approved), model=model,
+    )

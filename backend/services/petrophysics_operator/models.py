@@ -37,7 +37,7 @@ class VshaleOperatorInput(BaseModel):
     @field_validator("well_names_or_ids")
     @classmethod
     def normalize_all_wells(cls, value: list[str]) -> list[str]:
-        return [] if any(str(item).strip().lower() == "all" for item in value) else value
+        return ["all"] if any(str(item).strip().lower() == "all" for item in value) else value
 
     @field_validator("output_dataset")
     @classmethod

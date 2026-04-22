@@ -40,6 +40,12 @@ def test_calculate_vshale_rejects_empty_well_list():
         })
 
 
+def test_calculate_vshale_accepts_all_wells_token():
+    assert VshaleOperatorInput.model_validate({
+        "gr_min": 10, "gr_max": 100, "well_names_or_ids": ["all"],
+    }).well_names_or_ids == ["all"]
+
+
 def test_system_prompt_prefers_operator_tools():
     assert "call `calculate_vshale` directly" in SYSTEM_PROMPT
     assert "scope_oracle" not in SYSTEM_PROMPT

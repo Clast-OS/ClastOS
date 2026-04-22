@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-20 (Agent readiness pass)
+**Updated:** 2026-04-22 (PydanticAI tool migration slice)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -243,7 +243,13 @@ Tables split into `backend/database/tables/`:
 - **streaming.py** — backend/agent/streaming.py:10
   - Translates PydanticAI function-tool call/result events into the existing SSE tool event payload shape and converts `DeferredToolRequests` into approval payloads
 - **runtime.py** — backend/agent/runtime.py:13
-  - Minimal PydanticAI runtime scaffold with `build_agent(...)`, message-history loading, and `run_turn(...)` for text responses and deferred approval pauses
+  - Minimal PydanticAI runtime scaffold with `build_agent(...)`, message-history loading, `run_turn(...)`, and `resume_turn(...)`; now defaults to the new `backend/agent/tools/` registry
+- **tools/__init__.py** — backend/agent/tools/__init__.py:1
+  - Minimal per-domain tool registry for the PydanticAI migration; currently mounts the petrophysics tool set
+- **tools/schemas.py** — backend/agent/tools/schemas.py:1
+  - Shared re-export point for PydanticAI tool input models, starting with `VshaleOperatorInput`
+- **tools/petrophysics.py** — backend/agent/tools/petrophysics.py:1
+  - First migrated real PydanticAI tool: `calculate_vshale`, which executes the existing operator service through typed `RunContext[AgentDeps]`
 - **tool_defs.py** — agent manifest + tool schemas for inventory, scope-oracle, workflow tools, and the typed `calculate_vshale` operator tool generated from a Pydantic model; the public schema now exposes `well_names_or_ids`, and `calculate_vshale` is now classified as an `operator` kind so it bypasses approval
 - **tool_exec.py** — typed tool execution against app services, including read-only workflow previews, stringified-JSON workflow-spec coercion, and direct dispatch into the Vshale petrophysics operator; `calculate_vshale` now calls the service without an outer `get_db.locked_connection()` wrapper ([backend/agent/tool_exec.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_exec.py:318))
 - **langgraph_runtime.py** — tool-calling runtime + shared prompt import; the legacy empty-`preview_workflow` auto-repair path has been removed so operator requests rely on direct tools instead of runtime-side workflow patching
@@ -251,7 +257,9 @@ Tables split into `backend/database/tables/`:
 - **error_text.py** — plain-English error mapper for provider/runtime failures, including recursion-limit failures from stalled workflow planning loops
 - **chat_loop.py** — tool-calling chat loop with timeline event payloads for workflow status/run ids
 - **services/petrophysics_operator/models.py** — backend/services/petrophysics_operator/models.py:10
-  - `VshaleOperatorInput.well_names_or_ids` is now required, enforces `min_length=1`, and accepts the `wells` alias while still supporting `['all']`
+  - `VshaleOperatorInput.well_names_or_ids` is required, enforces `min_length=1`, accepts the `wells` alias, and now preserves `['all']` as an explicit sentinel instead of collapsing it to an empty list
+- **services/petrophysics_operator/discovery.py** — backend/services/petrophysics_operator/discovery.py:8
+  - `requested_wells(...)` now recognizes the explicit `"all"` token for project-wide operator runs while still rejecting true empty lists
 - **services/petrophysics_operator/service.py** — backend/services/petrophysics_operator/service.py:21
   - Vshale operator batch execution now uses short-lived DuckDB connections for discovery and a fresh connection per well run, which removes the old outer-lock behavior and preserves partial failures
 - **tests/test_agent_tools.py** — regression coverage for workflow-aware agent tools, the write-enabled workflow block, and stringified workflow-spec previews
@@ -267,7 +275,9 @@ Tables split into `backend/database/tables/`:
 - **tests/test_runtime_pydantic_ai.py** — backend/tests/test_runtime_pydantic_ai.py:14
   - Covers the new PydanticAI runtime scaffold emitting tool-start/tool-complete events before the final assistant message
 - **tests/test_approval_deferred.py** — backend/tests/test_approval_deferred.py:15
-  - Covers deferred approval pause + resume using native `DeferredToolRequests`/`DeferredToolResults`
+  - Covers deferred approval pause + resume using native `DeferredToolRequests`/`DeferredToolResults` through `resume_turn(...)`
+- **tests/test_runtime_pydantic_vshale.py** — backend/tests/test_runtime_pydantic_vshale.py:11
+  - Runs the real migrated `calculate_vshale` PydanticAI tool against the workflow fixtures and asserts the existing SSE event ordering
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types
