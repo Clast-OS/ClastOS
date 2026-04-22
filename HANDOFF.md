@@ -1,6 +1,12 @@
 Last agent: Codex
 
 Completed:
+- Migrated the read-only canvas and vault wave into the PydanticAI tool registry:
+  - added [backend/agent/tools/canvas.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/canvas.py) for `list_canvases` and `get_canvas`
+  - added [backend/agent/tools/vault.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/vault.py) for `list_vault_files` and `verify_vault_file`
+  - expanded [backend/agent/tools/schemas.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/schemas.py) with `CanvasIdInput` and `FileIdInput`, and rewired [backend/agent/tools/__init__.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/__init__.py) so the default registry now mounts canvas and vault reads too
+- Added runtime coverage for the canvas/vault read wave:
+  - added [backend/tests/test_runtime_pydantic_canvas_reads.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_canvas_reads.py) to exercise `list_canvases` through the default PydanticAI tool registry
 - Expanded the PydanticAI curve tool wave from inventory-only into curve-data and display reads:
   - [backend/agent/tools/curves.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/curves.py) now also serves `read_curve_data`, `get_well_depth_range`, `get_curve_display_defaults`, `get_well_auto_layout`, and `get_pwls_status`
   - [backend/agent/tools/schemas.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/schemas.py) now includes `CurveDataInput` and `CurveDisplayInput` alongside the earlier well-scoped schemas
@@ -34,7 +40,7 @@ Completed:
 Next:
 - Replace the remaining live runtime seams incrementally:
   - move the thread-bridge persistence out of the in-memory/private thread fields in [backend/agent/chat_loop.py](/Users/evaristo_ariza/ClastOS/backend/agent/chat_loop.py) and into durable runtime storage if we want approval resume across process restarts
-  - keep migrating tool families into [backend/agent/tools/](/Users/evaristo_ariza/ClastOS/backend/agent/tools/__init__.py), with the next wave being zone/vault/catalog reads and then write/destructive families
+  - keep migrating tool families into [backend/agent/tools/](/Users/evaristo_ariza/ClastOS/backend/agent/tools/__init__.py), with the next wave being remaining read-only helpers like workflow/crossplot/scope, then write/destructive families
 - Upgrade the connection tests toward the new stack:
   - refactor [backend/agent/model_ops.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_ops.py) to probe connectivity through the PydanticAI model object instead of raw request builders
 - After those are green:
@@ -48,7 +54,7 @@ Warnings:
   - PWLS background-thread warning still appears during the full suite from the set-active-project path, including the new [backend/tests/test_runtime_pydantic_vshale.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_vshale.py) run
   - PydanticAI’s deprecation warning for `OpenAIModel` naming inside [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py); the factory still works, but we may want to move to `OpenAIChatModel`
 - Verification after this session:
-  - `cd backend && python -m pytest tests/ -v -q` passes (`284 passed, 1 skipped`)
+  - `cd backend && python -m pytest tests/ -v -q` passes (`285 passed, 1 skipped`)
   - `npm run typecheck --silent` passes
 
 Last agent: Codex

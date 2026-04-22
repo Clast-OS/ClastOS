@@ -37,7 +37,15 @@ class BrowsePwlsInput(BaseModel):
     parent_id: str | None = None
 
 
+class CanvasIdInput(BaseModel):
+    canvas_id: str
+
+
+class FileIdInput(BaseModel):
+    file_id: str
+
+
 __all__ = [
-    "BrowsePwlsInput", "CurveDataInput", "CurveDisplayInput", "DatasetIdInput",
-    "JournalInput", "ResolveColumnsInput", "VshaleOperatorInput", "WellIdInput",
+    "BrowsePwlsInput", "CanvasIdInput", "CurveDataInput", "CurveDisplayInput", "DatasetIdInput",
+    "FileIdInput", "JournalInput", "ResolveColumnsInput", "VshaleOperatorInput", "WellIdInput",
 ]
