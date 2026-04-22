@@ -48,7 +48,7 @@ Warnings:
   - PWLS background-thread warning still appears during the full suite from the set-active-project path, including the new [backend/tests/test_runtime_pydantic_vshale.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_vshale.py) run
   - PydanticAI’s deprecation warning for `OpenAIModel` naming inside [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py); the factory still works, but we may want to move to `OpenAIChatModel`
 - Verification after this session:
-  - `cd backend && python -m pytest tests/ -v -q` passes (`283 passed, 1 skipped`)
+  - `cd backend && python -m pytest tests/ -v -q` passes (`284 passed, 1 skipped`)
   - `npm run typecheck --silent` passes
 
 Last agent: Codex

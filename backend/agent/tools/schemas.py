@@ -19,4 +19,25 @@ class CurveDisplayInput(BaseModel):
     existing_colors: list[str] = Field(default_factory=list)
 
 
-__all__ = ["CurveDataInput", "CurveDisplayInput", "VshaleOperatorInput", "WellIdInput"]
+class DatasetIdInput(BaseModel):
+    dataset_id: str
+
+
+class JournalInput(DatasetIdInput):
+    limit: int = 50
+    offset: int = 0
+
+
+class ResolveColumnsInput(BaseModel):
+    columns: list[str]
+    dataset_type: str | None = None
+
+
+class BrowsePwlsInput(BaseModel):
+    parent_id: str | None = None
+
+
+__all__ = [
+    "BrowsePwlsInput", "CurveDataInput", "CurveDisplayInput", "DatasetIdInput",
+    "JournalInput", "ResolveColumnsInput", "VshaleOperatorInput", "WellIdInput",
+]
