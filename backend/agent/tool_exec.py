@@ -316,8 +316,7 @@ def execute_tool(name: str, arguments: dict) -> dict:  # noqa: C901 (acceptable 
         return record.model_dump(mode="json")
 
     if name == "calculate_vshale":
-        with get_db.locked_connection() as locked:
-            summary = calculate_vshale(locked, _project_id(), arguments)
+        summary = calculate_vshale(_project_id(), arguments)
         user = _current_user(conn)
         _audit(conn, user, "agent_operator", "petrophysics", summary.run_id, "calculate_vshale",
                f"Agent ran Vshale operator for {summary.wells_processed} wells")

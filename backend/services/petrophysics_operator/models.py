@@ -13,11 +13,12 @@ class VshaleOperatorInput(BaseModel):
     gr_max: float = Field(..., description="Shale baseline value.")
     method: str = Field("linear", description="Vshale calculation method.")
     well_names_or_ids: list[str] = Field(
-        default_factory=list,
+        ...,
+        min_length=1,
         validation_alias=AliasChoices(
-            "well_names_or_ids", "well_ids", "well_name", "well_names", "well_id"
+            "well_names_or_ids", "well_ids", "well_name", "well_names", "well_id", "wells"
         ),
-        description="Target wells by well name or UUID. Leave empty or use ['all'] for project-wide.",
+        description="Required. Well names, UUIDs, or ['all'] for project-wide execution.",
     )
     output_dataset: str = Field("Vsh_Results", description="Name of the output dataset.")
 

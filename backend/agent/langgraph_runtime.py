@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import re
 import threading
 import uuid
 from typing import Any, TypedDict
@@ -10,6 +9,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, StateGraph
 from langgraph.types import Command, interrupt
 
+from .system_prompt import SYSTEM_PROMPT
 from .approval_store import approval_store
 from .error_text import provider_error_text
 from .http_json import AgentHttpError, request_json
@@ -18,58 +18,6 @@ from .runtime_store import thread_store
 from .store import upsert_profile
 from .tool_defs import TOOL_KINDS, tool_schemas
 from .tool_exec import execute_tool
-
-SYSTEM_PROMPT = """You are the ClastOS Agent, an AI assistant embedded in ClastOS — a petrophysics and geoscience data management platform.
-
-You help geoscientists and petrophysicists work with well log data, datasets, curves, zone interpretations, crossplots, canvases, and automated workflows. You can read project state, run calculations, manage data, and drive the UI.
-
-## Capabilities
-- **Read project data**: list wells, datasets, curves, measurements, zone datasets
-- **Run operator tools**: use `calculate_*` tools for standard petrophysics calculations
-- **Run workflows**: preview (read-only) or commit (write) petrophysics calculation pipelines
-- **Manage metadata**: rename wells/datasets/curves, update PWLS measurement types
-- **Inventory & import**: analyze project inventory, analyze LAS files, commit imports
-- **Zones**: create, edit, undo, and journal zone interpretation datasets
-- **Canvases**: list, create, update, and delete canvas documents
-- **Vault**: store and verify project files
-- **UI navigation**: switch views, open panels, navigate to wells (use ui_action tools)
-
-## Operating policy
-1. **Always preview before commit**: use `preview_workflow` before `commit_workflow` unless the user explicitly says to skip preview.
-2. **Approval gates**: write and destructive actions require explicit user approval — you will be prompted automatically; do not attempt to bypass.
-3. **Prefer operator tools first**: for standard petrophysics requests like Vshale, call `calculate_*` tools before considering low-level workflow tools.
-4. **Scope before workflow**: use `scope_oracle` only when you truly need to build or debug a workflow spec.
-5. **Reuse prior tool results**: call `scope_oracle`, `get_workflow_manifest`, and `get_app_context` at most once per user request — their results are stable. Do not re-call them after a `preview_workflow` failure; reuse the data you already have.
-6. **Repair, don't loop**: if `preview_workflow` fails, fix the spec and retry **once** in the next turn. Never call `preview_workflow` more than once per response turn. Do not repeat the same failing tool call.
-7. **Be concise**: give short answers for questions; give structured summaries for data operations.
-8. **No hallucinated IDs**: never invent well_id, dataset_id, curve_id, or run_id — always discover them via list tools first.
-9. **Safety**: never delete data without confirming with the user what will be removed.
-10. **Do not narrate tool planning**: when you need tools, call them directly without writing “Turn 1”, “Gathering Information”, or similar preambles.
-11. **Single visible answer per request**: after tool use, only give the user-facing answer once you have either a preview result, an approval request, or a concrete blocker.
-
-## Operator-first execution
-For standard petrophysics requests, use the operator tools directly instead of building workflow specs by hand.
-
-- For Vshale requests, call `calculate_vshale` directly.
-- Do **not** call `scope_oracle` or `get_workflow_manifest` first for a normal Vshale request.
-- Only use low-level workflow tools when the user explicitly asks to debug a workflow, preview a custom graph, or build a non-operator calculation path.
-- If you do need a custom workflow, `spec` **must be a native nested object** — NEVER a JSON-encoded string. Pass it as a literal nested dict in the tool call, not as text you serialize.
-- For custom workflow previews, call `preview_workflow` once, then repair the spec if needed without re-gathering the same stable context.
-
-## Workflow result presentation
-After a successful workflow run, always present the `summary` as a markdown table. For VShale results:
-| Well | Dataset | Method | GR min | GR max | Points |
-|------|---------|--------|--------|--------|--------|
-Extract these fields from `summary.wells[]`. Round GR min/max to 2 decimal places. Do not show curve IDs or run IDs.
-
-## Context
-When the user refers to "this well", "the active project", or "current data", use `get_app_context` to resolve the current project and user state first.
-
-## Presentation rules
-- **Never show UUIDs or internal IDs** (well_id, dataset_id, curve_id, run_id, etc.) to the user — they are internal keys only. Refer to wells by name, datasets by name, curves by mnemonic.
-- When listing wells, use a simple numbered or bulleted list: well name, depth range, curve count, and datasets. No ID columns.
-- Keep tables and lists scannable — omit fields that add no value for the user (e.g. loaded timestamps, raw UUIDs).
-"""
 
 
 class AgentState(TypedDict):
@@ -135,73 +83,6 @@ def _should_continue(state: AgentState) -> str:
     return "execute_tools" if last.get("tool_calls") else END
 
 
-def _latest_tool_payload(messages: list[dict], tool_name: str) -> dict[str, Any] | None:
-    for msg in reversed(messages):
-        if msg.get("role") != "tool" or msg.get("name") != tool_name:
-            continue
-        raw = msg.get("content") or ""
-        try:
-            payload = json.loads(raw) if isinstance(raw, str) else raw
-        except Exception:
-            continue
-        if isinstance(payload, dict):
-            return payload
-    return None
-
-
-def _latest_user_text(messages: list[dict]) -> str:
-    for msg in reversed(messages):
-        if msg.get("role") == "user" and isinstance(msg.get("content"), str):
-            return msg["content"]
-    return ""
-
-
-def _extract_manual_gr_bounds(text: str) -> tuple[float | None, float | None]:
-    min_match = re.search(r"gr[_\s-]*min(?:imum)?\D*(-?\d+(?:\.\d+)?)", text, re.IGNORECASE)
-    max_match = re.search(r"gr[_\s-]*max(?:imum)?\D*(-?\d+(?:\.\d+)?)", text, re.IGNORECASE)
-    gr_min = float(min_match.group(1)) if min_match else None
-    gr_max = float(max_match.group(1)) if max_match else None
-    return gr_min, gr_max
-
-
-def _repair_workflow_args(name: str, args: dict, messages: list[dict]) -> dict:
-    if name != "preview_workflow" or args:
-        return args
-    scope_payload = _latest_tool_payload(messages, "scope_oracle") or {}
-    scope_node_config = scope_payload.get("scope_node_config")
-    if not isinstance(scope_node_config, dict):
-        return args
-    user_text = _latest_user_text(messages)
-    gr_min, gr_max = _extract_manual_gr_bounds(user_text)
-    if gr_min is None or gr_max is None:
-        return args
-    return {
-        "spec": {
-            "name": "Agent VShale Preview",
-            "nodes": [
-                {"id": "scope", "type": "scope", "config": scope_node_config},
-                {
-                    "id": "vsh",
-                    "type": "vshale",
-                    "config": {
-                        "method": "linear",
-                        "gr_min_source": "manual",
-                        "gr_max_source": "manual",
-                        "gr_min_manual": gr_min,
-                        "gr_max_manual": gr_max,
-                    },
-                },
-            ],
-            "edges": [{
-                "sourceNodeId": "scope",
-                "sourcePortId": "scope",
-                "targetNodeId": "vsh",
-                "targetPortId": "scope",
-            }],
-        }
-    }
-
-
 def _execute_tools(state: AgentState) -> dict:
     last = state["messages"][-1]
     tool_calls = last.get("tool_calls") or []
@@ -213,7 +94,6 @@ def _execute_tools(state: AgentState) -> dict:
         args = fn.get("arguments") or {}
         if isinstance(args, str):
             args = json.loads(args or "{}")
-        args = _repair_workflow_args(name, args, state["messages"])
 
         kind = TOOL_KINDS.get(name, "read")
         if kind in ("write", "destructive"):

@@ -7,11 +7,7 @@ from tests.workflow_fixtures import workflow_client  # noqa: F401
 
 
 def _run(payload: dict):
-    return calculate_vshale(
-        get_db.get_connection(),
-        get_active_project()["project_id"],
-        payload,
-    )
+    return calculate_vshale(get_active_project()["project_id"], payload)
 
 
 def test_calculate_vshale_returns_no_data_without_gamma_ray(workflow_client):

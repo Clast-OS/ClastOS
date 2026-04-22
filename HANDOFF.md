@@ -1,6 +1,41 @@
 Last agent: Codex
 
 Completed:
+- Landed phase 1/2 of the PydanticAI agent-runtime migration without swapping the runtime yet:
+  - added [backend/agent/system_prompt.py](/Users/evaristo_ariza/ClastOS/backend/agent/system_prompt.py) with the new operator-first prompt and rewired [backend/agent/langgraph_runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/langgraph_runtime.py) to use it
+  - removed the legacy empty-`preview_workflow` auto-repair path from [backend/agent/langgraph_runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/langgraph_runtime.py) and replaced its regression in [backend/tests/test_agent_errors.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_agent_errors.py) with an operator-bypass approval test
+  - changed [backend/agent/tool_defs.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_defs.py) so `calculate_vshale` is now an `operator` kind and no longer pauses for approval in the current LangGraph loop
+  - tightened [backend/services/petrophysics_operator/models.py](/Users/evaristo_ariza/ClastOS/backend/services/petrophysics_operator/models.py) so `well_names_or_ids` is required, has `min_length=1`, and accepts the `wells` alias
+- Refactored the Vshale operator to stop holding the outer DB lock across the whole batch:
+  - [backend/services/petrophysics_operator/service.py](/Users/evaristo_ariza/ClastOS/backend/services/petrophysics_operator/service.py) now opens a short-lived DuckDB connection for discovery and a fresh short-lived connection per well execution, while preserving partial-failure reporting
+  - [backend/agent/tool_exec.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_exec.py) now calls the operator without wrapping it in `get_db.locked_connection()`
+  - added [backend/tests/test_calculate_vshale_batch_concurrency.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_calculate_vshale_batch_concurrency.py) to lock the fresh-connection-per-well behavior down
+- Seeded small pieces of the target runtime structure:
+  - added [backend/agent/deps.py](/Users/evaristo_ariza/ClastOS/backend/agent/deps.py) with `AgentDeps`
+  - added [backend/agent/approval.py](/Users/evaristo_ariza/ClastOS/backend/agent/approval.py) with the `requires_approval` marker
+  - added `pydantic-ai-slim[openai,anthropic,google]>=1.82.0` to [backend/requirements.txt](/Users/evaristo_ariza/ClastOS/backend/requirements.txt)
+
+Next:
+- Install the new backend dependency set under Python 3.11 and start phase 3:
+  - add `backend/agent/model_factory.py`, `backend/agent/runtime.py`, and `backend/agent/streaming.py`
+  - keep LangGraph active while introducing the PydanticAI model factory/tests in parallel
+- Migrate the first vertical slice on the new stack:
+  - wire `AgentDeps` into the new runtime
+  - move `calculate_vshale` onto the PydanticAI path first, then expand tool families in waves
+- After the PydanticAI runtime is proven:
+  - switch [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py) to the new runtime entrypoints
+  - delete `adapters.py`, `tool_exec.py`, `tool_defs.py`, and the LangGraph-specific pieces only after the replacement tests are green
+
+Warnings:
+- The worktree is still dirty in unrelated files outside this migration slice, including [backend/agent/adapters.py](/Users/evaristo_ariza/ClastOS/backend/agent/adapters.py), [backend/agent/model_ops.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_ops.py), [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py), and several renderer files; stage only the files from this pass
+- The local `python` used by the repo commands is still `Python 3.9.23`, but `pydantic-ai-slim>=1.82.0` needs Python 3.10+; `python3.11` is available locally and should be used for the install/smoke-test part of the next phase
+- Verification after this session:
+  - `cd backend && python -m pytest tests/ -v -q` passes (`268 passed, 1 skipped`)
+  - `npm run typecheck --silent` passes
+
+Last agent: Codex
+
+Completed:
 - Reduced the remaining agent “Turn 1 — Gathering Information” chatter for workflow/tool turns:
   - tightened [backend/agent/langgraph_runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/langgraph_runtime.py) so the system prompt now tells the model to call tools without narrating planning steps and to wait for a real preview/blocker before sending a user-facing answer
   - updated [src/renderer/features/agent/components/AgentMessages.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentMessages.tsx) so assistant messages carrying only tool-call scaffolding are not rendered as chat bubbles; the tool activity timeline still shows the actual work

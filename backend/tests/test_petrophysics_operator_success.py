@@ -1,15 +1,10 @@
-from database.connection import get_db
 from database.connection_project import get_active_project
 from services.petrophysics_operator import calculate_vshale
 from tests.workflow_fixtures import workflow_client  # noqa: F401
 
 
 def _run(payload: dict):
-    return calculate_vshale(
-        get_db.get_connection(),
-        get_active_project()["project_id"],
-        payload,
-    )
+    return calculate_vshale(get_active_project()["project_id"], payload)
 
 
 def test_calculate_vshale_single_well_success(workflow_client):

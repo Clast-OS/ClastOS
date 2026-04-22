@@ -38,7 +38,7 @@ TOOL_KINDS: dict[str, str] = {
     "get_scope_output": "read",
     "preview_workflow": "read",
     "commit_workflow": "write",
-    "calculate_vshale": "write",
+    "calculate_vshale": "operator",
     # ── Zones ────────────────────────────────────────────────────────────────
     "list_zone_datasets": "read",
     "get_zone_dataset": "read",

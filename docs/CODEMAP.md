@@ -228,16 +228,30 @@ Tables split into `backend/database/tables/`:
 - **vitest.d.ts** — local Vitest type shim; now includes `afterEach`, `vi`, and basic mock matcher typings used by frontend tests
 
 ## Agent Backend (backend/agent/)
-- **tool_defs.py** — agent manifest + tool schemas for inventory, scope-oracle, workflow tools, and the typed `calculate_vshale` operator tool generated from a Pydantic model; the public schema now exposes `well_names_or_ids`
-- **tool_exec.py** — typed tool execution against app services, including read-only workflow previews, stringified-JSON workflow-spec coercion, and direct dispatch into the Vshale petrophysics operator
-- **langgraph_runtime.py** — tool-calling runtime + system prompt; now tells the model to prefer `calculate_*` operator tools for standard petrophysics requests before dropping to low-level workflow construction
+- **system_prompt.py** — backend/agent/system_prompt.py:1
+  - Shared operator-first prompt used by the current LangGraph runtime and the upcoming PydanticAI runtime; explicitly routes Vshale requests to `calculate_vshale` and removes workflow-spec/scoping language from the default prompt
+- **deps.py** — backend/agent/deps.py:6
+  - `AgentDeps` dataclass scaffold for the upcoming PydanticAI runtime (`project_id`, `user`, `thread_id`, `active_project_path`)
+- **approval.py** — backend/agent/approval.py:5
+  - `requires_approval(...)` marker decorator scaffold for the deferred-tool approval migration
+- **tool_defs.py** — agent manifest + tool schemas for inventory, scope-oracle, workflow tools, and the typed `calculate_vshale` operator tool generated from a Pydantic model; the public schema now exposes `well_names_or_ids`, and `calculate_vshale` is now classified as an `operator` kind so it bypasses approval
+- **tool_exec.py** — typed tool execution against app services, including read-only workflow previews, stringified-JSON workflow-spec coercion, and direct dispatch into the Vshale petrophysics operator; `calculate_vshale` now calls the service without an outer `get_db.locked_connection()` wrapper ([backend/agent/tool_exec.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_exec.py:318))
+- **langgraph_runtime.py** — tool-calling runtime + shared prompt import; the legacy empty-`preview_workflow` auto-repair path has been removed so operator requests rely on direct tools instead of runtime-side workflow patching
 - **model_tool_schema.py** — helper that converts a Pydantic model into an OpenAI function-tool JSON schema for agent tools
 - **error_text.py** — plain-English error mapper for provider/runtime failures, including recursion-limit failures from stalled workflow planning loops
 - **chat_loop.py** — tool-calling chat loop with timeline event payloads for workflow status/run ids
+- **services/petrophysics_operator/models.py** — backend/services/petrophysics_operator/models.py:10
+  - `VshaleOperatorInput.well_names_or_ids` is now required, enforces `min_length=1`, and accepts the `wells` alias while still supporting `['all']`
+- **services/petrophysics_operator/service.py** — backend/services/petrophysics_operator/service.py:21
+  - Vshale operator batch execution now uses short-lived DuckDB connections for discovery and a fresh connection per well run, which removes the old outer-lock behavior and preserves partial failures
 - **tests/test_agent_tools.py** — regression coverage for workflow-aware agent tools, the write-enabled workflow block, and stringified workflow-spec previews
   - Includes alias-backed GR coverage so `scope_oracle` emits a usable `scope_node_config` for agent-built Vshale previews
-- **tests/test_agent_calculate_vshale_schema.py** — regression coverage for manifest/kind/schema exposure of the typed Vshale operator tool and the prompt guidance that prefers operator tools
+- **tests/test_agent_calculate_vshale_schema.py** — regression coverage for manifest/kind/schema exposure of the typed Vshale operator tool, the required-well validation, and the operator-first prompt guidance
 - **tests/test_agent_calculate_vshale_exec.py** — regression coverage for `execute_tool("calculate_vshale", ...)` returning aggregated table-ready results, including singular `well_name` alias input
+- **tests/test_agent_errors.py** — backend/tests/test_agent_errors.py:78
+  - Confirms `calculate_vshale` now executes inline as an operator without entering the approval pause path
+- **tests/test_calculate_vshale_batch_concurrency.py** — backend/tests/test_calculate_vshale_batch_concurrency.py:6
+  - Regression coverage that the Vshale batch service opens a fresh connection per well execution instead of reusing one long-held outer lock
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types
