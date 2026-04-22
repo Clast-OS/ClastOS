@@ -32,6 +32,16 @@ export function useEngineInit(
             const engine = new CanvasEngine(container, {
                 onCurveSelect: (instanceId: string | null, subItem: 'curve' | 'shading' | null | undefined, additive?: boolean) => {
                     const state = useCanvasStore.getState();
+                    // Shading header clicks only open the shading panel — never touch curve selection state
+                    if (subItem === 'shading' && instanceId) {
+                        state.openPropertiesPanel();
+                        const canvas = state.canvases.find(c => c.canvasId === canvasId);
+                        const track = canvas?.panels.flatMap(p => p.tracks).find(t => t.curves.some(c => c.instanceId === instanceId));
+                        if (track) {
+                            usePropertiesStore.getState().setContext({ type: 'shading', canvasId: canvasId!, trackId: track.trackId, instanceId });
+                        }
+                        return;
+                    }
                     const shouldAdd = !!additive || (pendingAdditiveSelectRef.current && instanceId !== null);
                     pendingAdditiveSelectRef.current = !!additive;
                     state.selectCurve(instanceId, subItem, shouldAdd);
@@ -40,12 +50,7 @@ export function useEngineInit(
                         const canvas = state.canvases.find(c => c.canvasId === canvasId);
                         const track = canvas?.panels.flatMap(p => p.tracks).find(t => t.curves.some(c => c.instanceId === instanceId));
                         if (track) {
-                            usePropertiesStore.getState().setContext({
-                                type: subItem === 'shading' ? 'shading' : 'curve',
-                                canvasId: canvasId!,
-                                trackId: track.trackId,
-                                instanceId,
-                            });
+                            usePropertiesStore.getState().setContext({ type: 'curve', canvasId: canvasId!, trackId: track.trackId, instanceId });
                         }
                     } else {
                         pendingAdditiveSelectRef.current = false;

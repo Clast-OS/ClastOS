@@ -14,6 +14,7 @@ export function handlePointerDown(
     canvasDocument?: CanvasDocument | null,
     screenHeight?: number,
 ): void {
+    if (event.button !== 0) return;
     if (zoneCreationActive && onZoneSplit && canvasDocument && screenHeight) {
         const primaryViewport = computePrimaryViewport(canvasDocument, screenHeight);
         if (primaryViewport) {
