@@ -1,11 +1,12 @@
 from typing import Any
 
-from pydantic_ai import RunContext, Tool
+from pydantic_ai import RunContext
 from pydantic_ai.exceptions import ModelRetry
 
 from agent.deps import AgentDeps
 from services.petrophysics_operator import calculate_vshale
 
+from ._common import tool
 from .schemas import VshaleOperatorInput
 
 
@@ -20,5 +21,5 @@ async def calculate_vshale_tool(ctx: RunContext[AgentDeps], params: VshaleOperat
     return summary.model_dump(mode="json")
 
 
-def get_petrophysics_tools() -> list[Tool]:
-    return [Tool(calculate_vshale_tool, name="calculate_vshale")]
+def get_petrophysics_tools() -> list:
+    return [tool(calculate_vshale_tool, name="calculate_vshale", kind="operator")]

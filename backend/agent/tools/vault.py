@@ -1,11 +1,12 @@
-from pydantic_ai import RunContext, Tool
+from pydantic_ai import RunContext
 from pydantic_ai.exceptions import ModelRetry
 
 from agent.deps import AgentDeps
 from database.connection_project import get_active_project
-from vault.vault import list_vault_files, verify_file
+from vault.vault import list_vault_files, store_file, verify_file
 
-from .schemas import FileIdInput
+from ._common import audit, conn, tool
+from .schemas import FileIdInput, VaultStoreInput
 
 
 def _project_path() -> str:
@@ -24,5 +25,15 @@ async def verify_vault_file(_ctx: RunContext[AgentDeps], params: FileIdInput) ->
     return {"file_id": params.file_id, "is_verified": verify_file(_project_path(), params.file_id)}
 
 
-def get_vault_tools() -> list[Tool]:
-    return [Tool(list_vault_files_tool, name="list_vault_files"), Tool(verify_vault_file)]
+async def store_vault_file(_ctx: RunContext[AgentDeps], params: VaultStoreInput) -> dict:
+    result = store_file(_project_path(), params.source_file_path, "agent", params.well_id)
+    audit(conn(), "store", "vault_file", result.get("file_id", ""), params.source_file_path, f"Agent stored vault file: {params.source_file_path}")
+    return result
+
+
+def get_vault_tools() -> list:
+    return [
+        tool(list_vault_files_tool, name="list_vault_files"),
+        tool(verify_vault_file),
+        tool(store_vault_file, kind="write", requires_approval=True),
+    ]

@@ -24,12 +24,3 @@ def agent_db_path() -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
         return path
     return _base_dir() / "agent_threads.db"
-
-
-def langgraph_db_path() -> Path:
-    raw = os.getenv("CLASTOS_LANGGRAPH_DB_PATH")
-    if raw:
-        path = Path(raw)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        return path
-    return _base_dir() / "langgraph_checkpoints.db"

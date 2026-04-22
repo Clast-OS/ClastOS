@@ -1,10 +1,24 @@
-from pydantic import BaseModel, Field
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field, field_validator
 
 from services.petrophysics_operator import VshaleOperatorInput
 
 
 class WellIdInput(BaseModel):
     well_id: str
+
+
+class CurveIdInput(BaseModel):
+    curve_id: str
+
+
+class PathInput(BaseModel):
+    path: str
+
+
+class ProjectPathInput(BaseModel):
+    project_path: str
 
 
 class CurveDataInput(BaseModel):
@@ -23,6 +37,10 @@ class DatasetIdInput(BaseModel):
     dataset_id: str
 
 
+class RunIdInput(BaseModel):
+    run_id: str
+
+
 class JournalInput(DatasetIdInput):
     limit: int = 50
     offset: int = 0
@@ -37,15 +55,143 @@ class BrowsePwlsInput(BaseModel):
     parent_id: str | None = None
 
 
+class LearnAliasInput(BaseModel):
+    original_name: str
+    standard_mnemonic: str
+    source: str = "agent"
+
+
+class ScopeRequirementInput(BaseModel):
+    axis: Literal["measurement", "mnemonic"] | None = None
+    value: str | None = None
+
+
+class ScopeSelectionInput(BaseModel):
+    selection: dict[str, Any]
+    requirement: dict[str, Any]
+
+
+class WorkflowSpecInput(BaseModel):
+    spec: dict[str, Any] | str
+
+
+class CrossplotDataInput(BaseModel):
+    well_ids: list[str]
+    x_curve: str
+    y_curve: str
+    color_curve: str | None = None
+    depth_from: float | None = None
+    depth_to: float | None = None
+
+    @field_validator("well_ids", mode="before")
+    @classmethod
+    def _well_ids(cls, value):
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+
+class CrossplotResolveInput(BaseModel):
+    term: str = ""
+    well_ids: list[str] = Field(default_factory=list)
+
+
+class CrossplotLinesInput(BaseModel):
+    x_curve: str
+    y_curve: str
+
+
 class CanvasIdInput(BaseModel):
     canvas_id: str
+
+
+class CanvasInput(CanvasIdInput):
+    name: str
+    canvas_json: dict[str, Any]
 
 
 class FileIdInput(BaseModel):
     file_id: str
 
 
+class VaultStoreInput(BaseModel):
+    source_file_path: str
+    well_id: str | None = None
+
+
+class AnalyzeLasInput(BaseModel):
+    vault_file_path: str
+
+
+class ImportCommitInput(BaseModel):
+    dataset_type: str
+    file_name: str
+    lab_vendor: str | None = None
+    well_id: str | None = None
+    columns: list[str]
+    mapping: list[dict[str, Any]]
+    rows: list[dict[str, Any]]
+    force: bool = False
+
+
+class RenameWellInput(WellIdInput):
+    new_name: str
+
+
+class RenameDatasetInput(DatasetIdInput):
+    new_name: str
+
+
+class RenameCurveInput(CurveIdInput):
+    new_name: str
+
+
+class RenameZoneDatasetInput(DatasetIdInput):
+    new_name: str
+
+
+class UpdateCurveMeasurementInput(CurveIdInput):
+    measurement: str | None = None
+
+
+class ViewInput(BaseModel):
+    view: Literal["home", "wellCanvas", "analysis", "workflow", "settings"]
+
+
+class NavigateWellInput(WellIdInput):
+    well_name: str | None = None
+
+
+class ZoneCreateInput(WellIdInput):
+    name: str
+    kind: str = "zonation"
+    envelope_top_md: float | None = None
+    envelope_base_md: float | None = None
+    description: str | None = None
+
+
+class ZonePatchInput(DatasetIdInput):
+    name: str | None = None
+    description: str | None = None
+
+
+class ZoneEditInput(DatasetIdInput):
+    ops: list[dict[str, Any]]
+    base_seq: int = 0
+    actor: str = "agent"
+
+
+class UndoZoneEditInput(DatasetIdInput):
+    actor: str = "agent"
+
+
 __all__ = [
-    "BrowsePwlsInput", "CanvasIdInput", "CurveDataInput", "CurveDisplayInput", "DatasetIdInput",
-    "FileIdInput", "JournalInput", "ResolveColumnsInput", "VshaleOperatorInput", "WellIdInput",
+    "AnalyzeLasInput", "BrowsePwlsInput", "CanvasIdInput", "CanvasInput", "CrossplotDataInput",
+    "CrossplotLinesInput", "CrossplotResolveInput", "CurveDataInput", "CurveDisplayInput",
+    "CurveIdInput", "DatasetIdInput", "FileIdInput", "ImportCommitInput", "JournalInput",
+    "LearnAliasInput", "NavigateWellInput", "PathInput", "ProjectPathInput", "RenameCurveInput",
+    "RenameDatasetInput", "RenameWellInput", "RenameZoneDatasetInput", "ResolveColumnsInput",
+    "RunIdInput", "ScopeRequirementInput", "ScopeSelectionInput", "UndoZoneEditInput",
+    "UpdateCurveMeasurementInput", "VaultStoreInput", "ViewInput", "VshaleOperatorInput",
+    "WellIdInput", "WorkflowSpecInput", "ZoneCreateInput", "ZoneEditInput", "ZonePatchInput",
 ]

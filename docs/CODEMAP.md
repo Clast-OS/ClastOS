@@ -233,40 +233,55 @@ Tables split into `backend/database/tables/`:
 
 ## Agent Backend (backend/agent/)
 - **system_prompt.py** — backend/agent/system_prompt.py:1
-  - Shared operator-first prompt used by the current LangGraph runtime and the upcoming PydanticAI runtime; explicitly routes Vshale requests to `calculate_vshale` and removes workflow-spec/scoping language from the default prompt
+  - Shared operator-first prompt for the live PydanticAI runtime; explicitly routes Vshale requests to `calculate_vshale` and removes workflow-spec/scoping language from the default prompt
 - **deps.py** — backend/agent/deps.py:6
-  - `AgentDeps` dataclass scaffold for the upcoming PydanticAI runtime (`project_id`, `user`, `thread_id`, `active_project_path`)
+  - `AgentDeps` dataclass used by the live PydanticAI runtime (`project_id`, `user`, `thread_id`, `active_project_path`)
 - **approval.py** — backend/agent/approval.py:5
   - `requires_approval(...)` marker decorator scaffold for the deferred-tool approval migration
+- **manifest.py** — backend/agent/manifest.py:4
+  - Live `/agent/manifest` source; derives tool names and kinds from the active PydanticAI registry instead of the deleted LangGraph schema builder
 - **model_factory.py** — backend/agent/model_factory.py:32
   - Builds PydanticAI model/provider instances for the current saved profile kinds, including OpenAI-compatible providers (`openai_compatible`, `openrouter`, `ollama`, `qwen_model_studio`, `vllm`) plus native Anthropic and Google
+- **model_ops.py** — backend/agent/model_ops.py:94
+  - Provider connect tests still list models via provider APIs, but now probe a real PydanticAI model before reporting success when the selected model is tool-capable
 - **streaming.py** — backend/agent/streaming.py:10
-  - Translates PydanticAI function-tool call/result events into the existing SSE tool event payload shape and converts `DeferredToolRequests` into approval payloads
+  - Translates PydanticAI function-tool call/result events into the existing SSE payloads, tags deferred approvals with the live tool kind, and emits `ui_action` events for frontend-dispatchable tool results
 - **runtime.py** — backend/agent/runtime.py:13
   - Minimal PydanticAI runtime scaffold with `build_agent(...)`, message-history loading, `run_turn(...)`, and `resume_turn(...)`; now defaults to the new `backend/agent/tools/` registry
 - **tools/__init__.py** — backend/agent/tools/__init__.py:1
-  - Minimal per-domain tool registry for the PydanticAI migration; now mounts project, inventory, curve, and petrophysics tool sets
+  - Live per-domain tool registry for the PydanticAI runtime; now mounts project, inventory, curves, zones, catalog, crossplot, canvas, vault, import, metadata, UI-action, workflow, and petrophysics tool sets
+- **tools/_common.py** — backend/agent/tools/_common.py:12
+  - Shared helper layer for PydanticAI tools: active-project DB access, audit logging, name validation, and tool-kind metadata
 - **tools/schemas.py** — backend/agent/tools/schemas.py:1
-  - Shared PydanticAI tool input models, now including `WellIdInput`, `DatasetIdInput`, `JournalInput`, `ResolveColumnsInput`, `BrowsePwlsInput`, `CurveDataInput`, `CurveDisplayInput`, `CanvasIdInput`, `FileIdInput`, and `VshaleOperatorInput`
+  - Shared PydanticAI tool input models, now covering workflow, crossplot, import, metadata, canvas, vault, UI-action, and petrophysics inputs in addition to the earlier read-only models
 - **tools/project.py** — backend/agent/tools/project.py:1
-  - Migrated read-only project/context tools for `get_app_context`, `get_current_user`, and `get_project_inventory`
+  - Project/context tools for `get_app_context`, `get_current_user`, `get_project_inventory`, `list_projects`, `read_project_metadata`, and deferred `open_project` / `close_project`
 - **tools/inventory.py** — backend/agent/tools/inventory.py:1
   - Migrated well/dataset inventory tools for `list_wells` and `list_datasets`
 - **tools/curves.py** — backend/agent/tools/curves.py:1
   - Migrated curve inventory/data/display tools for `list_curves`, `list_measurements`, `read_curve_data`, `get_well_depth_range`, `get_curve_display_defaults`, `get_well_auto_layout`, and `get_pwls_status`
+- **tools/workflow.py** — backend/agent/tools/workflow.py:30
+  - Workflow/scope tools for `scope_oracle`, manifest/run inspection, preview execution, and deferred `commit_workflow`
+- **tools/crossplot.py** — backend/agent/tools/crossplot.py:12
+  - Crossplot tools for data extraction, curve resolution, and mineral-line lookup
 - **tools/petrophysics.py** — backend/agent/tools/petrophysics.py:1
-  - First migrated real PydanticAI tool: `calculate_vshale`, which executes the existing operator service through typed `RunContext[AgentDeps]`
+  - Operator tool `calculate_vshale`, which executes the existing petrophysics service through typed `RunContext[AgentDeps]` and is marked as `operator` kind for approval bypass
 - **tools/zones.py** — backend/agent/tools/zones.py:1
-  - Migrated zone read tools for `list_zone_datasets`, `get_zone_dataset`, and `get_zone_journal`
+  - Zone tools for dataset reads plus deferred create/patch/delete/edit/undo operations
 - **tools/catalog.py** — backend/agent/tools/catalog.py:1
-  - Migrated catalog read tools for `resolve_columns` and `browse_pwls`
+  - Catalog tools for `resolve_columns`, `browse_pwls`, and deferred `learn_alias`
+- **tools/import_las.py** — backend/agent/tools/import_las.py:14
+  - Import tools for LAS preview analysis and deferred typed import commit
 - **tools/canvas.py** — backend/agent/tools/canvas.py:1
-  - Migrated canvas read tools for `list_canvases` and `get_canvas`
+  - Canvas tools for reads plus deferred create/update/delete operations
+- **tools/metadata.py** — backend/agent/tools/metadata.py:19
+  - Deferred destructive/metadata tools for delete_well/delete_dataset/delete_curve, rename_*, and `update_curve_measurement`
+- **tools/ui_actions.py** — backend/agent/tools/ui_actions.py:13
+  - UI-action tools for `switch_view`, `navigate_to_well`, `open_import_wizard`, `open_settings`, and `open_agent_panel`
 - **tools/vault.py** — backend/agent/tools/vault.py:1
-  - Migrated vault read tools for `list_vault_files` and `verify_vault_file`
+  - Vault tools for reads plus deferred `store_vault_file`
 - **tool_defs.py** — agent manifest + tool schemas for inventory, scope-oracle, workflow tools, and the typed `calculate_vshale` operator tool generated from a Pydantic model; the public schema now exposes `well_names_or_ids`, and `calculate_vshale` is now classified as an `operator` kind so it bypasses approval
 - **tool_exec.py** — typed tool execution against app services, including read-only workflow previews, stringified-JSON workflow-spec coercion, and direct dispatch into the Vshale petrophysics operator; `calculate_vshale` now calls the service without an outer `get_db.locked_connection()` wrapper ([backend/agent/tool_exec.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_exec.py:318))
-- **langgraph_runtime.py** — tool-calling runtime + shared prompt import; the legacy empty-`preview_workflow` auto-repair path has been removed so operator requests rely on direct tools instead of runtime-side workflow patching
 - **model_tool_schema.py** — helper that converts a Pydantic model into an OpenAI function-tool JSON schema for agent tools
 - **error_text.py** — plain-English error mapper for provider/runtime failures, including recursion-limit failures from stalled workflow planning loops
 - **chat_loop.py** — backend/agent/chat_loop.py:1
@@ -279,10 +294,10 @@ Tables split into `backend/database/tables/`:
   - Vshale operator batch execution now uses short-lived DuckDB connections for discovery and a fresh connection per well run, which removes the old outer-lock behavior and preserves partial failures
 - **tests/test_agent_tools.py** — regression coverage for workflow-aware agent tools, the write-enabled workflow block, and stringified workflow-spec previews
   - Includes alias-backed GR coverage so `scope_oracle` emits a usable `scope_node_config` for agent-built Vshale previews
-- **tests/test_agent_calculate_vshale_schema.py** — regression coverage for manifest/kind/schema exposure of the typed Vshale operator tool, the required-well validation, and the operator-first prompt guidance
+- **tests/test_agent_calculate_vshale_schema.py** — regression coverage for manifest/kind/schema exposure of the live PydanticAI Vshale operator tool, the required-well validation, and the operator-first prompt guidance
 - **tests/test_agent_calculate_vshale_exec.py** — regression coverage for `execute_tool("calculate_vshale", ...)` returning aggregated table-ready results, including singular `well_name` alias input
-- **tests/test_agent_errors.py** — backend/tests/test_agent_errors.py:78
-  - Confirms `calculate_vshale` now executes inline as an operator without entering the approval pause path
+- **tests/test_agent_errors.py** — backend/tests/test_agent_errors.py:1
+  - Covers provider error text plus the new PydanticAI model-probe behavior in `connect_profile(...)`
 - **tests/test_calculate_vshale_batch_concurrency.py** — backend/tests/test_calculate_vshale_batch_concurrency.py:6
   - Regression coverage that the Vshale batch service opens a fresh connection per well execution instead of reusing one long-held outer lock
 - **tests/test_model_factory.py** — backend/tests/test_model_factory.py:15

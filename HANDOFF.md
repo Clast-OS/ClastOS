@@ -1,50 +1,29 @@
 Last agent: Codex
 
 Completed:
-- Migrated the read-only canvas and vault wave into the PydanticAI tool registry:
-  - added [backend/agent/tools/canvas.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/canvas.py) for `list_canvases` and `get_canvas`
-  - added [backend/agent/tools/vault.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/vault.py) for `list_vault_files` and `verify_vault_file`
-  - expanded [backend/agent/tools/schemas.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/schemas.py) with `CanvasIdInput` and `FileIdInput`, and rewired [backend/agent/tools/__init__.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/__init__.py) so the default registry now mounts canvas and vault reads too
-- Added runtime coverage for the canvas/vault read wave:
-  - added [backend/tests/test_runtime_pydantic_canvas_reads.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_canvas_reads.py) to exercise `list_canvases` through the default PydanticAI tool registry
-- Expanded the PydanticAI curve tool wave from inventory-only into curve-data and display reads:
-  - [backend/agent/tools/curves.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/curves.py) now also serves `read_curve_data`, `get_well_depth_range`, `get_curve_display_defaults`, `get_well_auto_layout`, and `get_pwls_status`
-  - [backend/agent/tools/schemas.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/schemas.py) now includes `CurveDataInput` and `CurveDisplayInput` alongside the earlier well-scoped schemas
-- Added runtime coverage for the curve/display read wave:
-  - added [backend/tests/test_runtime_pydantic_curve_reads.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_curve_reads.py) to exercise `read_curve_data` through the default PydanticAI tool registry
-- Migrated the first read-only project/inventory wave into the PydanticAI tool registry:
-  - added [backend/agent/tools/project.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/project.py) for `get_app_context`, `get_current_user`, and `get_project_inventory`
-  - added [backend/agent/tools/inventory.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/inventory.py) for `list_wells` and `list_datasets`
-  - added [backend/agent/tools/curves.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/curves.py) for `list_curves` and `list_measurements`
-  - expanded [backend/agent/tools/schemas.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/schemas.py) with `WellIdInput` and rewired [backend/agent/tools/__init__.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/__init__.py) so the default registry now serves project, inventory, curve, and petrophysics tools
-- Added runtime coverage for the new default registry wave:
-  - added [backend/tests/test_runtime_pydantic_inventory.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_inventory.py) to exercise `list_wells` through `run_turn(...)` using the default tool registry instead of an injected ad hoc tool list
-- Swapped the exported agent thread runtime from LangGraph to the new PydanticAI bridge without editing the dirty API route file:
-  - [backend/agent/chat_loop.py](/Users/evaristo_ariza/ClastOS/backend/agent/chat_loop.py) now owns `run_in_thread(...)`, `resume_in_thread(...)`, and `cancel_thread(...)` on top of `run_turn(...)` / `resume_turn(...)`
-  - [backend/agent/__init__.py](/Users/evaristo_ariza/ClastOS/backend/agent/__init__.py) now exports those thread entrypoints from the new chat loop, so existing imports in [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py) resolve to the PydanticAI-backed implementation
-  - the new bridge preserves the existing SSE/user-message contract, stores assistant turns in `thread_store`, registers approval ids as soon as `approval_required` is emitted, and keeps cancellation hooks wired
-- Added thread-level regression coverage for the cutover:
-  - added [backend/tests/test_chat_loop.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_chat_loop.py) covering a deferred approval pause plus resume through the exported `run_in_thread(...)` / `resume_in_thread(...)` entrypoints
-- Moved the first real tool slice onto the new PydanticAI runtime scaffold:
-  - [backend/agent/runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/runtime.py) now defaults to the new tool registry and includes `resume_turn(...)` via native `DeferredToolResults`
-  - added [backend/agent/tools/__init__.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/__init__.py), [backend/agent/tools/schemas.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/schemas.py), and [backend/agent/tools/petrophysics.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/petrophysics.py) as the start of the per-domain PydanticAI tool package
-  - `calculate_vshale` now runs as a real PydanticAI `Tool(...)` against the existing operator service instead of only through the earlier ad hoc test tools
-- Fixed the `['all']` Vshale shorthand so it still works with the new required/min-length schema:
-  - [backend/services/petrophysics_operator/models.py](/Users/evaristo_ariza/ClastOS/backend/services/petrophysics_operator/models.py) now preserves `["all"]` during validation instead of collapsing it to `[]`
-  - [backend/services/petrophysics_operator/discovery.py](/Users/evaristo_ariza/ClastOS/backend/services/petrophysics_operator/discovery.py) now treats the explicit `"all"` token as project-wide well selection
-- Extended regression coverage for this vertical slice:
-  - [backend/tests/test_approval_deferred.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_approval_deferred.py) now exercises the new `resume_turn(...)` helper
-  - added [backend/tests/test_runtime_pydantic_vshale.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_vshale.py) to run the real `calculate_vshale` tool through the PydanticAI runtime scaffold
-  - [backend/tests/test_agent_calculate_vshale_schema.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_agent_calculate_vshale_schema.py) now locks down the `["all"]` shorthand alongside the required-well constraint
+- Completed the PydanticAI agent-runtime cutover:
+  - added [backend/agent/manifest.py](/Users/evaristo_ariza/ClastOS/backend/agent/manifest.py) so `/agent/manifest` now reflects the live PydanticAI tool registry instead of the old schema builder
+  - deleted [backend/agent/langgraph_runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/langgraph_runtime.py) and removed `langgraph` / `langchain-core` from [backend/requirements.txt](/Users/evaristo_ariza/ClastOS/backend/requirements.txt)
+  - updated [backend/agent/model_ops.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_ops.py) so connect tests now probe a real PydanticAI model instead of the old request-builder path
+- Finished migrating the remaining tool families into [backend/agent/tools/](/Users/evaristo_ariza/ClastOS/backend/agent/tools/__init__.py):
+  - added [backend/agent/tools/_common.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/_common.py) for shared DB/audit/tool-kind helpers
+  - added [backend/agent/tools/workflow.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/workflow.py) for `scope_oracle`, workflow preview/run inspection, and deferred `commit_workflow`
+  - added [backend/agent/tools/crossplot.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/crossplot.py) for crossplot data, resolver, and mineral-line reads
+  - added [backend/agent/tools/import_las.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/import_las.py) for `analyze_las` and deferred `commit_import`
+  - added [backend/agent/tools/metadata.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/metadata.py) for deletes, renames, and `update_curve_measurement`
+  - added [backend/agent/tools/ui_actions.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/ui_actions.py) for `switch_view`, `navigate_to_well`, and panel-opening actions
+  - expanded existing project/catalog/canvas/vault/zones tools so the default registry now covers read, write, destructive, and operator paths end to end
+- Preserved the frontend event contract during the cutover:
+  - [backend/agent/streaming.py](/Users/evaristo_ariza/ClastOS/backend/agent/streaming.py) now tags approval requests with the real tool kind from the live registry and emits `ui_action` SSE events when a tool returns UI-action payloads
+  - [backend/agent/tools/schemas.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/schemas.py) now contains the expanded typed inputs for workflow, crossplot, import, metadata, and UI-action tools
+- Rewrote the LangGraph-only regression coverage:
+  - [backend/tests/test_agent_errors.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_agent_errors.py) now covers the PydanticAI model-probe behavior instead of the deleted LangGraph retry path
+  - [backend/tests/test_agent_calculate_vshale_schema.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_agent_calculate_vshale_schema.py) now validates schema/manifest behavior from the live PydanticAI registry and `VshaleOperatorInput`
 
 Next:
-- Replace the remaining live runtime seams incrementally:
-  - move the thread-bridge persistence out of the in-memory/private thread fields in [backend/agent/chat_loop.py](/Users/evaristo_ariza/ClastOS/backend/agent/chat_loop.py) and into durable runtime storage if we want approval resume across process restarts
-  - keep migrating tool families into [backend/agent/tools/](/Users/evaristo_ariza/ClastOS/backend/agent/tools/__init__.py), with the next wave being remaining read-only helpers like workflow/crossplot/scope, then write/destructive families
-- Upgrade the connection tests toward the new stack:
-  - refactor [backend/agent/model_ops.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_ops.py) to probe connectivity through the PydanticAI model object instead of raw request builders
-- After those are green:
-  - simplify [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py) imports once the rest of the migration is complete; behavior is already flowing through the new exported chat loop
+- Move thread-resume durability out of the private in-memory fields in [backend/agent/chat_loop.py](/Users/evaristo_ariza/ClastOS/backend/agent/chat_loop.py) if we want approvals to survive a full process restart
+- Decide whether to retire the now-unused compatibility files that still exist only because the worktree was already dirty, especially [backend/agent/adapters.py](/Users/evaristo_ariza/ClastOS/backend/agent/adapters.py) and [backend/agent/tool_exec.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_exec.py)
+- Consider replacing deprecated `OpenAIModel` usage in [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py) once the current provider smoke path is stable
 
 Warnings:
 - The worktree is still dirty in unrelated files outside this migration slice, including [backend/agent/adapters.py](/Users/evaristo_ariza/ClastOS/backend/agent/adapters.py), [backend/agent/model_ops.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_ops.py), [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py), and several renderer files; keep staging narrow
@@ -54,7 +33,7 @@ Warnings:
   - PWLS background-thread warning still appears during the full suite from the set-active-project path, including the new [backend/tests/test_runtime_pydantic_vshale.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_vshale.py) run
   - PydanticAI’s deprecation warning for `OpenAIModel` naming inside [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py); the factory still works, but we may want to move to `OpenAIChatModel`
 - Verification after this session:
-  - `cd backend && python -m pytest tests/ -v -q` passes (`285 passed, 1 skipped`)
+  - `cd backend && python -m pytest tests/ -v -q` passes (`284 passed, 1 skipped`)
   - `npm run typecheck --silent` passes
 
 Last agent: Codex

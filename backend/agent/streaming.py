@@ -8,10 +8,17 @@ SsePush = Callable[[str, dict[str, Any]], Awaitable[None]]
 
 
 def approval_payload(requests: DeferredToolRequests) -> dict[str, Any] | None:
+    from .manifest import tool_kind
+
     part = next(iter(requests.approvals or requests.calls), None)
     if part is None:
         return None
-    return {"approval_id": part.tool_call_id, "name": part.tool_name, "arguments": part.args, "kind": "write"}
+    return {
+        "approval_id": part.tool_call_id,
+        "name": part.tool_name,
+        "arguments": part.args,
+        "kind": tool_kind(part.tool_name),
+    }
 
 
 def _result_content(event: FunctionToolResultEvent) -> str:
@@ -37,5 +44,8 @@ def event_stream_handler(push: SsePush):
                     "content": _result_content(event),
                     "status": "completed",
                 })
+                value = event.result.content if hasattr(event.result, "content") else event.result.model_response()
+                if isinstance(value, dict) and value.get("ui_action"):
+                    await push("ui_action", {k: v for k, v in value.items() if k != "ui_action"})
 
     return _handle

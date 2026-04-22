@@ -1,7 +1,6 @@
 from agent.http_json import _error_message
 from agent.error_text import provider_error_text
 from agent.http_json import AgentHttpError
-from agent.langgraph_runtime import _call_model, _execute_tools
 from agent.model_ops import connect_profile, list_models
 
 
@@ -43,6 +42,8 @@ def test_connect_profile_marks_selected_model_without_tools(monkeypatch):
         {"id": "model-a", "name": "Model A", "supports_tools": False},
         {"id": "model-b", "name": "Model B", "supports_tools": True},
     ])
+    called = {"probe": False}
+    monkeypatch.setattr("agent.model_ops._probe_model", lambda _profile, _models: called.__setitem__("probe", True))
     result = connect_profile({
         "provider_kind": "openrouter",
         "base_url": "https://openrouter.ai/api/v1",
@@ -52,60 +53,23 @@ def test_connect_profile_marks_selected_model_without_tools(monkeypatch):
     assert result["status"] == "connected"
     assert result["selected_model_supports_tools"] is False
     assert "without tool use" in result["message"]
+    assert called["probe"] is False
 
 
-def test_call_model_retries_without_tools_on_bad_request(monkeypatch):
-    calls = []
-
-    def fake_build_request(_profile, _messages, tools, _system_prompt):
-        return "http://example.test", {"tools_enabled": bool(tools)}
-
-    def fake_request_json(_method, _url, body, _headers):
-        calls.append(body["tools_enabled"])
-        if body["tools_enabled"]:
-            raise AgentHttpError(400, "Provider returned error")
-        return {"choices": [{"message": {"role": "assistant", "content": "hello"}}]}
-
-    monkeypatch.setattr("agent.adapters.build_request", fake_build_request)
-    monkeypatch.setattr("agent.adapters.parse_response", lambda _profile, data: data["choices"][0]["message"])
-    monkeypatch.setattr("agent.langgraph_runtime.request_json", fake_request_json)
-    monkeypatch.setattr("agent.langgraph_runtime.upsert_profile", lambda _payload, _profile_id: None)
-    result = _call_model({"messages": [{"role": "user", "content": "hi"}], "profile": {"id": "p1", "provider_kind": "openrouter", "base_url": "https://openrouter.ai/api/v1", "api_key": "secret", "supports_tools": True}})
-    assert calls == [True, False]
-    assert result["messages"][-1]["content"] == "hello"
-
-
-def test_execute_tools_runs_operator_without_approval_pause(monkeypatch):
-    captured = {}
-
-    def fake_execute_tool(name, args):
-        captured["name"] = name
-        captured["args"] = args
-        return {"status": "done"}
-
-    monkeypatch.setattr("agent.langgraph_runtime.execute_tool", fake_execute_tool)
-    state = {
-        "profile": {},
-        "messages": [
-            {
-                "role": "assistant",
-                "content": "",
-                "tool_calls": [{
-                    "id": "tc-vsh",
-                    "type": "function",
-                    "function": {
-                        "name": "calculate_vshale",
-                        "arguments": '{"gr_min":10,"gr_max":100,"well_names_or_ids":["all"]}',
-                    },
-                }],
-            },
-        ],
-    }
-
-    _execute_tools(state)
-
-    assert captured["name"] == "calculate_vshale"
-    assert captured["args"]["well_names_or_ids"] == ["all"]
+def test_connect_profile_probes_tool_capable_model(monkeypatch):
+    monkeypatch.setattr("agent.model_ops.list_models", lambda _profile: [
+        {"id": "model-a", "name": "Model A", "supports_tools": True},
+    ])
+    called = {"probe": False}
+    monkeypatch.setattr("agent.model_ops._probe_model", lambda _profile, _models: called.__setitem__("probe", True))
+    result = connect_profile({
+        "provider_kind": "openrouter",
+        "base_url": "https://openrouter.ai/api/v1",
+        "api_key": "secret",
+        "model": "model-a",
+    })
+    assert result["status"] == "connected"
+    assert called["probe"] is True
 
 
 def test_list_models_returns_qwen_fallbacks_when_models_endpoint_fails(monkeypatch):
