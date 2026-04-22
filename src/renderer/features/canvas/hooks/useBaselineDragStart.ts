@@ -22,5 +22,7 @@ export function useBaselineDragStart(params: UseBaselineDragStartParams) {
         setIsDraggingBaseline(true);
     };
 
-    return { dragState, handleBaselineDragStart };
+    const clearDragState = () => setDragState(null);
+
+    return { dragState, handleBaselineDragStart, clearDragState };
 }

@@ -7,7 +7,7 @@ export function useBaselineDrag(params: UseBaselineDragParams) {
     const { surfaceRef, scrollRef, activeCanvasId, trackLayoutItems, pixelToCurveValue, resolveReferenceFillDefaults, resolveFillOrder, updateCurveProperties } = params;
 
     const [isDraggingBaseline, setIsDraggingBaseline] = useState(false);
-    const { dragState, handleBaselineDragStart } = useBaselineDragStart({ setIsDraggingBaseline });
+    const { dragState, handleBaselineDragStart, clearDragState } = useBaselineDragStart({ setIsDraggingBaseline });
 
     useEffect(() => {
         if (!dragState) return;
@@ -15,7 +15,7 @@ export function useBaselineDrag(params: UseBaselineDragParams) {
             activeCanvasId, trackLayoutItems, surfaceRef, scrollRef,
             pixelToCurveValue, resolveReferenceFillDefaults, resolveFillOrder, updateCurveProperties,
         });
-        const onEnd = () => setIsDraggingBaseline(false);
+        const onEnd = () => { setIsDraggingBaseline(false); clearDragState(); };
         const onMouseMove = (event: MouseEvent) => handlers.handleMouseMove(event);
         const onMouseUp = () => handlers.handleMouseUp(onEnd);
         window.addEventListener('mousemove', onMouseMove);
