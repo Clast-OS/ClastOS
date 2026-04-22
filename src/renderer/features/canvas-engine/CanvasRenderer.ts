@@ -26,6 +26,9 @@ export function renderCanvas(
     formationLabelsContainer: PIXI.Container,
     formationTops: FormationTop[],
     screenHeight: number,
+    selectedCurveInstanceId: string | null,
+    selectedCurveInstanceIds: string[],
+    unitSystem: string | null,
 ): void {
     const primaryViewport = computePrimaryViewport(canvasDocument, screenHeight);
     if (!primaryViewport) {
@@ -40,7 +43,8 @@ export function renderCanvas(
         const panel = canvasDocument.panels.find((item) => item.panelId === track.panelId);
         if (!panel) return;
         const viewport = computePanelViewport(panel, screenHeight);
-        curveTrack.render(viewport, track, curveDataMap, screenHeight, cursorDepth, track.trackId === selectedTrackId);
+        const selIds = selectedCurveInstanceIds.length > 0 ? new Set(selectedCurveInstanceIds) : null;
+        curveTrack.render(viewport, track, curveDataMap, screenHeight, cursorDepth, track.trackId === selectedTrackId, unitSystem as 'ft' | 'm' | null, selectedCurveInstanceId, selIds);
         selectionGraphics.beginFill(selectionColor, 0.15);
         selectedDepths.forEach((depthStr) => {
             const parts = depthStr.split('|');
