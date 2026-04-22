@@ -1,6 +1,11 @@
 Last agent: Codex
 
 Completed:
+- Expanded the PydanticAI curve tool wave from inventory-only into curve-data and display reads:
+  - [backend/agent/tools/curves.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/curves.py) now also serves `read_curve_data`, `get_well_depth_range`, `get_curve_display_defaults`, `get_well_auto_layout`, and `get_pwls_status`
+  - [backend/agent/tools/schemas.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/schemas.py) now includes `CurveDataInput` and `CurveDisplayInput` alongside the earlier well-scoped schemas
+- Added runtime coverage for the curve/display read wave:
+  - added [backend/tests/test_runtime_pydantic_curve_reads.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_curve_reads.py) to exercise `read_curve_data` through the default PydanticAI tool registry
 - Migrated the first read-only project/inventory wave into the PydanticAI tool registry:
   - added [backend/agent/tools/project.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/project.py) for `get_app_context`, `get_current_user`, and `get_project_inventory`
   - added [backend/agent/tools/inventory.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/inventory.py) for `list_wells` and `list_datasets`
@@ -29,7 +34,7 @@ Completed:
 Next:
 - Replace the remaining live runtime seams incrementally:
   - move the thread-bridge persistence out of the in-memory/private thread fields in [backend/agent/chat_loop.py](/Users/evaristo_ariza/ClastOS/backend/agent/chat_loop.py) and into durable runtime storage if we want approval resume across process restarts
-  - keep migrating tool families into [backend/agent/tools/](/Users/evaristo_ariza/ClastOS/backend/agent/tools/__init__.py), with the next wave being curve-data/display reads and then zone/vault/catalog families
+  - keep migrating tool families into [backend/agent/tools/](/Users/evaristo_ariza/ClastOS/backend/agent/tools/__init__.py), with the next wave being zone/vault/catalog reads and then write/destructive families
 - Upgrade the connection tests toward the new stack:
   - refactor [backend/agent/model_ops.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_ops.py) to probe connectivity through the PydanticAI model object instead of raw request builders
 - After those are green:
@@ -43,7 +48,7 @@ Warnings:
   - PWLS background-thread warning still appears during the full suite from the set-active-project path, including the new [backend/tests/test_runtime_pydantic_vshale.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_vshale.py) run
   - PydanticAI’s deprecation warning for `OpenAIModel` naming inside [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py); the factory still works, but we may want to move to `OpenAIChatModel`
 - Verification after this session:
-  - `cd backend && python -m pytest tests/ -v -q` passes (`282 passed, 1 skipped`)
+  - `cd backend && python -m pytest tests/ -v -q` passes (`283 passed, 1 skipped`)
   - `npm run typecheck --silent` passes
 
 Last agent: Codex
