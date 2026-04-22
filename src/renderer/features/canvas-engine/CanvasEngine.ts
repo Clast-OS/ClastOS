@@ -39,8 +39,10 @@ export class CanvasEngine {
             }
         });
         this.state.resizeObserver = new ResizeObserver(() => {
-            if (this.state.renderingEnabled) {
-                this.state.app.renderer.resize(this.state.container.clientWidth, this.state.container.clientHeight);
+            const w = this.state.container.clientWidth;
+            const h = this.state.container.clientHeight;
+            if (w > 0 && h > 0 && this.state.renderingEnabled) {
+                this.state.app.renderer.resize(w, h);
                 Core.engineSetDirty(this.state);
             }
         });

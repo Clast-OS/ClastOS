@@ -31,28 +31,35 @@ export default function DockingLayout() {
 
   const workspace = workspaces.find(w => w.id === activeWorkspaceId)
 
-  // Rebuild model when layout changes (new tabs, splits, etc.)
-  // Use a ref to prevent the loop: store update → model rebuild → onModelChange → store update
-  const lastLayoutRef = useRef<string | null>(null)
+  // Prevent the roundtrip loop: onModelChange → store update → layoutKey change → model rebuild → flicker
+  // lastSavedLayoutRef is set BEFORE the store update so useMemo can detect own-roundtrip changes.
+  const lastSavedLayoutRef = useRef<string | null>(null)
+  const stableModelRef = useRef<Model | null>(null)
 
   const layoutKey = JSON.stringify(workspace?.layout)
 
   const model = useMemo(() => {
     if (!workspace) return null
-    lastLayoutRef.current = layoutKey
-    try {
-      return Model.fromJson(workspace.layout)
-    } catch {
-      return Model.fromJson(EMPTY_LAYOUT)
+    // If this layoutKey change came from our own onModelChange, reuse the existing model object
+    if (layoutKey === lastSavedLayoutRef.current && stableModelRef.current) {
+      return stableModelRef.current
     }
+    lastSavedLayoutRef.current = layoutKey
+    try {
+      stableModelRef.current = Model.fromJson(workspace.layout)
+    } catch {
+      stableModelRef.current = Model.fromJson(EMPTY_LAYOUT)
+    }
+    return stableModelRef.current
   }, [layoutKey])
 
   const handleModelChange = useCallback((m: Model) => {
     if (!workspace) return
     const json = m.toJson()
-    // Only write back if the layout actually changed from what we last built
-    if (JSON.stringify(json) !== lastLayoutRef.current) {
-      lastLayoutRef.current = JSON.stringify(json)
+    const key = JSON.stringify(json)
+    if (key !== lastSavedLayoutRef.current) {
+      // Mark before store update so the resulting layoutKey change is recognised as own-roundtrip
+      lastSavedLayoutRef.current = key
       updateWorkspaceLayout(workspace.id, json)
     }
   }, [workspace?.id, updateWorkspaceLayout])
