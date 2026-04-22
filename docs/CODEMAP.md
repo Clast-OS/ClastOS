@@ -245,9 +245,15 @@ Tables split into `backend/database/tables/`:
 - **runtime.py** — backend/agent/runtime.py:13
   - Minimal PydanticAI runtime scaffold with `build_agent(...)`, message-history loading, `run_turn(...)`, and `resume_turn(...)`; now defaults to the new `backend/agent/tools/` registry
 - **tools/__init__.py** — backend/agent/tools/__init__.py:1
-  - Minimal per-domain tool registry for the PydanticAI migration; currently mounts the petrophysics tool set
+  - Minimal per-domain tool registry for the PydanticAI migration; now mounts project, inventory, curve, and petrophysics tool sets
 - **tools/schemas.py** — backend/agent/tools/schemas.py:1
-  - Shared re-export point for PydanticAI tool input models, starting with `VshaleOperatorInput`
+  - Shared PydanticAI tool input models, currently `VshaleOperatorInput` plus `WellIdInput` for well-scoped reads
+- **tools/project.py** — backend/agent/tools/project.py:1
+  - Migrated read-only project/context tools for `get_app_context`, `get_current_user`, and `get_project_inventory`
+- **tools/inventory.py** — backend/agent/tools/inventory.py:1
+  - Migrated well/dataset inventory tools for `list_wells` and `list_datasets`
+- **tools/curves.py** — backend/agent/tools/curves.py:1
+  - Migrated curve inventory tools for `list_curves` and `list_measurements`
 - **tools/petrophysics.py** — backend/agent/tools/petrophysics.py:1
   - First migrated real PydanticAI tool: `calculate_vshale`, which executes the existing operator service through typed `RunContext[AgentDeps]`
 - **tool_defs.py** — agent manifest + tool schemas for inventory, scope-oracle, workflow tools, and the typed `calculate_vshale` operator tool generated from a Pydantic model; the public schema now exposes `well_names_or_ids`, and `calculate_vshale` is now classified as an `operator` kind so it bypasses approval
@@ -279,6 +285,8 @@ Tables split into `backend/database/tables/`:
   - Covers deferred approval pause + resume using native `DeferredToolRequests`/`DeferredToolResults` through `resume_turn(...)`
 - **tests/test_runtime_pydantic_vshale.py** — backend/tests/test_runtime_pydantic_vshale.py:11
   - Runs the real migrated `calculate_vshale` PydanticAI tool against the workflow fixtures and asserts the existing SSE event ordering
+- **tests/test_runtime_pydantic_inventory.py** — backend/tests/test_runtime_pydantic_inventory.py:10
+  - Runs `list_wells` through the default PydanticAI tool registry to confirm the new read-only inventory wave is active without injected test-only tools
 - **tests/test_chat_loop.py** — backend/tests/test_chat_loop.py:26
   - Covers the exported `run_in_thread(...)` / `resume_in_thread(...)` bridge pausing on approval and then resuming the same thread through `thread_store`
 
