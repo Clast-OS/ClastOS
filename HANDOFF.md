@@ -1,6 +1,12 @@
 Last agent: Codex
 
 Completed:
+- Swapped the exported agent thread runtime from LangGraph to the new PydanticAI bridge without editing the dirty API route file:
+  - [backend/agent/chat_loop.py](/Users/evaristo_ariza/ClastOS/backend/agent/chat_loop.py) now owns `run_in_thread(...)`, `resume_in_thread(...)`, and `cancel_thread(...)` on top of `run_turn(...)` / `resume_turn(...)`
+  - [backend/agent/__init__.py](/Users/evaristo_ariza/ClastOS/backend/agent/__init__.py) now exports those thread entrypoints from the new chat loop, so existing imports in [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py) resolve to the PydanticAI-backed implementation
+  - the new bridge preserves the existing SSE/user-message contract, stores assistant turns in `thread_store`, registers approval ids as soon as `approval_required` is emitted, and keeps cancellation hooks wired
+- Added thread-level regression coverage for the cutover:
+  - added [backend/tests/test_chat_loop.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_chat_loop.py) covering a deferred approval pause plus resume through the exported `run_in_thread(...)` / `resume_in_thread(...)` entrypoints
 - Moved the first real tool slice onto the new PydanticAI runtime scaffold:
   - [backend/agent/runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/runtime.py) now defaults to the new tool registry and includes `resume_turn(...)` via native `DeferredToolResults`
   - added [backend/agent/tools/__init__.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/__init__.py), [backend/agent/tools/schemas.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/schemas.py), and [backend/agent/tools/petrophysics.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/petrophysics.py) as the start of the per-domain PydanticAI tool package
@@ -15,12 +21,12 @@ Completed:
 
 Next:
 - Replace the remaining live runtime seams incrementally:
-  - add `run_in_thread(...)` / `resume_in_thread(...)` persistence wiring in [backend/agent/runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/runtime.py)
+  - move the thread-bridge persistence out of the in-memory/private thread fields in [backend/agent/chat_loop.py](/Users/evaristo_ariza/ClastOS/backend/agent/chat_loop.py) and into durable runtime storage if we want approval resume across process restarts
   - keep migrating tool families into [backend/agent/tools/](/Users/evaristo_ariza/ClastOS/backend/agent/tools/__init__.py), starting with read-only/project inventory waves after petrophysics
 - Upgrade the connection tests toward the new stack:
   - refactor [backend/agent/model_ops.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_ops.py) to probe connectivity through the PydanticAI model object instead of raw request builders
 - After those are green:
-  - switch [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py) from LangGraph entrypoints to the new runtime scaffold
+  - simplify [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py) imports once the rest of the migration is complete; behavior is already flowing through the new exported chat loop
 
 Warnings:
 - The worktree is still dirty in unrelated files outside this migration slice, including [backend/agent/adapters.py](/Users/evaristo_ariza/ClastOS/backend/agent/adapters.py), [backend/agent/model_ops.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_ops.py), [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py), and several renderer files; keep staging narrow
@@ -30,7 +36,7 @@ Warnings:
   - PWLS background-thread warning still appears during the full suite from the set-active-project path, including the new [backend/tests/test_runtime_pydantic_vshale.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_vshale.py) run
   - PydanticAI’s deprecation warning for `OpenAIModel` naming inside [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py); the factory still works, but we may want to move to `OpenAIChatModel`
 - Verification after this session:
-  - `cd backend && python -m pytest tests/ -v -q` passes (`280 passed, 1 skipped`)
+  - `cd backend && python -m pytest tests/ -v -q` passes (`281 passed, 1 skipped`)
   - `npm run typecheck --silent` passes
 
 Last agent: Codex

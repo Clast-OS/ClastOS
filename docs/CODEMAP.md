@@ -255,7 +255,8 @@ Tables split into `backend/database/tables/`:
 - **langgraph_runtime.py** — tool-calling runtime + shared prompt import; the legacy empty-`preview_workflow` auto-repair path has been removed so operator requests rely on direct tools instead of runtime-side workflow patching
 - **model_tool_schema.py** — helper that converts a Pydantic model into an OpenAI function-tool JSON schema for agent tools
 - **error_text.py** — plain-English error mapper for provider/runtime failures, including recursion-limit failures from stalled workflow planning loops
-- **chat_loop.py** — tool-calling chat loop with timeline event payloads for workflow status/run ids
+- **chat_loop.py** — backend/agent/chat_loop.py:1
+  - PydanticAI-backed thread bridge for the existing `/agent/chat` API surface; owns `run_in_thread(...)`, `resume_in_thread(...)`, cancellation flags, thread-store event emission, and approval-id registration without needing direct route changes
 - **services/petrophysics_operator/models.py** — backend/services/petrophysics_operator/models.py:10
   - `VshaleOperatorInput.well_names_or_ids` is required, enforces `min_length=1`, accepts the `wells` alias, and now preserves `['all']` as an explicit sentinel instead of collapsing it to an empty list
 - **services/petrophysics_operator/discovery.py** — backend/services/petrophysics_operator/discovery.py:8
@@ -278,6 +279,8 @@ Tables split into `backend/database/tables/`:
   - Covers deferred approval pause + resume using native `DeferredToolRequests`/`DeferredToolResults` through `resume_turn(...)`
 - **tests/test_runtime_pydantic_vshale.py** — backend/tests/test_runtime_pydantic_vshale.py:11
   - Runs the real migrated `calculate_vshale` PydanticAI tool against the workflow fixtures and asserts the existing SSE event ordering
+- **tests/test_chat_loop.py** — backend/tests/test_chat_loop.py:26
+  - Covers the exported `run_in_thread(...)` / `resume_in_thread(...)` bridge pausing on approval and then resuming the same thread through `thread_store`
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types

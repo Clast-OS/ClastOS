@@ -1,5 +1,5 @@
 from .approval_store import approval_store
-from .langgraph_runtime import cancel_thread, resume_in_thread, run_in_thread
+from .chat_loop import cancel_thread, resume_in_thread, run_in_thread
 from .model_ops import connect_profile, list_models
 from .providers import provider_defs
 from .runtime_store import thread_store
