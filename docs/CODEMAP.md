@@ -227,6 +227,10 @@ Tables split into `backend/database/tables/`:
 ## Frontend Tooling
 - **vitest.d.ts** — local Vitest type shim; now includes `afterEach`, `vi`, and basic mock matcher typings used by frontend tests
 
+## Repo Tooling
+- **.python-version** — /.python-version:1
+  - Repo-root pyenv pin now matches `backend/.python-version` (`3.11.9`) so root-level `python` commands use the same interpreter as backend commands during the PydanticAI migration
+
 ## Agent Backend (backend/agent/)
 - **system_prompt.py** — backend/agent/system_prompt.py:1
   - Shared operator-first prompt used by the current LangGraph runtime and the upcoming PydanticAI runtime; explicitly routes Vshale requests to `calculate_vshale` and removes workflow-spec/scoping language from the default prompt
@@ -234,6 +238,12 @@ Tables split into `backend/database/tables/`:
   - `AgentDeps` dataclass scaffold for the upcoming PydanticAI runtime (`project_id`, `user`, `thread_id`, `active_project_path`)
 - **approval.py** — backend/agent/approval.py:5
   - `requires_approval(...)` marker decorator scaffold for the deferred-tool approval migration
+- **model_factory.py** — backend/agent/model_factory.py:32
+  - Builds PydanticAI model/provider instances for the current saved profile kinds, including OpenAI-compatible providers (`openai_compatible`, `openrouter`, `ollama`, `qwen_model_studio`, `vllm`) plus native Anthropic and Google
+- **streaming.py** — backend/agent/streaming.py:10
+  - Translates PydanticAI function-tool call/result events into the existing SSE tool event payload shape and converts `DeferredToolRequests` into approval payloads
+- **runtime.py** — backend/agent/runtime.py:13
+  - Minimal PydanticAI runtime scaffold with `build_agent(...)`, message-history loading, and `run_turn(...)` for text responses and deferred approval pauses
 - **tool_defs.py** — agent manifest + tool schemas for inventory, scope-oracle, workflow tools, and the typed `calculate_vshale` operator tool generated from a Pydantic model; the public schema now exposes `well_names_or_ids`, and `calculate_vshale` is now classified as an `operator` kind so it bypasses approval
 - **tool_exec.py** — typed tool execution against app services, including read-only workflow previews, stringified-JSON workflow-spec coercion, and direct dispatch into the Vshale petrophysics operator; `calculate_vshale` now calls the service without an outer `get_db.locked_connection()` wrapper ([backend/agent/tool_exec.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_exec.py:318))
 - **langgraph_runtime.py** — tool-calling runtime + shared prompt import; the legacy empty-`preview_workflow` auto-repair path has been removed so operator requests rely on direct tools instead of runtime-side workflow patching
@@ -252,6 +262,12 @@ Tables split into `backend/database/tables/`:
   - Confirms `calculate_vshale` now executes inline as an operator without entering the approval pause path
 - **tests/test_calculate_vshale_batch_concurrency.py** — backend/tests/test_calculate_vshale_batch_concurrency.py:6
   - Regression coverage that the Vshale batch service opens a fresh connection per well execution instead of reusing one long-held outer lock
+- **tests/test_model_factory.py** — backend/tests/test_model_factory.py:15
+  - Covers provider-kind → PydanticAI model/provider mapping plus rejection when a saved profile marks tools unsupported
+- **tests/test_runtime_pydantic_ai.py** — backend/tests/test_runtime_pydantic_ai.py:14
+  - Covers the new PydanticAI runtime scaffold emitting tool-start/tool-complete events before the final assistant message
+- **tests/test_approval_deferred.py** — backend/tests/test_approval_deferred.py:15
+  - Covers deferred approval pause + resume using native `DeferredToolRequests`/`DeferredToolResults`
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types

@@ -1,6 +1,42 @@
 Last agent: Codex
 
 Completed:
+- Solved the Python-version blocker for the PydanticAI migration:
+  - added [/.python-version](/Users/evaristo_ariza/ClastOS/.python-version) so repo-root `python` now resolves to `3.11.9`, matching [backend/.python-version](/Users/evaristo_ariza/ClastOS/backend/.python-version)
+  - installed `pydantic-ai-slim[openai,anthropic,google]` into the pyenv `3.11.9` interpreter
+  - fixed the local shell resolution outside the repo so login/non-interactive shells now pick the pyenv interpreter instead of Miniforge for this workspace
+- Added the next PydanticAI migration foundation in parallel with the live LangGraph runtime:
+  - [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py) now builds PydanticAI models for `openai_compatible`, `openrouter`, `anthropic`, `google_ai_studio`, `ollama`, `qwen_model_studio`, and `vllm`
+  - [backend/agent/streaming.py](/Users/evaristo_ariza/ClastOS/backend/agent/streaming.py) translates PydanticAI tool-call/result events into the existing SSE tool event shape and builds approval payloads from `DeferredToolRequests`
+  - [backend/agent/runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/runtime.py) adds a minimal `build_agent(...)` + `run_turn(...)` scaffold that uses `AgentDeps`, `SYSTEM_PROMPT`, native deferred approvals, and the new streaming handler
+- Added regression coverage for the new foundation:
+  - [backend/tests/test_model_factory.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_model_factory.py) covers provider-kind → model/provider mapping and tool-disabled rejection
+  - [backend/tests/test_runtime_pydantic_ai.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_ai.py) covers tool started/completed events plus final assistant emission
+  - [backend/tests/test_approval_deferred.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_approval_deferred.py) covers deferred approval pause + resume via `DeferredToolResults`
+
+Next:
+- Replace the remaining live runtime seams incrementally:
+  - add a real PydanticAI-backed `resume_turn(...)` helper to [backend/agent/runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/runtime.py)
+  - start moving one real tool family onto the new runtime path, with `calculate_vshale` first
+- Upgrade the connection tests toward the new stack:
+  - refactor [backend/agent/model_ops.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_ops.py) to probe connectivity through the PydanticAI model object instead of raw request builders
+- After those are green:
+  - switch [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py) from LangGraph entrypoints to the new runtime scaffold
+
+Warnings:
+- The worktree is still dirty in unrelated files outside this migration slice, including [backend/agent/adapters.py](/Users/evaristo_ariza/ClastOS/backend/agent/adapters.py), [backend/agent/model_ops.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_ops.py), [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py), and several renderer files; keep staging narrow
+- Full backend verification now runs under `Python 3.11.9`, but there are still pre-existing warnings unrelated to this slice:
+  - FastAPI `on_event` deprecations in [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py)
+  - Pydantic `dict()` deprecation in [backend/api/workflow_scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_scope_oracle.py)
+  - PWLS background-thread warning in [backend/tests/test_workflow_runner.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_workflow_runner.py)
+  - PydanticAI’s deprecation warning for `OpenAIModel` naming inside [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py); the factory still works, but we may want to move to `OpenAIChatModel`
+- Verification after this session:
+  - `cd backend && python -m pytest tests/ -v -q` passes (`278 passed, 1 skipped`)
+  - `npm run typecheck --silent` passes
+
+Last agent: Codex
+
+Completed:
 - Landed phase 1/2 of the PydanticAI agent-runtime migration without swapping the runtime yet:
   - added [backend/agent/system_prompt.py](/Users/evaristo_ariza/ClastOS/backend/agent/system_prompt.py) with the new operator-first prompt and rewired [backend/agent/langgraph_runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/langgraph_runtime.py) to use it
   - removed the legacy empty-`preview_workflow` auto-repair path from [backend/agent/langgraph_runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/langgraph_runtime.py) and replaced its regression in [backend/tests/test_agent_errors.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_agent_errors.py) with an operator-bypass approval test
