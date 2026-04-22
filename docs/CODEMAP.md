@@ -248,6 +248,10 @@ Tables split into `backend/database/tables/`:
   - Translates PydanticAI function-tool call/result events into the existing SSE payloads, tags deferred approvals with the live tool kind, and emits `ui_action` events for frontend-dispatchable tool results
 - **runtime.py** — backend/agent/runtime.py:13
   - Minimal PydanticAI runtime scaffold with `build_agent(...)`, message-history loading, `run_turn(...)`, and `resume_turn(...)`; now defaults to the new `backend/agent/tools/` registry
+- **runtime_store.py** — backend/agent/runtime_store.py:16
+  - Persistent SQLite thread store for `/agent/chat`; now also keeps serialized `ModelMessage` history plus pending `approval_id` state so deferred-tool resumes can survive process restarts
+- **approval_store.py** — backend/agent/approval_store.py:9
+  - In-memory approval map with a fallback to the persisted thread store, allowing `/agent/tool-approvals/{id}` to recover thread lookups after the live process forgets its transient map
 - **tools/__init__.py** — backend/agent/tools/__init__.py:1
   - Live per-domain tool registry for the PydanticAI runtime; now mounts project, inventory, curves, zones, catalog, crossplot, canvas, vault, import, metadata, UI-action, workflow, and petrophysics tool sets
 - **tools/_common.py** — backend/agent/tools/_common.py:12
@@ -285,7 +289,7 @@ Tables split into `backend/database/tables/`:
 - **model_tool_schema.py** — helper that converts a Pydantic model into an OpenAI function-tool JSON schema for agent tools
 - **error_text.py** — plain-English error mapper for provider/runtime failures, including recursion-limit failures from stalled workflow planning loops
 - **chat_loop.py** — backend/agent/chat_loop.py:1
-  - PydanticAI-backed thread bridge for the existing `/agent/chat` API surface; owns `run_in_thread(...)`, `resume_in_thread(...)`, cancellation flags, thread-store event emission, and approval-id registration without needing direct route changes
+  - PydanticAI-backed thread bridge for the existing `/agent/chat` API surface; now reloads serialized model history from `runtime_store`, resumes deferred approvals from persisted `approval_id` state, and clears resolved approvals after completion/error
 - **services/petrophysics_operator/models.py** — backend/services/petrophysics_operator/models.py:10
   - `VshaleOperatorInput.well_names_or_ids` is required, enforces `min_length=1`, accepts the `wells` alias, and now preserves `['all']` as an explicit sentinel instead of collapsing it to an empty list
 - **services/petrophysics_operator/discovery.py** — backend/services/petrophysics_operator/discovery.py:8
@@ -317,7 +321,7 @@ Tables split into `backend/database/tables/`:
 - **tests/test_runtime_pydantic_canvas_reads.py** — backend/tests/test_runtime_pydantic_canvas_reads.py:11
   - Runs `list_canvases` through the default PydanticAI tool registry to confirm the canvas read wave is active without injected custom tools
 - **tests/test_chat_loop.py** — backend/tests/test_chat_loop.py:26
-  - Covers the exported `run_in_thread(...)` / `resume_in_thread(...)` bridge pausing on approval and then resuming the same thread through `thread_store`
+  - Covers the exported `run_in_thread(...)` / `resume_in_thread(...)` bridge pausing on approval, resuming via persisted history, and falling back to the stored thread approval id even after the transient approval map/profile cache is cleared
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types

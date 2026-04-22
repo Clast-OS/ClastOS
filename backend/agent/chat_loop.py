@@ -6,14 +6,11 @@ from pydantic_ai.tools import DeferredToolRequests
 from .approval_store import approval_store
 from .deps import AgentDeps
 from .error_text import provider_error_text
-from .runtime import resume_turn, run_turn
+from .runtime import load_messages, resume_turn, run_turn
 from .runtime_store import thread_store
 from .store import get_profile
-
 _cancel: dict[str, threading.Event] = {}; _lock = threading.Lock()
-
 class _Cancelled(Exception): ...
-
 def _flag(thread_id: str) -> threading.Event:
     with _lock:
         return _cancel.setdefault(thread_id, threading.Event())
@@ -28,14 +25,15 @@ def _deps(thread_id: str) -> AgentDeps:
     active = get_active_project(); return AgentDeps(active.get("project_id"), {}, thread_id, active.get("project_path"))
 
 def _remember(thread: dict, profile: dict, result) -> None:
-    thread["_profile"], thread["_model_messages"] = profile, result.all_messages()
+    thread["_profile"] = profile
+    thread_store.set_model_messages(thread["thread_id"], result.all_messages())
 
 async def _push(thread_id: str, kind: str, payload: dict) -> None:
     if _flag(thread_id).is_set():
         raise _Cancelled()
     thread_store.event(thread_id, kind, payload)
     if kind == "approval_required" and payload.get("approval_id"):
-        approval_store.add(payload["approval_id"], thread_id); thread_store.get(thread_id)["_approval_id"] = payload["approval_id"]
+        approval_store.add(payload["approval_id"], thread_id)
     if kind == "assistant" and payload.get("content"):
         thread_store.append_message(thread_id, {"role": "assistant", "content": payload["content"]})
         if not (thread_store.get(thread_id) or {}).get("title"):
@@ -43,7 +41,7 @@ async def _push(thread_id: str, kind: str, payload: dict) -> None:
 
 def _run_async(thread_id: str, profile: dict, message: str | None, approved: bool | None) -> None:
     thread = thread_store.get(thread_id) or thread_store.create(profile["id"], thread_id)
-    history = thread.get("_model_messages")
+    history = load_messages(thread_store.get_model_messages_json(thread_id))
     push = lambda kind, payload: _push(thread_id, kind, payload)
     try:
         deps = _deps(thread_id)
@@ -53,12 +51,15 @@ def _run_async(thread_id: str, profile: dict, message: str | None, approved: boo
         result = asyncio.run(runner)
         _remember(thread, profile, result)
         if isinstance(result.output, DeferredToolRequests): return
+        thread_store.set_approval_id(thread_id, None)
         thread_store.set_done(thread_id)
     except _Cancelled:
+        thread_store.set_approval_id(thread_id, None)
         thread_store.event(thread_id, "cancelled", {})
         thread_store.set_done(thread_id)
         thread_store.event(thread_id, "done", {})
     except Exception as exc:
+        thread_store.set_approval_id(thread_id, None)
         thread_store.event(thread_id, "error", {"message": provider_error_text(exc)})
         thread_store.set_done(thread_id)
         thread_store.event(thread_id, "done", {})

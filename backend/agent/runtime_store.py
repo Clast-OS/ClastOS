@@ -8,6 +8,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from pydantic_ai.messages import ModelMessage, ModelMessagesTypeAdapter
+
 from .paths import agent_db_path
 
 
@@ -35,7 +37,9 @@ class AgentThreadStore:
                     thread_id TEXT PRIMARY KEY,
                     profile_id TEXT NOT NULL,
                     created_at REAL NOT NULL,
-                    title TEXT DEFAULT ''
+                    title TEXT DEFAULT '',
+                    model_messages_json TEXT,
+                    approval_id TEXT
                 );
                 CREATE TABLE IF NOT EXISTS agent_messages (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -52,6 +56,19 @@ class AgentThreadStore:
                     at REAL NOT NULL
                 );
             """)
+            columns = {
+                row["name"] for row in conn.execute("PRAGMA table_info(agent_threads)").fetchall()
+            }
+            if "model_messages_json" not in columns:
+                try:
+                    conn.execute("ALTER TABLE agent_threads ADD COLUMN model_messages_json TEXT")
+                except sqlite3.OperationalError:
+                    pass
+            if "approval_id" not in columns:
+                try:
+                    conn.execute("ALTER TABLE agent_threads ADD COLUMN approval_id TEXT")
+                except sqlite3.OperationalError:
+                    pass
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(str(self._db_path), check_same_thread=False)
@@ -63,7 +80,8 @@ class AgentThreadStore:
         try:
             with self._connect() as conn:
                 rows = conn.execute(
-                    "SELECT thread_id, profile_id, created_at, title FROM agent_threads ORDER BY created_at DESC LIMIT 200"
+                    "SELECT thread_id, profile_id, created_at, title, model_messages_json, approval_id "
+                    "FROM agent_threads ORDER BY created_at DESC LIMIT 200"
                 ).fetchall()
                 for row in rows:
                     tid = row["thread_id"]
@@ -82,6 +100,8 @@ class AgentThreadStore:
                         "created_at": row["created_at"],
                         "messages": [json.loads(r["content"]) for r in msg_rows],
                         "events": [{"kind": r["kind"], "payload": json.loads(r["payload"]), "at": r["at"]} for r in ev_rows],
+                        "_approval_id": row["approval_id"],
+                        "_model_messages_json": row["model_messages_json"],
                         "_done": True,  # persisted threads are already done
                     }
         except Exception:
@@ -98,6 +118,8 @@ class AgentThreadStore:
             "title": "",
             "messages": [],
             "events": [],
+            "_approval_id": None,
+            "_model_messages_json": None,
             "_done": False,
             "created_at": now,
         }
@@ -161,6 +183,12 @@ class AgentThreadStore:
         except Exception:
             pass
 
+    def reset_done(self, thread_id: str) -> None:
+        with self._lock:
+            thread = self._threads.get(thread_id)
+            if thread is not None:
+                thread["_done"] = False
+
     def set_done(self, thread_id: str) -> None:
         with self._lock:
             thread = self._threads.get(thread_id)
@@ -182,6 +210,47 @@ class AgentThreadStore:
         with self._lock:
             thread = self._threads.get(thread_id)
             return list(thread["messages"]) if thread else []
+
+    def get_model_messages_json(self, thread_id: str) -> str | None:
+        with self._lock:
+            thread = self._threads.get(thread_id)
+            return None if thread is None else thread.get("_model_messages_json")
+
+    def set_model_messages(self, thread_id: str, messages: list[ModelMessage]) -> None:
+        payload = ModelMessagesTypeAdapter.dump_json(messages).decode()
+        with self._lock:
+            thread = self._threads.get(thread_id)
+            if thread is not None:
+                thread["_model_messages_json"] = payload
+        try:
+            with self._connect() as conn:
+                conn.execute(
+                    "UPDATE agent_threads SET model_messages_json = ? WHERE thread_id = ?",
+                    [payload, thread_id],
+                )
+        except Exception:
+            pass
+
+    def set_approval_id(self, thread_id: str, approval_id: str | None) -> None:
+        with self._lock:
+            thread = self._threads.get(thread_id)
+            if thread is not None:
+                thread["_approval_id"] = approval_id
+        try:
+            with self._connect() as conn:
+                conn.execute(
+                    "UPDATE agent_threads SET approval_id = ? WHERE thread_id = ?",
+                    [approval_id, thread_id],
+                )
+        except Exception:
+            pass
+
+    def find_thread_id_by_approval(self, approval_id: str) -> str | None:
+        with self._lock:
+            for thread_id, thread in self._threads.items():
+                if thread.get("_approval_id") == approval_id:
+                    return thread_id
+        return None
 
     def delete_thread(self, thread_id: str) -> None:
         with self._lock:

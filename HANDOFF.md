@@ -1,6 +1,29 @@
 Last agent: Codex
 
 Completed:
+- Closed the remaining approval-resume durability gap in the live PydanticAI runtime:
+  - [backend/agent/runtime_store.py](/Users/evaristo_ariza/ClastOS/backend/agent/runtime_store.py) now persists serialized `ModelMessage` history and pending `approval_id` state in the SQLite thread store, with migration-safe bootstrap for older local DBs
+  - [backend/agent/approval_store.py](/Users/evaristo_ariza/ClastOS/backend/agent/approval_store.py) now falls back to the persisted thread store when the in-memory approval map is empty
+  - [backend/agent/chat_loop.py](/Users/evaristo_ariza/ClastOS/backend/agent/chat_loop.py) now reloads message history from the persisted store before resume and clears resolved approvals after completion/error
+- Strengthened the runtime regression for that path:
+  - [backend/tests/test_chat_loop.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_chat_loop.py) now covers approval resume with persisted message history plus fallback approval lookup after the transient cache is cleared
+- Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) to document the persisted approval/runtime-state path
+
+Next:
+- Decide whether to finish the remaining plan divergence and remove the compatibility layer files still present in the tree, especially [backend/agent/adapters.py](/Users/evaristo_ariza/ClastOS/backend/agent/adapters.py), [backend/agent/tool_defs.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_defs.py), [backend/agent/tool_exec.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_exec.py), and [backend/agent/model_tool_schema.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_tool_schema.py)
+- Decide whether the migration should also remove the workflow/scoping agent path that still exists in [backend/agent/tools/workflow.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/workflow.py), since the original brief said not to port `scope_oracle` / manual workflow-spec flows
+- Consider replacing deprecated `OpenAIModel` usage in [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py) once provider smoke tests are stable
+
+Warnings:
+- The worktree is still dirty in unrelated files outside this slice, including [backend/agent/adapters.py](/Users/evaristo_ariza/ClastOS/backend/agent/adapters.py), [backend/api/agent.py](/Users/evaristo_ariza/ClastOS/backend/api/agent.py), and several renderer files; keep staging narrow
+- The migration is live but still not a perfect 1:1 match to the original plan because the compatibility files remain and the workflow/scoping tool path is still active
+- Full verification after this session:
+  - `cd backend && python -m pytest tests/ -v -q` passes (`284 passed, 1 skipped`)
+  - `npm run typecheck --silent` passes
+
+Last agent: Codex
+
+Completed:
 - Completed the PydanticAI agent-runtime cutover:
   - added [backend/agent/manifest.py](/Users/evaristo_ariza/ClastOS/backend/agent/manifest.py) so `/agent/manifest` now reflects the live PydanticAI tool registry instead of the old schema builder
   - deleted [backend/agent/langgraph_runtime.py](/Users/evaristo_ariza/ClastOS/backend/agent/langgraph_runtime.py) and removed `langgraph` / `langchain-core` from [backend/requirements.txt](/Users/evaristo_ariza/ClastOS/backend/requirements.txt)
