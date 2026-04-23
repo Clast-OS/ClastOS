@@ -3,6 +3,13 @@ import App from './App';
 import './index.css';
 
 import React from 'react';
+import { useCanvasStore } from './stores/canvasStore';
+
+// Flush any pending dirty canvases to the backend before the window closes.
+// The debounced markDirty timer may still be pending at this point.
+window.addEventListener('beforeunload', () => {
+    void useCanvasStore.getState().saveCanvasesToDB();
+});
 
 class ErrorBoundary extends React.Component<any, any> {
   constructor(props: any) {
