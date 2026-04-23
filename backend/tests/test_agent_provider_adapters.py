@@ -656,6 +656,72 @@ class TestParseResponse:
         msg = parse_response(p, data)
         assert msg["tool_calls"][0]["function"]["name"] == "list_wells"
 
+    def test_openai_compatible_legacy_function_call(self):
+        p = _profile("openai_compatible")
+        data = {
+            "choices": [{
+                "message": {
+                    "role": "assistant",
+                    "content": None,
+                    "function_call": {"name": "get_workflow_manifest", "arguments": "{}"},
+                }
+            }]
+        }
+        msg = parse_response(p, data)
+        assert msg["tool_calls"][0]["function"]["name"] == "get_workflow_manifest"
+
+    def test_openai_compatible_json_content_tool_call(self):
+        p = _profile("openai_compatible")
+        data = {
+            "choices": [{
+                "message": {
+                    "role": "assistant",
+                    "content": '{"tool":"get_workflow_manifest","params":{}}',
+                }
+            }]
+        }
+        msg = parse_response(p, data)
+        assert msg["content"] == ""
+        assert msg["tool_calls"][0]["function"]["name"] == "get_workflow_manifest"
+
+    def test_ollama_json_content_tool_call(self):
+        p = _profile("ollama")
+        data = {
+            "message": {
+                "role": "assistant",
+                "content": '{"tool":"get_workflow_manifest","params":{}}',
+            }
+        }
+        msg = parse_response(p, data)
+        assert msg["tool_calls"][0]["function"]["name"] == "get_workflow_manifest"
+
+    def test_openai_compatible_xml_content_tool_call(self):
+        p = _profile("openai_compatible")
+        data = {
+            "choices": [{
+                "message": {
+                    "role": "assistant",
+                    "content": "<tool_call>\n<function=scope_oracle>\n</function>\n</tool_call>",
+                }
+            }]
+        }
+        msg = parse_response(p, data)
+        assert msg["content"] == ""
+        assert msg["tool_calls"][0]["function"]["name"] == "scope_oracle"
+        assert json.loads(msg["tool_calls"][0]["function"]["arguments"]) == {}
+
+    def test_ollama_xml_content_tool_call(self):
+        p = _profile("ollama")
+        data = {
+            "message": {
+                "role": "assistant",
+                "content": "<tool_call>\n<function=scope_oracle>\n</function>\n</tool_call>",
+            }
+        }
+        msg = parse_response(p, data)
+        assert msg["tool_calls"][0]["function"]["name"] == "scope_oracle"
+        assert json.loads(msg["tool_calls"][0]["function"]["arguments"]) == {}
+
     def test_openai_compatible_empty_choices_returns_empty(self):
         p = _profile("openai_compatible")
         msg = parse_response(p, {"choices": []})

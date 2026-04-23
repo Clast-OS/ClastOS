@@ -101,6 +101,7 @@ async def post_agent_chat(body: AgentChatBody):
         profile = {**profile, "api_key": body.api_key}
     thread = thread_store.get(body.thread_id or "") or thread_store.create(profile["id"])
     thread_id = thread["thread_id"]
+    thread_store.reset_done(thread_id)
     loop = asyncio.get_event_loop()
     loop.run_in_executor(None, run_in_thread, profile, thread_id, body.message)
     return AgentChatResponse(thread_id=thread_id, status="started")

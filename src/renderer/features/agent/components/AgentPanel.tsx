@@ -34,6 +34,7 @@ export function AgentPanel() {
 
   const unsubRef = useRef<(() => void) | null>(null)
   const eventCountRef = useRef(0)
+  const busyRef = useRef(false)
 
   const profile = profiles.find((p) => p.is_default) ?? profiles[0] ?? null
 
@@ -83,18 +84,27 @@ export function AgentPanel() {
         ...prev,
         { id: msgId(), role: 'error', content: String(payload.message ?? 'Unknown error') },
       ])
+      busyRef.current = false
       setBusy(false)
     } else if (kind === 'cancelled') {
       setMessages((prev) => [
         ...prev,
         { id: msgId(), role: 'error', content: 'Cancelled.' },
       ])
+      busyRef.current = false
       setBusy(false)
     } else if (kind === 'done') {
-      setBusy(false)
-      unsubRef.current?.()
-      unsubRef.current = null
-      loadThreads()
+      // Only close subscription and clear busy for live turns.
+      // During replay (onOpenThread, busy=false) we let the SSE stream close
+      // naturally so all historical turns are fully replayed and eventCountRef
+      // reaches the correct total before the next send.
+      if (busyRef.current) {
+        busyRef.current = false
+        setBusy(false)
+        unsubRef.current?.()
+        unsubRef.current = null
+        loadThreads()
+      }
     }
   }, [loadThreads])
 
@@ -115,6 +125,7 @@ export function AgentPanel() {
       ])
       return
     }
+    busyRef.current = true
     setBusy(true)
     setPendingApproval(null)
     setPanelView('chat')
@@ -130,6 +141,7 @@ export function AgentPanel() {
         ...prev,
         { id: msgId(), role: 'error', content: err instanceof Error ? err.message : 'Failed to start chat' },
       ])
+      busyRef.current = false
       setBusy(false)
     }
   }
@@ -154,6 +166,7 @@ export function AgentPanel() {
     unsubRef.current?.()
     unsubRef.current = null
     if (threadId) void cancelChat(threadId).catch(() => undefined)
+    busyRef.current = false
     setBusy(false)
     setPendingApproval(null)
   }
@@ -168,6 +181,7 @@ export function AgentPanel() {
     setMessages([])
     setToolEvents([])
     setPendingApproval(null)
+    busyRef.current = false
     setBusy(false)
     setPanelView('chat')
   }
@@ -178,6 +192,7 @@ export function AgentPanel() {
     setThreadId(summary.thread_id)
     setThreadTitle(summary.title)
     // Rehydrate messages from SSE since=0 — events are persisted
+    busyRef.current = false
     setBusy(false)
     setPanelView('chat')
     const unsub = subscribeToEvents(summary.thread_id, handleEvent, 0)

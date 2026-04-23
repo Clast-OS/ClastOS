@@ -10,6 +10,7 @@ Internally the graph always works with the OpenAI message shape
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 
@@ -239,6 +240,87 @@ def _normalize_for_openai(msg: dict) -> dict:
 
 # ── Response parsers ─────────────────────────────────────────────────────────
 
+def _json_tool_call_from_content(content: Any) -> dict[str, Any] | None:
+    if not isinstance(content, str):
+        return None
+    try:
+        payload = json.loads(content)
+    except Exception:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    name = payload.get("tool") or payload.get("name")
+    if not isinstance(name, str) or not name:
+        return None
+    args = payload.get("params", payload.get("arguments", {}))
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except Exception:
+            args = {}
+    if not isinstance(args, dict):
+        args = {}
+    return {
+        "id": f"json-{name}",
+        "type": "function",
+        "function": {"name": name, "arguments": json.dumps(args)},
+    }
+
+
+def _xml_tool_call_from_content(content: Any) -> dict[str, Any] | None:
+    if not isinstance(content, str):
+        return None
+    match = re.search(
+        r"<tool_call>\s*<function=([a-zA-Z0-9_:-]+)>\s*(.*?)\s*</function>\s*</tool_call>",
+        content,
+        re.DOTALL,
+    )
+    if not match:
+        return None
+    name = match.group(1).strip()
+    raw_args = match.group(2).strip()
+    args: dict[str, Any] = {}
+    if raw_args:
+        try:
+            parsed = json.loads(raw_args)
+        except Exception:
+            parsed = {}
+        if isinstance(parsed, dict):
+            args = parsed
+    return {
+        "id": f"xml-{name}",
+        "type": "function",
+        "function": {"name": name, "arguments": json.dumps(args)},
+    }
+
+
+def _normalize_assistant_message(msg: dict[str, Any]) -> dict[str, Any]:
+    tool_calls = msg.get("tool_calls") or []
+    function_call = msg.get("function_call")
+    if function_call and not tool_calls:
+        tool_calls = [{
+            "id": f"fc-{function_call.get('name', '')}",
+            "type": "function",
+            "function": {
+                "name": function_call.get("name", ""),
+                "arguments": function_call.get("arguments") or "{}",
+            },
+        }]
+    if not tool_calls:
+        parsed = _json_tool_call_from_content(msg.get("content"))
+        if parsed:
+            tool_calls = [parsed]
+            msg = {**msg, "content": ""}
+    if not tool_calls:
+        parsed = _xml_tool_call_from_content(msg.get("content"))
+        if parsed:
+            tool_calls = [parsed]
+            msg = {**msg, "content": ""}
+    if not tool_calls:
+        return msg
+    return _normalize_for_openai({**msg, "tool_calls": tool_calls})
+
+
 def parse_response(profile: dict, data: dict) -> dict:
     """Normalize any provider response to an OpenAI-style assistant message."""
     kind = profile.get("provider_kind", "openai_compatible")
@@ -248,10 +330,12 @@ def parse_response(profile: dict, data: dict) -> dict:
     if kind in ("google", "google_ai_studio"):
         return _parse_google(data)
     if kind == "ollama":
-        return data.get("message") or {}
+        msg = data.get("message") or {}
+        return _normalize_assistant_message(msg) if msg else {}
     # OpenAI-compatible
     choices = data.get("choices") or [{}]
-    return choices[0].get("message") or {}
+    msg = choices[0].get("message") or {}
+    return _normalize_assistant_message(msg) if msg else {}
 
 
 def _parse_anthropic(data: dict) -> dict:

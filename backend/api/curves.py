@@ -80,19 +80,25 @@ def _patch_curve_measurement(
     if not row:
         raise FileNotFoundError(f"curve {curve_id}")
     _curve_id, curve_name, prior_measurement = row
-    if measurement is None:
-        # Clear the override — re-derive from aliases on next read.
-        conn.execute(
-            "UPDATE curves SET measurement = NULL, measurement_source = NULL WHERE curve_id = ?",
-            [curve_id],
-        )
-        source = None
-    else:
-        conn.execute(
-            "UPDATE curves SET measurement = ?, measurement_source = 'user' WHERE curve_id = ?",
-            [measurement, curve_id],
-        )
-        source = "user"
+    # DuckDB rewrites UPDATE as DELETE+INSERT internally; FK references from
+    # curve_data cause a spurious constraint error even though curve_id is
+    # unchanged. Disable FK checks for the measurement-only update.
+    conn.execute("SET enable_foreign_keys = false")
+    try:
+        if measurement is None:
+            conn.execute(
+                "UPDATE curves SET measurement = NULL, measurement_source = NULL WHERE curve_id = ?",
+                [curve_id],
+            )
+            source = None
+        else:
+            conn.execute(
+                "UPDATE curves SET measurement = ?, measurement_source = 'user' WHERE curve_id = ?",
+                [measurement, curve_id],
+            )
+            source = "user"
+    finally:
+        conn.execute("SET enable_foreign_keys = true")
 
     # Layer 4 — feed the correction log + smart alias learner.
     try:

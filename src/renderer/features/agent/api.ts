@@ -42,8 +42,8 @@ export const connectProfile = async (profileId: string, apiKey?: string) => {
   )
 }
 
-export const listModels = async (profileId: string) => {
-  const secret = await getSecret(profileId)
+export const listModels = async (profileId: string, apiKey?: string) => {
+  const secret = apiKey ?? await getSecret(profileId)
   try {
     return (await fetchBackendJson<{ models: AgentModel[] }>(
       '/agent/models',

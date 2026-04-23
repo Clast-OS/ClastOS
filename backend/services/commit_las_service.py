@@ -4,6 +4,7 @@ from typing import Dict, Any
 from services.las_parser_service import parse_las_file
 from services.dataset_import_service import get_unique_dataset_name
 from services.commit_helpers import bulk_insert_curve_data, log_las_load, create_well, find_existing_well
+from services.measurement_resolver import resolve_column
 from vault.vault import get_file_path
 from database.project_service import cleanup_empty_curves
 
@@ -72,8 +73,12 @@ def _insert_curve(conn, curve: dict, well_id: str, dataset_id: str,
     point_count = len(values)
     curve_id = str(uuid.uuid4())
 
+    resolved = resolve_column(conn, mnemonic, dataset_type="las")
+    auto_measurement = resolved["measurement"] if resolved.get("confidence", 0) >= 0.5 else None
+    auto_source = "auto" if auto_measurement else None
+
     conn.execute(
-        "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_name_original, curve_type, unit_original, unit, depth_from, depth_to, point_count, date_loaded, loaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?)",
-        (curve_id, dataset_id, well_id, mnemonic, curve["mnemonic_original"], mnemonic, unit, unit, well_meta.get("STRT", 0), well_meta.get("STOP", 0), point_count, user_id),
+        "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_name_original, curve_type, unit_original, unit, depth_from, depth_to, point_count, date_loaded, loaded_by, measurement, measurement_source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, ?)",
+        (curve_id, dataset_id, well_id, mnemonic, curve["mnemonic_original"], mnemonic, unit, unit, well_meta.get("STRT", 0), well_meta.get("STOP", 0), point_count, user_id, auto_measurement, auto_source),
     )
     bulk_insert_curve_data(conn, curve_id, depths, values, flags, unit)
