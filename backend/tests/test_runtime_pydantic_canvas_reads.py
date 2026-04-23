@@ -7,11 +7,11 @@ from tests.workflow_fixtures import workflow_client  # noqa: F401
 
 from agent.deps import AgentDeps
 from agent.runtime import run_turn
-from agent.tool_exec import execute_tool
+from tests.agent_tool_runtime import invoke_tool
 
 
 def test_run_turn_lists_canvases_with_default_tool_registry(workflow_client):
-    execute_tool("create_canvas", {"canvas_id": str(uuid.uuid4()), "name": "Runtime Canvas", "canvas_json": {"nodes": [], "edges": []}})
+    invoke_tool("create_canvas", {"canvas_id": str(uuid.uuid4()), "name": "Runtime Canvas", "canvas_json": {"nodes": [], "edges": []}})
     events = []
 
     async def push(kind, payload):

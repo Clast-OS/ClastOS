@@ -253,19 +253,17 @@ Tables split into `backend/database/tables/`:
 - **approval_store.py** — backend/agent/approval_store.py:9
   - In-memory approval map with a fallback to the persisted thread store, allowing `/agent/tool-approvals/{id}` to recover thread lookups after the live process forgets its transient map
 - **tools/__init__.py** — backend/agent/tools/__init__.py:1
-  - Live per-domain tool registry for the PydanticAI runtime; now mounts project, inventory, curves, zones, catalog, crossplot, canvas, vault, import, metadata, UI-action, workflow, and petrophysics tool sets
+  - Live per-domain tool registry for the PydanticAI runtime; now mounts project, inventory, curves, zones, catalog, crossplot, canvas, vault, import, metadata, UI-action, and petrophysics tool sets
 - **tools/_common.py** — backend/agent/tools/_common.py:12
   - Shared helper layer for PydanticAI tools: active-project DB access, audit logging, name validation, and tool-kind metadata
 - **tools/schemas.py** — backend/agent/tools/schemas.py:1
-  - Shared PydanticAI tool input models, now covering workflow, crossplot, import, metadata, canvas, vault, UI-action, and petrophysics inputs in addition to the earlier read-only models
+  - Shared PydanticAI tool input models for the live registry, covering crossplot, import, metadata, canvas, vault, UI-action, and petrophysics inputs in addition to the earlier read-only models
 - **tools/project.py** — backend/agent/tools/project.py:1
   - Project/context tools for `get_app_context`, `get_current_user`, `get_project_inventory`, `list_projects`, `read_project_metadata`, and deferred `open_project` / `close_project`
 - **tools/inventory.py** — backend/agent/tools/inventory.py:1
   - Migrated well/dataset inventory tools for `list_wells` and `list_datasets`
 - **tools/curves.py** — backend/agent/tools/curves.py:1
   - Migrated curve inventory/data/display tools for `list_curves`, `list_measurements`, `read_curve_data`, `get_well_depth_range`, `get_curve_display_defaults`, `get_well_auto_layout`, and `get_pwls_status`
-- **tools/workflow.py** — backend/agent/tools/workflow.py:30
-  - Workflow/scope tools for `scope_oracle`, manifest/run inspection, preview execution, and deferred `commit_workflow`
 - **tools/crossplot.py** — backend/agent/tools/crossplot.py:12
   - Crossplot tools for data extraction, curve resolution, and mineral-line lookup
 - **tools/petrophysics.py** — backend/agent/tools/petrophysics.py:1
@@ -284,9 +282,6 @@ Tables split into `backend/database/tables/`:
   - UI-action tools for `switch_view`, `navigate_to_well`, `open_import_wizard`, `open_settings`, and `open_agent_panel`
 - **tools/vault.py** — backend/agent/tools/vault.py:1
   - Vault tools for reads plus deferred `store_vault_file`
-- **tool_defs.py** — agent manifest + tool schemas for inventory, scope-oracle, workflow tools, and the typed `calculate_vshale` operator tool generated from a Pydantic model; the public schema now exposes `well_names_or_ids`, and `calculate_vshale` is now classified as an `operator` kind so it bypasses approval
-- **tool_exec.py** — typed tool execution against app services, including read-only workflow previews, stringified-JSON workflow-spec coercion, and direct dispatch into the Vshale petrophysics operator; `calculate_vshale` now calls the service without an outer `get_db.locked_connection()` wrapper ([backend/agent/tool_exec.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_exec.py:318))
-- **model_tool_schema.py** — helper that converts a Pydantic model into an OpenAI function-tool JSON schema for agent tools
 - **error_text.py** — plain-English error mapper for provider/runtime failures, including recursion-limit failures from stalled workflow planning loops
 - **chat_loop.py** — backend/agent/chat_loop.py:1
   - PydanticAI-backed thread bridge for the existing `/agent/chat` API surface; now reloads serialized model history from `runtime_store`, resumes deferred approvals from persisted `approval_id` state, and clears resolved approvals after completion/error
@@ -296,10 +291,12 @@ Tables split into `backend/database/tables/`:
   - `requested_wells(...)` now recognizes the explicit `"all"` token for project-wide operator runs while still rejecting true empty lists
 - **services/petrophysics_operator/service.py** — backend/services/petrophysics_operator/service.py:21
   - Vshale operator batch execution now uses short-lived DuckDB connections for discovery and a fresh connection per well run, which removes the old outer-lock behavior and preserves partial failures
-- **tests/test_agent_tools.py** — regression coverage for workflow-aware agent tools, the write-enabled workflow block, and stringified workflow-spec previews
-  - Includes alias-backed GR coverage so `scope_oracle` emits a usable `scope_node_config` for agent-built Vshale previews
+- **tests/agent_tool_runtime.py** — backend/tests/agent_tool_runtime.py:1
+  - PydanticAI-native test helper that invokes real registered tools with typed inputs, replacing the deleted `tool_exec` compatibility path in backend tests
+- **tests/test_agent_tools.py** — backend/tests/test_agent_tools.py:1
+  - Regression coverage for the live manifest shape and tool-kind map; locks down that workflow/scoping tools are no longer registered in the agent runtime
 - **tests/test_agent_calculate_vshale_schema.py** — regression coverage for manifest/kind/schema exposure of the live PydanticAI Vshale operator tool, the required-well validation, and the operator-first prompt guidance
-- **tests/test_agent_calculate_vshale_exec.py** — regression coverage for `execute_tool("calculate_vshale", ...)` returning aggregated table-ready results, including singular `well_name` alias input
+- **tests/test_agent_calculate_vshale_exec.py** — regression coverage for invoking the live `calculate_vshale` tool directly and returning aggregated table-ready results, including singular `well_name` alias input
 - **tests/test_agent_errors.py** — backend/tests/test_agent_errors.py:1
   - Covers provider error text plus the new PydanticAI model-probe behavior in `connect_profile(...)`
 - **tests/test_calculate_vshale_batch_concurrency.py** — backend/tests/test_calculate_vshale_batch_concurrency.py:6
@@ -315,11 +312,11 @@ Tables split into `backend/database/tables/`:
 - **tests/test_runtime_pydantic_inventory.py** — backend/tests/test_runtime_pydantic_inventory.py:10
   - Runs `list_wells` through the default PydanticAI tool registry to confirm the new read-only inventory wave is active without injected test-only tools
 - **tests/test_runtime_pydantic_curve_reads.py** — backend/tests/test_runtime_pydantic_curve_reads.py:11
-  - Runs `read_curve_data` through the default PydanticAI tool registry to confirm the curve-data/display read wave is active without injected custom tools
+  - Runs `read_curve_data` through the default PydanticAI tool registry to confirm the curve-data/display read wave is active while seeding fixture IDs through the same live tool registry
 - **tests/test_runtime_pydantic_zone_reads.py** — backend/tests/test_runtime_pydantic_zone_reads.py:10
-  - Runs `list_zone_datasets` through the default PydanticAI tool registry to confirm the zone read wave is active without injected custom tools
+  - Runs `list_zone_datasets` through the default PydanticAI tool registry to confirm the zone read wave is active while seeding zone data through the same live tool registry
 - **tests/test_runtime_pydantic_canvas_reads.py** — backend/tests/test_runtime_pydantic_canvas_reads.py:11
-  - Runs `list_canvases` through the default PydanticAI tool registry to confirm the canvas read wave is active without injected custom tools
+  - Runs `list_canvases` through the default PydanticAI tool registry to confirm the canvas read wave is active while seeding canvases through the same live tool registry
 - **tests/test_chat_loop.py** — backend/tests/test_chat_loop.py:26
   - Covers the exported `run_in_thread(...)` / `resume_in_thread(...)` bridge pausing on approval, resuming via persisted history, and falling back to the stored thread approval id even after the transient approval map/profile cache is cleared
 

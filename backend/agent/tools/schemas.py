@@ -37,10 +37,6 @@ class DatasetIdInput(BaseModel):
     dataset_id: str
 
 
-class RunIdInput(BaseModel):
-    run_id: str
-
-
 class JournalInput(DatasetIdInput):
     limit: int = 50
     offset: int = 0
@@ -59,20 +55,6 @@ class LearnAliasInput(BaseModel):
     original_name: str
     standard_mnemonic: str
     source: str = "agent"
-
-
-class ScopeRequirementInput(BaseModel):
-    axis: Literal["measurement", "mnemonic"] | None = None
-    value: str | None = None
-
-
-class ScopeSelectionInput(BaseModel):
-    selection: dict[str, Any]
-    requirement: dict[str, Any]
-
-
-class WorkflowSpecInput(BaseModel):
-    spec: dict[str, Any] | str
 
 
 class CrossplotDataInput(BaseModel):
@@ -191,7 +173,7 @@ __all__ = [
     "CurveIdInput", "DatasetIdInput", "FileIdInput", "ImportCommitInput", "JournalInput",
     "LearnAliasInput", "NavigateWellInput", "PathInput", "ProjectPathInput", "RenameCurveInput",
     "RenameDatasetInput", "RenameWellInput", "RenameZoneDatasetInput", "ResolveColumnsInput",
-    "RunIdInput", "ScopeRequirementInput", "ScopeSelectionInput", "UndoZoneEditInput",
+    "UndoZoneEditInput",
     "UpdateCurveMeasurementInput", "VaultStoreInput", "ViewInput", "VshaleOperatorInput",
-    "WellIdInput", "WorkflowSpecInput", "ZoneCreateInput", "ZoneEditInput", "ZonePatchInput",
+    "WellIdInput", "ZoneCreateInput", "ZoneEditInput", "ZonePatchInput",
 ]

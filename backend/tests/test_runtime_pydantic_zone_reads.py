@@ -6,12 +6,12 @@ from tests.workflow_fixtures import workflow_client  # noqa: F401
 
 from agent.deps import AgentDeps
 from agent.runtime import run_turn
-from agent.tool_exec import execute_tool
+from tests.agent_tool_runtime import invoke_tool
 
 
 def test_run_turn_lists_zone_datasets_with_default_tool_registry(workflow_client):
-    created = execute_tool("create_zone_dataset", {
-        "well_id": execute_tool("list_wells", {})["wells"][0]["well_id"],
+    created = invoke_tool("create_zone_dataset", {
+        "well_id": invoke_tool("list_wells", {})["wells"][0]["well_id"],
         "name": "RuntimeZones", "kind": "zonation", "envelope_top_md": 1000.0, "envelope_base_md": 1002.0,
     })
     events = []

@@ -11,7 +11,6 @@ from .petrophysics import get_petrophysics_tools
 from .project import get_project_tools
 from .ui_actions import get_ui_action_tools
 from .vault import get_vault_tools
-from .workflow import get_workflow_tools
 from .zones import get_zone_tools
 
 
@@ -20,5 +19,5 @@ def get_tools() -> list[Any]:
         *get_project_tools(), *get_inventory_tools(), *get_curve_tools(), *get_zone_tools(),
         *get_catalog_tools(), *get_crossplot_tools(), *get_canvas_tools(), *get_vault_tools(),
         *get_import_tools(), *get_metadata_tools(), *get_ui_action_tools(),
-        *get_workflow_tools(), *get_petrophysics_tools(),
+        *get_petrophysics_tools(),
     ]
