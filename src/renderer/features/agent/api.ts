@@ -92,7 +92,10 @@ export const deleteThread = async (threadId: string) =>
 
 export type AgentEventPayload = { kind: string; payload: Record<string, unknown>; at: number }
 
-/** Subscribe to the SSE event stream for a thread. Returns an unsubscribe function. */
+/** Subscribe to the SSE event stream for a thread. Returns an unsubscribe function.
+ *  Automatically reconnects with exponential backoff (1 s → 30 s) if the
+ *  connection drops (e.g. screen lock / network blip). Stops reconnecting once
+ *  a terminal event (done | cancelled | error) has been received. */
 export const subscribeToEvents = (
   threadId: string,
   onEvent: (event: AgentEventPayload) => void,
@@ -100,20 +103,48 @@ export const subscribeToEvents = (
 ): (() => void) => {
   let es: EventSource | null = null
   let cancelled = false
+  let isDone = false          // set after a terminal event — stops reconnecting
+  let retryCount = 0
+  let retryTimer: ReturnType<typeof setTimeout> | null = null
+  let lastSince = since       // tracks resume position across reconnects
 
-  void (async () => {
+  const connect = async () => {
+    if (cancelled || isDone) return
     const port: number = await window.electronAPI.getBackendPort()
-    if (cancelled) return
-    const url = `http://127.0.0.1:${port}/agent/threads/${threadId}/events?since=${since}`
+    if (cancelled || isDone) return
+    const url = `http://127.0.0.1:${port}/agent/threads/${threadId}/events?since=${lastSince}`
     es = new EventSource(url)
+
     es.onmessage = (e) => {
-      try { onEvent(JSON.parse(e.data as string)) } catch { /* ignore */ }
+      try {
+        const event = JSON.parse(e.data as string) as AgentEventPayload
+        // Advance the cursor so a reconnect resumes where we left off.
+        lastSince = event.at + 1
+        retryCount = 0
+        if (event.kind === 'done' || event.kind === 'cancelled' || event.kind === 'error') {
+          isDone = true
+        }
+        onEvent(event)
+      } catch { /* ignore malformed frames */ }
     }
-    es.onerror = () => es?.close()
-  })()
+
+    es.onerror = () => {
+      es?.close()
+      es = null
+      if (!cancelled && !isDone) {
+        // Exponential backoff: 1 s, 2 s, 4 s … capped at 30 s
+        const delay = Math.min(1_000 * 2 ** retryCount, 30_000)
+        retryCount++
+        retryTimer = setTimeout(() => { void connect() }, delay)
+      }
+    }
+  }
+
+  void connect()
 
   return () => {
     cancelled = true
+    if (retryTimer) clearTimeout(retryTimer)
     es?.close()
   }
 }

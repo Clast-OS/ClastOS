@@ -108,6 +108,24 @@ export function AgentPanel() {
     }
   }, [loadThreads])
 
+  // Re-establish a dropped SSE connection when the screen unlocks or the OS
+  // wakes from sleep. Covers two paths:
+  //   1. Page-visibility API  – fires when the renderer regains focus.
+  //   2. powerMonitor IPC     – fires on OS-level resume / screen-unlock.
+  // Both only act when we're mid-turn (busyRef) and the subscription was torn down.
+  useEffect(() => {
+    const reconnect = () => {
+      if (!threadId || !busyRef.current || unsubRef.current) return
+      unsubRef.current = subscribeToEvents(threadId, handleEvent, eventCountRef.current)
+    }
+    document.addEventListener('visibilitychange', reconnect)
+    const unsub = window.electronAPI.onSystemResume(reconnect)
+    return () => {
+      document.removeEventListener('visibilitychange', reconnect)
+      unsub()
+    }
+  }, [threadId, handleEvent])
+
   // ── Send message ────────────────────────────────────────────────────────────
   const onSend = async (message: string) => {
     if (!profile || busy) return

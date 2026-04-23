@@ -16,6 +16,8 @@ declare global {
             agentSetSecret: (profileId: string, secret: string) => Promise<void>;
             agentGetSecret: (profileId: string) => Promise<string | null>;
             agentDeleteSecret: (profileId: string) => Promise<void>;
+            /** Subscribe to OS resume / screen-unlock events. Returns an unsubscribe fn. */
+            onSystemResume: (callback: () => void) => () => void;
         };
     }
 }

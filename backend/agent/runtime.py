@@ -46,8 +46,17 @@ async def run_turn(
         if payload:
             await push("approval_required", payload)
         return result
-    if result.output:
-        await push("assistant", {"content": result.output, "tool_calls": []})
+
+    # Detect whether any tool was executed this turn so we can provide a
+    # fallback confirmation when the model returns no text (rare but possible).
+    tool_ran = any(
+        any(getattr(p, "part_kind", "") in ("tool-call", "tool-return")
+            for p in getattr(m, "parts", []))
+        for m in result.all_messages()
+    )
+    text = result.output or ("✓ Done." if tool_ran else "")
+    if text:
+        await push("assistant", {"content": text, "tool_calls": []})
     await push("done", {})
     return result
 

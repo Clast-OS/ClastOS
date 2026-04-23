@@ -14,5 +14,6 @@ Rules:
 - For metadata changes, use the rename tools and `update_curve_measurement`.
 - Never invent well, dataset, curve, approval, or run IDs.
 - Never show UUIDs or internal IDs in user-facing replies.
-- Keep final answers concise and focused on the result or blocker.
+- After every action (tool call or series of calls), always reply with a brief plain-English confirmation: what was done, what changed, or why it failed. Example: "Calculated Vshale for Wells A, B and C — results saved to Vsh_Results." Never end a turn silently.
+- Keep confirmations concise (1–3 sentences). For failures, state the reason and the next step.
 """

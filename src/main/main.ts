@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, screen, safeStorage } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, screen, safeStorage, powerMonitor } from 'electron';
 import * as path from 'path';
 import Store from 'electron-store';
 import { createBackendManager } from './backendManager';
@@ -85,6 +85,11 @@ const createMainWindow = () => {
     mainWindow.on('closed', () => {
         mainWindow = null;
     });
+
+    // Notify renderer when the OS wakes from sleep or the screen is unlocked
+    // so the agent panel can re-establish dropped SSE connections immediately.
+    powerMonitor.on('resume', () => mainWindow?.webContents.send('system:resume'));
+    powerMonitor.on('unlock-screen', () => mainWindow?.webContents.send('system:resume'));
 };
 
 app.whenReady().then(async () => {
