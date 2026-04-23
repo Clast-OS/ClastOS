@@ -5,7 +5,7 @@ import { DepthTrack, DEPTH_TRACK_WIDTH } from './DepthTrack';
 import type { RenderTrack } from './types';
 
 /** Pixel gap inserted between adjacent well groups when not overridden by the document */
-const DEFAULT_WELL_SEPARATOR_GAP = 16;
+const DEFAULT_WELL_SEPARATOR_GAP = 48;
 
 export interface WellGroup {
     wellId: string;

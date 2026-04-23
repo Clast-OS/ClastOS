@@ -1,7 +1,7 @@
 import { useCanvasStore } from '../../stores/canvasStore'
 import type { PlotPropertiesProps } from '../types'
 
-const DEFAULT_SEPARATOR = 16
+const DEFAULT_SEPARATOR = 48
 
 export default function WellCanvasProperties({ config }: PlotPropertiesProps) {
   const canvasId = (config as { canvasId?: string | null })?.canvasId ?? null

@@ -8,7 +8,7 @@ import { renderFormationTops } from './FormationTopsRenderer';
 import type { RenderTrack } from './types';
 import type { WellGroup } from './CanvasEngineSetup';
 
-const DEFAULT_WELL_SEPARATOR_GAP = 16;
+const DEFAULT_WELL_SEPARATOR_GAP = 48;
 
 type FlattenedTrack = RenderTrack & { panelId: string };
 
