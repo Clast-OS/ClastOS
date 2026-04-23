@@ -54,7 +54,11 @@ export function useEngineInit(
                         }
                     } else {
                         pendingAdditiveSelectRef.current = false;
-                        usePropertiesStore.getState().clearContext();
+                        if (canvasId) {
+                            usePropertiesStore.getState().setContext({ type: 'canvas_document', canvasId });
+                        } else {
+                            usePropertiesStore.getState().clearContext();
+                        }
                     }
                 },
                 onTrackSelect: (trackId: string | null) => {
@@ -68,7 +72,11 @@ export function useEngineInit(
                             trackId,
                         });
                     } else {
-                        usePropertiesStore.getState().clearContext();
+                        if (canvasId) {
+                            usePropertiesStore.getState().setContext({ type: 'canvas_document', canvasId });
+                        } else {
+                            usePropertiesStore.getState().clearContext();
+                        }
                     }
                     pendingAdditiveSelectRef.current = false;
                 },

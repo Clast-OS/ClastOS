@@ -34,7 +34,10 @@ export function handleWheel(
         nextDepthFrom = anchorDepth - nextSpan * anchorRatio;
         nextDepthTo = nextDepthFrom + nextSpan;
     } else {
-        const deltaDepth = event.deltaY / viewport.pixelsPerUnit;
+        // Scale raw browser delta to ~10 depth-units per standard mouse tick at 1:200.
+        // A typical mouse sends deltaY ≈ 100 px; dividing by pixelsPerUnit gives the
+        // raw pixel-equivalent pan — multiply by 0.2 to reduce that 5× (50→10 ft at 1:200).
+        const deltaDepth = (event.deltaY * 0.2) / viewport.pixelsPerUnit;
         nextDepthFrom += deltaDepth;
         nextDepthTo += deltaDepth;
     }

@@ -21,6 +21,8 @@ export interface CanvasDocument {
     masterViewport: PanelViewport;
     createdAt: string;
     updatedAt: string;
+    /** Pixel width of the gap between adjacent well groups (default 16) */
+    wellSeparatorWidth?: number;
 }
 
 export interface CurveData {

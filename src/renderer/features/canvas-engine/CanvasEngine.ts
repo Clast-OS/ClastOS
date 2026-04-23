@@ -1,5 +1,4 @@
 import type { CanvasDocument, CurveData } from './models';
-import { DepthTrack } from './DepthTrack';
 import type { FormationTop } from '../../lib/formationTopsApi';
 import type { InteractionHandlers } from './CanvasInteractions';
 import { setupCanvasPixi } from './setupCanvasPixi';
@@ -13,28 +12,41 @@ export type { CurveDropTarget } from './CanvasEngineCore';
 
 export class CanvasEngine {
     private state: Core.CanvasEngineInternals;
-    private depthTrack: DepthTrack;
 
     constructor(container: HTMLDivElement, options: CanvasEngineOptions = {}) {
         const pixi = setupCanvasPixi(container);
-        this.depthTrack = new DepthTrack();
-        pixi.depthTrackContainer.addChild(this.depthTrack.container);
         this.state = {
-            app: pixi.app, container, curveTracks: new Map(),
-            crosshair: pixi.crosshair, options, canvasDocument: null,
-            curveDataMap: new Map(), flattenedTracks: [], fullDepthRange: null,
-            cursorDepth: null, renderingEnabled: true, crosshairEnabled: true,
-            selectedTrackId: null, selectedCurveInstanceId: null,
-            selectedCurveInstanceIds: [], unitSystem: null,
-            selectionGraphics: pixi.selectionGraphics, selectedDepths: [],
-            selectionColor: 0x8B5CF6, formationTops: [],
+            app: pixi.app,
+            container,
+            depthTrackContainer: pixi.depthTrackContainer,
+            curveTracks: new Map(),
+            crosshair: pixi.crosshair,
+            options,
+            canvasDocument: null,
+            curveDataMap: new Map(),
+            flattenedTracks: [],
+            wellGroups: [],
+            fullDepthRange: null,
+            cursorDepth: null,
+            renderingEnabled: true,
+            crosshairEnabled: true,
+            selectedTrackId: null,
+            selectedCurveInstanceId: null,
+            selectedCurveInstanceIds: [],
+            unitSystem: null,
+            selectionGraphics: pixi.selectionGraphics,
+            selectedDepths: [],
+            selectionColor: 0x8B5CF6,
+            formationTops: [],
             formationTopsGraphics: pixi.formationTopsGraphics,
             formationLabelsContainer: pixi.formationLabelsContainer,
-            theme: null, isDirty: true, resizeObserver: null,
+            theme: null,
+            isDirty: true,
+            resizeObserver: null,
         };
         this.state.app.ticker.add(() => {
             if (this.state.renderingEnabled && this.state.isDirty) {
-                Core.engineRender(this.state, this.depthTrack);
+                Core.engineRender(this.state);
                 this.state.isDirty = false;
             }
         });

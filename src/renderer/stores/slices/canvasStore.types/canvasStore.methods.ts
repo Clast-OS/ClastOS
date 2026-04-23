@@ -36,6 +36,7 @@ export interface CanvasStateMethods {
     updateTrackProperties: (canvasId: string, panelId: string, trackId: string, updates: Partial<Track>) => void;
     updatePanelViewport: (canvasId: string, panelId: string, viewport: PanelViewport) => void;
     updatePrimaryViewport: (depthFrom: number, depthTo: number) => void;
+    setWellSeparatorWidth: (canvasId: string, width: number) => void;
     setCursorDepth: (depth: number | null) => void;
     setCrosshairEnabled: (enabled: boolean) => void;
     toggleCrosshair: () => void;

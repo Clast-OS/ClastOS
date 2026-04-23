@@ -3,6 +3,7 @@ import CanvasPropertiesPanel from './panels/CanvasPropertiesPanel'
 import ProjectInspectorPanel from './panels/ProjectInspectorPanel'
 import PlaceholderProperties from './panels/PlaceholderProperties'
 import WorkflowProperties from '../plots/workflow/WorkflowProperties'
+import WellCanvasProperties from '../plots/well_canvas/WellCanvasProperties'
 
 export function PropertiesRouter({ context }: { context: PropertiesContext }) {
   if (!context) {
@@ -14,6 +15,14 @@ export function PropertiesRouter({ context }: { context: PropertiesContext }) {
   }
 
   switch (context.type) {
+    case 'canvas_document':
+      return (
+        <WellCanvasProperties
+          documentId={context.canvasId}
+          config={{ canvasId: context.canvasId }}
+          onConfigChange={() => {}}
+        />
+      )
     case 'curve':
     case 'shading':
     case 'track':

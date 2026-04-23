@@ -2,16 +2,18 @@ import * as PIXI from 'pixi.js';
 import { HEADER_HEIGHT } from './DepthTrack';
 import type { CanvasDocument, CurveData } from './models';
 import type { CurveTrack } from './CurveTrack';
-import type { DepthTrack as DepthTrackClass } from './DepthTrack';
 import type { FormationTop } from '../../lib/formationTopsApi';
 import { computePrimaryViewport, computePanelViewport } from './ViewportCalculator';
 import { renderFormationTops } from './FormationTopsRenderer';
 import type { RenderTrack } from './types';
+import type { WellGroup } from './CanvasEngineSetup';
+
+const DEFAULT_WELL_SEPARATOR_GAP = 16;
 
 type FlattenedTrack = RenderTrack & { panelId: string };
 
 export function renderCanvas(
-    depthTrack: DepthTrackClass,
+    wellGroups: WellGroup[],
     curveTracks: Map<string, CurveTrack>,
     flattenedTracks: FlattenedTrack[],
     canvasDocument: CanvasDocument | null,
@@ -31,12 +33,34 @@ export function renderCanvas(
     unitSystem: string | null,
 ): void {
     const primaryViewport = computePrimaryViewport(canvasDocument, screenHeight);
+    const unit = unitSystem as 'ft' | 'm' | null;
+
     if (!primaryViewport) {
-        depthTrack.render({ depthFrom: 0, depthTo: 1000, pixelsPerUnit: Math.max((screenHeight - HEADER_HEIGHT) / 1000, 0.1) }, screenHeight);
+        // No document — render each depth track with a safe default viewport
+        const defaultViewport = {
+            depthFrom: 0,
+            depthTo: 1000,
+            pixelsPerUnit: Math.max((screenHeight - HEADER_HEIGHT) / 1000, 0.1),
+        };
+        wellGroups.forEach((g) => g.depthTrack.render(defaultViewport, screenHeight, undefined, undefined, unit, g.wellName));
         return;
     }
-    depthTrack.render(primaryViewport.viewport, screenHeight, fullDepthRange?.depthFrom, fullDepthRange?.depthTo);
+
+    // Render each well's depth track (they all share the primary viewport / zoom level)
+    wellGroups.forEach((g) => {
+        g.depthTrack.render(
+            primaryViewport.viewport,
+            screenHeight,
+            fullDepthRange?.depthFrom,
+            fullDepthRange?.depthTo,
+            unit,
+            g.wellName,
+        );
+    });
+
     selectionGraphics.clear();
+
+    // Render curve tracks
     flattenedTracks.forEach((track) => {
         const curveTrack = curveTracks.get(track.trackId);
         if (!curveTrack || !canvasDocument) return;
@@ -44,7 +68,8 @@ export function renderCanvas(
         if (!panel) return;
         const viewport = computePanelViewport(panel, screenHeight);
         const selIds = selectedCurveInstanceIds.length > 0 ? new Set(selectedCurveInstanceIds) : null;
-        curveTrack.render(viewport, track, curveDataMap, screenHeight, cursorDepth, track.trackId === selectedTrackId, unitSystem as 'ft' | 'm' | null, selectedCurveInstanceId, selIds);
+        curveTrack.render(viewport, track, curveDataMap, screenHeight, cursorDepth, track.trackId === selectedTrackId, unit, selectedCurveInstanceId, selIds);
+
         selectionGraphics.beginFill(selectionColor, 0.15);
         selectedDepths.forEach((depthStr) => {
             const parts = depthStr.split('|');
@@ -57,5 +82,17 @@ export function renderCanvas(
         });
         selectionGraphics.endFill();
     });
+
     renderFormationTops(formationTopsGraphics, formationLabelsContainer, formationTops, flattenedTracks, primaryViewport.viewport);
+
+    // Draw a vertical separator line centred in the gap between each pair of wells
+    if (wellGroups.length > 1) {
+        const separatorGap = canvasDocument?.wellSeparatorWidth ?? DEFAULT_WELL_SEPARATOR_GAP;
+        selectionGraphics.lineStyle(2, 0x3B82F6, 0.45);
+        for (let i = 1; i < wellGroups.length; i++) {
+            const x = wellGroups[i].depthTrackX - separatorGap / 2;
+            selectionGraphics.moveTo(x, 0);
+            selectionGraphics.lineTo(x, screenHeight);
+        }
+    }
 }

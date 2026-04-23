@@ -45,6 +45,17 @@ export function createRenameCanvas(set: SetState) {
     };
 }
 
+export function createSetWellSeparatorWidth(set: SetState) {
+    return (canvasId: string, width: number) => {
+        set((state) => ({
+            canvases: updateCanvasDocument(state.canvases, canvasId, (canvas) => withUpdatedTimestamp({
+                ...canvas,
+                wellSeparatorWidth: Math.max(8, Math.round(width)),
+            })),
+        }));
+    };
+}
+
 export function createReorderCanvases(get: GetState, set: SetState) {
     return (sourceIndex: number, targetIndex: number) => {
         const canvases = [...get().canvases];

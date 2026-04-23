@@ -3,8 +3,27 @@ import { renderCanvas } from './CanvasRenderer';
 import { handleWheel, handleMouseMove, handlePointerDown, handleMouseLeave } from './CanvasInteractions';
 import { engineSetDirty } from './canvasEngineInternals';
 
-export function engineRender(state: CanvasEngineInternals, depthTrack: any) {
-    renderCanvas(depthTrack, state.curveTracks, state.flattenedTracks, state.canvasDocument, state.curveDataMap, state.fullDepthRange, state.cursorDepth, state.selectedTrackId, state.selectionGraphics, state.selectionColor, state.selectedDepths, state.formationTopsGraphics, state.formationLabelsContainer, state.formationTops, state.app.screen.height, state.selectedCurveInstanceId, state.selectedCurveInstanceIds, state.unitSystem);
+export function engineRender(state: CanvasEngineInternals) {
+    renderCanvas(
+        state.wellGroups,
+        state.curveTracks,
+        state.flattenedTracks,
+        state.canvasDocument,
+        state.curveDataMap,
+        state.fullDepthRange,
+        state.cursorDepth,
+        state.selectedTrackId,
+        state.selectionGraphics,
+        state.selectionColor,
+        state.selectedDepths,
+        state.formationTopsGraphics,
+        state.formationLabelsContainer,
+        state.formationTops,
+        state.app.screen.height,
+        state.selectedCurveInstanceId,
+        state.selectedCurveInstanceIds,
+        state.unitSystem,
+    );
 }
 
 export function engineOnWheel(state: CanvasEngineInternals, e: WheelEvent) {

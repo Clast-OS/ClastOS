@@ -9,6 +9,7 @@ import {
     createDeleteCanvas,
     createRenameCanvas,
     createReorderCanvases,
+    createSetWellSeparatorWidth,
 } from './canvasDocumentMutations';
 
 export type DocumentSlice = Pick<
@@ -20,6 +21,7 @@ export type DocumentSlice = Pick<
     | 'deleteCanvas'
     | 'renameCanvas'
     | 'reorderCanvases'
+    | 'setWellSeparatorWidth'
 >;
 
 export const createDocumentSlice: StateCreator<CanvasState, [], [], DocumentSlice> = (set, get) => {
@@ -46,5 +48,6 @@ export const createDocumentSlice: StateCreator<CanvasState, [], [], DocumentSlic
         deleteCanvas: createDeleteCanvas(get, set),
         renameCanvas: createRenameCanvas(set),
         reorderCanvases: createReorderCanvases(get, set),
+        setWellSeparatorWidth: createSetWellSeparatorWidth(set),
     };
 };

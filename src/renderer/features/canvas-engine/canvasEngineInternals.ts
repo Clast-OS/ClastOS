@@ -5,16 +5,19 @@ import type { RenderTrack } from './types';
 import type { FormationTop } from '../../lib/formationTopsApi';
 import type { InteractionHandlers } from './CanvasInteractions';
 import type { CanvasTheme } from '../crossplot/types/theme';
+import type { WellGroup } from './CanvasEngineSetup';
 
 export interface CanvasEngineInternals {
     app: PIXI.Application;
     container: HTMLDivElement;
+    depthTrackContainer: PIXI.Container;
     curveTracks: Map<string, CurveTrack>;
     crosshair: PIXI.Graphics;
     options: InteractionHandlers;
     canvasDocument: CanvasDocument | null;
     curveDataMap: Map<string, CurveData>;
     flattenedTracks: Array<RenderTrack & { panelId: string }>;
+    wellGroups: WellGroup[];
     fullDepthRange: { depthFrom: number; depthTo: number } | null;
     cursorDepth: number | null;
     renderingEnabled: boolean;

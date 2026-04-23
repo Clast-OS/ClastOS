@@ -48,10 +48,10 @@ export class DepthTrack {
         this.activeLabelCount = 0;
     }
 
-    public render(viewport: ViewportState, canvasHeight: number, fullDepthFrom = viewport.depthFrom, fullDepthTo = viewport.depthTo, unitSystem: 'ft' | 'm' | null = null) {
+    public render(viewport: ViewportState, canvasHeight: number, fullDepthFrom = viewport.depthFrom, fullDepthTo = viewport.depthTo, unitSystem: 'ft' | 'm' | null = null, wellName?: string) {
         renderDepthTrackBackground(this.graphics, this.headerBg, canvasHeight);
-        updateHeaderLabels(this.titleText, this.unitText, this.scaleText, this.depthLabelText, viewport, unitSystem);
-        renderDepthLabels(this.graphics, viewport, canvasHeight, () => this.getLabel(), () => this.hideUnusedLabels());
+        updateHeaderLabels(this.titleText, this.unitText, this.scaleText, this.depthLabelText, viewport, unitSystem, wellName);
+        renderDepthLabels(this.graphics, viewport, canvasHeight, () => this.getLabel(), () => this.hideUnusedLabels(), unitSystem);
         renderMinimap(this.minimap, viewport, fullDepthFrom, fullDepthTo, canvasHeight);
     }
 }

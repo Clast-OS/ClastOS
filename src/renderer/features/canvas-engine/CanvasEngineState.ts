@@ -27,7 +27,8 @@ export function engineGetDropTargetAtX(state: CanvasEngineInternals, x: number):
 }
 
 export function engineRebuildTracks(state: CanvasEngineInternals) {
-    state.flattenedTracks = rebuildTracks(state.canvasDocument, state.curveTracks, state.app.stage);
+    state.wellGroups = rebuildTracks(state.canvasDocument, state.curveTracks, state.app.stage, state.depthTrackContainer, state.wellGroups);
+    state.flattenedTracks = state.wellGroups.flatMap((g) => g.tracks);
 }
 
 export function engineSetRenderingEnabled(state: CanvasEngineInternals, enabled: boolean) {
