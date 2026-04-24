@@ -1,6 +1,7 @@
 Last agent: Codex
 
 Completed:
+- Reverted commit `c4a32c4` (`wip(frontend): TASK-XXX — restore zone escape flow`) at the user’s request, restoring the repo to the prior zone-canvas version while keeping the earlier canvas-save hardening from commit `409f605`
 - Fixed the well-canvas zone creation/persistence slice:
   - [src/renderer/stores/slices/canvasPersistence.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasPersistence.ts) now creates unsaved canvases with `POST /canvases` before switching to `PUT /canvases/{id}`, eliminating the expected-first-save 404 noise on new canvases
   - the same persistence path now immediately re-saves if the canvas snapshot changed during an in-flight save, so follow-up zone/canvas edits are not dropped behind the debounce/in-flight guard
@@ -11,6 +12,7 @@ Completed:
 - Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) for the new canvas-persistence behavior, test file, and zone mouse helper
 
 Next:
+- If `Esc` still needs to exit zone creation, re-approach it from the pre-revert baseline instead of reapplying the reverted keyboard patch verbatim
 - Reproduce the original well-canvas flow in the app and confirm the first zone edge now stays armed after `Create Zones` on a new/unsaved canvas
 - Fix the unrelated frontend test harness drift in [src/renderer/features/agent/components/AgentPanel.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.test.tsx) and [src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx); both now expect `window.electronAPI.onSystemResume`
 
