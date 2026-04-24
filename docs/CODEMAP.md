@@ -685,6 +685,8 @@ Tables split into `backend/database/tables/`:
   - The custom canvas context menu now swallows nested secondary-click/context-menu events so right-clicking the zone action inside the open menu does not leak into Electron’s native menu path
 - **Zone mouse isolation**: src/renderer/views/zoneCreationMouse.ts:3, src/renderer/views/useCanvasZones.tsx:161
   - Zone-creation left-clicks and boundary drags are consumed at the overlay layer so first-edge placement does not fall through to generic canvas mouse handlers
+- **Zone overlay focus restore**: src/renderer/views/useCanvasZones.tsx:445, src/renderer/views/useWellCanvasSession.ts:45
+  - Zone-overlay clicks now explicitly refocus the viewport before consuming the event, so the next `Esc` keypress still reaches the well canvas after creating or resizing zones
 - **Escape-to-exit-prompt wiring**: src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts:22, src/renderer/features/canvas/hooks/useCanvasKeyboard.ts:38, src/renderer/views/useWellCanvasSession.ts:62, src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts:1
   - `Esc` now reselects the active zonation track and arms a Properties-tab exit prompt instead of depending on always-visible finalize buttons
 - **Properties-tab exit prompt**: src/renderer/features/canvas-engine/ZoneCreationSection.tsx:9, src/renderer/features/canvas-engine/ZoneCreationSection.test.tsx:1

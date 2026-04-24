@@ -1,6 +1,9 @@
 Last agent: Codex
 
 Completed:
+- Fixed the live zone-creation `Esc` regression that remained after the exit-prompt wiring:
+  - [src/renderer/views/useCanvasZones.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/useCanvasZones.tsx) now refocuses the canvas surface before consuming zone-creation clicks, boundary drags, and zone-overlay context-menu opens, so the viewport receives the next `Escape` keypress
+  - [src/renderer/views/useWellCanvasSession.ts](/Users/evaristo_ariza/ClastOS/src/renderer/views/useWellCanvasSession.ts) now passes a `focusSurface()` callback into the zone overlay hook
 - Added an explicit zone-creation exit prompt state in [src/renderer/stores/slices/canvasSelectionSlice.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasSelectionSlice.ts), plus matching store typings in [src/renderer/stores/slices/canvasStore.types/canvasStore.state.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasStore.types/canvasStore.state.ts) and [src/renderer/stores/slices/canvasStore.types/canvasStore.methods.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasStore.types/canvasStore.methods.ts)
 - Reworked the zone exit flow so `Esc` opens a Properties-tab prompt instead of relying on always-visible finalize buttons:
   - [src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts), [src/renderer/features/canvas/hooks/useCanvasKeyboard.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboard.ts), [src/renderer/features/canvas/hooks/useCanvasStoreSelectors.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasStoreSelectors.ts), and [src/renderer/views/useWellCanvasSession.ts](/Users/evaristo_ariza/ClastOS/src/renderer/views/useWellCanvasSession.ts) now thread `setZoneCreationExitPromptTrackId` through the keyboard/session path
@@ -17,15 +20,16 @@ Completed:
 
 Next:
 - Reproduce the live well-canvas flow and confirm `Esc` opens the `Fill Gaps` / `Keep Gaps` / `Cancel` prompt in the Properties tab after a zone has been created
+- Verify the follow-up focus fix in the live app by creating a zone with normal left-clicks and immediately pressing `Esc` without first clicking outside the overlay
 - Confirm `Cancel` keeps zone creation mode active in the live canvas and that the prompt disappears again once the user resumes creating or dragging boundaries
 - Recheck the right-click zone action in the live app and confirm the earlier Electron `representedObject` warning remains gone
 - Fix the unrelated frontend test harness drift in [src/renderer/features/agent/components/AgentPanel.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.test.tsx) and [src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx); both now expect `window.electronAPI.onSystemResume`
 
 Warnings:
 - Full verification for this session:
-  - `cd backend && python -m pytest tests/ -v -q` passes (`195 passed, 1 skipped`)
   - `npm run typecheck --silent` passes
   - `npm run lint --silent` passes
+  - `cd backend && python -m pytest tests/ -v -q` passes (`195 passed, 1 skipped`)
   - `npx vitest run src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts src/renderer/features/canvas-engine/ZoneCreationSection.test.tsx` passes
   - `npm run test` is still red outside this slice because [src/renderer/features/agent/components/AgentPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.tsx) now reads `window.electronAPI.onSystemResume`, but the two existing agent-panel tests do not mock it
 - The worktree is still dirty in unrelated untracked files outside this slice, including `.kilocode/package-lock.json` and multiple backend service/test paths already present before this pass; keep staging narrow

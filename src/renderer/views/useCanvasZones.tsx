@@ -59,6 +59,7 @@ interface Params {
     activeCanvasId: string | null;
     primaryWellId: string | null;
     primaryWellName: string | null;
+    focusSurface: () => void;
     surfaceHeight: number;
     trackLayoutItems: TrackLayoutItem[];
     updateTrackProperties: (canvasId: string, panelId: string, trackId: string, updates: Partial<Track>) => void;
@@ -169,6 +170,7 @@ export function useCanvasZones(params: Params): {
         activeCanvasId,
         primaryWellId,
         primaryWellName,
+        focusSurface,
         surfaceHeight,
         trackLayoutItems,
         updateTrackProperties,
@@ -441,6 +443,7 @@ export function useCanvasZones(params: Params): {
     }, [state.dragBoundary]);
 
     const handleTrackDown = useCallback((view: ZoneTrackView, event: ReactMouseEvent<HTMLDivElement>) => {
+        focusSurface();
         if (!consumeZoneMouse(event)) return;
         setZoneCreationExitPromptTrackId(null);
         const rect = event.currentTarget.getBoundingClientRect();
@@ -456,7 +459,7 @@ export function useCanvasZones(params: Params): {
                 currentMd: boundary.md,
             },
         }));
-    }, [setZoneCreationExitPromptTrackId]);
+    }, [focusSurface, setZoneCreationExitPromptTrackId]);
 
     const handleCanvasMove = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
         const activeView = getTrackView(activeTrackId, zoneTrackViews);
@@ -473,6 +476,7 @@ export function useCanvasZones(params: Params): {
     }, [activeTrackId, zoneTrackViews]);
 
     const handleCanvasClick = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+        focusSurface();
         if (!consumeZoneMouse(event)) return;
         const activeView = getTrackView(activeTrackId, zoneTrackViews);
         if (!activeView) return;
@@ -488,7 +492,7 @@ export function useCanvasZones(params: Params): {
         void createZone(activeView, state.pendingMd, nextMd).catch((error) => {
             setError(error instanceof Error ? error.message : 'Failed to create the zone.');
         });
-    }, [createZone, setError, setZoneCreationExitPromptTrackId, activeTrackId, state.pendingMd, state.snapMd, zoneTrackViews]);
+    }, [createZone, focusSurface, setError, setZoneCreationExitPromptTrackId, activeTrackId, state.pendingMd, state.snapMd, zoneTrackViews]);
 
     const creationView = getTrackView(activeTrackId, zoneTrackViews);
     const cursorLineMd = state.snapMd ?? state.cursorMd;
@@ -534,6 +538,7 @@ export function useCanvasZones(params: Params): {
                     onMouseDown={handleCanvasClick}
                     onContextMenu={(event) => {
                         event.preventDefault();
+                        focusSurface();
                         if (activeTrackId) {
                             selectTrack(activeTrackId);
                             openPropertiesPanel();

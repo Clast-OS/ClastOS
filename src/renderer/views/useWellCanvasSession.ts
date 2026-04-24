@@ -42,6 +42,7 @@ export function useWellCanvasSession(boot: Boot, isVisible: boolean) {
         activeCanvasId: canvasId,
         primaryWellId,
         primaryWellName,
+        focusSurface: () => s.surfaceRef.current?.focus(),
         surfaceHeight: s.surfaceSize.height,
         trackLayoutItems: trackLayout.items,
         updateTrackProperties: store.updateTrackProperties,
