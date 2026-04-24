@@ -681,6 +681,8 @@ Tables split into `backend/database/tables/`:
 - **Create-zones session wiring**: src/renderer/views/useWellCanvasSession.ts:26
 - **Zone mouse isolation**: src/renderer/views/zoneCreationMouse.ts:3, src/renderer/views/useCanvasZones.tsx:161
   - Zone-creation left-clicks and boundary drags are consumed at the overlay layer so first-edge placement does not fall through to generic canvas mouse handlers
+- **Escape-to-exit wiring**: src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts:21, src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts:1
+  - `Esc` now reselects the active zonation track during zone creation so the exit controls re-open instead of being dismissed by the generic canvas escape handler
 
 ### Backend — Empty Dataset Flow (2026-04-10)
 - **Empty dataset creation defaults to `unassigned`**: backend/services/project_datasets.py:12
