@@ -19,6 +19,7 @@ interface CanvasStateBase {
     cursorDepth: number | null;
     crosshairEnabled: boolean;
     zoneCreationTrackId: string | null;
+    zoneCreationExitPromptTrackId: string | null;
 }
 
 export interface CanvasState extends CanvasStateBase, CanvasStateMethods {}

@@ -7,6 +7,7 @@ describe('handleCanvasActions', () => {
         let closeCalls = 0;
         const selectCurve = vi.fn();
         const selectTrack = vi.fn();
+        const setZoneCreationExitPromptTrackId = vi.fn();
         const handled = handleCanvasActions({ key: 'Escape', preventDefault: () => { preventDefaultCalls += 1; } } as any, {
             activeCanvas: null,
             zoneCreationTrackId: 'zone-track',
@@ -18,6 +19,7 @@ describe('handleCanvasActions', () => {
             removeTrack: vi.fn(),
             selectCurve,
             selectTrack,
+            setZoneCreationExitPromptTrackId,
             closePropertiesPanel: () => { closeCalls += 1; },
             setIsJumpDepthOpen: vi.fn(),
             addTrack: vi.fn(),
@@ -28,5 +30,6 @@ describe('handleCanvasActions', () => {
         expect(closeCalls).toBe(0);
         expect(selectCurve).toHaveBeenCalledWith(null);
         expect(selectTrack).toHaveBeenCalledWith('zone-track');
+        expect(setZoneCreationExitPromptTrackId).toHaveBeenCalledWith('zone-track');
     });
 });

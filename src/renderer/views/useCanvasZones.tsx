@@ -182,6 +182,7 @@ export function useCanvasZones(params: Params): {
     const loadDataset = useZonesTrackStore((state) => state.loadDataset);
     const setLoadedDataset = useZonesTrackStore((state) => state.setLoadedDataset);
     const activeTrackId = useCanvasStore((s) => s.zoneCreationTrackId);
+    const setZoneCreationExitPromptTrackId = useCanvasStore((s) => s.setZoneCreationExitPromptTrackId);
     const setZoneCreationTrackId = useCanvasStore((s) => s.setZoneCreationTrackId);
     const selectTrack = useCanvasStore((s) => s.selectTrack);
     const openPropertiesPanel = useCanvasStore((s) => s.openPropertiesPanel);
@@ -251,6 +252,7 @@ export function useCanvasZones(params: Params): {
 
     const beginZoneCreation = useCallback((trackId: string) => {
         setZoneCreationTrackId(trackId);
+        setZoneCreationExitPromptTrackId(null);
         setState({
             pendingMd: null,
             cursorMd: null,
@@ -258,7 +260,7 @@ export function useCanvasZones(params: Params): {
             dragBoundary: null,
             snapMd: null,
         });
-    }, [setZoneCreationTrackId]);
+    }, [setZoneCreationExitPromptTrackId, setZoneCreationTrackId]);
 
     const applyOps = useCallback(async (dataset: ZoneDataset, ops: ZoneEditOp[]) => {
         if (ops.length === 0) return dataset;
@@ -345,6 +347,7 @@ export function useCanvasZones(params: Params): {
         const view = getTrackView(activeTrackId, zoneTrackViews);
         if (!view) {
             setZoneCreationTrackId(null);
+            setZoneCreationExitPromptTrackId(null);
             setState((current) => ({ ...current, pendingMd: null, cursorMd: null }));
             return;
         }
@@ -355,6 +358,7 @@ export function useCanvasZones(params: Params): {
                 await applyOps(view.dataset, buildRenameOps(view.dataset, new Set(), fillGaps));
             }
             setZoneCreationTrackId(null);
+            setZoneCreationExitPromptTrackId(null);
             setState({
                 pendingMd: null,
                 cursorMd: null,
@@ -365,7 +369,7 @@ export function useCanvasZones(params: Params): {
         } catch (error) {
             setError(error instanceof Error ? error.message : 'Failed to exit zone creation mode.');
         }
-    }, [activeCanvasId, activeTrackId, applyOps, removeTrack, setError, setZoneCreationTrackId, zoneTrackViews]);
+    }, [activeCanvasId, activeTrackId, applyOps, removeTrack, setError, setZoneCreationExitPromptTrackId, setZoneCreationTrackId, zoneTrackViews]);
 
     const commitDrag = useCallback(async () => {
         const drag = state.dragBoundary;
@@ -438,6 +442,7 @@ export function useCanvasZones(params: Params): {
 
     const handleTrackDown = useCallback((view: ZoneTrackView, event: ReactMouseEvent<HTMLDivElement>) => {
         if (!consumeZoneMouse(event)) return;
+        setZoneCreationExitPromptTrackId(null);
         const rect = event.currentTarget.getBoundingClientRect();
         const localY = event.clientY - rect.top;
         const boundary = findBoundaryHit(view, localY);
@@ -451,7 +456,7 @@ export function useCanvasZones(params: Params): {
                 currentMd: boundary.md,
             },
         }));
-    }, []);
+    }, [setZoneCreationExitPromptTrackId]);
 
     const handleCanvasMove = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
         const activeView = getTrackView(activeTrackId, zoneTrackViews);
@@ -471,6 +476,7 @@ export function useCanvasZones(params: Params): {
         if (!consumeZoneMouse(event)) return;
         const activeView = getTrackView(activeTrackId, zoneTrackViews);
         if (!activeView) return;
+        setZoneCreationExitPromptTrackId(null);
         const rect = event.currentTarget.getBoundingClientRect();
         const localY = event.clientY - rect.top;
         const rawMd = clampDepth(activeView, toDepth(activeView, localY));
@@ -482,7 +488,7 @@ export function useCanvasZones(params: Params): {
         void createZone(activeView, state.pendingMd, nextMd).catch((error) => {
             setError(error instanceof Error ? error.message : 'Failed to create the zone.');
         });
-    }, [createZone, setError, activeTrackId, state.pendingMd, state.snapMd, zoneTrackViews]);
+    }, [createZone, setError, setZoneCreationExitPromptTrackId, activeTrackId, state.pendingMd, state.snapMd, zoneTrackViews]);
 
     const creationView = getTrackView(activeTrackId, zoneTrackViews);
     const cursorLineMd = state.snapMd ?? state.cursorMd;

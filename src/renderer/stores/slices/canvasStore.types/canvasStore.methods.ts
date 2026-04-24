@@ -41,5 +41,6 @@ export interface CanvasStateMethods {
     setCrosshairEnabled: (enabled: boolean) => void;
     toggleCrosshair: () => void;
     setZoneCreationTrackId: (trackId: string | null) => void;
+    setZoneCreationExitPromptTrackId: (trackId: string | null) => void;
     finalizeZoneCreation: (fillGaps: boolean) => Promise<void>;
 }

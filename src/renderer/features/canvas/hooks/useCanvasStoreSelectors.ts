@@ -40,6 +40,7 @@ export function useCanvasStoreSelectors() {
         saveCanvasesToDB: s.saveCanvasesToDB,
         toggleCrosshair: s.toggleCrosshair,
         zoneCreationTrackId: s.zoneCreationTrackId,
+        setZoneCreationExitPromptTrackId: s.setZoneCreationExitPromptTrackId,
         finalizeZoneCreation: s.finalizeZoneCreation,
     })));
 }

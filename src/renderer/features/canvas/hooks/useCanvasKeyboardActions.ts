@@ -12,6 +12,7 @@ interface ActionDeps {
     removeTrack: (canvasId: string, panelId: string, trackId: string) => void;
     selectCurve: (instanceId: string | null) => void;
     selectTrack: (trackId: string | null) => void;
+    setZoneCreationExitPromptTrackId: (trackId: string | null) => void;
     closePropertiesPanel: () => void;
     setIsJumpDepthOpen: (open: boolean) => void;
     addTrack: (canvasId: string, panelId: string, insertIndex?: number) => string | null;
@@ -19,7 +20,7 @@ interface ActionDeps {
 }
 
 export function handleCanvasActions(event: React.KeyboardEvent<HTMLDivElement>, deps: ActionDeps): boolean {
-    const { activeCanvas, zoneCreationTrackId, selectedCurveContext, selectedCurveSubItem, selectedTrack, pendingAdditiveSelectRef, removeCurveFromTrack, removeTrack, selectCurve, selectTrack, closePropertiesPanel, setIsJumpDepthOpen, addTrack, applyCurveFill } = deps;
+    const { activeCanvas, zoneCreationTrackId, selectedCurveContext, selectedCurveSubItem, selectedTrack, pendingAdditiveSelectRef, removeCurveFromTrack, removeTrack, selectCurve, selectTrack, setZoneCreationExitPromptTrackId, closePropertiesPanel, setIsJumpDepthOpen, addTrack, applyCurveFill } = deps;
 
     if (event.key === 'Escape') {
         event.preventDefault();
@@ -27,9 +28,11 @@ export function handleCanvasActions(event: React.KeyboardEvent<HTMLDivElement>, 
         if (zoneCreationTrackId) {
             selectCurve(null);
             selectTrack(zoneCreationTrackId);
+            setZoneCreationExitPromptTrackId(zoneCreationTrackId);
             pendingAdditiveSelectRef.current = false;
             return true;
         }
+        setZoneCreationExitPromptTrackId(null);
         closePropertiesPanel();
         selectCurve(null);
         selectTrack(null);

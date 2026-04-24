@@ -8,9 +8,13 @@ interface ZoneCreationSectionProps {
 
 const ZoneCreationSection: React.FC<ZoneCreationSectionProps> = ({ track }) => {
     const activeTrackId = useCanvasStore((s) => s.zoneCreationTrackId);
+    const exitPromptTrackId = useCanvasStore((s) => s.zoneCreationExitPromptTrackId);
     const finalizeZoneCreation = useCanvasStore((s) => s.finalizeZoneCreation);
+    const setZoneCreationExitPromptTrackId = useCanvasStore((s) => s.setZoneCreationExitPromptTrackId);
 
     if (activeTrackId !== track.trackId) return null;
+
+    const showExitPrompt = exitPromptTrackId === track.trackId;
 
     return (
         <section className="space-y-3 p-3 rounded-[6px] border border-blue-500/30 bg-blue-500/5">
@@ -19,24 +23,35 @@ const ZoneCreationSection: React.FC<ZoneCreationSectionProps> = ({ track }) => {
                 Zone Creation Mode Active
             </div>
             <div className="text-[11px] text-slate-400">
-                Choose whether the empty depth intervals stay blank or become zones.
+                {showExitPrompt
+                    ? 'Choose how to finish this zonation before leaving zone creation mode.'
+                    : 'Press Esc to finish zone creation and choose how empty depth intervals should be handled.'}
             </div>
-            <div className="flex flex-col gap-2">
-                <button
-                    type="button"
-                    className="w-full px-3 py-2 rounded-[6px] bg-blue-600 hover:bg-blue-500 text-[11px] text-white font-medium transition-colors"
-                    onClick={() => void finalizeZoneCreation(true)}
-                >
-                    Fill Gaps
-                </button>
-                <button
-                    type="button"
-                    className="w-full px-3 py-2 rounded-[6px] border border-[#2D3748] hover:bg-[#2D3748] text-[11px] text-white font-medium transition-colors"
-                    onClick={() => void finalizeZoneCreation(false)}
-                >
-                    Keep Discontinuous
-                </button>
-            </div>
+            {showExitPrompt && (
+                <div className="flex flex-col gap-2">
+                    <button
+                        type="button"
+                        className="w-full px-3 py-2 rounded-[6px] bg-blue-600 hover:bg-blue-500 text-[11px] text-white font-medium transition-colors"
+                        onClick={() => void finalizeZoneCreation(true)}
+                    >
+                        Fill Gaps
+                    </button>
+                    <button
+                        type="button"
+                        className="w-full px-3 py-2 rounded-[6px] border border-[#2D3748] hover:bg-[#2D3748] text-[11px] text-white font-medium transition-colors"
+                        onClick={() => void finalizeZoneCreation(false)}
+                    >
+                        Keep Gaps
+                    </button>
+                    <button
+                        type="button"
+                        className="w-full px-3 py-2 rounded-[6px] border border-[#475569] hover:bg-[#1E293B] text-[11px] text-white font-medium transition-colors"
+                        onClick={() => setZoneCreationExitPromptTrackId(null)}
+                    >
+                        Cancel
+                    </button>
+                </div>
+            )}
         </section>
     );
 };

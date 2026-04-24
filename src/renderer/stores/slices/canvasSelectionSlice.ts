@@ -20,7 +20,9 @@ export type SelectionSlice = Pick<
     | 'setLinkedSelection'
     | 'clearLinkedSelection'
     | 'zoneCreationTrackId'
+    | 'zoneCreationExitPromptTrackId'
     | 'setZoneCreationTrackId'
+    | 'setZoneCreationExitPromptTrackId'
     | 'finalizeZoneCreation'
 >;
 
@@ -41,6 +43,7 @@ export const createSelectionSlice: StateCreator<CanvasState, [], [], SelectionSl
     selectedCurveInstanceIds: [],
     selectedCurveSubItem: null,
     zoneCreationTrackId: null,
+    zoneCreationExitPromptTrackId: null,
     linkedSelection: createEmptyLinkedSelection(),
 
     setActiveCanvas: createSetActiveCanvas(set),
@@ -50,6 +53,10 @@ export const createSelectionSlice: StateCreator<CanvasState, [], [], SelectionSl
 
     setZoneCreationTrackId: (trackId) => {
         set({ zoneCreationTrackId: trackId });
+    },
+
+    setZoneCreationExitPromptTrackId: (trackId) => {
+        set({ zoneCreationExitPromptTrackId: trackId });
     },
 
     finalizeZoneCreation: async () => {

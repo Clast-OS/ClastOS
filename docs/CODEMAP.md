@@ -191,6 +191,8 @@ Tables split into `backend/database/tables/`:
   - Canvas saves now create unsaved documents with `POST /canvases` before switching to `PUT /canvases/{id}`, and immediately resave if the snapshot changed during an in-flight save so zone/canvas edits are not dropped
 - **canvasPersistence.test.ts** — stores/slices/canvasPersistence.test.ts:1
   - Frontend regression coverage for POST-first new-canvas saves and the mid-save snapshot retry path
+- **canvasSelectionSlice** — stores/slices/canvasSelectionSlice.ts:33
+  - Selection state now carries `zoneCreationTrackId`, `zoneCreationExitPromptTrackId`, and `setZoneCreationExitPromptTrackId(...)` so the Properties tab can show or dismiss the zone-exit choices without leaving creation mode
 - **useWorkflowStore** — stores/workflowStore.ts:135
   - Fields: `workflows`, `activeWorkflowId`, `workflows[].lastNodeWidthPx`, `workflows[].nodes[].widthPx`
   - Actions: `setNodeWidthPx` persists per-node size and the workflow's last-used size
@@ -683,8 +685,10 @@ Tables split into `backend/database/tables/`:
   - The custom canvas context menu now swallows nested secondary-click/context-menu events so right-clicking the zone action inside the open menu does not leak into Electron’s native menu path
 - **Zone mouse isolation**: src/renderer/views/zoneCreationMouse.ts:3, src/renderer/views/useCanvasZones.tsx:161
   - Zone-creation left-clicks and boundary drags are consumed at the overlay layer so first-edge placement does not fall through to generic canvas mouse handlers
-- **Escape-to-finalize wiring**: src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts:21, src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts:1
-  - `Esc` now reselects the active zonation track during zone creation so the `Fill Gaps` / `Keep Discontinuous` choices reopen in the Properties tab before finalization
+- **Escape-to-exit-prompt wiring**: src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts:22, src/renderer/features/canvas/hooks/useCanvasKeyboard.ts:38, src/renderer/views/useWellCanvasSession.ts:62, src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts:1
+  - `Esc` now reselects the active zonation track and arms a Properties-tab exit prompt instead of depending on always-visible finalize buttons
+- **Properties-tab exit prompt**: src/renderer/features/canvas-engine/ZoneCreationSection.tsx:9, src/renderer/features/canvas-engine/ZoneCreationSection.test.tsx:1
+  - Zone creation now shows `Fill Gaps`, `Keep Gaps`, and `Cancel` only after the exit prompt is armed; `Cancel` hides the prompt and keeps zone creation mode active
 
 ### Backend — Empty Dataset Flow (2026-04-10)
 - **Empty dataset creation defaults to `unassigned`**: backend/services/project_datasets.py:12

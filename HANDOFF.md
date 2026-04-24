@@ -1,27 +1,24 @@
 Last agent: Codex
 
 Completed:
-- Fixed the custom canvas context-menu regression for the zone action:
-  - [src/renderer/views/CanvasContextMenu.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/CanvasContextMenu.tsx) now prevents and stops nested `contextmenu` events, so right-clicking inside the already-open custom menu no longer leaks to Electron’s native menu path
-  - added [src/renderer/views/CanvasContextMenu.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/CanvasContextMenu.test.tsx) to lock that behavior down
-- Restored the well-canvas `Esc` exit path for zone creation:
-  - [src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts) now treats `Escape` as a zone-creation-specific action first, reselecting the active zonation track so the two finalization choices appear in the Properties tab
-  - [src/renderer/features/canvas/hooks/useCanvasKeyboard.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboard.ts) and [src/renderer/views/useWellCanvasSession.ts](/Users/evaristo_ariza/ClastOS/src/renderer/views/useWellCanvasSession.ts) now pass `zoneCreationTrackId` through the keyboard path
-  - added [src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts) to lock the `Esc` behavior down
-- Reverted commit `c4a32c4` (`wip(frontend): TASK-XXX — restore zone escape flow`) at the user’s request, restoring the repo to the prior zone-canvas version while keeping the earlier canvas-save hardening from commit `409f605`
-- Fixed the well-canvas zone creation/persistence slice:
-  - [src/renderer/stores/slices/canvasPersistence.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasPersistence.ts) now creates unsaved canvases with `POST /canvases` before switching to `PUT /canvases/{id}`, eliminating the expected-first-save 404 noise on new canvases
-  - the same persistence path now immediately re-saves if the canvas snapshot changed during an in-flight save, so follow-up zone/canvas edits are not dropped behind the debounce/in-flight guard
-  - added [src/renderer/views/zoneCreationMouse.ts](/Users/evaristo_ariza/ClastOS/src/renderer/views/zoneCreationMouse.ts) and wired [src/renderer/views/useCanvasZones.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/useCanvasZones.tsx) to consume zone-creation left-clicks/boundary drags at the overlay layer instead of letting them fall through to generic canvas mouse handlers
-- Added regression coverage in [src/renderer/stores/slices/canvasPersistence.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasPersistence.test.ts) for:
-  - POST-first saves on brand-new canvases
-  - retrying once more when the canvas snapshot changes during an active save
-- Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) for the new canvas-persistence behavior, test file, and zone mouse helper
+- Added an explicit zone-creation exit prompt state in [src/renderer/stores/slices/canvasSelectionSlice.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasSelectionSlice.ts), plus matching store typings in [src/renderer/stores/slices/canvasStore.types/canvasStore.state.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasStore.types/canvasStore.state.ts) and [src/renderer/stores/slices/canvasStore.types/canvasStore.methods.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasStore.types/canvasStore.methods.ts)
+- Reworked the zone exit flow so `Esc` opens a Properties-tab prompt instead of relying on always-visible finalize buttons:
+  - [src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts), [src/renderer/features/canvas/hooks/useCanvasKeyboard.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboard.ts), [src/renderer/features/canvas/hooks/useCanvasStoreSelectors.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasStoreSelectors.ts), and [src/renderer/views/useWellCanvasSession.ts](/Users/evaristo_ariza/ClastOS/src/renderer/views/useWellCanvasSession.ts) now thread `setZoneCreationExitPromptTrackId` through the keyboard/session path
+  - `Escape` now selects the active zones track and arms the exit prompt for that track in the Properties tab
+- Updated [src/renderer/features/canvas-engine/ZoneCreationSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/ZoneCreationSection.tsx) so zone creation mode shows three exit choices only after `Esc` is pressed:
+  - `Fill Gaps`
+  - `Keep Gaps`
+  - `Cancel` (dismisses the prompt and keeps zone creation mode active)
+- Updated [src/renderer/views/useCanvasZones.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/useCanvasZones.tsx) to clear the exit prompt whenever the user resumes zone interaction or leaves zone creation mode, so stale prompt state does not linger while creating or dragging boundaries
+- Added regression coverage in:
+  - [src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts) for `Esc` arming the exit prompt
+  - [src/renderer/features/canvas-engine/ZoneCreationSection.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas-engine/ZoneCreationSection.test.tsx) for the three-option Properties-tab prompt and `Cancel` dismissal
+- Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) for the new zone-exit prompt flow
 
 Next:
-- Reproduce the canvas-track right-click flow in the live app and confirm the zone action no longer triggers the Electron `representedObject` warning when secondary-clicked inside the custom menu
-- Reproduce the live well-canvas flow and confirm `Esc` consistently opens the finalization choices in the Properties tab after a zone has been created
-- Reproduce the original well-canvas flow in the app and confirm the first zone edge now stays armed after `Create Zones` on a new/unsaved canvas
+- Reproduce the live well-canvas flow and confirm `Esc` opens the `Fill Gaps` / `Keep Gaps` / `Cancel` prompt in the Properties tab after a zone has been created
+- Confirm `Cancel` keeps zone creation mode active in the live canvas and that the prompt disappears again once the user resumes creating or dragging boundaries
+- Recheck the right-click zone action in the live app and confirm the earlier Electron `representedObject` warning remains gone
 - Fix the unrelated frontend test harness drift in [src/renderer/features/agent/components/AgentPanel.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.test.tsx) and [src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx); both now expect `window.electronAPI.onSystemResume`
 
 Warnings:
@@ -29,6 +26,7 @@ Warnings:
   - `cd backend && python -m pytest tests/ -v -q` passes (`195 passed, 1 skipped`)
   - `npm run typecheck --silent` passes
   - `npm run lint --silent` passes
+  - `npx vitest run src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts src/renderer/features/canvas-engine/ZoneCreationSection.test.tsx` passes
   - `npm run test` is still red outside this slice because [src/renderer/features/agent/components/AgentPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.tsx) now reads `window.electronAPI.onSystemResume`, but the two existing agent-panel tests do not mock it
 - The worktree is still dirty in unrelated untracked files outside this slice, including `.kilocode/package-lock.json` and multiple backend service/test paths already present before this pass; keep staging narrow
 
