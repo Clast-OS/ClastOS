@@ -3,6 +3,7 @@ import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { computePanelViewport } from '../features/canvas-engine/computePanelViewport';
 import { HEADER_HEIGHT } from '../features/canvas-engine/DepthTrack';
 import type { CanvasDocument, Track } from '../features/canvas-engine/models';
+import { BackendRequestError } from '../lib/backendErrors';
 import { useProjectStore } from '../shared/stores/projectStore';
 import { createZoneDataset, postZoneEdit } from '../features/wellCanvas/zonesApi';
 import { useZonesTrackStore } from '../features/wellCanvas/zonesTrackStore';
@@ -190,6 +191,7 @@ export function useCanvasZones(params: Params): {
     const openPropertiesPanel = useCanvasStore((s) => s.openPropertiesPanel);
 
     const dragCommitInFlightRef = useRef(false);
+    const missingDatasetIdsRef = useRef(new Set<string>());
     const [state, setState] = useState<ZoneState>({
         pendingMd: null,
         cursorMd: null,
@@ -229,9 +231,24 @@ export function useCanvasZones(params: Params): {
 
     useEffect(() => {
         zoneTrackViews.forEach((view) => {
-            if (view.track.zoneDatasetId && !view.dataset) void loadDataset(view.track.zoneDatasetId);
+            const datasetId = view.track.zoneDatasetId;
+            if (!datasetId || view.dataset || missingDatasetIdsRef.current.has(datasetId)) return;
+            void loadDataset(datasetId).catch((error) => {
+                if (error instanceof BackendRequestError && error.status === 404) {
+                    missingDatasetIdsRef.current.add(datasetId);
+                    if (!activeCanvasId) return;
+                    updateTrackProperties(activeCanvasId, view.panelId, view.track.trackId, {
+                        zoneDatasetId: null,
+                        zoneWellId: null,
+                        zoneWellName: null,
+                    });
+                    setError('Removed a zonation dataset link that is no longer present in this project.');
+                    return;
+                }
+                setError(error instanceof Error ? error.message : 'Failed to load zonation dataset.');
+            });
         });
-    }, [loadDataset, zoneTrackViews]);
+    }, [activeCanvasId, loadDataset, setError, updateTrackProperties, zoneTrackViews]);
 
     useEffect(() => {
         if (!activeCanvasId) return;

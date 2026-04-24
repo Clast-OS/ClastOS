@@ -193,6 +193,10 @@ Tables split into `backend/database/tables/`:
   - Frontend regression coverage for POST-first new-canvas saves and the mid-save snapshot retry path
 - **canvasSelectionSlice** — stores/slices/canvasSelectionSlice.ts:33
   - Selection state now carries `zoneCreationTrackId`, `zoneCreationExitPromptTrackId`, and `setZoneCreationExitPromptTrackId(...)` so the Properties tab can show or dismiss the zone-exit choices without leaving creation mode
+- **canvas_sanitizer.py** — backend/services/canvas_sanitizer.py:7
+  - Canvas sanitization now also clears orphaned zones-track dataset links (`zoneDatasetId`, `zoneWellId`, `zoneWellName`) when a zonation dataset has been deleted from the project
+- **test_canvases_api_sanitization.py** — backend/tests/test_canvases_api_sanitization.py:1
+  - Backend regression coverage for stale curve references, valid zones tracks, and stale zonation dataset links being scrubbed out of `/canvases`
 - **useWorkflowStore** — stores/workflowStore.ts:135
   - Fields: `workflows`, `activeWorkflowId`, `workflows[].lastNodeWidthPx`, `workflows[].nodes[].widthPx`
   - Actions: `setNodeWidthPx` persists per-node size and the workflow's last-used size
@@ -687,6 +691,8 @@ Tables split into `backend/database/tables/`:
   - Zone-creation left-clicks and boundary drags are consumed at the overlay layer so first-edge placement does not fall through to generic canvas mouse handlers
 - **Zone overlay focus restore**: src/renderer/views/useCanvasZones.tsx:445, src/renderer/views/useWellCanvasSession.ts:45
   - Zone-overlay clicks now explicitly refocus the viewport before consuming the event, so the next `Esc` keypress still reaches the well canvas after creating or resizing zones
+- **Stale zone-dataset self-heal**: src/renderer/views/useCanvasZones.tsx:232
+  - Missing zonation datasets fetched by an already-open canvas are now caught as `404`, their dead track link is cleared locally, and the user gets a plain-English recovery message instead of an uncaught promise error
 - **Escape-to-exit-prompt wiring**: src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts:22, src/renderer/features/canvas/hooks/useCanvasKeyboard.ts:38, src/renderer/views/useWellCanvasSession.ts:62, src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts:1
   - `Esc` now reselects the active zonation track and arms a Properties-tab exit prompt instead of depending on always-visible finalize buttons
 - **Properties-tab exit prompt**: src/renderer/features/canvas-engine/ZoneCreationSection.tsx:9, src/renderer/features/canvas-engine/ZoneCreationSection.test.tsx:1

@@ -51,3 +51,21 @@ def test_get_canvases_keeps_zone_tracks_without_curves(canvas_client, seeded_can
     assert tracks[0]["trackType"] == "zones"
     assert tracks[0]["label"] == "zonation_1"
     assert tracks[0]["zoneDatasetName"] == "zonation_1"
+
+
+def test_get_canvases_clears_stale_zone_dataset_links(canvas_client, seeded_canvas_project):
+    conn = get_db.get_connection()
+    canvas_id = str(uuid.uuid4())
+    stale_zone_id = str(uuid.uuid4())
+    conn.execute(
+        "INSERT INTO canvas_documents (canvas_id, project_id, name, canvas_json, is_active) VALUES (?, ?, 'Stale Zones Canvas', ?, TRUE)",
+        [canvas_id, seeded_canvas_project["project_id"], '{"canvasId": "%s", "name": "Stale Zones Canvas", "panels": [{"panelId": "panel-1", "name": "Panel 1", "depthTrack": {"width": 80}, "viewport": {"depthFrom": 1000, "depthTo": 1100}, "linkedToMaster": true, "tracks": [{"trackId": "track-zones", "trackType": "zones", "width": 96, "label": "Legacy Zonation", "curves": [], "zoneDatasetId": "%s", "zoneDatasetName": "Legacy Zonation", "zoneWellId": "stale-well", "zoneWellName": "Stale Well"}]}], "masterViewport": {"depthFrom": 1000, "depthTo": 1100}}' % (canvas_id, stale_zone_id)],
+    )
+    response = canvas_client.get("/canvases")
+    assert response.status_code == 200
+    track = response.json()[0]["canvas_json"]["panels"][0]["tracks"][0]
+    assert track["trackType"] == "zones"
+    assert track["label"] == "Legacy Zonation"
+    assert track["zoneDatasetId"] is None
+    assert track["zoneWellId"] is None
+    assert track["zoneWellName"] is None

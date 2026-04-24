@@ -1,6 +1,10 @@
 Last agent: Codex
 
 Completed:
+- Hardened stale zonation dataset recovery for well canvases:
+  - [backend/services/canvas_sanitizer.py](/Users/evaristo_ariza/ClastOS/backend/services/canvas_sanitizer.py) now clears orphaned `zoneDatasetId` / `zoneWellId` / `zoneWellName` links from zones tracks when the referenced zonation dataset no longer exists, instead of returning a canvas that still points at a dead dataset id
+  - added [backend/tests/test_canvases_api_sanitization.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_canvases_api_sanitization.py) coverage for stale zone dataset links so `/canvases` continues to self-heal old canvas JSON
+  - [src/renderer/views/useCanvasZones.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/useCanvasZones.tsx) now catches `404` dataset loads for zone tracks, clears the stale dataset link from the open canvas, and shows a plain-English recovery message instead of surfacing an uncaught `BackendRequestError`
 - Fixed the live zone-creation `Esc` regression that remained after the exit-prompt wiring:
   - [src/renderer/views/useCanvasZones.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/useCanvasZones.tsx) now refocuses the canvas surface before consuming zone-creation clicks, boundary drags, and zone-overlay context-menu opens, so the viewport receives the next `Escape` keypress
   - [src/renderer/views/useWellCanvasSession.ts](/Users/evaristo_ariza/ClastOS/src/renderer/views/useWellCanvasSession.ts) now passes a `focusSurface()` callback into the zone overlay hook
@@ -19,6 +23,7 @@ Completed:
 - Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) for the new zone-exit prompt flow
 
 Next:
+- Reproduce the user-reported stale-zonation case in the live app and confirm missing zone datasets now self-heal instead of throwing `BackendRequestError: Dataset ... not found`
 - Reproduce the live well-canvas flow and confirm `Esc` opens the `Fill Gaps` / `Keep Gaps` / `Cancel` prompt in the Properties tab after a zone has been created
 - Verify the follow-up focus fix in the live app by creating a zone with normal left-clicks and immediately pressing `Esc` without first clicking outside the overlay
 - Confirm `Cancel` keeps zone creation mode active in the live canvas and that the prompt disappears again once the user resumes creating or dragging boundaries
@@ -29,7 +34,8 @@ Warnings:
 - Full verification for this session:
   - `npm run typecheck --silent` passes
   - `npm run lint --silent` passes
-  - `cd backend && python -m pytest tests/ -v -q` passes (`195 passed, 1 skipped`)
+  - `python -m pytest tests/test_canvases_api_sanitization.py -v -q` passes (`3 passed`)
+  - `cd backend && python -m pytest tests/ -v -q` passes (`196 passed, 1 skipped`)
   - `npx vitest run src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts src/renderer/features/canvas-engine/ZoneCreationSection.test.tsx` passes
   - `npm run test` is still red outside this slice because [src/renderer/features/agent/components/AgentPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.tsx) now reads `window.electronAPI.onSystemResume`, but the two existing agent-panel tests do not mock it
 - The worktree is still dirty in unrelated untracked files outside this slice, including `.kilocode/package-lock.json` and multiple backend service/test paths already present before this pass; keep staging narrow

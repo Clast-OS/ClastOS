@@ -65,6 +65,10 @@ def sanitize_canvas_json(conn, project_id: str, canvas_json: Dict[str, Any]) -> 
                         sanitized_track["zoneWellName"] = dataset["well_name"]
                         sanitized_track["zoneEnvelopeTopMd"] = dataset["envelope_top_md"]
                         sanitized_track["zoneEnvelopeBaseMd"] = dataset["envelope_base_md"]
+                    else:
+                        sanitized_track["zoneDatasetId"] = None
+                        sanitized_track["zoneWellId"] = None
+                        sanitized_track["zoneWellName"] = None
                 sanitized_tracks.append(sanitized_track)
         sanitized_panel = dict(panel) if isinstance(panel, dict) else {}
         sanitized_panel["tracks"] = sanitized_tracks
