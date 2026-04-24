@@ -40,4 +40,6 @@ export interface CanvasStateMethods {
     setCursorDepth: (depth: number | null) => void;
     setCrosshairEnabled: (enabled: boolean) => void;
     toggleCrosshair: () => void;
+    setZoneCreationTrackId: (trackId: string | null) => void;
+    finalizeZoneCreation: (fillGaps: boolean) => Promise<void>;
 }

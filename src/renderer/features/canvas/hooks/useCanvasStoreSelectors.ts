@@ -39,5 +39,7 @@ export function useCanvasStoreSelectors() {
         removeTrack: s.removeTrack,
         saveCanvasesToDB: s.saveCanvasesToDB,
         toggleCrosshair: s.toggleCrosshair,
+        zoneCreationTrackId: s.zoneCreationTrackId,
+        finalizeZoneCreation: s.finalizeZoneCreation,
     })));
 }

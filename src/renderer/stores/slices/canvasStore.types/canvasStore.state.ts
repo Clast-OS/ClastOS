@@ -18,6 +18,7 @@ interface CanvasStateBase {
     isPropertiesPanelOpen: boolean;
     cursorDepth: number | null;
     crosshairEnabled: boolean;
+    zoneCreationTrackId: string | null;
 }
 
 export interface CanvasState extends CanvasStateBase, CanvasStateMethods {}

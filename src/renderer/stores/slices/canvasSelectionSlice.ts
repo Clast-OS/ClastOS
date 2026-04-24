@@ -19,6 +19,9 @@ export type SelectionSlice = Pick<
     | 'selectTrack'
     | 'setLinkedSelection'
     | 'clearLinkedSelection'
+    | 'zoneCreationTrackId'
+    | 'setZoneCreationTrackId'
+    | 'finalizeZoneCreation'
 >;
 
 const createEmptyLinkedSelection = (): LinkedSelectionState => ({
@@ -37,12 +40,21 @@ export const createSelectionSlice: StateCreator<CanvasState, [], [], SelectionSl
     selectedCurveInstanceId: null,
     selectedCurveInstanceIds: [],
     selectedCurveSubItem: null,
+    zoneCreationTrackId: null,
     linkedSelection: createEmptyLinkedSelection(),
 
     setActiveCanvas: createSetActiveCanvas(set),
     setActiveWell: createSetActiveWell(set),
     selectCurve: createSelectCurve(set),
     selectTrack: createSelectTrack(set, get),
+
+    setZoneCreationTrackId: (trackId) => {
+        set({ zoneCreationTrackId: trackId });
+    },
+
+    finalizeZoneCreation: async () => {
+        // Overridden by session hook
+    },
 
     setLinkedSelection: (selection) => {
         set({

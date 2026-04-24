@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useWellCanvasBootstrap } from './useWellCanvasBootstrap';
 import { useCanvasData } from '../features/canvas/hooks/useCanvasData';
 import { useCanvasViewport } from '../features/canvas/hooks/useCanvasViewport';
@@ -19,6 +20,7 @@ import {
     useTrackLayout, useSelectedTrack, useSelectedTrackContext, useSelectedCurveContext, useSelectedCurveContexts,
     useSelectedCurvePairForBetween, useTooltipValues,
 } from './useCanvasViewSelectors';
+import { useCanvasStore } from '../stores/canvasStore';
 
 type Boot = ReturnType<typeof useWellCanvasBootstrap>;
 
@@ -46,6 +48,11 @@ export function useWellCanvasSession(boot: Boot, isVisible: boolean) {
         removeTrack: store.removeTrack,
         setError,
     });
+    useEffect(() => {
+        const original = useCanvasStore.getState().finalizeZoneCreation;
+        useCanvasStore.setState({ finalizeZoneCreation: zones.finalizeCreation });
+        return () => useCanvasStore.setState({ finalizeZoneCreation: original });
+    }, [zones.finalizeCreation]);
     useCanvasMountEffects(s.surfaceRef, s.setSurfaceSize);
     useCanvasUpdateEffects(canvasId, activeCanvas, currentProjectPath, s.setCursorPosition, s.setIsJumpDepthOpen, s.setJumpDepthDraft, store.updateCurveProperties, resolveFillOrder, s.fillOrderSeedRef);
     useCanvasCleanupEffects(s.setCanvasContextMenu);
