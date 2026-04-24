@@ -1,5 +1,6 @@
 import React from 'react';
 import type { CurveOnTrack } from '../../canvas-engine/models';
+import { usePropertiesStore } from '../../../stores/propertiesStore';
 
 interface ActionDeps {
     activeCanvas: { canvasId: string; panels: Array<{ panelId: string; tracks: Array<{ trackId: string; curves: CurveOnTrack[] }> }> } | null;
@@ -28,6 +29,13 @@ export function handleCanvasActions(event: React.KeyboardEvent<HTMLDivElement>, 
         if (zoneCreationTrackId) {
             selectCurve(null);
             selectTrack(zoneCreationTrackId);
+            if (activeCanvas) {
+                usePropertiesStore.getState().setContext({
+                    type: 'track',
+                    canvasId: activeCanvas.canvasId,
+                    trackId: zoneCreationTrackId,
+                });
+            }
             setZoneCreationExitPromptTrackId(zoneCreationTrackId);
             pendingAdditiveSelectRef.current = false;
             return true;

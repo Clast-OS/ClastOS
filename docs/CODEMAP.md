@@ -192,6 +192,10 @@ Tables split into `backend/database/tables/`:
   - Frontend regression coverage for refreshing an existing canvas after `/canvases` returns healed JSON for the same canvas ID
 - **canvasSelectionSlice** — stores/slices/canvasSelectionSlice.ts:33
   - Selection state now carries `zoneCreationTrackId`, `zoneCreationExitPromptTrackId`, and `setZoneCreationExitPromptTrackId(...)` so the Properties tab can show or dismiss the zone-exit choices without leaving creation mode
+- **useCanvasKeyboardActions** — features/canvas/hooks/useCanvasKeyboardActions.ts:23
+  - `Escape` during zone creation now also writes a track-level Properties context for the active zones track, so the zone-exit prompt appears in the dock immediately after a keyboard exit request
+- **useCanvasKeyboardActions.test.ts** — features/canvas/hooks/useCanvasKeyboardActions.test.ts:5
+  - Frontend regression coverage that the zone-creation `Escape` path now points the Properties dock at the selected track as well as arming the exit prompt
 - **canvas_sanitizer.py** — backend/services/canvas_sanitizer.py:7
   - Canvas sanitization now also clears orphaned zones-track dataset links (`zoneDatasetId`, `zoneWellId`, `zoneWellName`) when a zonation dataset has been deleted from the project
 - **test_canvases_api_sanitization.py** — backend/tests/test_canvases_api_sanitization.py:1

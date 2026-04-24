@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { handleCanvasActions } from './useCanvasKeyboardActions';
+import { usePropertiesStore } from '../../../stores/propertiesStore';
 
 describe('handleCanvasActions', () => {
     it('opens the zone creation exit choices on Escape', () => {
@@ -9,7 +10,7 @@ describe('handleCanvasActions', () => {
         const selectTrack = vi.fn();
         const setZoneCreationExitPromptTrackId = vi.fn();
         const handled = handleCanvasActions({ key: 'Escape', preventDefault: () => { preventDefaultCalls += 1; } } as any, {
-            activeCanvas: null,
+            activeCanvas: { canvasId: 'canvas-1', panels: [] },
             zoneCreationTrackId: 'zone-track',
             selectedCurveContext: null,
             selectedCurveSubItem: null,
@@ -31,5 +32,11 @@ describe('handleCanvasActions', () => {
         expect(selectCurve).toHaveBeenCalledWith(null);
         expect(selectTrack).toHaveBeenCalledWith('zone-track');
         expect(setZoneCreationExitPromptTrackId).toHaveBeenCalledWith('zone-track');
+        expect(usePropertiesStore.getState().context).toEqual({
+            type: 'track',
+            canvasId: 'canvas-1',
+            trackId: 'zone-track',
+        });
+        usePropertiesStore.getState().clearContext();
     });
 });

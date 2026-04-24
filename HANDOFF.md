@@ -1,6 +1,32 @@
 Last agent: Codex
 
 Completed:
+- Fixed the zone-creation `Esc` exit regression after a zone has already been created:
+  - [src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts) now syncs the Properties dock context to the active zones track when `Escape` is pressed during zone creation, so the exit prompt is shown on the correct track instead of staying pointed at stale curve/canvas context
+  - updated [src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts) to assert the `Escape` path now selects the track, arms the exit prompt, and sets the Properties context to that track
+
+Next:
+- Reproduce the live zone-creation flow and confirm `Esc` now shows the `Fill Gaps` / `Keep Gaps` / `Cancel` prompt immediately after creating a zone, without needing an extra track click
+- Recheck whether any other keyboard-only track selection paths should also update `propertiesStore` context for consistency with mouse selection
+- Continue the earlier stale-zonation live verification follow-up if the user returns to that issue
+
+Warnings:
+- Full verification for this session:
+  - `cd backend && python -m pytest tests/ -v -q` passes (`196 passed, 1 skipped`)
+  - `npm run typecheck --silent` passes
+  - `npm run lint --silent` passes
+  - `npm run test --silent` passes (`30 files, 73 tests`)
+  - `npx vitest run src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts src/renderer/features/canvas-engine/ZoneCreationSection.test.tsx` passes
+- Backend warnings are unchanged from earlier sessions:
+  - FastAPI `on_event` deprecations in [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py)
+  - Pydantic `dict()` deprecation in [backend/api/workflow_scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_scope_oracle.py)
+  - PWLS background-thread warning during [backend/tests/test_runtime_pydantic_canvas_reads.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_canvas_reads.py)
+  - PydanticAI `OpenAIModel` deprecation warning in [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py)
+- The worktree is still dirty in unrelated untracked paths outside this slice, including `.kilocode/package-lock.json` and several backend service/test directories; keep staging narrow
+
+Last agent: Codex
+
+Completed:
 - Reduced stale-zonation canvas noise on the frontend:
   - [src/renderer/stores/slices/canvasPersistenceLoad.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasPersistenceLoad.ts) now refreshes in-memory canvas JSON when `/canvases` returns updated content even if the canvas ID list is unchanged, while preserving the current active canvas tab when it still exists
   - added [src/renderer/stores/slices/canvasPersistenceLoad.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasPersistenceLoad.test.ts) to lock down the “same canvas id, healed canvas JSON” reload path for stale `zoneDatasetId` cleanup
