@@ -1,24 +1,21 @@
-# ClastOS Handoff — Petrophysics Orchestrator v1
+# ClastOS Handoff — Startup Canvas Restore
 
 **Last agent:** Codex
 **Date:** 2026-04-24
 
 ## Completed
 
-- Added zonation-row right-click handling in the project browser so individual zone rows now open the context menu
-- Wired “Remove Zone” to the existing zonation edit API by clearing `zone_name` on the selected slot
-- Added keyboard-delete support for selected zone rows and guarded F2 rename so it does not misroute into zone removal
-- Added regression tests for zone-row context-menu wiring, zone menu affordance, and the zonation delete API call path
+- Kept the project-restore loading screen active until the canvas store reset and `/canvases` bootstrap load complete
+- This prevents stale in-memory canvases from issuing transient `/curve-data/{id}` requests before sanitized canvas documents are loaded at startup
 - Re-ran backend pytest, frontend typecheck, frontend lint, and frontend vitest successfully
 
 ## Next
 
-- If zone deletion should physically remove a slot instead of unnamed it, add a backend edit op for slot deletion and update the browser to call that instead
-- Consider adding a dedicated project-browser render test for the full right-click menu flow if this area changes again
-- No follow-up code is required for this slice unless the user reports a different zone action they want changed
+- If the stale-curve startup report still appears, trace whether it comes from a persisted plot-instance binding or a dev-only Electron/HMR reload path rather than the normal project restore path
+- The Electron `representedObject is not a WeakPtrToElectronMenuModelAsNSObject` lines still look like upstream Electron/macOS menu warnings, not a ClastOS data bug
+- No additional follow-up is required unless startup still shows `/curve-data` 404s after this gating change
 
 ## Warnings
 
-- The repo already had unrelated modified and untracked files before this session; this handoff only covers the petrophysics-operator slice
+- The repo already had unrelated modified and untracked files before this session; this handoff only covers the startup canvas-restore slice
 - Full backend pytest passed, but it still emits pre-existing warnings around FastAPI lifespan deprecations, a PWLS sync thread exception in one fixture path, and a deprecated `dict()` call in `workflow_scope_oracle.py`
-- The new “Remove Zone” action currently clears the zone name rather than deleting the slot row, which matches the current project-browser filter behavior but preserves the interval geometry

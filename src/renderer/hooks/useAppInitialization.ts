@@ -20,6 +20,7 @@ export function useAppInitialization() {
     const { showHomeSetup, handleHomeSetupComplete } = useProjectsHomeSetup();
     const { isDragging, handleDragOver, handleDragLeave, handleDrop } = useFileDragDrop(currentProject);
     const [projectRestoreChecked, setProjectRestoreChecked] = useState(false);
+    const [canvasRestoreChecked, setCanvasRestoreChecked] = useState(false);
     const hasAttemptedRestoreRef = useRef(false);
 
     useEffect(() => {
@@ -47,15 +48,30 @@ export function useAppInitialization() {
     }, [currentProject, restoreProjectFromPath]);
 
     useEffect(() => {
-        if (!projectRestoreChecked || !currentProject) {
+        if (!projectRestoreChecked) {
+            setCanvasRestoreChecked(false);
             resetCanvasState();
             return;
         }
+        if (!currentProject) {
+            setCanvasRestoreChecked(true);
+            resetCanvasState();
+            return;
+        }
+        let cancelled = false;
+        setCanvasRestoreChecked(false);
         resetCanvasState();
-        loadCanvasesFromDB().catch((error: unknown) => {
-            console.error('Failed to load Well Canvases:', error);
-        });
-    }, [currentProject, loadCanvasesFromDB, resetCanvasState]);
+        loadCanvasesFromDB()
+            .catch((error: unknown) => {
+                console.error('Failed to load Well Canvases:', error);
+            })
+            .finally(() => {
+                if (!cancelled) setCanvasRestoreChecked(true);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [currentProject, loadCanvasesFromDB, projectRestoreChecked, resetCanvasState]);
 
     const getNextCanvasName = useCallback(() => {
         const usedIndexes = canvases
@@ -74,7 +90,7 @@ export function useAppInitialization() {
         showHomeSetup,
         handleHomeSetupComplete,
         isDragging,
-        isRestoringProject: isRestoringProject || !projectRestoreChecked,
+        isRestoringProject: isRestoringProject || !projectRestoreChecked || (!!currentProject && !canvasRestoreChecked),
         handleDragOver,
         handleDragLeave,
         handleDrop,

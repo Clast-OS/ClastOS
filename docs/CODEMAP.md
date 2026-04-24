@@ -254,6 +254,8 @@ Tables split into `backend/database/tables/`:
 
 ## App Shell
 - **components/AppShell.tsx** — live renderer shell; now mounts `ImportWizardPanel` alongside `AgentPanel` and `LoadingPanel` so agent UI actions surface in the active app path
+- **useAppInitialization.ts** — src/renderer/hooks/useAppInitialization.ts:50
+  - Project restore now keeps the startup “Restoring project session...” gate up until the canvas store has been reset and `/canvases` has finished loading, preventing stale in-memory canvases from issuing transient curve-data requests during app boot
 
 ## Import Wizard
 - **features/import-wizard/api.ts** — frontend import-wizard API client; `fetchWells()` now unwraps the `/projects/wells` `{ wells: [...] }` payload shape correctly
