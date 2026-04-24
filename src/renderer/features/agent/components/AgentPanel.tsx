@@ -119,7 +119,7 @@ export function AgentPanel() {
       unsubRef.current = subscribeToEvents(threadId, handleEvent, eventCountRef.current)
     }
     document.addEventListener('visibilitychange', reconnect)
-    const unsub = window.electronAPI.onSystemResume(reconnect)
+    const unsub = window.electronAPI?.onSystemResume?.(reconnect) ?? (() => undefined)
     return () => {
       document.removeEventListener('visibilitychange', reconnect)
       unsub()

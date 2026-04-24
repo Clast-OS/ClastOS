@@ -40,16 +40,28 @@ async function runLoad(get: GetState, set: SetState): Promise<void> {
     const sameList =
         currentCanvases.length === nextCanvases.length &&
         currentCanvases.every((c, i) => c.canvasId === nextCanvases[i].canvasId);
+    const sameSnapshots =
+        sameList &&
+        currentCanvases.every((canvas, index) =>
+            JSON.stringify(canvas) === JSON.stringify(nextCanvases[index]),
+        );
 
-    if (!sameList) {
+    if (!sameSnapshots) {
+        const activeCanvasId = get().activeCanvasId;
+        const nextActiveCanvasId =
+            activeCanvasId && nextCanvases.some((canvas) => canvas.canvasId === activeCanvasId)
+                ? activeCanvasId
+                : nextCanvases[0]?.canvasId ?? null;
         set({
             canvases: nextCanvases,
-            activeCanvasId: nextCanvases[0]?.canvasId ?? null,
-            selectedTrackId: null,
-            selectedCurveInstanceId: null,
-            selectedCurveInstanceIds: [],
-            inspectorItem: null,
-            isPropertiesPanelOpen: false,
+            activeCanvasId: nextActiveCanvasId,
+            ...(sameList ? {} : {
+                selectedTrackId: null,
+                selectedCurveInstanceId: null,
+                selectedCurveInstanceIds: [],
+                inspectorItem: null,
+                isPropertiesPanelOpen: false,
+            }),
         });
     }
 

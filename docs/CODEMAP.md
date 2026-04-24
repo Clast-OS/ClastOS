@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-22 (PydanticAI tool migration slice)
+**Updated:** 2026-04-24 (canvas reload + stale zonation recovery slice)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -124,21 +124,16 @@
 - GET /schemas/ — backend/api/schemas_api.py:29
 
 ### Zones — Datasets (NEW)
-- POST /zones/datasets — backend/api/zones_dataset.py:41
-- GET /zones/datasets?well_id=X — backend/api/zones_dataset.py:69
-- GET /zones/datasets/{dataset_id} — backend/api/zones_dataset.py:80
-- PATCH /zones/datasets/{dataset_id} — backend/api/zones_dataset.py:97
-- DELETE /zones/datasets/{dataset_id} — backend/api/zones_dataset.py:114
-
-### Zones — Bulk (NEW)
-- POST /zones/datasets/from-tops — backend/api/zones_bulk.py:15
-- POST /zones/datasets/{dataset_id}/apply-to-wells — backend/api/zones_bulk.py:42
+- POST /zones/datasets — backend/api/zones_datasets.py:17
+- GET /zones/datasets?well_id=X — backend/api/zones_datasets.py:27
+- GET /zones/datasets/{dataset_id} — backend/api/zones_datasets.py:35
+- PATCH /zones/datasets/{dataset_id} — backend/api/zones_datasets.py:45
+- DELETE /zones/datasets/{dataset_id} — backend/api/zones_datasets.py:55
 
 ### Zones — Edit (NEW)
-- POST /zones/datasets/{dataset_id}/edit — backend/api/zones_edit.py:25
-- POST /zones/datasets/{dataset_id}/undo — backend/api/zones_edit.py:37
-- DELETE /zones/datasets/{dataset_id}/slots/{slot_id} — backend/api/zones_edit.py:47
-- GET /zones/datasets/{dataset_id}/journal — backend/api/zones_edit.py:56
+- POST /zones/datasets/{dataset_id}/edit — backend/api/zones_edit.py:14
+- POST /zones/datasets/{dataset_id}/undo — backend/api/zones_edit.py:28
+- GET /zones/datasets/{dataset_id}/journal — backend/api/zones_edit.py:40
 
 ### Formation Tops (Compat)
 - GET /formation-tops — backend/api/formation_tops_compat.py:14
@@ -191,6 +186,10 @@ Tables split into `backend/database/tables/`:
   - Canvas saves now create unsaved documents with `POST /canvases` before switching to `PUT /canvases/{id}`, and immediately resave if the snapshot changed during an in-flight save so zone/canvas edits are not dropped
 - **canvasPersistence.test.ts** — stores/slices/canvasPersistence.test.ts:1
   - Frontend regression coverage for POST-first new-canvas saves and the mid-save snapshot retry path
+- **canvasPersistenceLoad** — stores/slices/canvasPersistenceLoad.ts:23
+  - Reloads now replace in-memory canvas documents when backend canvas JSON changes even if the canvas ID list is unchanged, preserving the current active canvas when possible so backend-healed stale zonation links are not ignored
+- **canvasPersistenceLoad.test.ts** — stores/slices/canvasPersistenceLoad.test.ts:1
+  - Frontend regression coverage for refreshing an existing canvas after `/canvases` returns healed JSON for the same canvas ID
 - **canvasSelectionSlice** — stores/slices/canvasSelectionSlice.ts:33
   - Selection state now carries `zoneCreationTrackId`, `zoneCreationExitPromptTrackId`, and `setZoneCreationExitPromptTrackId(...)` so the Properties tab can show or dismiss the zone-exit choices without leaving creation mode
 - **canvas_sanitizer.py** — backend/services/canvas_sanitizer.py:7
@@ -212,7 +211,7 @@ Tables split into `backend/database/tables/`:
 - **api.ts** — backend client helpers for provider discovery, profile CRUD, secret-aware connection tests/model listing, and chat requests
 - **dispatchUiAction.ts** — imperative cross-store handler for agent-driven UI actions such as opening the import wizard and navigating to a well canvas
 - **types.ts** — `AgentProfile`, `AgentProvider`, `AgentModel`, `AgentThread`, message, and event contracts
-- **components/AgentPanel.tsx** — embedded right-side agent panel opened from the purple toolbar affordance; now tracks an event cursor so follow-up turns on existing threads subscribe only to unread SSE events
+- **components/AgentPanel.tsx** — embedded right-side agent panel opened from the purple toolbar affordance; now tracks an event cursor so follow-up turns on existing threads subscribe only to unread SSE events, and safely no-ops the OS-resume listener when `window.electronAPI.onSystemResume` is unavailable in tests/non-Electron environments
 - **components/AgentHeader.tsx** — active profile/model header and panel close affordance
 - **components/AgentMessages.tsx** — thread message rendering plus a condensed tool-activity timeline that groups repeated steps, hides low-signal background reads behind a toggle, and suppresses assistant-only tool-call scaffolding messages so “Gathering Information” preambles do not appear as final answers
 - **components/toolEventSummary.ts** — tool-event parsing/grouping helper used to summarize repeated tool activity and decide which successful background reads stay hidden by default

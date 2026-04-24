@@ -1,6 +1,36 @@
 Last agent: Codex
 
 Completed:
+- Reduced stale-zonation canvas noise on the frontend:
+  - [src/renderer/stores/slices/canvasPersistenceLoad.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasPersistenceLoad.ts) now refreshes in-memory canvas JSON when `/canvases` returns updated content even if the canvas ID list is unchanged, while preserving the current active canvas tab when it still exists
+  - added [src/renderer/stores/slices/canvasPersistenceLoad.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasPersistenceLoad.test.ts) to lock down the “same canvas id, healed canvas JSON” reload path for stale `zoneDatasetId` cleanup
+- Softened renderer-side stale zonation recovery in [src/renderer/views/useCanvasZones.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/useCanvasZones.tsx):
+  - 404 self-heal now clears `zoneDatasetName`, `zoneEnvelopeTopMd`, and `zoneEnvelopeBaseMd` alongside the dataset/well link fields
+  - the recovery no longer raises a user-facing error banner when the app successfully removes an orphaned zonation link
+- Cleaned up the pre-existing frontend test drift:
+  - [src/renderer/features/agent/components/AgentPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.tsx) now tolerates missing `window.electronAPI.onSystemResume` in non-Electron/test environments, which brings the full frontend `npm run test` pass back to green
+
+Next:
+- Reproduce the stale-zonation case in the live app and confirm the refreshed canvas load path now removes dead zonation links before `useCanvasZones` needs to fetch them
+- Recheck the live zone-dataset deletion/open-canvas flow and confirm the app no longer surfaces the old “Removed a zonation dataset link…” error during successful self-heal
+- If browser-console 404s still appear after the load refresh fix, trace the remaining in-session path that can hold a stale zones track without reloading canvases from `/canvases`
+
+Warnings:
+- Full verification for this session:
+  - `cd backend && python -m pytest tests/ -v -q` passes (`196 passed, 1 skipped`)
+  - `npm run typecheck --silent` passes
+  - `npm run lint --silent` passes
+  - `npm run test --silent` passes (`30 files, 73 tests`)
+- Backend warnings are unchanged from earlier sessions:
+  - FastAPI `on_event` deprecations in [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py)
+  - Pydantic `dict()` deprecation in [backend/api/workflow_scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_scope_oracle.py)
+  - PWLS background-thread warning during [backend/tests/test_runtime_pydantic_canvas_reads.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_canvas_reads.py)
+  - PydanticAI `OpenAIModel` deprecation warning in [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py)
+- The worktree is still dirty in unrelated untracked paths outside this slice, including `.kilocode/package-lock.json` and several backend service/test directories; keep staging narrow
+
+Last agent: Codex
+
+Completed:
 - Hardened stale zonation dataset recovery for well canvases:
   - [backend/services/canvas_sanitizer.py](/Users/evaristo_ariza/ClastOS/backend/services/canvas_sanitizer.py) now clears orphaned `zoneDatasetId` / `zoneWellId` / `zoneWellName` links from zones tracks when the referenced zonation dataset no longer exists, instead of returning a canvas that still points at a dead dataset id
   - added [backend/tests/test_canvases_api_sanitization.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_canvases_api_sanitization.py) coverage for stale zone dataset links so `/canvases` continues to self-heal old canvas JSON

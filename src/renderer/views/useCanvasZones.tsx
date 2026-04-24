@@ -239,10 +239,12 @@ export function useCanvasZones(params: Params): {
                     if (!activeCanvasId) return;
                     updateTrackProperties(activeCanvasId, view.panelId, view.track.trackId, {
                         zoneDatasetId: null,
+                        zoneDatasetName: null,
                         zoneWellId: null,
                         zoneWellName: null,
+                        zoneEnvelopeTopMd: null,
+                        zoneEnvelopeBaseMd: null,
                     });
-                    setError('Removed a zonation dataset link that is no longer present in this project.');
                     return;
                 }
                 setError(error instanceof Error ? error.message : 'Failed to load zonation dataset.');
