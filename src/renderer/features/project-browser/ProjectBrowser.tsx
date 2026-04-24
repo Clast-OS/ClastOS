@@ -29,7 +29,7 @@ const ProjectBrowser: React.FC = () => {
 
     useProjectBrowserEffects({ containerRef, activeProject, wells, expandedNodes, selectedNode, deleteConfirm, setLoading, setExpandedNodes, setContextMenu, setDeleteConfirm, refreshProjectBrowser });
 
-    const { handleDelete } = useProjectBrowserDeleteActions(setDeleteConfirm, setSelectedNode, refreshProjectBrowser);
+    const { handleDelete } = useProjectBrowserDeleteActions(setDeleteConfirm, setSelectedNode, refreshProjectBrowser, wells);
 
     const handleRename = useCallback(async () => {
         if (!renaming || !newName.trim()) return;

@@ -27,7 +27,7 @@ it('clears a zone through the zonation edit API', async () => {
     return { ok: true, json: async () => ({}) };
   };
   function Harness() {
-    const actions = useProjectBrowserDeleteActions(setDeleteConfirm, setSelectedNode, refresh);
+    const actions = useProjectBrowserDeleteActions(setDeleteConfirm, setSelectedNode, refresh, []);
     useEffect(() => { handleDelete = actions.handleDelete; }, [actions.handleDelete]);
     return null;
   }

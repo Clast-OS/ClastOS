@@ -1,14 +1,34 @@
 import { useCallback } from 'react';
 import type { DeleteConfirm } from '../types';
+import { useCanvasStore } from '../../../stores/canvasStore';
 
-export function useProjectBrowserDeleteActions(setDeleteConfirm: (v: DeleteConfirm | null) => void, setSelectedNode: (v: string | null) => void, refreshProjectBrowser: () => void) {
+export function useProjectBrowserDeleteActions(setDeleteConfirm: (v: DeleteConfirm | null) => void, setSelectedNode: (v: string | null) => void, refreshProjectBrowser: () => void, wells: Array<{ datasets: Array<{ id: string; dataset_type: string }> }>) {
     const handleDelete = useCallback(async (confirm: DeleteConfirm) => {
         try {
             const port = await window.electronAPI.getBackendPort();
             let url = '';
             let body: BodyInit | undefined;
             if (confirm.type === 'well') url = `http://127.0.0.1:${port}/projects/wells/${confirm.id}`;
-            else if (confirm.type === 'dataset') url = `http://127.0.0.1:${port}/projects/datasets/${confirm.id}`;
+            else if (confirm.type === 'dataset') {
+                const isZonation = wells.some(w => w.datasets.some(d => d.id === confirm.id && d.dataset_type === 'zonation'));
+                url = isZonation 
+                    ? `http://127.0.0.1:${port}/zones/datasets/${confirm.id}`
+                    : `http://127.0.0.1:${port}/projects/datasets/${confirm.id}`;
+                if (isZonation) {
+                    setTimeout(() => {
+                        const store = useCanvasStore.getState();
+                        for (const canvas of store.canvases) {
+                            for (const panel of canvas.panels) {
+                                for (const track of panel.tracks) {
+                                    if (track.trackType === 'zones' && track.zoneDatasetId === confirm.id) {
+                                        store.removeTrack(canvas.canvasId, panel.panelId, track.trackId);
+                                    }
+                                }
+                            }
+                        }
+                    }, 100);
+                }
+            }
             else if (confirm.type === 'curve') url = `http://127.0.0.1:${port}/projects/curves/${confirm.id}`;
             else if (confirm.type === 'canvas') url = `http://127.0.0.1:${port}/canvases/${confirm.id}`;
             else if (confirm.type === 'top' && confirm.depth !== undefined) url = `http://127.0.0.1:${port}/text-curve-data/${confirm.id}/${confirm.depth}`;
