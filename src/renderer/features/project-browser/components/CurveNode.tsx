@@ -26,7 +26,7 @@ interface CurveNodeProps {
     projectUnit: string;
     onDragStart: (event: React.DragEvent<HTMLDivElement>, well: Well, curve: Curve) => void;
     onInspect: (curve: Curve, dataset: Dataset, well: Well, nodeId: string) => void;
-    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top', node: ContextMenuNode, nodeId: string) => void;
+    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone', node: ContextMenuNode | { name: string; id: string; datasetId: string; top_md: number | null; base_md: number | null }, nodeId: string) => void;
     onToggleNode: (id: string, e: React.MouseEvent) => void;
     onSelectNode: (id: string) => void;
     fetchFormationTops: (wellId: string, curveId: string) => void;

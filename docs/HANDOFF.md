@@ -1,25 +1,24 @@
 # ClastOS Handoff — Petrophysics Orchestrator v1
 
 **Last agent:** Codex
-**Date:** 2026-04-21
+**Date:** 2026-04-24
 
 ## Completed
 
-- Added a new `services.petrophysics_operator` package with typed Vshale operator models, well discovery, workflow-spec building, and aggregated execution summaries
-- Added the new agent tool `calculate_vshale`, backed by Pydantic-generated JSON schema, audit logging, and system-prompt guidance to prefer operator tools over manual graph construction
-- Updated the Vshale operator input to accept well names or UUIDs, including singular aliases like `well_name`, and to reject unknown tool parameters instead of silently defaulting to an empty target list
-- Added Vshale shorthand config support so workflow nodes accept direct `gr_min` / `gr_max` overrides while preserving legacy endpoint-source config
-- Added regression coverage for operator success/failure paths, agent tool schema/dispatch, and shorthand workflow execution
+- Added zonation-row right-click handling in the project browser so individual zone rows now open the context menu
+- Wired “Remove Zone” to the existing zonation edit API by clearing `zone_name` on the selected slot
+- Added keyboard-delete support for selected zone rows and guarded F2 rename so it does not misroute into zone removal
+- Added regression tests for zone-row context-menu wiring, zone menu affordance, and the zonation delete API call path
 - Re-ran backend pytest, frontend typecheck, frontend lint, and frontend vitest successfully
 
 ## Next
 
-- Smoke-test `calculate_vshale` through a live agent provider profile to confirm the model chooses the operator tool in normal chat flows
-- Decide whether the next operator slice should be Porosity or Water Saturation, and reuse the same operator package pattern
-- If batch workflow execution becomes a product goal beyond agent use, evaluate a separate `workflow.runner` enhancement rather than folding multi-well orchestration into the existing runner coercion path
+- If zone deletion should physically remove a slot instead of unnamed it, add a backend edit op for slot deletion and update the browser to call that instead
+- Consider adding a dedicated project-browser render test for the full right-click menu flow if this area changes again
+- No follow-up code is required for this slice unless the user reports a different zone action they want changed
 
 ## Warnings
 
 - The repo already had unrelated modified and untracked files before this session; this handoff only covers the petrophysics-operator slice
 - Full backend pytest passed, but it still emits pre-existing warnings around FastAPI lifespan deprecations, a PWLS sync thread exception in one fixture path, and a deprecated `dict()` call in `workflow_scope_oracle.py`
-- If the desktop agent still behaves like the old prompt/runtime after this change, restart the backend/app so the updated system prompt and tool schema are reloaded
+- The new “Remove Zone” action currently clears the zone name rather than deleting the slot row, which matches the current project-browser filter behavior but preserves the interval geometry

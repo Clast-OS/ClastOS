@@ -15,6 +15,10 @@ export interface Zone {
     base_md: number | null;
 }
 
+export interface ZoneNode extends Zone {
+    datasetId: string;
+}
+
 export interface Dataset {
     id: string;
     name: string;
@@ -36,15 +40,18 @@ export interface Well {
 export interface ContextMenuState {
     x: number;
     y: number;
-    type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top';
-    node: Curve | Dataset | Well | { name: string; curveId: string; depth: number } | { name: string; canvasId: string };
+    type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone';
+    node: Curve | Dataset | Well | ZoneNode | { name: string; curveId: string; depth: number } | { name: string; canvasId: string };
     nodeId: string;
 }
 
 export interface DeleteConfirm {
-    type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top';
+    type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone';
     name: string;
     id: string;
     nodeId: string;
+    datasetId?: string;
     depth?: number;
+    topMd?: number | null;
+    baseMd?: number | null;
 }

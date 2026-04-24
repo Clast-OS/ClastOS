@@ -67,6 +67,27 @@ export function useProjectBrowserEffects({ containerRef, activeProject, wells, e
                         }
                     }
                 }
+            } else if (selectedNode.startsWith('zone|')) {
+                const [, datasetId, zoneId] = selectedNode.split('|');
+                for (const well of wells) {
+                    for (const ds of well.datasets) {
+                        if (ds.id !== datasetId || ds.dataset_type !== 'zonation') continue;
+                        const zone = ds.zones?.find((z) => z.id === zoneId);
+                        if (zone) {
+                            e.preventDefault();
+                            setDeleteConfirm({
+                                type: 'zone',
+                                name: zone.name,
+                                id: zone.id,
+                                nodeId: selectedNode,
+                                datasetId,
+                                topMd: zone.top_md,
+                                baseMd: zone.base_md,
+                            } as any);
+                            return;
+                        }
+                    }
+                }
             }
         };
         document.addEventListener('keydown', handleKeyDown);

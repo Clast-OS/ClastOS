@@ -56,7 +56,7 @@ const ProjectBrowser: React.FC = () => {
             else if (e.key === 'Escape') { setRenaming(null); setNewName(''); }
             return;
         }
-        if (e.key === 'F2' && selectedNode) {
+        if (e.key === 'F2' && selectedNode && !selectedNode.startsWith('zone|')) {
             e.preventDefault();
             const parts = selectedNode.split('|');
             if (parts.length >= 2) {

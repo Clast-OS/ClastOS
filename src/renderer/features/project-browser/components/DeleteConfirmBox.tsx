@@ -12,6 +12,8 @@ const DeleteConfirmBox: React.FC<Props> = ({ deleteConfirm, projectUnit, onConfi
     if (!deleteConfirm) return null;
     const depthStr = deleteConfirm.type === 'top' && deleteConfirm.depth !== undefined
         ? ` at ${deleteConfirm.depth.toFixed(1)} ${projectUnit}`
+        : deleteConfirm.type === 'zone' && deleteConfirm.topMd != null && deleteConfirm.baseMd != null
+            ? ` from ${deleteConfirm.topMd.toFixed(1)} to ${deleteConfirm.baseMd.toFixed(1)} ${projectUnit}`
         : '';
     return (
         <div className="mx-2 my-1 p-3 bg-[#1C2128] border border-[#F8514940] rounded-md">

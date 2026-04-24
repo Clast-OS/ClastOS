@@ -2,7 +2,7 @@
 // Inner function components break native drag—see CurveNode.tsx for details.
 import React from 'react';
 import { ChevronDown, ChevronRight, Database, FlaskConical, GitBranch, Cpu, Layers } from 'lucide-react';
-import type { Curve, Dataset, Well } from '../types';
+import type { Curve, Dataset, Well, ZoneNode } from '../types';
 import CurveNode from './CurveNode';
 
 interface CanvasItem { canvasId: string; name: string; }
@@ -35,7 +35,7 @@ interface Props {
     projectUnit: string;
     onDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well, dataset: Dataset) => void;
     onInspect: (dataset: Dataset, well: Well, nodeId: string) => void;
-    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top', node: Well | Dataset | ContextMenuNode | CanvasItem, nodeId: string) => void;
+    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone', node: Well | Dataset | ContextMenuNode | CanvasItem | ZoneNode, nodeId: string) => void;
     onToggleNode: (id: string, e: React.MouseEvent) => void;
     onCurveDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well, curve: Curve) => void;
     onCurveInspect: (curve: Curve, dataset: Dataset, well: Well, nodeId: string) => void;
@@ -60,7 +60,12 @@ const DatasetNode: React.FC<Props> = ({ dataset, well, selectedNode, expandedNod
                 <CurveNode key={curve.curve_id} curve={curve} dataset={dataset} well={well} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onDragStart={onCurveDragStart} onInspect={onCurveInspect} onContextMenu={onContextMenu} onToggleNode={onToggleNode} onSelectNode={onSelectNode} fetchFormationTops={fetchFormationTops} />
             ))}
             {isExpanded && dataset.dataset_type === 'zonation' && (dataset.zones ?? []).map((zone) => (
-                <div key={zone.id} className="flex items-center justify-between h-[24px] select-none hover:bg-[#161B22]" style={{ paddingLeft: '36px', paddingRight: '8px' }}>
+                <div
+                    key={zone.id}
+                    onContextMenu={(e) => onContextMenu(e, 'zone', { ...zone, datasetId: dataset.id }, `zone|${dataset.id}|${zone.id}`)}
+                    className="flex items-center justify-between h-[24px] select-none hover:bg-[#161B22]"
+                    style={{ paddingLeft: '36px', paddingRight: '8px' }}
+                >
                     <span className="text-[10px] text-[#94A3B8] font-inter truncate">{zone.name}</span>
                     <span className="text-[10px] text-[#64748B] font-mono shrink-0">
                         {zone.top_md?.toFixed(1)}-{zone.base_md?.toFixed(1)}

@@ -30,7 +30,7 @@ interface Props {
     onWellDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well) => void;
     onWellInspect: (well: Well, nodeId: string) => void;
     onOpenWell: (wellId: string, wellName: string) => void;
-    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top', node: Well | Dataset | ContextMenuNode | CanvasItem, nodeId: string) => void;
+    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone', node: Well | Dataset | ContextMenuNode | CanvasItem | { name: string; id: string; datasetId: string; top_md: number | null; base_md: number | null }, nodeId: string) => void;
     onDatasetDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well, dataset: Dataset) => void;
     onDatasetInspect: (dataset: Dataset, well: Well, nodeId: string) => void;
     onCurveDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well, curve: Curve) => void;

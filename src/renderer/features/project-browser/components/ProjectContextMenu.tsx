@@ -1,7 +1,7 @@
 import React from 'react';
 import { Eye, Trash2, Upload, Pencil } from 'lucide-react';
 import type { ContextMenuState, DeleteConfirm } from '../types';
-import type { Well, Dataset, Curve } from '../types';
+import type { Well, Dataset, Curve, ZoneNode } from '../types';
 import { useImportWizardStore } from '../../import-wizard';
 
 interface TopNode { value: string; curveId: string; depth: number; }
@@ -52,6 +52,22 @@ const ProjectContextMenu: React.FC<Props> = ({ contextMenu, onOpenWell, onSetDel
     } else if (type === 'canvas') {
         const canvasNode = node as CanvasNode;
         items.push({ icon: <Trash2 size={14} />, title: 'Delete Canvas', danger: true, action: () => close({ type: 'canvas', name: canvasNode.name, id: canvasNode.canvasId, nodeId }) });
+    } else if (type === 'zone') {
+        const zoneNode = node as ZoneNode;
+        items.push({
+            icon: <Trash2 size={14} />,
+            title: 'Remove Zone',
+            danger: true,
+            action: () => close({
+                type: 'zone',
+                name: zoneNode.name,
+                id: zoneNode.id,
+                nodeId,
+                datasetId: zoneNode.datasetId,
+                topMd: zoneNode.top_md,
+                baseMd: zoneNode.base_md,
+            }),
+        });
     }
 
     return (

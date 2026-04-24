@@ -165,6 +165,23 @@ Tables split into `backend/database/tables/`:
 - Workflow runner tables — backend/database/tables/wf_runner.py
 - Display tables — backend/database/tables/tables_display.py
 
+## Project Browser
+- **ProjectBrowser.tsx** — src/renderer/features/project-browser/ProjectBrowser.tsx:53
+  - F2 rename now skips zonation leaf rows so zone removal does not fall into the dataset rename path
+- **DatasetNode.tsx** — src/renderer/features/project-browser/components/DatasetNode.tsx:62
+  - Zonation rows now expose the project-browser context menu on right-click with stable zone node ids
+- **ProjectContextMenu.tsx** — src/renderer/features/project-browser/components/ProjectContextMenu.tsx:55
+  - Zone context menus now surface a destructive “Remove Zone” action
+- **DeleteConfirmBox.tsx** — src/renderer/features/project-browser/components/DeleteConfirmBox.tsx:13
+  - Zone delete confirmations now include the interval span when top/base are known
+- **useProjectBrowserDeleteActions.ts** — src/renderer/features/project-browser/hooks/useProjectBrowserDeleteActions.ts:15
+  - Zone removal now loads the zonation dataset seq and clears `zone_name` through `/zones/datasets/{id}/edit`
+- **useProjectBrowserEffects.ts** — src/renderer/features/project-browser/hooks/useProjectBrowserEffects.ts:70
+  - Keyboard delete/backspace now handles selected zone rows as well as wells/datasets/curves
+- **DatasetNode.test.tsx** — src/renderer/features/project-browser/components/DatasetNode.test.tsx:11
+- **ProjectContextMenu.test.tsx** — src/renderer/features/project-browser/components/ProjectContextMenu.test.tsx:11
+- **useProjectBrowserDeleteActions.test.tsx** — src/renderer/features/project-browser/hooks/useProjectBrowserDeleteActions.test.tsx:12
+
 ## Project Access
 - **project_db_connect.py** — backend/database/project_db_connect.py:7
   - Shared `open_project_database(...)` helper that wraps `duckdb.connect(...)` and converts raw WAL-replay/internal-open failures into plain-English project-open errors for discovery and active-project initialization
