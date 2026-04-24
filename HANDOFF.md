@@ -1,6 +1,9 @@
 Last agent: Codex
 
 Completed:
+- Fixed the custom canvas context-menu regression for the zone action:
+  - [src/renderer/views/CanvasContextMenu.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/CanvasContextMenu.tsx) now prevents and stops nested `contextmenu` events, so right-clicking inside the already-open custom menu no longer leaks to Electron’s native menu path
+  - added [src/renderer/views/CanvasContextMenu.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/CanvasContextMenu.test.tsx) to lock that behavior down
 - Restored the well-canvas `Esc` exit path for zone creation:
   - [src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts) now treats `Escape` as a zone-creation-specific action first, reselecting the active zonation track so the two finalization choices appear in the Properties tab
   - [src/renderer/features/canvas/hooks/useCanvasKeyboard.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboard.ts) and [src/renderer/views/useWellCanvasSession.ts](/Users/evaristo_ariza/ClastOS/src/renderer/views/useWellCanvasSession.ts) now pass `zoneCreationTrackId` through the keyboard path
@@ -16,6 +19,7 @@ Completed:
 - Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) for the new canvas-persistence behavior, test file, and zone mouse helper
 
 Next:
+- Reproduce the canvas-track right-click flow in the live app and confirm the zone action no longer triggers the Electron `representedObject` warning when secondary-clicked inside the custom menu
 - Reproduce the live well-canvas flow and confirm `Esc` consistently opens the finalization choices in the Properties tab after a zone has been created
 - Reproduce the original well-canvas flow in the app and confirm the first zone edge now stays armed after `Create Zones` on a new/unsaved canvas
 - Fix the unrelated frontend test harness drift in [src/renderer/features/agent/components/AgentPanel.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.test.tsx) and [src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx); both now expect `window.electronAPI.onSystemResume`

@@ -14,6 +14,10 @@ const CanvasContextMenu: React.FC<CanvasContextMenuProps> = ({ x, y, ...props })
             className="fixed z-[120] bg-[#1C2128] border border-[#30363D] rounded-[6px] shadow-2xl p-1 grid grid-cols-3 gap-1"
             style={{ left: x, top: y }}
             onClick={(event) => event.stopPropagation()}
+            onContextMenu={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+            }}
         >
             <TrackContextMenu {...props} />
             <WellContextMenu {...props} />

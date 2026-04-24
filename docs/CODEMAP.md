@@ -679,6 +679,8 @@ Tables split into `backend/database/tables/`:
 - **Zones track properties**: src/renderer/features/canvas-engine/ZonesTrackPropertiesSection.tsx:7
 - **Dataset properties editor**: src/renderer/features/canvas-engine/DatasetInspectorCard.tsx:10 (`unassigned` + `zonation` type switching)
 - **Create-zones session wiring**: src/renderer/views/useWellCanvasSession.ts:26
+- **Canvas context-menu suppression**: src/renderer/views/CanvasContextMenu.tsx:11, src/renderer/views/CanvasContextMenu.test.tsx:1
+  - The custom canvas context menu now swallows nested secondary-click/context-menu events so right-clicking the zone action inside the open menu does not leak into Electron’s native menu path
 - **Zone mouse isolation**: src/renderer/views/zoneCreationMouse.ts:3, src/renderer/views/useCanvasZones.tsx:161
   - Zone-creation left-clicks and boundary drags are consumed at the overlay layer so first-edge placement does not fall through to generic canvas mouse handlers
 - **Escape-to-finalize wiring**: src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts:21, src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts:1
