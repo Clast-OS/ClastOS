@@ -1,6 +1,32 @@
 Last agent: Codex
 
 Completed:
+- Fixed the zone-creation start-state regression where clicking the Create Zones icon only appeared to add a track:
+  - [src/renderer/views/useCanvasZones.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/useCanvasZones.tsx) now focuses the canvas, re-selects the new zones track, updates the Properties dock context to that track, and seeds an initial cursor depth when zone creation begins so the first-edge crosshair state is visible immediately
+  - added [src/renderer/views/useCanvasZones.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/useCanvasZones.test.tsx) to lock down that `beginZoneCreation(...)` immediately shows the first-edge prompt and points the Properties dock at the active zones track
+
+Next:
+- Reproduce the live Create Zones flow and confirm clicking the zone icon now immediately shows the first-edge state instead of only adding a zonation track
+- If the `/curve-data/...404` console noise still shows up in the same session, trace the stale-curve source path separately; this pass did not change the existing 404 self-cleanup behavior
+- Continue the earlier live stale-zonation verification follow-up if the user returns to it
+
+Warnings:
+- Full verification for this session:
+  - `cd backend && python -m pytest tests/ -v -q` passes (`196 passed, 1 skipped`)
+  - `npm run typecheck --silent` passes
+  - `npm run lint --silent` passes
+  - `npm run test --silent` passes (`31 files, 74 tests`)
+  - `npx vitest run src/renderer/views/useCanvasZones.test.tsx src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts src/renderer/features/canvas-engine/ZoneCreationSection.test.tsx` passes
+- Backend warnings are unchanged from earlier sessions:
+  - FastAPI `on_event` deprecations in [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py)
+  - Pydantic `dict()` deprecation in [backend/api/workflow_scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_scope_oracle.py)
+  - PWLS background-thread warning during [backend/tests/test_runtime_pydantic_canvas_reads.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_canvas_reads.py)
+  - PydanticAI `OpenAIModel` deprecation warning in [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py)
+- The worktree is still dirty in unrelated untracked paths outside this slice, including `.kilocode/package-lock.json` and several backend service/test directories; keep staging narrow
+
+Last agent: Codex
+
+Completed:
 - Fixed the zone-creation `Esc` exit regression after a zone has already been created:
   - [src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts) now syncs the Properties dock context to the active zones track when `Escape` is pressed during zone creation, so the exit prompt is shown on the correct track instead of staying pointed at stale curve/canvas context
   - updated [src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts) to assert the `Escape` path now selects the track, arms the exit prompt, and sets the Properties context to that track

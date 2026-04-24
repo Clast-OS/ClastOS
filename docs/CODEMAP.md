@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-24 (canvas reload + stale zonation recovery slice)
+**Updated:** 2026-04-24 (zone creation start-state slice)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -196,6 +196,10 @@ Tables split into `backend/database/tables/`:
   - `Escape` during zone creation now also writes a track-level Properties context for the active zones track, so the zone-exit prompt appears in the dock immediately after a keyboard exit request
 - **useCanvasKeyboardActions.test.ts** — features/canvas/hooks/useCanvasKeyboardActions.test.ts:5
   - Frontend regression coverage that the zone-creation `Escape` path now points the Properties dock at the selected track as well as arming the exit prompt
+- **useCanvasZones** — views/useCanvasZones.tsx:164
+  - Starting zone creation now also focuses the surface, syncs the Properties dock to the active zones track, and seeds an initial cursor depth so the first-edge draw state is visible immediately after clicking Create Zones
+- **useCanvasZones.test.tsx** — views/useCanvasZones.test.tsx:1
+  - Frontend regression coverage that `beginZoneCreation(...)` immediately shows the first-edge prompt and sets the Properties dock context to the active zones track
 - **canvas_sanitizer.py** — backend/services/canvas_sanitizer.py:7
   - Canvas sanitization now also clears orphaned zones-track dataset links (`zoneDatasetId`, `zoneWellId`, `zoneWellName`) when a zonation dataset has been deleted from the project
 - **test_canvases_api_sanitization.py** — backend/tests/test_canvases_api_sanitization.py:1

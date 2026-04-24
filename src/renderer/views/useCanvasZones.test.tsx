@@ -1,0 +1,36 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { CanvasDocument } from '../features/canvas-engine/models';
+import { useCanvasStore } from '../stores/canvasStore';
+import { usePropertiesStore } from '../stores/propertiesStore';
+import { useCanvasZones } from './useCanvasZones';
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+afterEach(() => {
+  document.body.innerHTML = '';
+  useCanvasStore.setState({ canvases: [], activeCanvasId: null, selectedTrackId: null, zoneCreationTrackId: null, zoneCreationExitPromptTrackId: null });
+  usePropertiesStore.getState().clearContext();
+});
+
+it('shows first-edge state immediately when zone creation begins', async () => {
+  const canvas: CanvasDocument = { canvasId: 'canvas-1', name: 'Well Canvas 1', panels: [{ panelId: 'panel-1', name: 'Panel 1', depthTrack: { width: 80 }, viewport: { depthFrom: 1000, depthTo: 1100 }, linkedToMaster: true, tracks: [{ trackId: 'track-zones', trackType: 'zones', width: 96, curves: [], label: 'Zonation', zoneDatasetId: null }] }], masterViewport: { depthFrom: 1000, depthTo: 1100 }, createdAt: '2026-04-24T00:00:00.000Z', updatedAt: '2026-04-24T00:00:00.000Z' };
+  useCanvasStore.setState({ canvases: [canvas], activeCanvasId: 'canvas-1' });
+  let beginZoneCreation: ((trackId: string) => void) | null = null;
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  document.body.appendChild(host);
+  function Test() {
+    const zones = useCanvasZones({ activeCanvas: canvas, activeCanvasId: 'canvas-1', primaryWellId: 'well-1', primaryWellName: 'Well 1', focusSurface: vi.fn(), surfaceHeight: 600, trackLayoutItems: [{ panelId: 'panel-1', trackId: 'track-zones', x: 80, width: 96 }], updateTrackProperties: vi.fn(), removeTrack: vi.fn(), setError: vi.fn() });
+    beginZoneCreation = zones.beginZoneCreation;
+    return <>{zones.zonesOverlay}</>;
+  }
+  await act(async () => { root.render(<Test />); });
+  await act(async () => { beginZoneCreation?.('track-zones'); });
+  expect(host.textContent).toContain('Click the first zone edge.');
+  expect(useCanvasStore.getState().zoneCreationTrackId).toBe('track-zones');
+  expect(usePropertiesStore.getState().context).toEqual({ type: 'track', canvasId: 'canvas-1', trackId: 'track-zones' });
+  await act(async () => root.unmount());
+});

@@ -16,6 +16,7 @@ import type {
 } from '../features/wellCanvas/types/zoneTypes';
 import type { TrackLayoutItem } from './useCanvasViewLayoutSelectors';
 import { useCanvasStore } from '../stores/canvasStore';
+import { usePropertiesStore } from '../stores/propertiesStore';
 import { consumeZoneMouse } from './zoneCreationMouse';
 
 const SNAP_PX = 10;
@@ -272,16 +273,26 @@ export function useCanvasZones(params: Params): {
     }, [activeCanvasId, updateTrackProperties, zoneTrackViews]);
 
     const beginZoneCreation = useCallback((trackId: string) => {
+        focusSurface();
+        const latestCanvasId = activeCanvasId ?? useCanvasStore.getState().activeCanvasId;
+        const latestCanvas = useCanvasStore.getState().canvases.find((canvas) => canvas.canvasId === latestCanvasId) ?? null;
+        const panel = latestCanvas?.panels.find((item) => item.tracks.some((track) => track.trackId === trackId)) ?? null;
+        const viewport = panel ? computePanelViewport(panel, surfaceHeight) : null;
         setZoneCreationTrackId(trackId);
+        selectTrack(trackId);
+        openPropertiesPanel();
+        if (latestCanvasId) {
+            usePropertiesStore.getState().setContext({ type: 'track', canvasId: latestCanvasId, trackId });
+        }
         setZoneCreationExitPromptTrackId(null);
         setState({
             pendingMd: null,
-            cursorMd: null,
+            cursorMd: viewport ? (viewport.depthFrom + viewport.depthTo) / 2 : null,
             hoverBoundary: null,
             dragBoundary: null,
             snapMd: null,
         });
-    }, [setZoneCreationExitPromptTrackId, setZoneCreationTrackId]);
+    }, [activeCanvasId, focusSurface, openPropertiesPanel, selectTrack, setZoneCreationExitPromptTrackId, setZoneCreationTrackId, surfaceHeight]);
 
     const applyOps = useCallback(async (dataset: ZoneDataset, ops: ZoneEditOp[]) => {
         if (ops.length === 0) return dataset;
