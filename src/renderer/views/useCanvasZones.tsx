@@ -15,6 +15,7 @@ import type {
 } from '../features/wellCanvas/types/zoneTypes';
 import type { TrackLayoutItem } from './useCanvasViewLayoutSelectors';
 import { useCanvasStore } from '../stores/canvasStore';
+import { consumeZoneMouse } from './zoneCreationMouse';
 
 const SNAP_PX = 10;
 const EPS = 1e-6;
@@ -436,7 +437,7 @@ export function useCanvasZones(params: Params): {
     }, [state.dragBoundary]);
 
     const handleTrackDown = useCallback((view: ZoneTrackView, event: ReactMouseEvent<HTMLDivElement>) => {
-        if (event.button !== 0) return;
+        if (!consumeZoneMouse(event)) return;
         const rect = event.currentTarget.getBoundingClientRect();
         const localY = event.clientY - rect.top;
         const boundary = findBoundaryHit(view, localY);
@@ -467,7 +468,7 @@ export function useCanvasZones(params: Params): {
     }, [activeTrackId, zoneTrackViews]);
 
     const handleCanvasClick = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
-        if (event.button !== 0) return;
+        if (!consumeZoneMouse(event)) return;
         const activeView = getTrackView(activeTrackId, zoneTrackViews);
         if (!activeView) return;
         const rect = event.currentTarget.getBoundingClientRect();

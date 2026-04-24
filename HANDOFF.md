@@ -1,6 +1,30 @@
 Last agent: Codex
 
 Completed:
+- Fixed the well-canvas zone creation/persistence slice:
+  - [src/renderer/stores/slices/canvasPersistence.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasPersistence.ts) now creates unsaved canvases with `POST /canvases` before switching to `PUT /canvases/{id}`, eliminating the expected-first-save 404 noise on new canvases
+  - the same persistence path now immediately re-saves if the canvas snapshot changed during an in-flight save, so follow-up zone/canvas edits are not dropped behind the debounce/in-flight guard
+  - added [src/renderer/views/zoneCreationMouse.ts](/Users/evaristo_ariza/ClastOS/src/renderer/views/zoneCreationMouse.ts) and wired [src/renderer/views/useCanvasZones.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/useCanvasZones.tsx) to consume zone-creation left-clicks/boundary drags at the overlay layer instead of letting them fall through to generic canvas mouse handlers
+- Added regression coverage in [src/renderer/stores/slices/canvasPersistence.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasPersistence.test.ts) for:
+  - POST-first saves on brand-new canvases
+  - retrying once more when the canvas snapshot changes during an active save
+- Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) for the new canvas-persistence behavior, test file, and zone mouse helper
+
+Next:
+- Reproduce the original well-canvas flow in the app and confirm the first zone edge now stays armed after `Create Zones` on a new/unsaved canvas
+- Fix the unrelated frontend test harness drift in [src/renderer/features/agent/components/AgentPanel.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.test.tsx) and [src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx); both now expect `window.electronAPI.onSystemResume`
+
+Warnings:
+- Full verification for this session:
+  - `cd backend && python -m pytest tests/ -v -q` passes (`195 passed, 1 skipped`)
+  - `npm run typecheck --silent` passes
+  - `npm run lint --silent` passes
+  - `npm run test` is still red outside this slice because [src/renderer/features/agent/components/AgentPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.tsx) now reads `window.electronAPI.onSystemResume`, but the two existing agent-panel tests do not mock it
+- The worktree is still dirty in unrelated untracked files outside this slice, including `.kilocode/package-lock.json` and multiple backend service/test paths already present before this pass; keep staging narrow
+
+Last agent: Codex
+
+Completed:
 - Finished the remaining live-runtime cleanup after the PydanticAI cutover:
   - removed [backend/agent/tool_exec.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_exec.py), [backend/agent/tool_defs.py](/Users/evaristo_ariza/ClastOS/backend/agent/tool_defs.py), and [backend/agent/model_tool_schema.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_tool_schema.py)
   - removed [backend/agent/tools/workflow.py](/Users/evaristo_ariza/ClastOS/backend/agent/tools/workflow.py) from the live registry and stopped exposing workflow/scoping tools through `/agent/manifest`

@@ -187,6 +187,10 @@ Tables split into `backend/database/tables/`:
 - **selectionStore** — shared/stores/selectionStore.ts
 - **plotInstanceStore** — stores/plotInstanceStore.ts
   - Persisted document runtime state for tabs (`canvasId`, `chartId`, workflow config linkage) with hydration gate
+- **canvasPersistence** — stores/slices/canvasPersistence.ts:27
+  - Canvas saves now create unsaved documents with `POST /canvases` before switching to `PUT /canvases/{id}`, and immediately resave if the snapshot changed during an in-flight save so zone/canvas edits are not dropped
+- **canvasPersistence.test.ts** — stores/slices/canvasPersistence.test.ts:1
+  - Frontend regression coverage for POST-first new-canvas saves and the mid-save snapshot retry path
 - **useWorkflowStore** — stores/workflowStore.ts:135
   - Fields: `workflows`, `activeWorkflowId`, `workflows[].lastNodeWidthPx`, `workflows[].nodes[].widthPx`
   - Actions: `setNodeWidthPx` persists per-node size and the workflow's last-used size
@@ -675,6 +679,8 @@ Tables split into `backend/database/tables/`:
 - **Zones track properties**: src/renderer/features/canvas-engine/ZonesTrackPropertiesSection.tsx:7
 - **Dataset properties editor**: src/renderer/features/canvas-engine/DatasetInspectorCard.tsx:10 (`unassigned` + `zonation` type switching)
 - **Create-zones session wiring**: src/renderer/views/useWellCanvasSession.ts:26
+- **Zone mouse isolation**: src/renderer/views/zoneCreationMouse.ts:3, src/renderer/views/useCanvasZones.tsx:161
+  - Zone-creation left-clicks and boundary drags are consumed at the overlay layer so first-edge placement does not fall through to generic canvas mouse handlers
 
 ### Backend — Empty Dataset Flow (2026-04-10)
 - **Empty dataset creation defaults to `unassigned`**: backend/services/project_datasets.py:12

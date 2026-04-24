@@ -24,53 +24,73 @@ export function initStoreRefs(set: SetState, get: GetState): void {
 export function getSetState(): SetState { return _storeSet; }
 export function getGetState(): GetState { return _storeGet; }
 
+function getCanvasSnapshot(canvasId: string, get: GetState) {
+    const canvas = get().canvases.find((item) => item.canvasId === canvasId);
+    if (!canvas) return null;
+    return {
+        canvas,
+        snapshot: JSON.stringify({ name: canvas.name, canvas_json: canvas }),
+    };
+}
+
+async function saveSnapshot(canvasId: string, snapshot: NonNullable<ReturnType<typeof getCanvasSnapshot>>) {
+    const body = JSON.stringify({ name: snapshot.canvas.name, canvas_json: snapshot.canvas });
+    if (!persistedCanvasIds.has(canvasId)) {
+        await fetchBackend('/canvases', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ canvas_id: canvasId, name: snapshot.canvas.name, canvas_json: snapshot.canvas }),
+        });
+        return;
+    }
+    try {
+        await fetchBackend(`/canvases/${canvasId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body,
+        });
+    } catch (err: unknown) {
+        if (!(err instanceof BackendRequestError) || err.status !== 404) throw err;
+        await fetchBackend('/canvases', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ canvas_id: canvasId, name: snapshot.canvas.name, canvas_json: snapshot.canvas }),
+        });
+    }
+}
+
 export async function persistCanvasDocument(canvasId: string, get: GetState): Promise<void> {
     if (saveInFlight.has(canvasId)) return;
-    const canvas = get().canvases.find((c) => c.canvasId === canvasId);
-    if (!canvas) return;
-    const snapshot = JSON.stringify({ name: canvas.name, canvas_json: canvas });
-    const prev = lastPersistedSnapshots.get(canvasId);
-    if (prev === snapshot) return;
+    const initial = getCanvasSnapshot(canvasId, get);
+    if (!initial || lastPersistedSnapshots.get(canvasId) === initial.snapshot) return;
 
     const promise = (async () => {
         try {
-            await fetchBackend(`/canvases/${canvasId}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: canvas.name, canvas_json: canvas }),
-            });
-            lastPersistedSnapshots.set(canvasId, snapshot);
-            persistedCanvasIds.add(canvasId);
-            _storeSet((s) => ({
-                saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: 'saved' },
-                isDirty: { ...s.isDirty, [canvasId]: false },
-            }));
-        } catch (err: unknown) {
-            if (err instanceof BackendRequestError && err.status === 404) {
-                try {
-                    await fetchBackend('/canvases', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ canvas_id: canvasId, name: canvas.name, canvas_json: canvas }),
-                    });
-                    lastPersistedSnapshots.set(canvasId, snapshot);
-                    persistedCanvasIds.add(canvasId);
-                    _storeSet((s) => ({
-                        saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: 'saved' },
-                        isDirty: { ...s.isDirty, [canvasId]: false },
-                    }));
-                } catch {
-                    _storeSet((s) => ({
-                        saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: null },
-                    }));
-                }
-            } else {
+            let snapshot: ReturnType<typeof getCanvasSnapshot> = initial;
+            while (snapshot && lastPersistedSnapshots.get(canvasId) !== snapshot.snapshot) {
+                await saveSnapshot(canvasId, snapshot);
+                lastPersistedSnapshots.set(canvasId, snapshot.snapshot);
+                persistedCanvasIds.add(canvasId);
                 _storeSet((s) => ({
-                    saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: null },
+                    saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: 'saved' },
+                    isDirty: { ...s.isDirty, [canvasId]: false },
                 }));
+                const latest = getCanvasSnapshot(canvasId, get);
+                snapshot = latest && latest.snapshot !== snapshot.snapshot ? latest : null;
             }
+        } catch {
+            _storeSet((s) => ({
+                saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: null },
+            }));
+            _storeSet((s) => ({
+                isDirty: { ...s.isDirty, [canvasId]: true },
+            }));
         } finally {
             saveInFlight.delete(canvasId);
+            const latest = getCanvasSnapshot(canvasId, get);
+            if (latest && lastPersistedSnapshots.get(canvasId) !== latest.snapshot) {
+                void persistCanvasDocument(canvasId, get);
+            }
         }
     })();
     saveInFlight.set(canvasId, promise);
