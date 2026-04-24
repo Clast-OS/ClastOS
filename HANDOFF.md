@@ -1,6 +1,10 @@
 Last agent: Codex
 
 Completed:
+- Restored the well-canvas `Esc` exit path for zone creation:
+  - [src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboardActions.ts) now treats `Escape` as a zone-creation-specific action first, reselecting the active zonation track so the two finalization choices appear in the Properties tab
+  - [src/renderer/features/canvas/hooks/useCanvasKeyboard.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboard.ts) and [src/renderer/views/useWellCanvasSession.ts](/Users/evaristo_ariza/ClastOS/src/renderer/views/useWellCanvasSession.ts) now pass `zoneCreationTrackId` through the keyboard path
+  - added [src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts) to lock the `Esc` behavior down
 - Reverted commit `c4a32c4` (`wip(frontend): TASK-XXX — restore zone escape flow`) at the user’s request, restoring the repo to the prior zone-canvas version while keeping the earlier canvas-save hardening from commit `409f605`
 - Fixed the well-canvas zone creation/persistence slice:
   - [src/renderer/stores/slices/canvasPersistence.ts](/Users/evaristo_ariza/ClastOS/src/renderer/stores/slices/canvasPersistence.ts) now creates unsaved canvases with `POST /canvases` before switching to `PUT /canvases/{id}`, eliminating the expected-first-save 404 noise on new canvases
@@ -12,7 +16,7 @@ Completed:
 - Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) for the new canvas-persistence behavior, test file, and zone mouse helper
 
 Next:
-- If `Esc` still needs to exit zone creation, re-approach it from the pre-revert baseline instead of reapplying the reverted keyboard patch verbatim
+- Reproduce the live well-canvas flow and confirm `Esc` consistently opens the finalization choices in the Properties tab after a zone has been created
 - Reproduce the original well-canvas flow in the app and confirm the first zone edge now stays armed after `Create Zones` on a new/unsaved canvas
 - Fix the unrelated frontend test harness drift in [src/renderer/features/agent/components/AgentPanel.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.test.tsx) and [src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx); both now expect `window.electronAPI.onSystemResume`
 

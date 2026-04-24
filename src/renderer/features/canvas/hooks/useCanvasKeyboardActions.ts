@@ -3,6 +3,7 @@ import type { CurveOnTrack } from '../../canvas-engine/models';
 
 interface ActionDeps {
     activeCanvas: { canvasId: string; panels: Array<{ panelId: string; tracks: Array<{ trackId: string; curves: CurveOnTrack[] }> }> } | null;
+    zoneCreationTrackId: string | null;
     selectedCurveContext: { panelId: string; track: { trackId: string }; curve: CurveOnTrack } | null;
     selectedCurveSubItem: string | null;
     selectedTrack: { trackId: string } | null;
@@ -18,11 +19,17 @@ interface ActionDeps {
 }
 
 export function handleCanvasActions(event: React.KeyboardEvent<HTMLDivElement>, deps: ActionDeps): boolean {
-    const { activeCanvas, selectedCurveContext, selectedCurveSubItem, selectedTrack, pendingAdditiveSelectRef, removeCurveFromTrack, removeTrack, selectCurve, selectTrack, closePropertiesPanel, setIsJumpDepthOpen, addTrack, applyCurveFill } = deps;
+    const { activeCanvas, zoneCreationTrackId, selectedCurveContext, selectedCurveSubItem, selectedTrack, pendingAdditiveSelectRef, removeCurveFromTrack, removeTrack, selectCurve, selectTrack, closePropertiesPanel, setIsJumpDepthOpen, addTrack, applyCurveFill } = deps;
 
     if (event.key === 'Escape') {
         event.preventDefault();
         setIsJumpDepthOpen(false);
+        if (zoneCreationTrackId) {
+            selectCurve(null);
+            selectTrack(zoneCreationTrackId);
+            pendingAdditiveSelectRef.current = false;
+            return true;
+        }
         closePropertiesPanel();
         selectCurve(null);
         selectTrack(null);

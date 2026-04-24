@@ -10,6 +10,7 @@ interface UseCanvasKeyboardParams {
     activeCanvasId: string | null;
     activeDepthRange: { depthFrom: number; depthTo: number } | null;
     canvases: Array<{ canvasId: string; name: string }>;
+    zoneCreationTrackId: string | null;
     selectedTrackId: string | null;
     selectedTrack: { trackId: string; curves: CurveOnTrack[] } | null;
     selectedCurveContext: { panelId: string; track: { trackId: string; curves: CurveOnTrack[] }; curve: CurveOnTrack } | null;
@@ -33,7 +34,7 @@ interface UseCanvasKeyboardParams {
 }
 
 export function useCanvasKeyboard(params: UseCanvasKeyboardParams) {
-    const { activeCanvas, activeCanvasId, activeDepthRange, canvases, selectedTrackId, selectedTrack, selectedCurveContext, selectedCurveSubItem, cursorDepth, nextCanvasName, pendingAdditiveSelectRef, createCanvas, setActiveCanvas, addTrack, addCurveToTrack, removeCurveFromTrack, removeTrack, selectCurve, selectTrack, closePropertiesPanel, updatePrimaryViewport, setIsJumpDepthOpen, setJumpDepthDraft, applyCurveFill } = params;
+    const { activeCanvas, activeCanvasId, activeDepthRange, canvases, zoneCreationTrackId, selectedTrackId, selectedTrack, selectedCurveContext, selectedCurveSubItem, cursorDepth, nextCanvasName, pendingAdditiveSelectRef, createCanvas, setActiveCanvas, addTrack, addCurveToTrack, removeCurveFromTrack, removeTrack, selectCurve, selectTrack, closePropertiesPanel, updatePrimaryViewport, setIsJumpDepthOpen, setJumpDepthDraft, applyCurveFill } = params;
 
     const handleCanvasKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (!activeCanvas) return;
@@ -46,7 +47,7 @@ export function useCanvasKeyboard(params: UseCanvasKeyboardParams) {
         const fullDepthTo = activeDepthRange?.depthTo ?? masterViewport.depthTo;
 
         if (handleCanvasShortcuts(event, { activeCanvas, activeCanvasId, canvases, selectedCurveContext, nextCanvasName, createCanvas, setActiveCanvas, addCurveToTrack })) return;
-        if (handleCanvasActions(event, { activeCanvas, selectedCurveContext, selectedCurveSubItem, selectedTrack, pendingAdditiveSelectRef, removeCurveFromTrack, removeTrack, selectCurve, selectTrack, closePropertiesPanel, setIsJumpDepthOpen, addTrack, applyCurveFill })) return;
+        if (handleCanvasActions(event, { activeCanvas, zoneCreationTrackId, selectedCurveContext, selectedCurveSubItem, selectedTrack, pendingAdditiveSelectRef, removeCurveFromTrack, removeTrack, selectCurve, selectTrack, closePropertiesPanel, setIsJumpDepthOpen, addTrack, applyCurveFill })) return;
 
         const tracks = activeCanvas.panels.flatMap((p) => p.tracks);
         if (handleCanvasNavigation(event, tracks, { activeCanvasId, selectedTrackId, selectedCurveContext, selectTrack })) return;
