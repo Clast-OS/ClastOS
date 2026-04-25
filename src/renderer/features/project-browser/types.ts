@@ -55,3 +55,11 @@ export interface DeleteConfirm {
     topMd?: number | null;
     baseMd?: number | null;
 }
+
+export interface TrashItem {
+    id: string;
+    type: 'well' | 'dataset' | 'curve';
+    name: string;
+    parent: string | null;
+    child_count?: number;
+}

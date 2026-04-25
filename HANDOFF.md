@@ -1,6 +1,40 @@
 Last agent: Codex
 
 Completed:
+- Added a project-browser Trash surface for soft-deleted wells, datasets, and curves:
+  - [src/renderer/features/project-browser/components/TrashSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/components/TrashSection.tsx) shows a collapsible Trash row under the project tree with item count, inactive item list, parent context, curve counts for datasets, and restore actions
+  - [src/renderer/features/project-browser/trashApi.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/trashApi.ts) wraps the trash list/restore/empty endpoints
+  - [src/renderer/features/project-browser/ProjectBrowser.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/ProjectBrowser.tsx) refreshes Trash after deletes and refreshes the browser after restores
+- Added backend trash APIs and database helpers:
+  - [backend/api/project_trash.py](/Users/evaristo_ariza/ClastOS/backend/api/project_trash.py) adds `GET /projects/trash`, `POST /projects/trash/{item_type}/{item_id}/restore`, and `POST /projects/trash/empty`
+  - [backend/database/project_entities/trash.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities/trash.py) lists top-level inactive items without duplicating child curves for a deleted dataset/well
+  - [backend/database/project_entities/trash_restore.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities/trash_restore.py) restores wells, datasets, or curves by reactivating the necessary parent rows
+  - `POST /projects/trash/empty` intentionally returns a plain-English `501` explaining that permanent purge needs a safe project compaction step, because the current data-model rule still says never hard-delete database rows
+- Added [backend/tests/test_project_trash.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_project_trash.py) coverage for dataset/curve trash listing and restore behavior
+
+Next:
+- Design the real “Empty Trash” implementation as a project compaction/rewrite workflow if product wants storage-reclaiming purge, including backup/validate/swap semantics rather than live DuckDB row deletes
+- Consider adding a dedicated trash provenance table before compaction work, so restoring a dataset does not have to infer which inactive child curves belonged to that dataset deletion
+- Re-test the live Project Browser flow: delete `Vsh_Results`, expand Trash, restore it, then confirm the dataset returns to the tree
+
+Warnings:
+- Full verification for this session:
+  - `cd backend && python -m pytest tests/ -v -q` passes (`202 passed, 1 skipped`)
+  - `npm run typecheck --silent` passes
+  - `npm run lint --silent` passes
+  - `npm run test --silent` passes (`34 files, 77 tests`)
+  - `cd backend && python -m pytest tests/test_project_trash.py tests/test_project_entity_deletes.py tests/test_project_entity_file_delete.py -q` passes (`6 passed`)
+- `Empty Trash` is visible but not a physical purge yet; the backend returns `501` with “Permanent purge needs project compaction; inactive rows are preserved for now.”
+- Backend warnings are unchanged from earlier sessions:
+  - FastAPI `on_event` deprecations in [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py)
+  - Pydantic `dict()` deprecation in [backend/api/workflow_scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_scope_oracle.py)
+  - PWLS background-thread warning during [backend/tests/test_runtime_pydantic_canvas_reads.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_canvas_reads.py)
+  - PydanticAI `OpenAIModel` deprecation warning in [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py)
+- The worktree still has unrelated untracked paths outside this slice, including `.kilocode/package-lock.json` and several backend service/test directories; keep staging narrow
+
+Last agent: Codex
+
+Completed:
 - Replaced the remaining dataset hard-delete path with a soft-delete flow to avoid DuckDB’s on-disk parent-row delete crash:
   - the lineage-order fix removed the FK `ConstraintException`, but deleting the `datasets` row on a real DuckDB file still triggered `InternalException: Attempting to dereference an optional pointer that is not set`
   - [backend/database/project_entities/delete_curve.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities/delete_curve.py) now detaches descendants deepest-first and marks the target curve inactive instead of physically deleting it

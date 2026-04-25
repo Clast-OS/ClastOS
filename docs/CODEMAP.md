@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-25 (dataset soft-delete fallback)
+**Updated:** 2026-04-25 (project trash browser)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -46,6 +46,11 @@
 - DELETE /projects/curves/{curve_id} — backend/api/project_items.py:56
 - POST /admin/cleanup-empty-curves — backend/api/project_items.py:15
 
+### Project Trash
+- GET /projects/trash — backend/api/project_trash.py:12
+- POST /projects/trash/empty — backend/api/project_trash.py:20
+- POST /projects/trash/{item_type}/{item_id}/restore — backend/api/project_trash.py:28
+
 ### Project Text Curves
 - GET /text-curve-data/{curve_id} — backend/api/project_text_curves.py:25
 - DELETE /text-curve-data/{curve_id}/{depth} — backend/api/project_text_curves.py:11
@@ -59,10 +64,16 @@
   - Dataset removal now deactivates the dataset after deactivating its curves leaf-to-root, avoiding DuckDB’s on-disk parent-row delete internal error while still removing the dataset from active project views
 - **delete_curve.py** — backend/database/project_entities/delete_curve.py:6
   - Curve removal now detaches descendant lineage one row at a time, deepest-first, and marks the source curve inactive instead of deleting the row
+- **trash.py** — backend/database/project_entities/trash.py:6
+  - Lists top-level inactive wells, datasets, and curves for the project-browser Trash view without duplicating curves hidden by an inactive parent dataset/well
+- **trash_restore.py** — backend/database/project_entities/trash_restore.py:5
+  - Restores soft-deleted wells, datasets, or curves by reactivating the item and required active-tree parents
 - **test_project_entity_deletes.py** — backend/tests/test_project_entity_deletes.py:36
   - Regression coverage for soft-deleting cross-dataset refs plus same-dataset lineage chains
 - **test_project_entity_file_delete.py** — backend/tests/test_project_entity_file_delete.py:10
   - File-backed regression for workflow-result dataset deletion on a real DuckDB file, ensuring the dataset disappears from `get_wells_with_datasets(...)` without triggering DuckDB internals
+- **test_project_trash.py** — backend/tests/test_project_trash.py:11
+  - Regression coverage for Trash listing and restoring dataset/curve soft-deletes
 
 ### Crossplot
 - GET /crossplot/data — backend/api/crossplot.py:30
@@ -181,7 +192,11 @@ Tables split into `backend/database/tables/`:
 
 ## Project Browser
 - **ProjectBrowser.tsx** — src/renderer/features/project-browser/ProjectBrowser.tsx:53
-  - F2 rename now skips zonation leaf rows so zone removal does not fall into the dataset rename path
+  - F2 rename now skips zonation leaf rows so zone removal does not fall into the dataset rename path; the browser now refreshes a Trash section after deletes
+- **TrashSection.tsx** — src/renderer/features/project-browser/components/TrashSection.tsx:13
+  - Collapsible Trash row showing inactive wells/datasets/curves with restore controls and a guarded Empty Trash affordance
+- **trashApi.ts** — src/renderer/features/project-browser/trashApi.ts:4
+  - Frontend helpers for project Trash list, restore, and guarded empty requests
 - **DatasetNode.tsx** — src/renderer/features/project-browser/components/DatasetNode.tsx:62
   - Zonation rows now expose the project-browser context menu on right-click with stable zone node ids
 - **ProjectContextMenu.tsx** — src/renderer/features/project-browser/components/ProjectContextMenu.tsx:55

@@ -1,0 +1,80 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { ChevronDown, ChevronRight, RotateCcw, Trash2 } from 'lucide-react';
+import { BackendRequestError } from '../../../lib/backendClient';
+import type { TrashItem } from '../types';
+import { emptyTrash, getTrashItems, restoreTrashItem } from '../trashApi';
+
+interface Props {
+    activeProjectId?: string;
+    refreshToken: number;
+    onRestored: () => void;
+}
+
+const TrashSection: React.FC<Props> = ({ activeProjectId, refreshToken, onRestored }) => {
+    const [expanded, setExpanded] = useState(false);
+    const [items, setItems] = useState<TrashItem[]>([]);
+    const [message, setMessage] = useState<string | null>(null);
+    const load = useCallback(async () => {
+        if (!activeProjectId) {
+            setItems([]);
+            return;
+        }
+        try {
+            setItems(await getTrashItems());
+        } catch {
+            setItems([]);
+        }
+    }, [activeProjectId]);
+
+    useEffect(() => { void load(); }, [load, refreshToken]);
+
+    const restore = useCallback(async (item: TrashItem) => {
+        await restoreTrashItem(item);
+        setMessage(`Restored ${item.name}`);
+        await load();
+        onRestored();
+    }, [load, onRestored]);
+
+    const empty = useCallback(async () => {
+        try {
+            await emptyTrash();
+        } catch (error) {
+            const fallback = 'Empty Trash needs a safe project compaction step first.';
+            setMessage(error instanceof BackendRequestError ? error.message : fallback);
+        }
+    }, []);
+    const labelFor = (item: TrashItem) => item.type === 'dataset' && item.child_count !== undefined
+        ? `${item.type} · ${item.child_count} curves`
+        : item.type;
+
+    return (
+        <div className="border-t border-[#1E2530] py-1">
+            <button onClick={() => setExpanded(!expanded)} className="flex h-[28px] w-full items-center px-2 text-left hover:bg-[#161B22]">
+                {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
+                <Trash2 size={14} className="ml-1 mr-2 text-[#64748B]" />
+                <span className="text-[12px] font-inter text-[#94A3B8]">Trash</span>
+                <span className="ml-auto font-mono text-[10px] text-[#64748B]">{items.length}</span>
+            </button>
+            {expanded && (
+                <div className="px-2 pb-2">
+                    <button onClick={empty} className="mb-1 text-[10px] text-[#64748B] hover:text-[#F0F4F8]">Empty Trash</button>
+                    {message && <div className="mb-1 text-[10px] text-[#94A3B8]">{message}</div>}
+                    {items.length === 0 && <div className="px-2 py-2 text-[10px] italic text-[#4B5563]">Trash is empty</div>}
+                    {items.map((item) => (
+                        <div key={`${item.type}-${item.id}`} className="flex items-center gap-1 rounded-[6px] px-2 py-1 hover:bg-[#161B22]">
+                            <div className="min-w-0 flex-1">
+                                <div className="truncate text-[11px] text-[#CBD5E1]">{item.name}</div>
+                                <div className="truncate text-[9px] text-[#64748B]">{item.parent ?? 'Project'} · {labelFor(item)}</div>
+                            </div>
+                            <button title="Restore" onClick={() => void restore(item)} className="text-[#64748B] hover:text-[#3B82F6]">
+                                <RotateCcw size={12} />
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default React.memo(TrashSection);

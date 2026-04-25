@@ -13,6 +13,7 @@ from api import (
     inventory as inventory_api,
     loading,
     project_items,
+    project_trash,
     projects,
     scope as scope_api,
     vault,
@@ -37,6 +38,7 @@ app.include_router(auth.router)
 app.include_router(agent.router)
 app.include_router(projects.router)
 app.include_router(project_items.router)
+app.include_router(project_trash.router)
 app.include_router(vault.router)
 app.include_router(loading.router)
 app.include_router(curves.router)

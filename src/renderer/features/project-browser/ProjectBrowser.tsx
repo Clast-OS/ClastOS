@@ -7,6 +7,7 @@ import { fetchBackend } from '../../lib/fetchBackend';
 import WellNode from './components/WellNode';
 import ProjectContextMenu from './components/ProjectContextMenu';
 import DeleteConfirmBox from './components/DeleteConfirmBox';
+import TrashSection from './components/TrashSection';
 import { useProjectBrowserEffects } from './hooks/useProjectBrowserEffects';
 import { useProjectBrowserInspectActions, useProjectBrowserDeleteActions, useProjectBrowserOpenActions } from './hooks/useProjectBrowserActions';
 import type { ContextMenuState, DeleteConfirm, Well } from './types';
@@ -21,6 +22,7 @@ const ProjectBrowser: React.FC = () => {
     const [formationTops, setFormationTops] = useState<Record<string, { depth: number; value: string }[]>>({});
     const [renaming, setRenaming] = useState<{ id: string; type: string; currentName: string } | null>(null);
     const [newName, setNewName] = useState('');
+    const [trashRefreshKey, setTrashRefreshKey] = useState(0);
 
     const { wells, refreshProjectBrowser, activeProject } = useProjectStore(useShallow((s) => ({ wells: s.wells, refreshProjectBrowser: s.refreshProjectBrowser, activeProject: s.activeProject })));
     const { canvases, saveStatusByCanvasId, setActiveCanvas, setActiveWell, inspectProjectCurve, inspectProjectDataset, inspectProjectWell, openWellCanvasForWell } = useCanvasStore(useShallow((s) => ({ canvases: s.canvases, saveStatusByCanvasId: s.saveStatusByCanvasId, setActiveCanvas: s.setActiveCanvas, setActiveWell: s.setActiveWell, inspectProjectCurve: s.inspectProjectCurve, inspectProjectDataset: s.inspectProjectDataset, inspectProjectWell: s.inspectProjectWell, openWellCanvasForWell: s.openWellCanvasForWell })));
@@ -30,6 +32,11 @@ const ProjectBrowser: React.FC = () => {
     useProjectBrowserEffects({ containerRef, activeProject, wells, expandedNodes, selectedNode, deleteConfirm, setLoading, setExpandedNodes, setContextMenu, setDeleteConfirm, refreshProjectBrowser });
 
     const { handleDelete } = useProjectBrowserDeleteActions(setDeleteConfirm, setSelectedNode, refreshProjectBrowser, wells);
+
+    const handleConfirmDelete = useCallback(async (confirm: DeleteConfirm) => {
+        await handleDelete(confirm);
+        setTrashRefreshKey((value) => value + 1);
+    }, [handleDelete]);
 
     const handleRename = useCallback(async () => {
         if (!renaming || !newName.trim()) return;
@@ -101,7 +108,8 @@ const ProjectBrowser: React.FC = () => {
                         ))
                 }
             </div>
-            <DeleteConfirmBox deleteConfirm={deleteConfirm} projectUnit={projectUnit} onConfirm={(c) => void handleDelete(c)} onCancel={() => setDeleteConfirm(null)} />
+            <TrashSection activeProjectId={activeProject?.project_id} refreshToken={trashRefreshKey} onRestored={refreshProjectBrowser} />
+            <DeleteConfirmBox deleteConfirm={deleteConfirm} projectUnit={projectUnit} onConfirm={(c) => void handleConfirmDelete(c)} onCancel={() => setDeleteConfirm(null)} />
             <ProjectContextMenu contextMenu={contextMenu} onOpenWell={handleOpenWell} onSetDeleteConfirm={setDeleteConfirm} onClose={() => setContextMenu(null)} onRename={(id, type, name) => { setRenaming({ id, type, currentName: name }); setNewName(name); }} />
         </div>
     );

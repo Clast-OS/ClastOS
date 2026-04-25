@@ -5,6 +5,8 @@ import duckdb
 from .current_user import get_current_user, get_project_id_and_name
 from .delete_curve import hard_delete_curve
 from .delete_dataset import hard_delete_dataset
+from .trash import list_trash_items
+from .trash_restore import restore_trash_item
 
 
 def get_wells_with_datasets(conn: duckdb.DuckDBPyConnection) -> List[Dict[str, Any]]:
