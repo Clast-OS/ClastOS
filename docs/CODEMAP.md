@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-25 (dataset delete lineage ordering)
+**Updated:** 2026-04-25 (dataset soft-delete fallback)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -52,15 +52,17 @@
 
 ### Project Entity Deletes
 - **project_entities package entrypoint** — backend/database/project_entities/__init__.py:1
-  - Live Python imports currently resolve to this split package instead of the sibling `backend/database/project_entities.py` module; it re-exports the current user/project helpers plus the active hard-delete implementations
+  - Live Python imports currently resolve to this split package instead of the sibling `backend/database/project_entities.py` module; it re-exports the current user/project helpers plus the active dataset/curve removal implementations
 - **curve_lineage.py** — backend/database/project_entities/curve_lineage.py:5
   - Shared lineage helpers for project-item deletes: descendant detachment order is deepest-first, and dataset delete order is leaf-to-root so DuckDB self-referential `parent_curve_id` chains can be dismantled safely
 - **delete_dataset.py** — backend/database/project_entities/delete_dataset.py:7
-  - Hard dataset deletes now walk dataset curves leaf-to-root through `hard_delete_curve(...)`, which fixes same-dataset version chains such as `Vsh_Results` workflow outputs (`v1 -> v2 -> v3`)
+  - Dataset removal now deactivates the dataset after deactivating its curves leaf-to-root, avoiding DuckDB’s on-disk parent-row delete internal error while still removing the dataset from active project views
 - **delete_curve.py** — backend/database/project_entities/delete_curve.py:6
-  - Hard curve deletes now detach descendant lineage one row at a time, deepest-first, before removing the source curve and its owned data/gap rows
+  - Curve removal now detaches descendant lineage one row at a time, deepest-first, and marks the source curve inactive instead of deleting the row
 - **test_project_entity_deletes.py** — backend/tests/test_project_entity_deletes.py:36
-  - Regression coverage for cross-dataset refs plus same-dataset lineage chains that previously broke project-browser dataset deletes
+  - Regression coverage for soft-deleting cross-dataset refs plus same-dataset lineage chains
+- **test_project_entity_file_delete.py** — backend/tests/test_project_entity_file_delete.py:10
+  - File-backed regression for workflow-result dataset deletion on a real DuckDB file, ensuring the dataset disappears from `get_wells_with_datasets(...)` without triggering DuckDB internals
 
 ### Crossplot
 - GET /crossplot/data — backend/api/crossplot.py:30

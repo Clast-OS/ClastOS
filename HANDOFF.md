@@ -1,25 +1,26 @@
 Last agent: Codex
 
 Completed:
-- Fixed the remaining dataset-delete foreign key failure for workflow result datasets like `Vsh_Results`:
-  - the first pass handled cross-dataset parent links but still failed on same-dataset version chains (`v1 -> v2 -> v3`) because DuckDB rejects bulk self-FK updates on `curves.parent_curve_id`
-  - added [backend/database/project_entities/curve_lineage.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities/curve_lineage.py) to compute descendant detachment order and dataset leaf-to-root delete order
-  - [backend/database/project_entities/delete_curve.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities/delete_curve.py) now detaches descendant curves one row at a time, deepest-first, before deleting the source curve and its `depth_gaps` / curve-data rows
-  - [backend/database/project_entities/delete_dataset.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities/delete_dataset.py) now deletes dataset curves leaf-to-root via `hard_delete_curve(...)`, which unblocks same-dataset version chains like the live `Vsh_Results` repro
-- Extended [backend/tests/test_project_entity_deletes.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_project_entity_deletes.py) to cover both cross-dataset refs and the exact same-dataset lineage-chain shape that was still failing in the project browser
+- Replaced the remaining dataset hard-delete path with a soft-delete flow to avoid DuckDB’s on-disk parent-row delete crash:
+  - the lineage-order fix removed the FK `ConstraintException`, but deleting the `datasets` row on a real DuckDB file still triggered `InternalException: Attempting to dereference an optional pointer that is not set`
+  - [backend/database/project_entities/delete_curve.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities/delete_curve.py) now detaches descendants deepest-first and marks the target curve inactive instead of physically deleting it
+  - [backend/database/project_entities/delete_dataset.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities/delete_dataset.py) now walks curves leaf-to-root, deactivates them, and then marks the dataset inactive instead of issuing `DELETE FROM datasets`
+  - [backend/database/project_entities/__init__.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities/__init__.py) now filters `get_wells_with_datasets(...)` to active datasets/curves only, so soft-deleted project-browser items disappear immediately
+  - [backend/api/project_items.py](/Users/evaristo_ariza/ClastOS/backend/api/project_items.py) audit descriptions now say `Deactivated ...` instead of `Hard-deleted ...`
+- Added [backend/tests/test_project_entity_file_delete.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_project_entity_file_delete.py) to lock down the real file-backed `Vsh_Results` pattern: deleting a same-dataset version chain on disk should hide the dataset from `/projects/wells` without tripping DuckDB internals
 
 Next:
-- Restart the live backend/app process and re-test deleting `Vsh_Results` in the project browser; the backend process serving port `57215` was still running older delete logic from before this follow-up patch
+- Re-test deleting `Vsh_Results` in the live app after the backend restart and confirm the row disappears from the project browser without the old DuckDB `InternalException`
 - Decide whether to reconcile or remove the duplicate tracked module [backend/database/project_entities.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities.py), since the live runtime currently imports the split package directory instead
 - If we keep the split package, consider tracking the rest of that package slice intentionally and cleaning up the shadowed-module ambiguity in a dedicated refactor
 
 Warnings:
 - Full verification for this session:
-  - `cd backend && python -m pytest tests/ -v -q` passes (`199 passed, 1 skipped`)
+  - `cd backend && python -m pytest tests/ -v -q` passes (`200 passed, 1 skipped`)
   - `npm run typecheck --silent` passes
   - `npm run lint --silent` passes
   - `npm run test --silent` passes (`34 files, 77 tests`)
-  - `cd backend && python -m pytest tests/test_project_entity_deletes.py -q` passes (`3 passed`)
+  - `cd backend && python -m pytest tests/test_project_entity_deletes.py tests/test_project_entity_file_delete.py -q` passes (`4 passed`)
 - Backend warnings are unchanged from earlier sessions:
   - FastAPI `on_event` deprecations in [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py)
   - Pydantic `dict()` deprecation in [backend/api/workflow_scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_scope_oracle.py)

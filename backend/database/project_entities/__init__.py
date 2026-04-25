@@ -11,10 +11,10 @@ def get_wells_with_datasets(conn: duckdb.DuckDBPyConnection) -> List[Dict[str, A
     """Get all wells with their datasets and curves."""
     well_rows = conn.execute("""
         SELECT w.well_id, w.well_name,
-            (SELECT COUNT(DISTINCT c.curve_id) FROM curves c JOIN datasets d2 ON d2.dataset_id = c.dataset_id WHERE d2.well_id = w.well_id AND c.point_count > 0) as curve_count,
-            (SELECT MIN(c.depth_from) FROM curves c JOIN datasets d2 ON d2.dataset_id = c.dataset_id WHERE d2.well_id = w.well_id AND c.point_count > 0) as depth_from,
-            (SELECT MAX(c.depth_to) FROM curves c JOIN datasets d2 ON d2.dataset_id = c.dataset_id WHERE d2.well_id = w.well_id AND c.point_count > 0) as depth_to,
-            (SELECT MAX(d.date_loaded) FROM datasets d WHERE d.well_id = w.well_id) as date_loaded
+            (SELECT COUNT(DISTINCT c.curve_id) FROM curves c JOIN datasets d2 ON d2.dataset_id = c.dataset_id WHERE d2.well_id = w.well_id AND d2.is_active = TRUE AND c.is_active = TRUE AND c.point_count > 0) as curve_count,
+            (SELECT MIN(c.depth_from) FROM curves c JOIN datasets d2 ON d2.dataset_id = c.dataset_id WHERE d2.well_id = w.well_id AND d2.is_active = TRUE AND c.is_active = TRUE AND c.point_count > 0) as depth_from,
+            (SELECT MAX(c.depth_to) FROM curves c JOIN datasets d2 ON d2.dataset_id = c.dataset_id WHERE d2.well_id = w.well_id AND d2.is_active = TRUE AND c.is_active = TRUE AND c.point_count > 0) as depth_to,
+            (SELECT MAX(d.date_loaded) FROM datasets d WHERE d.well_id = w.well_id AND d.is_active = TRUE) as date_loaded
         FROM wells w WHERE w.is_active = TRUE ORDER BY date_loaded DESC NULLS LAST
     """).fetchall()
     unit_system = conn.execute("SELECT unit_system FROM projects LIMIT 1").fetchone()
@@ -22,10 +22,10 @@ def get_wells_with_datasets(conn: duckdb.DuckDBPyConnection) -> List[Dict[str, A
     wells = []
     for wr in well_rows:
         well_id = wr[0]
-        ds_rows = conn.execute("SELECT d.dataset_id, d.dataset_name, d.dataset_type FROM datasets d WHERE d.well_id = ? AND EXISTS (SELECT 1 FROM curves c WHERE c.dataset_id = d.dataset_id AND c.point_count > 0) ORDER BY d.dataset_name", [well_id]).fetchall()
+        ds_rows = conn.execute("SELECT d.dataset_id, d.dataset_name, d.dataset_type FROM datasets d WHERE d.well_id = ? AND d.is_active = TRUE AND EXISTS (SELECT 1 FROM curves c WHERE c.dataset_id = d.dataset_id AND c.is_active = TRUE AND c.point_count > 0) ORDER BY d.dataset_name", [well_id]).fetchall()
         datasets = []
         for dr in ds_rows:
-            c_rows = conn.execute("SELECT curve_id, curve_name, unit_original, curve_type, point_count FROM curves WHERE dataset_id = ? AND point_count > 0 ORDER BY curve_name", [dr[0]]).fetchall()
+            c_rows = conn.execute("SELECT curve_id, curve_name, unit_original, curve_type, point_count FROM curves WHERE dataset_id = ? AND is_active = TRUE AND point_count > 0 ORDER BY curve_name", [dr[0]]).fetchall()
             datasets.append({"id": dr[0], "name": dr[1], "dataset_type": dr[2], "curves": [{"curve_id": c[0], "name": c[1], "unit": c[2], "category": c[3], "point_count": c[4]} for c in c_rows]})
         zd_rows = conn.execute("SELECT id, name, kind FROM zone_datasets WHERE well_id = ? ORDER BY name", [well_id]).fetchall()
         for zr in zd_rows:

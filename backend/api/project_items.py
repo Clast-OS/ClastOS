@@ -137,7 +137,6 @@ async def delete_well(well_id: str) -> Dict[str, Any]:
 
 @router.delete("/datasets/{dataset_id}")
 async def delete_dataset(dataset_id: str) -> Dict[str, Any]:
-    import traceback
     try:
         conn = get_db.get_connection()
         name = hard_delete_dataset(conn, dataset_id)
@@ -145,7 +144,7 @@ async def delete_dataset(dataset_id: str) -> Dict[str, Any]:
         if user:
             log_action(conn, user_id=user[0], username=user[1], action_type="delete",
                      object_type="dataset", object_id=dataset_id, object_name=name,
-                     description=f"Hard-deleted dataset: {name}")
+                     description=f"Deactivated dataset: {name}")
         return {"status": "success", "dataset_id": dataset_id}
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Dataset not found")
@@ -162,7 +161,7 @@ async def delete_curve(curve_id: str) -> Dict[str, Any]:
         if user:
             log_action(conn, user_id=user[0], username=user[1], action_type="delete",
                      object_type="curve", object_id=curve_id, object_name=name,
-                     description=f"Hard-deleted curve: {name}")
+                     description=f"Deactivated curve: {name}")
         return {"status": "success", "curve_id": curve_id}
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Curve not found")

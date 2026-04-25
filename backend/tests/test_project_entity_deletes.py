@@ -37,8 +37,9 @@ def test_hard_delete_dataset_clears_parent_links_and_gaps():
     conn, dataset_id, parent_id, child_id = _seed_graph()
     try:
         assert hard_delete_dataset(conn, dataset_id) == 'd1'
+        assert conn.execute("SELECT is_active FROM datasets WHERE dataset_id = ?", [dataset_id]).fetchone() == (False,)
+        assert conn.execute("SELECT is_active FROM curves WHERE curve_id = ?", [parent_id]).fetchone() == (False,)
         assert conn.execute("SELECT parent_curve_id FROM curves WHERE curve_id = ?", [child_id]).fetchone() == (None,)
-        assert conn.execute("SELECT COUNT(*) FROM depth_gaps WHERE curve_id = ?", [parent_id]).fetchone() == (0,)
     finally:
         get_db.close()
 
@@ -47,7 +48,7 @@ def test_hard_delete_dataset_handles_same_dataset_lineage_chain():
     conn, dataset_id, _, _ = _seed_chain()
     try:
         assert hard_delete_dataset(conn, dataset_id) == 'd1'
-        assert conn.execute("SELECT COUNT(*) FROM curves WHERE dataset_id = ?", [dataset_id]).fetchone() == (0,)
+        assert conn.execute("SELECT COUNT(*) FROM curves WHERE dataset_id = ? AND is_active = TRUE", [dataset_id]).fetchone() == (0,)
     finally:
         get_db.close()
 
@@ -56,6 +57,7 @@ def test_hard_delete_curve_clears_parent_links():
     conn, _, parent_id, child_id = _seed_graph()
     try:
         assert hard_delete_curve(conn, parent_id) == 'PARENT'
+        assert conn.execute("SELECT is_active FROM curves WHERE curve_id = ?", [parent_id]).fetchone() == (False,)
         assert conn.execute("SELECT parent_curve_id FROM curves WHERE curve_id = ?", [child_id]).fetchone() == (None,)
     finally:
         get_db.close()
