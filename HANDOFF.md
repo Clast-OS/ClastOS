@@ -1,6 +1,33 @@
 Last agent: Codex
 
 Completed:
+- Tightened dataset suffix allocation again after live `Vsh_Results_4` showed that hidden active-but-empty datasets were still reserving names:
+  - [backend/services/dataset_naming.py](/Users/evaristo_ariza/ClastOS/backend/services/dataset_naming.py) now reserves suffixes only for active datasets that also have at least one active curve with `point_count > 0`, matching Project Browser visibility
+  - [backend/tests/test_dataset_naming.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_dataset_naming.py) now covers inactive rows, empty active rows, and visible active rows
+- Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) for visible-only dataset naming
+
+Next:
+- Restart/reload the backend/app before retesting; a still-running old backend process will keep the previous naming behavior
+- Re-run the live agent Vshale flow for L05-07 and confirm the next output is `Vsh_Results` when no Project Browser-visible dataset has that exact name
+- Decide whether to manually rename/delete the already-created active `Vsh_Results_4`; this fix prevents future incorrect suffixing but does not mutate existing user data
+
+Warnings:
+- Full verification for this session:
+  - `cd backend && python -m pytest tests/ -v -q` passes (`205 passed, 1 skipped`)
+  - `cd backend && python -m pytest tests/test_dataset_naming.py tests/test_petrophysics_operator_success.py -q` passes (`6 passed`)
+  - `npm run typecheck --silent` passes
+  - `npm run lint --silent` passes
+  - `npm run test --silent` passes (`35 files, 79 tests`)
+- Backend warnings are expected to match earlier sessions:
+  - FastAPI `on_event` deprecations in [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py)
+  - Pydantic `dict()` deprecation in [backend/api/workflow_scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_scope_oracle.py)
+  - PWLS background-thread warning during [backend/tests/test_runtime_pydantic_canvas_reads.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_canvas_reads.py)
+  - PydanticAI `OpenAIModel` deprecation warning in [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py)
+- The worktree still has unrelated untracked paths outside this slice, including `.kilocode/package-lock.json`, several backend service directories, and multiple backend test files; keep staging narrow
+
+Last agent: Codex
+
+Completed:
 - Fixed dataset suffix allocation so hidden soft-deleted datasets no longer force visible Vshale outputs to skip to names like `Vsh_Results_3`:
   - [backend/services/dataset_naming.py](/Users/evaristo_ariza/ClastOS/backend/services/dataset_naming.py) now considers only active sibling datasets when reserving `base`, `base_2`, `base_3`, etc.
   - [backend/tests/test_dataset_naming.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_dataset_naming.py) covers inactive rows being ignored and active exact-name conflicts still producing a suffix
