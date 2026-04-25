@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-25 (scope oracle cross-filtered match)
+**Updated:** 2026-04-25 (scope oracle readiness cache)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -464,11 +464,13 @@ Tables split into `backend/database/tables/`:
 - **components/scopePickerSummary.ts** — closed-state summary text helper for reconstructed Scope pickers
 - **components/ScopeSummaryStats.tsx** — compact top summary cards for project/match/valid counts
 - **components/ScopeLivePreview.tsx** — live scope resolution preview with local estimates first, backend warnings/counts when available
-- **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs the emitted `scope`/`wells` outputs to the current selection so downstream nodes do not keep stale well lists after a scope edit, and re-fetches the oracle universe after project-browser refresh events so newly loaded wells/datasets appear without reopening the node
+- **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs the emitted `scope`/`wells` outputs to the current selection so downstream nodes do not keep stale well lists after a scope edit, re-fetches the oracle universe after project-browser refresh events, and hydrates from the last cached universe so the readiness card does not flash `Blocked` while properties remount
 - **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers used by Scope/Vshale preview filtering
 - **components/scopeQueryTypes.ts** — recovered ScopeQuery interface for wells/datasets/curves/zones
 - **components/useScopeOptions.ts** — project-browser-driven well, dataset, mnemonic, measurement, and zone option narrowing plus local preview counts for Scope, including `zoneNamesByDataset` for zone repopulation
 - **components/useScopeOracleSelectors.ts** — cross-filters Scope Oracle well/dataset/curve match lists from requirement-satisfying curve instances, so `Match` on wells or datasets respects the currently selected curve and dataset context
+- **components/useScopeOracleEffects.ts** — edge-driven requirement hydration plus fetch/cache management for the Scope Oracle universe; last successful universes are cached by project+requirement to avoid remount flicker in the properties dock
+- **plots/workflow/WorkflowProperties.test.tsx** — jsdom regression coverage that a cached Scope Oracle universe keeps the readiness card stable while the background refresh is still pending
 - **components/VshalePropertiesPanel.tsx** — custom Vshale properties panel with GR method/source controls, deferred inline well/zone search, memoized visible rows, filtered row counts, and direct row editing; left click edits manual endpoint values and right click opens row source/method menus
 - **components/VshaleEndpointsModal.tsx** — GR Endpoints modal with search, local row-level draft edits, and `Commit Changes` back into Vshale node config
 - **components/VshaleEndpointTable.tsx** — editable Vshale endpoint table with inline row controls for `GR Min`, `GR Max`, and `Method`

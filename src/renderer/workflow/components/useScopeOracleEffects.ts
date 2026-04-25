@@ -5,6 +5,37 @@ import { getNodeByType } from '../nodes';
 import type { OracleUniverse, ScopeRequirement, ScopeSelection } from '../contracts/scopeV1';
 import { fetchBackend } from '../../lib/fetchBackend';
 
+const oracleUniverseCache = new Map<string, OracleUniverse>();
+
+export function getScopeOracleCacheKey(
+  projectId: string | null | undefined,
+  requirement: ScopeRequirement | null | undefined
+) {
+  if (!projectId || !requirement?.value) return null;
+  return `${projectId}:${requirement.axis}:${requirement.value}`;
+}
+
+export function readScopeOracleUniverse(
+  projectId: string | null | undefined,
+  requirement: ScopeRequirement | null | undefined
+) {
+  const key = getScopeOracleCacheKey(projectId, requirement);
+  return key ? oracleUniverseCache.get(key) ?? null : null;
+}
+
+export function writeScopeOracleUniverse(
+  projectId: string | null | undefined,
+  requirement: ScopeRequirement | null | undefined,
+  universe: OracleUniverse
+) {
+  const key = getScopeOracleCacheKey(projectId, requirement);
+  if (key) oracleUniverseCache.set(key, universe);
+}
+
+export function clearScopeOracleUniverseCache() {
+  oracleUniverseCache.clear();
+}
+
 export function useScopeOracleEffects(
   _workflowId: string,
   nodeId: string,
@@ -68,10 +99,11 @@ export function useScopeOracleEffects(
           }),
         });
         const result = (await data.json()) as OracleUniverse;
+        writeScopeOracleUniverse(activeProjectId, requirement, result);
         setUniverse(result);
       } catch (e) {
         console.error('Failed to fetch oracle universe:', e);
-        setUniverse(null);
+        if (!readScopeOracleUniverse(activeProjectId, requirement)) setUniverse(null);
       }
     };
 

@@ -8,7 +8,7 @@ import { EntityPanel } from './EntityPanel';
 import { IntervalSelector } from './IntervalSelector';
 import { ReadinessCard } from './ReadinessCard';
 import { useScopeOracleSelectors } from './useScopeOracleSelectors';
-import { useScopeOracleEffects } from './useScopeOracleEffects';
+import { readScopeOracleUniverse, useScopeOracleEffects } from './useScopeOracleEffects';
 import { getNodeByType } from '../nodes';
 import type { OracleUniverse, ScopeSelection, ScopeRequirement, ScopeReadiness, ScopeV1Contract } from '../contracts/scopeV1';
 
@@ -110,16 +110,20 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const edges = useWorkflowStore((s) => s.getActiveWorkflow()?.edges || []);
   const nodes = useWorkflowStore((s) => s.getActiveWorkflow()?.nodes || []);
   const activeProjectId = useProjectStore((state) => state.activeProject?.project_id);
+  const initialRequirement = config.requirement as ScopeRequirement | null || null;
 
   const [requirement, setRequirement] = useState<ScopeRequirement | null>(
-    config.requirement as ScopeRequirement | null || null
+    initialRequirement
   );
-  const [universe, setUniverse] = useState<OracleUniverse | null>(null);
+  const [universe, setUniverse] = useState<OracleUniverse | null>(
+    () => readScopeOracleUniverse(activeProjectId, initialRequirement)
+  );
   const [selection, setSelection] = useState<ScopeSelection>(
     coerceSelection(config.selection)
   );
   const [isPassing, setIsPassing] = useState(false);
   const lastSyncedSignature = useRef<string | null>(null);
+  const lastUniverseKey = useRef<string | null>(null);
 
   // Clear stale zonation dataset if its well is no longer selected
   const reconcileSelection = useCallback(
@@ -157,6 +161,15 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const pendingSignature = useMemo(() => JSON.stringify(pendingOutputs), [pendingOutputs]);
 
   useScopeOracleEffects(workflowId, nodeId, requirement, handleRequirementChange, setUniverse, handleSelectionChange);
+
+  useEffect(() => {
+    const universeKey = activeProjectId && requirement?.value
+      ? `${activeProjectId}:${requirement.axis}:${requirement.value}`
+      : null;
+    if (lastUniverseKey.current === universeKey) return;
+    lastUniverseKey.current = universeKey;
+    setUniverse(readScopeOracleUniverse(activeProjectId, requirement));
+  }, [activeProjectId, requirement]);
 
   const refreshUniverse = useCallback(async () => {
     if (!activeProjectId || !requirement?.value) return;
