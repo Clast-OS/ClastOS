@@ -55,11 +55,13 @@ def hard_delete_dataset(conn: duckdb.DuckDBPyConnection, dataset_id: str) -> str
     if not existing:
         raise FileNotFoundError("Dataset not found")
     curve_ids = [r[0] for r in conn.execute("SELECT curve_id FROM curves WHERE dataset_id = ?", [dataset_id]).fetchall()]
+    if not curve_ids:
+        conn.execute("DELETE FROM datasets WHERE dataset_id = ?", [dataset_id])
+        return existing[0]
+    placeholders = ",".join(["?"] * len(curve_ids))
+    conn.execute(f"UPDATE curves SET parent_curve_id = NULL WHERE parent_curve_id IN ({placeholders})", curve_ids)
     conn.execute("DELETE FROM text_curve_data WHERE curve_id IN (SELECT curve_id FROM curves WHERE dataset_id = ?)", [dataset_id])
     conn.execute("DELETE FROM curve_data WHERE curve_id IN (SELECT curve_id FROM curves WHERE dataset_id = ?)", [dataset_id])
-    for cid in curve_ids:
-        conn.execute("UPDATE curves SET parent_curve_id = NULL WHERE parent_curve_id = ?", [cid])
-    conn.execute("UPDATE curves SET parent_curve_id = NULL WHERE parent_curve_id IN (SELECT curve_id FROM curves WHERE dataset_id = ?)", [dataset_id])
     conn.execute("DELETE FROM curves WHERE dataset_id = ?", [dataset_id])
     for table in conn.execute("SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'").fetchall():
         t = table[0]
