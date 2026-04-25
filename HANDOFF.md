@@ -1,6 +1,34 @@
 Last agent: Codex
 
 Completed:
+- Fixed the dataset-delete foreign key failure in the project browser:
+  - live `database.project_entities` imports now resolve through [backend/database/project_entities/__init__.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities/__init__.py), which re-exports new delete helpers from [backend/database/project_entities/delete_dataset.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities/delete_dataset.py) and [backend/database/project_entities/delete_curve.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities/delete_curve.py)
+  - dataset deletes now clear dependent `curves.parent_curve_id` references and `depth_gaps` rows before removing the owning curves, so deleting a source dataset no longer trips DuckDB’s foreign-key constraint when derived/versioned curves still point at it
+  - single-curve deletes now clear dependent `parent_curve_id` links and `depth_gaps` rows too, so the same lineage constraint does not reappear through `/projects/curves/{curve_id}`
+- Added [backend/tests/test_project_entity_deletes.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_project_entity_deletes.py) to lock down the failing case for both dataset and curve deletes with cross-dataset `parent_curve_id` lineage
+
+Next:
+- Reproduce the original project-browser delete flow in the live app and confirm deleting a dataset with derived/versioned child curves now succeeds without the old `ConstraintException`
+- Decide whether to reconcile or remove the duplicate tracked module [backend/database/project_entities.py](/Users/evaristo_ariza/ClastOS/backend/database/project_entities.py), since the live runtime currently imports the split package directory instead
+- If we keep the split package, consider tracking the rest of that package slice intentionally and cleaning up the shadowed-module ambiguity in a dedicated refactor
+
+Warnings:
+- Full verification for this session:
+  - `cd backend && python -m pytest tests/ -v -q` passes (`198 passed, 1 skipped`)
+  - `npm run typecheck --silent` passes
+  - `npm run lint --silent` passes
+  - `npm run test --silent` passes (`34 files, 77 tests`)
+  - `cd backend && python -m pytest tests/test_project_entity_deletes.py -q` passes (`2 passed`)
+- Backend warnings are unchanged from earlier sessions:
+  - FastAPI `on_event` deprecations in [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py)
+  - Pydantic `dict()` deprecation in [backend/api/workflow_scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_scope_oracle.py)
+  - PWLS background-thread warning during [backend/tests/test_runtime_pydantic_canvas_reads.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_canvas_reads.py)
+  - PydanticAI `OpenAIModel` deprecation warning in [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py)
+- The worktree is still dirty in unrelated untracked paths outside this slice, including `.kilocode/package-lock.json` and several backend service/test directories; keep staging narrow
+
+Last agent: Codex
+
+Completed:
 - Fixed the zone-creation start-state regression where clicking the Create Zones icon only appeared to add a track:
   - [src/renderer/views/useCanvasZones.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/useCanvasZones.tsx) now focuses the canvas, re-selects the new zones track, updates the Properties dock context to that track, and seeds an initial cursor depth when zone creation begins so the first-edge crosshair state is visible immediately
   - added [src/renderer/views/useCanvasZones.test.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/views/useCanvasZones.test.tsx) to lock down that `beginZoneCreation(...)` immediately shows the first-edge prompt and points the Properties dock at the active zones track

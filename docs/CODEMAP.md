@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-24 (zone creation start-state slice)
+**Updated:** 2026-04-25 (dataset delete lineage cleanup)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -49,6 +49,16 @@
 ### Project Text Curves
 - GET /text-curve-data/{curve_id} — backend/api/project_text_curves.py:25
 - DELETE /text-curve-data/{curve_id}/{depth} — backend/api/project_text_curves.py:11
+
+### Project Entity Deletes
+- **project_entities package entrypoint** — backend/database/project_entities/__init__.py:1
+  - Live Python imports currently resolve to this split package instead of the sibling `backend/database/project_entities.py` module; it re-exports the current user/project helpers plus the active hard-delete implementations
+- **delete_dataset.py** — backend/database/project_entities/delete_dataset.py:5
+  - Hard dataset deletes now clear dependent `curves.parent_curve_id` links and `depth_gaps` rows before deleting the dataset’s curves, preventing project-browser dataset deletes from failing on derived/versioned curve lineage
+- **delete_curve.py** — backend/database/project_entities/delete_curve.py:5
+  - Hard curve deletes now clear dependent `parent_curve_id` links and `depth_gaps` rows before removing a source curve
+- **test_project_entity_deletes.py** — backend/tests/test_project_entity_deletes.py:26
+  - Regression coverage for deleting a parent dataset or parent curve while another curve still references it through `parent_curve_id`
 
 ### Crossplot
 - GET /crossplot/data — backend/api/crossplot.py:30
