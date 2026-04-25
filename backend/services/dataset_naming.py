@@ -4,7 +4,11 @@ import duckdb
 
 def get_unique_dataset_name(conn: duckdb.DuckDBPyConnection, well_id: str, base_name: str) -> str:
     """Return base_name if unique for this well, otherwise base_name_2, base_name_3, etc."""
-    rows = conn.execute("SELECT dataset_name FROM datasets WHERE well_id = ? AND dataset_name LIKE ?", [well_id, f"{base_name}%"]).fetchall()
+    rows = conn.execute(
+        "SELECT dataset_name FROM datasets WHERE well_id = ? "
+        "AND is_active = TRUE AND dataset_name LIKE ?",
+        [well_id, f"{base_name}%"],
+    ).fetchall()
     existing = {r[0] for r in rows}
     if base_name not in existing:
         return base_name

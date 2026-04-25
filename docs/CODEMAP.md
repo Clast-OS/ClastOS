@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-25 (agent Vshale project-browser refresh)
+**Updated:** 2026-04-25 (active-only dataset naming)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -641,7 +641,9 @@ Tables split into `backend/database/tables/`:
   - `runner.py` — executes one operator-built Vshale spec and converts the workflow record into a per-well operator result
   - `service.py` — public `calculate_vshale(...)` entrypoint that batches wells and aggregates final status
 - **workflow_curve_output.py** — M1 workflow curve persistence into datasets/curves/curve_data
+- **dataset_naming.py** — shared dataset-name allocator; suffixes are now based only on active sibling datasets so soft-deleted `Vsh_Results` rows do not force `_2` / `_3`
 - **commit_helpers.py** — shared curve bulk-insert and project/user context helpers
+- **tests/test_dataset_naming.py** — regression coverage for active-only dataset suffix allocation
 - **tests/test_petrophysics_operator_success.py** — service-level success coverage for single-well, single-well-name, and all-wells Vshale orchestration, including `/projects/wells` visibility of saved `Vsh_Results` curves
 - **tests/test_petrophysics_operator_failures.py** — service-level failure coverage for `no_data` and explicit missing-GR well reporting
 - **tests/test_workflow_vshale_shorthand.py** — regression coverage proving shorthand `gr_min` / `gr_max` maps to the same workflow summary outputs as the legacy manual-endpoint path
