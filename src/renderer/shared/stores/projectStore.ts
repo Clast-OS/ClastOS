@@ -95,8 +95,26 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     },
     refreshProjectBrowser: async () => {
         try {
-            const data = await fetchBackendJson<{ wells?: Well[] }>('/projects/wells');
-            set({ wells: data.wells || [] });
+            const data = await fetchBackendJson<{ wells?: Well[]; project_id?: string | null }>('/projects/wells');
+            set((state) => {
+                const baseProject = state.activeProject ?? state.currentProject;
+                const shouldSyncProjectId = Boolean(data.project_id) && (!baseProject || baseProject.project_id !== data.project_id);
+                const nextProject = shouldSyncProjectId
+                    ? {
+                        project_id: data.project_id as string,
+                        project_name: baseProject?.project_name ?? 'Open Project',
+                        location: baseProject?.location ?? state.currentProjectPath ?? '',
+                        coordinate_system: baseProject?.coordinate_system ?? 'EPSG:4326',
+                        unit_system: baseProject?.unit_system ?? 'm',
+                    }
+                    : null;
+                return {
+                    wells: data.wells || [],
+                    activeProject: nextProject ?? state.activeProject,
+                    currentProject: nextProject ?? state.currentProject,
+                    isProjectOpen: nextProject ? true : state.isProjectOpen,
+                };
+            });
             window.dispatchEvent(new Event('clastos:well-loaded'));
         } catch (err) {
             set({ wells: [] });

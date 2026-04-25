@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useWorkflowStore } from '../../stores/workflowStore';
+import { useProjectStore } from '../../shared/stores/projectStore';
+import { fetchBackend } from '../../lib/fetchBackend';
 import { RequirementStrip } from './RequirementStrip';
 import { StatsBar } from './StatsBar';
 import { EntityPanel } from './EntityPanel';
@@ -107,6 +109,7 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const updateNodeConfig = useWorkflowStore((state) => state.updateNodeConfig);
   const edges = useWorkflowStore((s) => s.getActiveWorkflow()?.edges || []);
   const nodes = useWorkflowStore((s) => s.getActiveWorkflow()?.nodes || []);
+  const activeProjectId = useProjectStore((state) => state.activeProject?.project_id);
 
   const [requirement, setRequirement] = useState<ScopeRequirement | null>(
     config.requirement as ScopeRequirement | null || null
@@ -154,6 +157,29 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const pendingSignature = useMemo(() => JSON.stringify(pendingOutputs), [pendingOutputs]);
 
   useScopeOracleEffects(workflowId, nodeId, requirement, handleRequirementChange, setUniverse, handleSelectionChange);
+
+  const refreshUniverse = useCallback(async () => {
+    if (!activeProjectId || !requirement?.value) return;
+    try {
+      const response = await fetchBackend('/workflow/scope/oracle', {
+        method: 'POST',
+        body: JSON.stringify({
+          project_id: activeProjectId,
+          requirement: { axis: requirement.axis, value: requirement.value },
+        }),
+      });
+      setUniverse((await response.json()) as OracleUniverse);
+    } catch (error) {
+      console.error('Failed to refresh oracle universe:', error);
+      setUniverse(null);
+    }
+  }, [activeProjectId, requirement?.axis, requirement?.value]);
+
+  useEffect(() => {
+    const handleProjectRefresh = () => { void refreshUniverse(); };
+    window.addEventListener('clastos:well-loaded', handleProjectRefresh);
+    return () => window.removeEventListener('clastos:well-loaded', handleProjectRefresh);
+  }, [refreshUniverse]);
 
   const emitOutputs = useCallback((outputs: ScopeOracleOutputs | null) => {
     if (!outputs) {

@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-25 (visible-only dataset naming)
+**Updated:** 2026-04-25 (scope oracle refresh)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -35,6 +35,7 @@
 - POST /projects/close — backend/api/projects.py:62
 - GET /projects/metadata — backend/api/projects.py:69
 - GET /projects/wells — backend/api/projects.py:74
+  - Project-browser refreshes now also return the active `project_id`, which lets renderer state repair missing/stale project ids before workflow scope requests
 
 ### Project Datasets
 - POST /projects/wells/{well_id}/datasets — backend/api/project_datasets.py:21
@@ -216,6 +217,8 @@ Tables split into `backend/database/tables/`:
   - Shared `open_project_database(...)` helper that wraps `duckdb.connect(...)` and converts raw WAL-replay/internal-open failures into plain-English project-open errors for discovery and active-project initialization
 - **test_project_open_failures.py** — backend/tests/test_project_open_failures.py:13
   - Regression coverage for sanitized WAL-recovery failures during `/projects/discover` metadata reads and `/projects/open` initialization
+- **test_projects_api.py** — backend/tests/test_projects_api.py:1
+  - Regression coverage that `/projects/wells` includes the active `project_id` alongside the well tree payload
 
 ## Frontend Stores
 - **useCrossplotStore** — features/crossplot/crossplotStore.ts
@@ -224,7 +227,9 @@ Tables split into `backend/database/tables/`:
 - **authStore** — stores/authStore.ts
 - **loadingStore** — features/loading/store/loadingStore.ts
 - **projectStore** — shared/stores/projectStore.ts
-  - Restore: `restoreProjectFromPath` reopens the last project from persisted `currentProjectPath`
+  - Restore: `restoreProjectFromPath` reopens the last project from persisted `currentProjectPath`; browser refreshes now backfill a missing/stale `activeProject.project_id` from `/projects/wells`
+- **projectStore.test.ts** — shared/stores/projectStore.test.ts:1
+  - jsdom regression coverage that a project-browser refresh hydrates the active project id before scope-oracle consumers query the backend
 - **selectionStore** — shared/stores/selectionStore.ts
 - **plotInstanceStore** — stores/plotInstanceStore.ts
   - Persisted document runtime state for tabs (`canvasId`, `chartId`, workflow config linkage) with hydration gate
@@ -459,7 +464,7 @@ Tables split into `backend/database/tables/`:
 - **components/scopePickerSummary.ts** — closed-state summary text helper for reconstructed Scope pickers
 - **components/ScopeSummaryStats.tsx** — compact top summary cards for project/match/valid counts
 - **components/ScopeLivePreview.tsx** — live scope resolution preview with local estimates first, backend warnings/counts when available
-- **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs the emitted `scope`/`wells` outputs to the current selection so downstream nodes do not keep stale well lists after a scope edit
+- **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs the emitted `scope`/`wells` outputs to the current selection so downstream nodes do not keep stale well lists after a scope edit, and re-fetches the oracle universe after project-browser refresh events so newly loaded wells/datasets appear without reopening the node
 - **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers used by Scope/Vshale preview filtering
 - **components/scopeQueryTypes.ts** — recovered ScopeQuery interface for wells/datasets/curves/zones
 - **components/useScopeOptions.ts** — project-browser-driven well, dataset, mnemonic, measurement, and zone option narrowing plus local preview counts for Scope, including `zoneNamesByDataset` for zone repopulation
