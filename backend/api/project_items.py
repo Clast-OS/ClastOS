@@ -149,6 +149,9 @@ async def delete_dataset(dataset_id: str) -> Dict[str, Any]:
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Dataset not found")
     except Exception as e:
+        err_str = str(e)
+        if "FOREIGN KEY" in err_str.upper() or "constraint" in err_str.lower():
+            raise HTTPException(status_code=500, detail=f"Cannot delete: other data references this dataset. {err_str}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
