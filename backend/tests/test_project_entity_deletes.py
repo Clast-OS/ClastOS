@@ -23,12 +23,31 @@ def _seed_graph():
     return conn, ds1, parent_id, child_id
 
 
+def _seed_chain():
+    conn, dataset_id, parent_id, _ = _seed_graph()
+    middle_id, leaf_id = str(uuid.uuid4()), str(uuid.uuid4())
+    well_id = conn.execute("SELECT well_id FROM datasets WHERE dataset_id = ?", [dataset_id]).fetchone()[0]
+    user_id = conn.execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
+    conn.execute("INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_type, unit, depth_from, depth_to, point_count, loaded_by, parent_curve_id, version_number) VALUES (?, ?, ?, 'PARENT', 'raw', 'gAPI', 0, 100, 1, ?, ?, 2)", [middle_id, dataset_id, well_id, user_id, parent_id])
+    conn.execute("INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_type, unit, depth_from, depth_to, point_count, loaded_by, parent_curve_id, version_number) VALUES (?, ?, ?, 'PARENT', 'raw', 'gAPI', 0, 100, 1, ?, ?, 3)", [leaf_id, dataset_id, well_id, user_id, middle_id])
+    return conn, dataset_id, middle_id, leaf_id
+
+
 def test_hard_delete_dataset_clears_parent_links_and_gaps():
     conn, dataset_id, parent_id, child_id = _seed_graph()
     try:
         assert hard_delete_dataset(conn, dataset_id) == 'd1'
         assert conn.execute("SELECT parent_curve_id FROM curves WHERE curve_id = ?", [child_id]).fetchone() == (None,)
         assert conn.execute("SELECT COUNT(*) FROM depth_gaps WHERE curve_id = ?", [parent_id]).fetchone() == (0,)
+    finally:
+        get_db.close()
+
+
+def test_hard_delete_dataset_handles_same_dataset_lineage_chain():
+    conn, dataset_id, _, _ = _seed_chain()
+    try:
+        assert hard_delete_dataset(conn, dataset_id) == 'd1'
+        assert conn.execute("SELECT COUNT(*) FROM curves WHERE dataset_id = ?", [dataset_id]).fetchone() == (0,)
     finally:
         get_db.close()
 

@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-25 (dataset delete lineage cleanup)
+**Updated:** 2026-04-25 (dataset delete lineage ordering)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -53,12 +53,14 @@
 ### Project Entity Deletes
 - **project_entities package entrypoint** — backend/database/project_entities/__init__.py:1
   - Live Python imports currently resolve to this split package instead of the sibling `backend/database/project_entities.py` module; it re-exports the current user/project helpers plus the active hard-delete implementations
-- **delete_dataset.py** — backend/database/project_entities/delete_dataset.py:5
-  - Hard dataset deletes now clear dependent `curves.parent_curve_id` links and `depth_gaps` rows before deleting the dataset’s curves, preventing project-browser dataset deletes from failing on derived/versioned curve lineage
-- **delete_curve.py** — backend/database/project_entities/delete_curve.py:5
-  - Hard curve deletes now clear dependent `parent_curve_id` links and `depth_gaps` rows before removing a source curve
-- **test_project_entity_deletes.py** — backend/tests/test_project_entity_deletes.py:26
-  - Regression coverage for deleting a parent dataset or parent curve while another curve still references it through `parent_curve_id`
+- **curve_lineage.py** — backend/database/project_entities/curve_lineage.py:5
+  - Shared lineage helpers for project-item deletes: descendant detachment order is deepest-first, and dataset delete order is leaf-to-root so DuckDB self-referential `parent_curve_id` chains can be dismantled safely
+- **delete_dataset.py** — backend/database/project_entities/delete_dataset.py:7
+  - Hard dataset deletes now walk dataset curves leaf-to-root through `hard_delete_curve(...)`, which fixes same-dataset version chains such as `Vsh_Results` workflow outputs (`v1 -> v2 -> v3`)
+- **delete_curve.py** — backend/database/project_entities/delete_curve.py:6
+  - Hard curve deletes now detach descendant lineage one row at a time, deepest-first, before removing the source curve and its owned data/gap rows
+- **test_project_entity_deletes.py** — backend/tests/test_project_entity_deletes.py:36
+  - Regression coverage for cross-dataset refs plus same-dataset lineage chains that previously broke project-browser dataset deletes
 
 ### Crossplot
 - GET /crossplot/data — backend/api/crossplot.py:30

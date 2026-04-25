@@ -1,5 +1,6 @@
 """Curve delete helper."""
 import duckdb
+from .curve_lineage import descendant_curve_ids
 
 
 def hard_delete_curve(conn: duckdb.DuckDBPyConnection, curve_id: str) -> str:
@@ -10,10 +11,8 @@ def hard_delete_curve(conn: duckdb.DuckDBPyConnection, curve_id: str) -> str:
     ).fetchone()
     if not existing:
         raise FileNotFoundError("Curve not found")
-    conn.execute(
-        "UPDATE curves SET parent_curve_id = NULL WHERE parent_curve_id = ?",
-        [curve_id],
-    )
+    for child_id in descendant_curve_ids(conn, curve_id):
+        conn.execute("UPDATE curves SET parent_curve_id = NULL WHERE curve_id = ?", [child_id])
     conn.execute("DELETE FROM depth_gaps WHERE curve_id = ?", [curve_id])
     conn.execute("DELETE FROM text_curve_data WHERE curve_id = ?", [curve_id])
     conn.execute("DELETE FROM curve_data WHERE curve_id = ?", [curve_id])
