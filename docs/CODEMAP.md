@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-25 (scope oracle refresh)
+**Updated:** 2026-04-25 (scope oracle cross-filtered match)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -460,7 +460,7 @@ Tables split into `backend/database/tables/`:
 - **components/ScopeZoneModeSection.tsx** — interval section with zone_mode select, zone-dataset search picker, and zone-name multi-select; selecting a valid zone dataset now repopulates zone names and re-enables the zone picker
 - **components/ScopeSearchPicker.tsx** — reusable searchable single-select scope picker for zone-dataset selection; internal option clicks now stay stable during open-state transitions
 - **components/ScopeInlineMultiSelect.tsx** — reusable collapsible searchable multi-select picker for scope fields; internal option clicks now stay stable during open-state transitions
-- **components/ScopePickers.test.tsx** — jsdom regression tests for multi-select summary updates and zone-dataset single-select
+- **components/ScopePickers.test.tsx** — jsdom regression tests for multi-select summary updates, zone-dataset single-select, and Scope Oracle curve-driven well/dataset narrowing
 - **components/scopePickerSummary.ts** — closed-state summary text helper for reconstructed Scope pickers
 - **components/ScopeSummaryStats.tsx** — compact top summary cards for project/match/valid counts
 - **components/ScopeLivePreview.tsx** — live scope resolution preview with local estimates first, backend warnings/counts when available
@@ -468,6 +468,7 @@ Tables split into `backend/database/tables/`:
 - **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers used by Scope/Vshale preview filtering
 - **components/scopeQueryTypes.ts** — recovered ScopeQuery interface for wells/datasets/curves/zones
 - **components/useScopeOptions.ts** — project-browser-driven well, dataset, mnemonic, measurement, and zone option narrowing plus local preview counts for Scope, including `zoneNamesByDataset` for zone repopulation
+- **components/useScopeOracleSelectors.ts** — cross-filters Scope Oracle well/dataset/curve match lists from requirement-satisfying curve instances, so `Match` on wells or datasets respects the currently selected curve and dataset context
 - **components/VshalePropertiesPanel.tsx** — custom Vshale properties panel with GR method/source controls, deferred inline well/zone search, memoized visible rows, filtered row counts, and direct row editing; left click edits manual endpoint values and right click opens row source/method menus
 - **components/VshaleEndpointsModal.tsx** — GR Endpoints modal with search, local row-level draft edits, and `Commit Changes` back into Vshale node config
 - **components/VshaleEndpointTable.tsx** — editable Vshale endpoint table with inline row controls for `GR Min`, `GR Max`, and `Method`

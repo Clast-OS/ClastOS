@@ -14,6 +14,21 @@ export function useScopeOracleSelectors(
 
   // Wells with zones in the selected interval
   const zoneWellIds = useMemo(() => new Set(selectedZones.map(z => z.well_id)), [selectedZones]);
+  const matchingCurveInstances = useMemo(() => {
+    if (!universe) return [];
+    return universe.curve_groups
+      .filter(g => g.satisfies_requirement)
+      .flatMap(g => g.instances.map(inst => ({ ...inst, curve_name: g.curve_name, measurement: g.measurement })));
+  }, [universe]);
+  const filterInstances = useMemo(() => {
+    return (skip: 'curve' | 'dataset' | 'well') => matchingCurveInstances.filter(inst => {
+      if (skip !== 'well' && selection.well_ids.length > 0 && !selection.well_ids.includes(inst.well_id)) return false;
+      if (skip !== 'dataset' && selection.dataset_name_filter.length > 0 && !selection.dataset_name_filter.includes(inst.dataset_name)) return false;
+      if (skip !== 'curve' && selection.curve_name_filter.length > 0 && !selection.curve_name_filter.includes(inst.curve_name)) return false;
+      if (selection.interval.mode === 'zones' && selection.interval.zone_ids.length > 0 && !zoneWellIds.has(inst.well_id)) return false;
+      return true;
+    });
+  }, [matchingCurveInstances, selection.curve_name_filter, selection.dataset_name_filter, selection.interval, selection.well_ids, zoneWellIds]);
 
   /**
    * Visible curve groups: satisfies requirement + cross-filtered by selected wells
@@ -22,46 +37,20 @@ export function useScopeOracleSelectors(
    */
   const visibleCurveGroups = useMemo(() => {
     if (!universe) return [];
-
-    let groups = universe.curve_groups.filter(g => g.satisfies_requirement);
-
-    if (selection.well_ids.length > 0) {
-      groups = groups.filter(g =>
-        g.instances.some(inst => selection.well_ids.includes(inst.well_id))
-      );
-    }
-
-    if (selection.dataset_name_filter.length > 0) {
-      groups = groups.filter(g =>
-        g.instances.some(inst => selection.dataset_name_filter.includes(inst.dataset_name))
-      );
-    }
-
-    if (selection.interval.mode === 'zones' && selection.interval.zone_ids.length > 0) {
-      groups = groups.filter(g =>
-        g.instances.some(inst => zoneWellIds.has(inst.well_id))
-      );
-    }
-
-    return groups.map(g => {
-      // Count instances scoped to the current selection context
-      let ctx = g.instances;
-      if (selection.well_ids.length > 0)
-        ctx = ctx.filter(i => selection.well_ids.includes(i.well_id));
-      if (selection.dataset_name_filter.length > 0)
-        ctx = ctx.filter(i => selection.dataset_name_filter.includes(i.dataset_name));
-      if (selection.interval.mode === 'zones' && selection.interval.zone_ids.length > 0)
-        ctx = ctx.filter(i => zoneWellIds.has(i.well_id));
+    return universe.curve_groups
+      .filter(g => g.satisfies_requirement)
+      .flatMap(g => {
+      const ctx = filterInstances('curve').filter(i => i.curve_name === g.curve_name);
+      if (ctx.length === 0) return [];
       const ctxWells = new Set(ctx.map(i => i.well_id)).size;
-      const ctxCount = ctx.length;
-      return {
+      return [{
         id: g.curve_name,
         name: g.curve_name,
         satisfies: g.satisfies_requirement,
-        meta: `[${g.measurement}] · ${ctxCount} curve${ctxCount !== 1 ? 's' : ''} across ${ctxWells} well${ctxWells !== 1 ? 's' : ''}`,
-      };
+        meta: `[${g.measurement}] · ${ctx.length} curve${ctx.length !== 1 ? 's' : ''} across ${ctxWells} well${ctxWells !== 1 ? 's' : ''}`,
+      }];
     });
-  }, [universe, selection.well_ids, selection.dataset_name_filter, selection.interval, zoneWellIds]);
+  }, [filterInstances, universe]);
 
   /**
    * Visible dataset groups: satisfies requirement + cross-filtered by selected wells.
@@ -69,53 +58,33 @@ export function useScopeOracleSelectors(
    */
   const visibleDatasetGroups = useMemo(() => {
     if (!universe) return [];
-
-    let groups = universe.dataset_groups.filter(g => g.satisfies_requirement);
-
-    if (selection.well_ids.length > 0) {
-      groups = groups.filter(g =>
-        g.instances.some(inst => selection.well_ids.includes(inst.well_id))
-      );
-    }
-
-    if (selection.interval.mode === 'zones' && selection.interval.zone_ids.length > 0) {
-      groups = groups.filter(g =>
-        g.instances.some(inst => zoneWellIds.has(inst.well_id))
-      );
-    }
-
-    return groups.map(g => {
-      let ctx = g.instances;
-      if (selection.well_ids.length > 0)
-        ctx = ctx.filter(i => selection.well_ids.includes(i.well_id));
-      if (selection.interval.mode === 'zones' && selection.interval.zone_ids.length > 0)
-        ctx = ctx.filter(i => zoneWellIds.has(i.well_id));
+    return universe.dataset_groups
+      .filter(g => g.satisfies_requirement)
+      .flatMap(g => {
+      const ctx = filterInstances('dataset').filter(i => i.dataset_name === g.dataset_name);
+      if (ctx.length === 0) return [];
       const ctxWells = new Set(ctx.map(i => i.well_id)).size;
-      return {
+      return [{
         id: g.dataset_name,
         name: g.dataset_name,
         satisfies: g.satisfies_requirement,
         meta: `${ctxWells} well${ctxWells !== 1 ? 's' : ''}`,
-      };
+      }];
     });
-  }, [universe, selection.well_ids, selection.interval, zoneWellIds]);
+  }, [filterInstances, universe]);
 
   const visibleWells = useMemo(() => {
     if (!universe) return [];
-
-    let wells = universe.wells.filter(w => w.satisfies_requirement);
-
-    if (selection.interval.mode === 'zones' && selection.interval.zone_ids.length > 0) {
-      wells = wells.filter(w => zoneWellIds.has(w.well_id));
-    }
-
-    return wells.map(w => ({
-      id: w.well_id,
-      name: w.well_name,
-      satisfies: w.satisfies_requirement,
-      meta: `${w.operator} · ${w.field}`,
-    }));
-  }, [universe, selection.interval, zoneWellIds]);
+    const visibleWellIds = new Set(filterInstances('well').map(inst => inst.well_id));
+    return universe.wells
+      .filter(w => w.satisfies_requirement && visibleWellIds.has(w.well_id))
+      .map(w => ({
+        id: w.well_id,
+        name: w.well_name,
+        satisfies: w.satisfies_requirement,
+        meta: `${w.operator} · ${w.field}`,
+      }));
+  }, [filterInstances, universe]);
 
   const readiness = useMemo((): ScopeReadiness => {
     const blockers: string[] = [];
