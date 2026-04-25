@@ -29,9 +29,10 @@ async def rename_well(well_id: str, body: RenameRequest) -> Dict[str, Any]:
         old_name = conn.execute("SELECT well_name FROM wells WHERE well_id = ?", [well_id]).fetchone()[0]
         conn.execute("UPDATE wells SET well_name = ? WHERE well_id = ?", [new_name, well_id])
         user = get_current_user(conn)
-        log_action(conn, user_id=user[0], username=user[1], action_type="rename",
-                   object_type="well", object_id=well_id, object_name=new_name,
-                   description=f"Renamed well '{old_name}' -> '{new_name}'")
+        if user:
+            log_action(conn, user_id=user[0], username=user[1], action_type="rename",
+                      object_type="well", object_id=well_id, object_name=new_name,
+                      description=f"Renamed well '{old_name}' -> '{new_name}'")
         return {"status": "success", "well_id": well_id, "new_name": new_name}
     except TypeError:
         raise HTTPException(status_code=404, detail="Well not found")
@@ -51,9 +52,10 @@ async def rename_dataset(dataset_id: str, body: RenameRequest) -> Dict[str, Any]
         old_name = conn.execute("SELECT dataset_name FROM datasets WHERE dataset_id = ?", [dataset_id]).fetchone()[0]
         conn.execute("UPDATE datasets SET dataset_name = ? WHERE dataset_id = ?", [new_name, dataset_id])
         user = get_current_user(conn)
-        log_action(conn, user_id=user[0], username=user[1], action_type="rename",
-                   object_type="dataset", object_id=dataset_id, object_name=new_name,
-                   description=f"Renamed dataset '{old_name}' -> '{new_name}'")
+        if user:
+            log_action(conn, user_id=user[0], username=user[1], action_type="rename",
+                      object_type="dataset", object_id=dataset_id, object_name=new_name,
+                      description=f"Renamed dataset '{old_name}' -> '{new_name}'")
         return {"status": "success", "dataset_id": dataset_id, "new_name": new_name}
     except TypeError:
         raise HTTPException(status_code=404, detail="Dataset not found")
@@ -73,9 +75,10 @@ async def rename_curve(curve_id: str, body: RenameRequest) -> Dict[str, Any]:
         old_name = conn.execute("SELECT curve_name FROM curves WHERE curve_id = ?", [curve_id]).fetchone()[0]
         conn.execute("UPDATE curves SET curve_name = ?, curve_name_original = ? WHERE curve_id = ?", [new_name, new_name, curve_id])
         user = get_current_user(conn)
-        log_action(conn, user_id=user[0], username=user[1], action_type="rename",
-                   object_type="curve", object_id=curve_id, object_name=new_name,
-                   description=f"Renamed curve '{old_name}' -> '{new_name}'")
+        if user:
+            log_action(conn, user_id=user[0], username=user[1], action_type="rename",
+                      object_type="curve", object_id=curve_id, object_name=new_name,
+                      description=f"Renamed curve '{old_name}' -> '{new_name}'")
         return {"status": "success", "curve_id": curve_id, "new_name": new_name}
     except TypeError:
         raise HTTPException(status_code=404, detail="Curve not found")
@@ -95,9 +98,10 @@ async def rename_zone_dataset(dataset_id: str, body: RenameRequest) -> Dict[str,
         old_name = conn.execute("SELECT name FROM zone_datasets WHERE id = ?", [dataset_id]).fetchone()[0]
         conn.execute("UPDATE zone_datasets SET name = ? WHERE id = ?", [new_name, dataset_id])
         user = get_current_user(conn)
-        log_action(conn, user_id=user[0], username=user[1], action_type="rename",
-                   object_type="zone_dataset", object_id=dataset_id, object_name=new_name,
-                   description=f"Renamed zone dataset '{old_name}' -> '{new_name}'")
+        if user:
+            log_action(conn, user_id=user[0], username=user[1], action_type="rename",
+                      object_type="zone_dataset", object_id=dataset_id, object_name=new_name,
+                      description=f"Renamed zone dataset '{old_name}' -> '{new_name}'")
         return {"status": "success", "dataset_id": dataset_id, "new_name": new_name}
     except TypeError:
         raise HTTPException(status_code=404, detail="Zone dataset not found")
@@ -120,9 +124,10 @@ async def delete_well(well_id: str) -> Dict[str, Any]:
         conn = get_db.get_connection()
         name = soft_delete_well(conn, well_id)
         user = get_current_user(conn)
-        log_action(conn, user_id=user[0], username=user[1], action_type="delete",
-                   object_type="well", object_id=well_id, object_name=name,
-                   description=f"Soft-deleted well: {name}")
+        if user:
+            log_action(conn, user_id=user[0], username=user[1], action_type="delete",
+                      object_type="well", object_id=well_id, object_name=name,
+                      description=f"Soft-deleted well: {name}")
         return {"status": "success", "well_id": well_id}
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Well not found")
@@ -136,9 +141,10 @@ async def delete_dataset(dataset_id: str) -> Dict[str, Any]:
         conn = get_db.get_connection()
         name = hard_delete_dataset(conn, dataset_id)
         user = get_current_user(conn)
-        log_action(conn, user_id=user[0], username=user[1], action_type="delete",
-                   object_type="dataset", object_id=dataset_id, object_name=name,
-                   description=f"Hard-deleted dataset: {name}")
+        if user:
+            log_action(conn, user_id=user[0], username=user[1], action_type="delete",
+                     object_type="dataset", object_id=dataset_id, object_name=name,
+                     description=f"Hard-deleted dataset: {name}")
         return {"status": "success", "dataset_id": dataset_id}
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Dataset not found")
@@ -152,9 +158,10 @@ async def delete_curve(curve_id: str) -> Dict[str, Any]:
         conn = get_db.get_connection()
         name = hard_delete_curve(conn, curve_id)
         user = get_current_user(conn)
-        log_action(conn, user_id=user[0], username=user[1], action_type="delete",
-                   object_type="curve", object_id=curve_id, object_name=name,
-                   description=f"Hard-deleted curve: {name}")
+        if user:
+            log_action(conn, user_id=user[0], username=user[1], action_type="delete",
+                     object_type="curve", object_id=curve_id, object_name=name,
+                     description=f"Hard-deleted curve: {name}")
         return {"status": "success", "curve_id": curve_id}
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Curve not found")
