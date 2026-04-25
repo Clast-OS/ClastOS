@@ -54,8 +54,11 @@ def hard_delete_dataset(conn: duckdb.DuckDBPyConnection, dataset_id: str) -> str
     existing = conn.execute("SELECT dataset_name FROM datasets WHERE dataset_id = ?", [dataset_id]).fetchone()
     if not existing:
         raise FileNotFoundError("Dataset not found")
+    curve_ids = [r[0] for r in conn.execute("SELECT curve_id FROM curves WHERE dataset_id = ?", [dataset_id]).fetchall()]
     conn.execute("DELETE FROM text_curve_data WHERE curve_id IN (SELECT curve_id FROM curves WHERE dataset_id = ?)", [dataset_id])
     conn.execute("DELETE FROM curve_data WHERE curve_id IN (SELECT curve_id FROM curves WHERE dataset_id = ?)", [dataset_id])
+    for cid in curve_ids:
+        conn.execute("UPDATE curves SET parent_curve_id = NULL WHERE parent_curve_id = ?", [cid])
     conn.execute("DELETE FROM curves WHERE dataset_id = ?", [dataset_id])
     for table in conn.execute("SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'").fetchall():
         t = table[0]
