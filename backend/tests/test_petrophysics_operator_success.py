@@ -15,6 +15,9 @@ def test_calculate_vshale_single_well_success(workflow_client):
     assert summary.curves_created == 1
     assert summary.results[0].well_name == well["well_name"]
     assert summary.results[0].dataset_name == "Vsh_Results"
+    wells = workflow_client.get("/projects/wells").json()["wells"]
+    saved = next(ds for ds in wells[0]["datasets"] if ds["name"] == "Vsh_Results")
+    assert any(curve["name"] == "Vsh_GR" for curve in saved["curves"])
 
 
 def test_calculate_vshale_single_well_name_success(workflow_client):

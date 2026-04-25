@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-25 (project trash browser)
+**Updated:** 2026-04-25 (agent Vshale project-browser refresh)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -265,7 +265,9 @@ Tables split into `backend/database/tables/`:
 - **api.ts** — backend client helpers for provider discovery, profile CRUD, secret-aware connection tests/model listing, and chat requests
 - **dispatchUiAction.ts** — imperative cross-store handler for agent-driven UI actions such as opening the import wizard and navigating to a well canvas
 - **types.ts** — `AgentProfile`, `AgentProvider`, `AgentModel`, `AgentThread`, message, and event contracts
-- **components/AgentPanel.tsx** — embedded right-side agent panel opened from the purple toolbar affordance; now tracks an event cursor so follow-up turns on existing threads subscribe only to unread SSE events, and safely no-ops the OS-resume listener when `window.electronAPI.onSystemResume` is unavailable in tests/non-Electron environments
+- **agentProjectRefresh.ts** — refreshes the Project Browser store after completed `calculate_vshale` tool events that created curves, so operator-written datasets appear without a manual reload
+- **agentProjectRefresh.test.ts** — regression coverage for refreshing after successful Vshale writes and ignoring non-mutating tool events
+- **components/AgentPanel.tsx** — embedded right-side agent panel opened from the purple toolbar affordance; now tracks an event cursor so follow-up turns on existing threads subscribe only to unread SSE events, no-ops the OS-resume listener when unavailable, and reloads project-browser data after Vshale tool writes
 - **components/AgentHeader.tsx** — active profile/model header and panel close affordance
 - **components/AgentMessages.tsx** — thread message rendering plus a condensed tool-activity timeline that groups repeated steps, hides low-signal background reads behind a toggle, and suppresses assistant-only tool-call scaffolding messages so “Gathering Information” preambles do not appear as final answers
 - **components/toolEventSummary.ts** — tool-event parsing/grouping helper used to summarize repeated tool activity and decide which successful background reads stay hidden by default
@@ -640,7 +642,7 @@ Tables split into `backend/database/tables/`:
   - `service.py` — public `calculate_vshale(...)` entrypoint that batches wells and aggregates final status
 - **workflow_curve_output.py** — M1 workflow curve persistence into datasets/curves/curve_data
 - **commit_helpers.py** — shared curve bulk-insert and project/user context helpers
-- **tests/test_petrophysics_operator_success.py** — service-level success coverage for single-well, single-well-name, and all-wells Vshale orchestration
+- **tests/test_petrophysics_operator_success.py** — service-level success coverage for single-well, single-well-name, and all-wells Vshale orchestration, including `/projects/wells` visibility of saved `Vsh_Results` curves
 - **tests/test_petrophysics_operator_failures.py** — service-level failure coverage for `no_data` and explicit missing-GR well reporting
 - **tests/test_workflow_vshale_shorthand.py** — regression coverage proving shorthand `gr_min` / `gr_max` maps to the same workflow summary outputs as the legacy manual-endpoint path
 

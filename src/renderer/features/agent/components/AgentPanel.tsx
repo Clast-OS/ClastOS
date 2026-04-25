@@ -3,6 +3,7 @@ import {
   approveAction, cancelChat, deleteThread, listProfilesWithSecrets, listThreads,
   rejectAction, startChat, subscribeToEvents,
 } from '../api'
+import { refreshProjectBrowserForToolEvent } from '../agentProjectRefresh'
 import { dispatchAgentUiAction } from '../dispatchUiAction'
 import { providerNeedsSecret } from '../providerAuth'
 import type { AgentApproval, AgentEvent, AgentProfile, AgentThreadSummary, AgentUiAction, UiMessage } from '../types'
@@ -75,6 +76,7 @@ export function AgentPanel() {
       }
     } else if (kind === 'tool') {
       setToolEvents((prev) => [...prev, event])
+      refreshProjectBrowserForToolEvent(event)
     } else if (kind === 'ui_action') {
       void dispatchAgentUiAction(payload as unknown as AgentUiAction)
     } else if (kind === 'approval_required') {

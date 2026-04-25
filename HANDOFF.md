@@ -1,6 +1,36 @@
 Last agent: Codex
 
 Completed:
+- Fixed the agent Vshale visibility issue where `calculate_vshale` could successfully save `Vsh_Results` but the Project Browser stayed stale until a manual reload:
+  - [src/renderer/features/agent/agentProjectRefresh.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/agentProjectRefresh.ts) now detects completed `calculate_vshale` tool events with `curves_created > 0` and refreshes the project-browser store
+  - [src/renderer/features/agent/components/AgentPanel.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/components/AgentPanel.tsx) calls that helper when tool events arrive over SSE
+  - [src/renderer/features/agent/agentProjectRefresh.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/agent/agentProjectRefresh.test.ts) covers successful Vshale refreshes and ignores started/read-only tool events
+- Strengthened backend coverage so the operator success path proves `Vsh_Results` / `Vsh_GR` is visible through the same `/projects/wells` payload the Project Browser consumes:
+  - [backend/tests/test_petrophysics_operator_success.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_petrophysics_operator_success.py)
+- Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) for the new agent refresh helper and the expanded Vshale visibility test
+
+Next:
+- Reproduce the live user flow: run “Use Vshale Gamma Ray node to calculate vshale for well L05-07 using gr_min 10 and gr max 100 method linear” and confirm `Vsh_Results` appears in the Project Browser immediately after the tool completes
+- If `Vsh_Results` still does not appear live, inspect the actual active project database for whether the row exists under `datasets`/`curves`; backend tests now prove the normal service path surfaces it through `/projects/wells`
+
+Warnings:
+- Full verification for this session:
+  - `cd backend && python -m pytest tests/ -v -q` passes (`202 passed, 1 skipped`)
+  - `npm run typecheck --silent` passes
+  - `npm run lint --silent` passes
+  - `npm run test --silent` passes (`35 files, 79 tests`)
+  - `cd backend && python -m pytest tests/test_petrophysics_operator_success.py -q` passes (`3 passed`)
+  - `npx vitest run src/renderer/features/agent/agentProjectRefresh.test.ts src/renderer/features/agent/components/AgentPanel.test.tsx src/renderer/features/agent/components/AgentPanelToolCalls.test.tsx` passes (`3 files, 4 tests`)
+- Backend warnings are unchanged from earlier sessions:
+  - FastAPI `on_event` deprecations in [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py)
+  - Pydantic `dict()` deprecation in [backend/api/workflow_scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_scope_oracle.py)
+  - PWLS background-thread warning during [backend/tests/test_runtime_pydantic_canvas_reads.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_runtime_pydantic_canvas_reads.py)
+  - PydanticAI `OpenAIModel` deprecation warning in [backend/agent/model_factory.py](/Users/evaristo_ariza/ClastOS/backend/agent/model_factory.py)
+- The worktree still has unrelated untracked paths outside this slice, including `.kilocode/package-lock.json`, several backend service directories, and multiple backend test files; keep staging narrow
+
+Last agent: Codex
+
+Completed:
 - Added a project-browser Trash surface for soft-deleted wells, datasets, and curves:
   - [src/renderer/features/project-browser/components/TrashSection.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/components/TrashSection.tsx) shows a collapsible Trash row under the project tree with item count, inactive item list, parent context, curve counts for datasets, and restore actions
   - [src/renderer/features/project-browser/trashApi.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/project-browser/trashApi.ts) wraps the trash list/restore/empty endpoints
