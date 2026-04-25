@@ -48,6 +48,11 @@ export function useProjectBrowserDeleteActions(setDeleteConfirm: (v: DeleteConfi
                 headers: body ? { 'Content-Type': 'application/json' } : undefined,
             });
             if (res.ok) { setDeleteConfirm(null); setSelectedNode(null); refreshProjectBrowser(); }
+            else {
+                const errText = await res.text();
+                console.error('[DELETE] error:', res.status, errText);
+                alert(`Delete failed: ${errText}`);
+            }
         } catch (err) { console.error('[DELETE] error:', err); }
     }, [setDeleteConfirm, setSelectedNode, refreshProjectBrowser]);
 
