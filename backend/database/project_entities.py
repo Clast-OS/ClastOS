@@ -57,6 +57,11 @@ def hard_delete_dataset(conn: duckdb.DuckDBPyConnection, dataset_id: str) -> str
     conn.execute("DELETE FROM text_curve_data WHERE curve_id IN (SELECT curve_id FROM curves WHERE dataset_id = ?)", [dataset_id])
     conn.execute("DELETE FROM curve_data WHERE curve_id IN (SELECT curve_id FROM curves WHERE dataset_id = ?)", [dataset_id])
     conn.execute("DELETE FROM curves WHERE dataset_id = ?", [dataset_id])
+    for table in ["curve_display_defaults", "rca_basic_properties", "rca_stratigraphic_properties", "rca_pressure_properties", "import_wizard_history"]:
+        try:
+            conn.execute(f"DELETE FROM {table} WHERE dataset_id = ?", [dataset_id])
+        except Exception:
+            pass
     conn.execute("DELETE FROM datasets WHERE dataset_id = ?", [dataset_id])
     return existing[0]
 
