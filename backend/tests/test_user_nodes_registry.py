@@ -3,10 +3,10 @@ from pathlib import Path
 from tests.workflow_fixtures import workflow_client  # noqa: F401
 
 
-def _write_node(root: Path, node_id: str, *, name: str, active: bool = True) -> None:
+def _write_node(root: Path, node_id: str, *, name: str, active: bool = True, body: str | None = None) -> None:
     root.mkdir(parents=True, exist_ok=True)
     (root / "logic.py").write_text(
-        "def run(context, inputs, params):\n    return {'summary': {}}\n",
+        body or "def run(context, inputs, params):\n    return {'summary': {}}\n",
         encoding="utf-8",
     )
     (root / "doc.md").write_text("# Node\n", encoding="utf-8")

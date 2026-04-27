@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-27 (user-node contract registry foundation)
+**Updated:** 2026-04-27 (user-node dry-run runner foundation)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -154,6 +154,8 @@
   - Lists global and active-project `.node.json` contracts, with project nodes overriding global nodes by ID
 - GET /user-nodes/{node_id} — backend/api/user_nodes.py:22
   - Returns one normalized user-node contract with validation errors, code hash, and Agent visibility status
+- POST /user-nodes/{node_id}/run — backend/api/user_nodes.py:30
+  - Dry-runs one active valid user node in an isolated subprocess, returning typed-dict outputs or traceback without writing to DuckDB
 
 ### Zones — Datasets (NEW)
 - POST /zones/datasets — backend/api/zones_datasets.py:17
@@ -405,11 +407,17 @@ Tables split into `backend/database/tables/`:
 - **load.py** — parses `.node.json` contracts and validates linked Python files without executing them
 - **python_check.py** — AST-only check for `run(context, inputs, params)`
 - **registry.py** — discovers global/project contracts and applies project-over-global ID precedence
+- **run.py** — validates active/valid status and orchestrates dry-run execution for one user node
+- **subprocess_runner.py** — launches the user Python file through the worker process with JSON-only payloads
+- **worker.py** — child-process module loader that calls `run(context, inputs, params)` and serializes outputs or traceback
+- **output_validate.py** — validates typed-dict output shape against declared contract outputs
+- **run_models.py** — request/result models for dry-run execution
 - **test_user_nodes_registry.py** — endpoint coverage for global/project override, Agent visibility, and invalid Python entrypoints
+- **test_user_nodes_runner.py** — endpoint coverage for successful dry-runs, traceback capture, and inactive-node rejection
 
 ## User Nodes Frontend (src/renderer/features/user-nodes/)
-- **api.ts** — frontend client for `GET /user-nodes`
-- **types.ts** — renderer mirror of the normalized user-node registry record
+- **api.ts** — frontend client for `GET /user-nodes` and dry-run `POST /user-nodes/{id}/run`
+- **types.ts** — renderer mirror of normalized user-node registry records and dry-run results
 - **UserNodesSection.tsx** — read-only Settings panel showing discovered nodes, scope, validation state, and Agent visibility
 
 ## Project Browser (src/renderer/features/project-browser/)

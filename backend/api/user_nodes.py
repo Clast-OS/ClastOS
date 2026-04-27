@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query
 
-from services.user_nodes import get_user_node, list_user_nodes
+from services.user_nodes import UserNodeRunInput, get_user_node, list_user_nodes, run_user_node
 
 router = APIRouter(prefix="/user-nodes", tags=["user-nodes"])
 
@@ -24,3 +24,11 @@ def get_node(node_id: str):
     if node is None:
         raise HTTPException(status_code=404, detail="User node not found")
     return node
+
+
+@router.post("/{node_id}/run")
+def run_node(node_id: str, req: UserNodeRunInput):
+    try:
+        return run_user_node(node_id, req)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

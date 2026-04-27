@@ -37,3 +37,19 @@ export interface UserNodeRecord {
   agent_execution_permission: AgentExecutionPermission
   agent_visible: boolean
 }
+
+export interface UserNodeRunPayload {
+  context?: Record<string, unknown>
+  inputs?: Record<string, unknown>
+  params?: Record<string, unknown>
+  timeout_seconds?: number
+}
+
+export interface UserNodeRunResult {
+  node_id: string
+  status: 'done' | 'error' | 'invalid_output'
+  outputs?: Record<string, unknown> | null
+  traceback?: string | null
+  duration_ms: number
+  validation_errors: string[]
+}
