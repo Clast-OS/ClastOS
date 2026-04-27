@@ -1,4 +1,4 @@
-# ClastOS Handoff — User Node Dry-Run Runner Foundation
+# ClastOS Handoff — User Node Settings Dry-Run Panel
 
 **Last agent:** Codex
 **Date:** 2026-04-27
@@ -15,11 +15,13 @@
 - Dry-runs execute in a child Python process, pass only JSON `context`/`inputs`/`params`, capture Python traceback, and validate typed-dict output shape
 - Added renderer API types/client for future UI testing controls
 - Added backend regression coverage for successful dry-runs, inactive-node rejection, and traceback capture
+- Split the User Nodes Settings list into per-node cards and added a test-run toggle for active valid nodes
+- The test-run panel accepts JSON `context`, `inputs`, and `params`, calls `POST /user-nodes/{node_id}/run`, and renders outputs or traceback
+- Added jsdom coverage for successful dry-run payload submission and traceback rendering
 
 ## Next
 
 - Add the UI form for creating/editing `.node.json` contracts instead of hand-authoring JSON
-- Add a Settings-panel test-run affordance that feeds sample typed inputs to `POST /user-nodes/{node_id}/run`
 - Add output persistence after dry-run validation, using workflow-style outputConfig and keeping Python away from DuckDB
 - Add workflow palette integration only after the runner is validated, keeping legacy `Scope`/`Vshale` untouched
 - Add Wiki registry indexing and connect `agent_visible` nodes to the future Agent Orchestrator V2
