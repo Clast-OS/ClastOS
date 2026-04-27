@@ -1,4 +1,4 @@
-# ClastOS Handoff — User Node Settings Dry-Run Panel
+# ClastOS Handoff — User Node Project Contract Editor
 
 **Last agent:** Codex
 **Date:** 2026-04-27
@@ -18,10 +18,13 @@
 - Split the User Nodes Settings list into per-node cards and added a test-run toggle for active valid nodes
 - The test-run panel accepts JSON `context`, `inputs`, and `params`, calls `POST /user-nodes/{node_id}/run`, and renders outputs or traceback
 - Added jsdom coverage for successful dry-run payload submission and traceback rendering
+- Added `POST /user-nodes/project-contracts` to write project-scoped contracts into active project `UserNodes/{id}/`
+- Added a basic Settings contract editor for id/name/version/category, Python/Wiki paths, active state, and Agent execution permission
+- Added backend and frontend coverage for project contract saves
 
 ## Next
 
-- Add the UI form for creating/editing `.node.json` contracts instead of hand-authoring JSON
+- Expand the contract editor with structured inputs, outputs, and parameter rows instead of defaulting those arrays
 - Add output persistence after dry-run validation, using workflow-style outputConfig and keeping Python away from DuckDB
 - Add workflow palette integration only after the runner is validated, keeping legacy `Scope`/`Vshale` untouched
 - Add Wiki registry indexing and connect `agent_visible` nodes to the future Agent Orchestrator V2

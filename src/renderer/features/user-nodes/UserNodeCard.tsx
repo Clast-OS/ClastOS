@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Play } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Pencil, Play } from 'lucide-react'
 import { useState } from 'react'
 import type { UserNodeRecord } from './types'
 import { UserNodeRunPanel } from './UserNodeRunPanel'
@@ -6,9 +6,10 @@ import { userNodeStatus } from './userNodeStatus'
 
 interface Props {
   node: UserNodeRecord
+  onEdit: (node: UserNodeRecord) => void
 }
 
-export function UserNodeCard({ node }: Props) {
+export function UserNodeCard({ node, onEdit }: Props) {
   const [open, setOpen] = useState(false)
   const canRun = node.valid && node.active
   return (
@@ -28,6 +29,9 @@ export function UserNodeCard({ node }: Props) {
           <p className="mt-1 truncate font-jetbrains text-[11px] text-[#64748B]">{node.python_path}</p>
           {node.errors[0] && <p className="mt-2 text-xs text-amber-200">{node.errors[0]}</p>}
         </div>
+        <button type="button" onClick={() => onEdit(node)} title="Edit contract" className="rounded-[6px] border border-[#30363D] p-2 text-[#94A3B8] hover:bg-[#1E2530] hover:text-white">
+          <Pencil className="h-4 w-4" />
+        </button>
         {canRun && (
           <button type="button" onClick={() => setOpen((value) => !value)} title="Test run" className="rounded-[6px] border border-[#30363D] p-2 text-[#94A3B8] hover:bg-[#1E2530] hover:text-white">
             <Play className="h-4 w-4" />

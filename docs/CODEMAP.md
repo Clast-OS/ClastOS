@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-27 (user-node Settings dry-run panel)
+**Updated:** 2026-04-27 (user-node project contract editor)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -156,6 +156,8 @@
   - Returns one normalized user-node contract with validation errors, code hash, and Agent visibility status
 - POST /user-nodes/{node_id}/run — backend/api/user_nodes.py:30
   - Dry-runs one active valid user node in an isolated subprocess, returning typed-dict outputs or traceback without writing to DuckDB
+- POST /user-nodes/project-contracts — backend/api/user_nodes.py:27
+  - Saves a project-scoped `.node.json` contract into active project `UserNodes/{id}/`, then returns the normalized registry record
 
 ### Zones — Datasets (NEW)
 - POST /zones/datasets — backend/api/zones_datasets.py:17
@@ -412,6 +414,8 @@ Tables split into `backend/database/tables/`:
 - **worker.py** — child-process module loader that calls `run(context, inputs, params)` and serializes outputs or traceback
 - **output_validate.py** — validates typed-dict output shape against declared contract outputs
 - **run_models.py** — request/result models for dry-run execution
+- **save.py** — validates safe node IDs and writes project-scoped `.node.json` contracts
+- **test_user_nodes_contract_save.py** — endpoint coverage for project contract writes and unsafe ID rejection
 - **test_user_nodes_registry.py** — endpoint coverage for global/project override, Agent visibility, and invalid Python entrypoints
 - **test_user_nodes_runner.py** — endpoint coverage for successful dry-runs, traceback capture, and inactive-node rejection
 
@@ -423,6 +427,8 @@ Tables split into `backend/database/tables/`:
 - **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params` dry-run form that renders outputs or traceback
 - **UserNodeJsonBox.tsx** — JSON textarea field used by the dry-run form
 - **UserNodeRunPanel.test.tsx** — jsdom coverage for dry-run payload submission and traceback rendering
+- **UserNodeContractForm.tsx** — basic Settings contract editor for id/name/version/category, Python/Wiki paths, active state, and Agent permission
+- **UserNodeContractForm.test.tsx** — jsdom coverage for project contract save payloads
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types

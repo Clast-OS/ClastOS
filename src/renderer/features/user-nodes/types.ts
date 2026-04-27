@@ -53,3 +53,18 @@ export interface UserNodeRunResult {
   duration_ms: number
   validation_errors: string[]
 }
+
+export interface UserNodeContractPayload {
+  id: string
+  name: string
+  category: string
+  version: string
+  python_path: string
+  python_entry: string
+  wiki_page_path?: string | null
+  active: boolean
+  agent_execution_permission: AgentExecutionPermission
+  inputs: UserNodeIo[]
+  outputs: UserNodeIo[]
+  params: UserNodeParam[]
+}
