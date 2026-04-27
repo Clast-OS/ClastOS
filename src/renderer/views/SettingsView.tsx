@@ -1,5 +1,6 @@
 import React from 'react';
 import { ModelProvidersSection } from '../features/agent/components/ModelProvidersSection';
+import { UserNodesSection } from '../features/user-nodes/UserNodesSection';
 import ProjectSettingsSection from './ProjectSettingsSection';
 import WorkspaceSettingsSection from './WorkspaceSettingsSection';
 import DeveloperSettingsSection from './DeveloperSettingsSection';
@@ -18,6 +19,8 @@ const SettingsView: React.FC = () => {
                 <WorkspaceSettingsSection />
 
                 <ModelProvidersSection />
+
+                <UserNodesSection />
 
                 <section className="space-y-6 opacity-50">
                     <div className="flex items-center gap-3 border-b border-[#30363D] pb-3">

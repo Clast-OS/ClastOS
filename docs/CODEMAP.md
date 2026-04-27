@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-25 (scope oracle readiness cache)
+**Updated:** 2026-04-27 (user-node contract registry foundation)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -148,6 +148,12 @@
 - POST /workflow/run — backend/api/workflow_runner.py:15
 - GET /workflow/run/{run_id} — backend/api/workflow_runner.py:25
 - GET /schemas/ — backend/api/schemas_api.py:29
+
+### User Nodes (NEW)
+- GET /user-nodes — backend/api/user_nodes.py:7
+  - Lists global and active-project `.node.json` contracts, with project nodes overriding global nodes by ID
+- GET /user-nodes/{node_id} — backend/api/user_nodes.py:22
+  - Returns one normalized user-node contract with validation errors, code hash, and Agent visibility status
 
 ### Zones — Datasets (NEW)
 - POST /zones/datasets — backend/api/zones_datasets.py:17
@@ -391,6 +397,20 @@ Tables split into `backend/database/tables/`:
   - Runs `list_canvases` through the default PydanticAI tool registry to confirm the canvas read wave is active while seeding canvases through the same live tool registry
 - **tests/test_chat_loop.py** — backend/tests/test_chat_loop.py:26
   - Covers the exported `run_in_thread(...)` / `resume_in_thread(...)` bridge pausing on approval, resuming via persisted history, and falling back to the stored thread approval id even after the transient approval map/profile cache is cleared
+
+## User Node Registry (backend/services/user_nodes/)
+- **models.py** — UI-defined user-node contract models: inputs, outputs, params, Python path, Wiki link, active state, and Agent execution permission
+- **record.py** — normalized registry record returned to API consumers, including scope, code hash, validation errors, and `agent_visible`
+- **paths.py** — resolves the global library from `CLASTOS_USER_NODE_LIBRARY` or `~/ClastOS/UserNodes`, plus active project `UserNodes/`
+- **load.py** — parses `.node.json` contracts and validates linked Python files without executing them
+- **python_check.py** — AST-only check for `run(context, inputs, params)`
+- **registry.py** — discovers global/project contracts and applies project-over-global ID precedence
+- **test_user_nodes_registry.py** — endpoint coverage for global/project override, Agent visibility, and invalid Python entrypoints
+
+## User Nodes Frontend (src/renderer/features/user-nodes/)
+- **api.ts** — frontend client for `GET /user-nodes`
+- **types.ts** — renderer mirror of the normalized user-node registry record
+- **UserNodesSection.tsx** — read-only Settings panel showing discovered nodes, scope, validation state, and Agent visibility
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types
