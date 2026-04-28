@@ -1,4 +1,4 @@
-# ClastOS Handoff — User Node Workflow Execution
+# ClastOS Handoff — User Node Workflow Bindings
 
 **Last agent:** Codex
 **Date:** 2026-04-28
@@ -33,18 +33,22 @@
 - Added active valid user nodes to the Workflow palette as draggable `user_node:{id}` draft cards
 - Added a generic renderer registration for persisted user-node workflow cards without enabling backend workflow execution yet
 - Added backend workflow execution for `user_node:{id}` nodes
-- Workflow user-node contract v1 accepts exactly one `scope` input and maps it to the first declared `Curve` input
+- Workflow user-node contract v1 accepts one `scope` port and maps its resolved rows to declared typed inputs
 - Added backend and frontend coverage for Scope → user-node → persisted Curve execution
+- Split user-node workflow request building into scoped-row extraction, typed payload builders, and contract-driven binding
+- User-node workflow binding now maps Scope `resolved` rows into multiple declared inputs by measurement, curve name, and dataset type
+- Supported workflow input payloads now include `Curve`, `DataFrame`, `Well`, `Dataset`, and `Project` JSON objects
+- Added backend service coverage for multi-input user-node binding with GR, RHOB, Well, Dataset, Project, and DataFrame payloads
 
 ## Next
 
-- Add richer user-node workflow binding for multiple inputs and non-Curve input types
+- Let the Scope node emit multi-requirement selections so workflows can resolve GR+RHOB style inputs from the UI without a prebuilt `resolved` payload
 - Add Wiki registry indexing and connect `agent_visible` nodes to the future Agent Orchestrator V2
 
 ## Warnings
 
 - The repo still contains unrelated modified and untracked files; this handoff only covers the user-node workflow execution slice
 - Existing legacy Agent and workflow node paths remain active by design
-- User-node workflow execution currently supports one scoped Curve input; multi-input binding remains future work
+- User-node workflow execution can bind multiple typed inputs from one Scope payload, but the Scope UI/backend still centers on one requirement at a time
 - User Python still cannot touch DuckDB; it only returns JSON, and the service layer persists validated Curve outputs
 - The subprocess is isolated from the app process and receives typed payloads only, but full OS-level sandboxing/import allowlists remain future hardening work

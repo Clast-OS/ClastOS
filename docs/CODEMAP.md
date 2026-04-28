@@ -413,7 +413,10 @@ Tables split into `backend/database/tables/`:
 - **registry.py** — discovers global/project contracts and applies project-over-global ID precedence
 - **run.py** — validates active/valid status and orchestrates dry-run execution for one user node
 - **persist.py** — runs validated user nodes and persists Curve outputs through the existing workflow curve-output service
-- **workflow_input.py** — converts a single scoped curve into the first declared user-node `Curve` input plus defaults/overrides
+- **workflow_input.py** — builds workflow run requests for user nodes, combining context, typed input bindings, params, and timeout
+- **workflow_bindings.py** — maps Scope `resolved` rows into declared user-node inputs, including Curve, DataFrame, Well, Dataset, and Project
+- **workflow_payloads.py** — JSON payload builders for scoped Curve data, tabular DataFrame rows, Well/Dataset summaries, and Project context
+- **workflow_scope_rows.py** — extracts and requirement-matches scoped curve rows using measurement, curve-name, and dataset-type hints
 - **subprocess_runner.py** — launches the user Python file through the worker process with JSON-only payloads
 - **worker.py** — child-process module loader that calls `run(context, inputs, params)` and serializes outputs or traceback
 - **output_validate.py** — validates typed-dict output shape against declared contract outputs
@@ -423,6 +426,7 @@ Tables split into `backend/database/tables/`:
 - **test_user_nodes_registry.py** — endpoint coverage for global/project override, Agent visibility, and invalid Python entrypoints
 - **test_user_nodes_runner.py** — endpoint coverage for successful dry-runs, traceback capture, and inactive-node rejection
 - **test_user_nodes_persist.py** — endpoint coverage for run-and-persist curve writes and missing persistence fields
+- **test_user_node_workflow_bindings.py** — service coverage for multi-input Scope binding into typed user-node payloads
 - **test_workflow_user_nodes.py** — workflow-run coverage for `user_node:{id}` execution from Scope to saved Curve output
 
 ## User Nodes Frontend (src/renderer/features/user-nodes/)

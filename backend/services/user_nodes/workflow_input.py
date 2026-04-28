@@ -1,52 +1,16 @@
 from __future__ import annotations
 
 from .record import UserNodeRecord
+from .workflow_bindings import bind_inputs
 
 
 def build_workflow_request(conn, node: UserNodeRecord, scope: dict | None, config: dict) -> dict:
     return {
         "context": {"unit_system": _unit_system(conn), "source": "workflow"},
-        "inputs": _inputs(conn, node, scope),
+        "inputs": bind_inputs(conn, node, scope),
         "params": _params(node, config),
         "timeout_seconds": float(config.get("timeout_seconds") or 10.0),
     }
-
-
-def _inputs(conn, node: UserNodeRecord, scope: dict | None) -> dict:
-    curve_input = next((item for item in node.inputs if item.type == "Curve"), None)
-    if curve_input is None:
-        return {}
-    row = _scope_row(scope)
-    if row is None:
-        raise ValueError("User node workflow execution requires one scoped curve.")
-    depths, values, flags = _curve_data(conn, row["curve_id"])
-    return {
-        curve_input.id: {
-            **row,
-            "depth": depths,
-            "values": values,
-            "quality_flags": flags,
-        }
-    }
-
-
-def _scope_row(scope: dict | None) -> dict | None:
-    if not isinstance(scope, dict):
-        return None
-    resolved = scope.get("resolved")
-    if isinstance(resolved, list):
-        if len(resolved) != 1:
-            raise ValueError("User node workflow execution requires exactly one scoped curve.")
-        return resolved[0] if isinstance(resolved[0], dict) else None
-    return scope if "curve_id" in scope else None
-
-
-def _curve_data(conn, curve_id: str) -> tuple[list[float], list[float], list[int]]:
-    rows = conn.execute(
-        "SELECT depth, value, quality_flag FROM curve_data WHERE curve_id = ? ORDER BY depth",
-        [curve_id],
-    ).fetchall()
-    return ([float(r[0]) for r in rows], [float(r[1]) for r in rows], [int(r[2]) for r in rows])
 
 
 def _params(node: UserNodeRecord, config: dict) -> dict:
