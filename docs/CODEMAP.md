@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-28 (user-node output persistence)
+**Updated:** 2026-04-28 (user-node persisted-output refresh)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -430,7 +430,9 @@ Tables split into `backend/database/tables/`:
 - **UserNodeCard.tsx** — per-node Settings card with validation state and test-run toggle
 - **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params`/`outputConfig` form for dry-runs and explicit run-and-save execution
 - **UserNodeJsonBox.tsx** — JSON textarea field used by the dry-run form
-- **UserNodeRunPanel.test.tsx** — jsdom coverage for dry-run payload submission and traceback rendering
+- **userNodeProjectRefresh.ts** — refreshes the Project Browser after successful user-node persisted outputs
+- **userNodeProjectRefresh.test.ts** — coverage for refresh gating on `done` responses with persisted outputs
+- **UserNodeRunPanel.test.tsx** — jsdom coverage for dry-run, run-and-save payloads, and traceback rendering
 - **UserNodeContractForm.tsx** — Settings contract editor shell for metadata, activation, Agent permission, and structured row sections
 - **UserNodeIoRows.tsx** — structured input/output row editor with matching hints and output metadata
 - **UserNodeParamRows.tsx** — structured parameter row editor with defaults, units, min/max, and select options

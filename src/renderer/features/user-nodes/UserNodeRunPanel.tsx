@@ -2,6 +2,7 @@ import { Play, Save } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { runAndPersistUserNode, runUserNode } from './api'
 import type { UserNodeRecord, UserNodeRunResult } from './types'
+import { refreshProjectBrowserAfterUserNodePersist } from './userNodeProjectRefresh'
 import { UserNodeJsonBox } from './UserNodeJsonBox'
 
 interface Props {
@@ -31,7 +32,9 @@ export function UserNodeRunPanel({ node }: Props) {
         params: JSON.parse(params) as Record<string, unknown>,
       }
       const request = persist ? { ...payload, outputConfig: JSON.parse(outputConfig) as Record<string, unknown> } : payload
-      setResult(await (persist ? runAndPersistUserNode(node.id, request) : runUserNode(node.id, request)))
+      const next = await (persist ? runAndPersistUserNode(node.id, request) : runUserNode(node.id, request))
+      setResult(next)
+      if (persist) refreshProjectBrowserAfterUserNodePersist(next)
     } catch (err) {
       setError(err instanceof SyntaxError ? 'JSON is not valid.' : err instanceof Error ? err.message : 'Run failed.')
     } finally {
