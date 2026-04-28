@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException, Query
 
 from services.user_nodes import (
-    UserNodeContract, UserNodeRunInput, get_user_node, list_user_nodes,
-    run_user_node, save_project_contract,
+    UserNodeContract, UserNodePersistInput, UserNodeRunInput, get_user_node,
+    list_user_nodes, run_user_node, run_user_node_and_persist, save_project_contract,
 )
 
 router = APIRouter(prefix="/user-nodes", tags=["user-nodes"])
@@ -41,5 +41,13 @@ def post_project_contract(req: UserNodeContract):
 def run_node(node_id: str, req: UserNodeRunInput):
     try:
         return run_user_node(node_id, req)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{node_id}/run-and-persist")
+def run_and_persist_node(node_id: str, req: UserNodePersistInput):
+    try:
+        return run_user_node_and_persist(node_id, req)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

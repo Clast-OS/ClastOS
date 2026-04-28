@@ -60,6 +60,7 @@ export interface UserNodeRunResult {
   traceback?: string | null
   duration_ms: number
   validation_errors: string[]
+  persisted_outputs: Record<string, unknown>[]
 }
 
 export interface UserNodeContractPayload {

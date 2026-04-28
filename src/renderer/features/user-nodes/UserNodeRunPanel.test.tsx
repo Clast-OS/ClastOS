@@ -5,20 +5,24 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UserNodeRunResult } from './types'
 import { userNodeFixture } from './userNodeTestFixture'
 
-const mockedVi = vi as typeof vi & {
-  mock: (path: string, factory: () => unknown) => void
-}
-const state: {
-  calls: Array<[string, Record<string, unknown>]>
-  result: UserNodeRunResult
-} = {
+const mockedVi = vi as typeof vi & { mock: (path: string, factory: () => unknown) => void }
+const blankResult = (): UserNodeRunResult => ({
+  node_id: 'vsh', status: 'done', outputs: {}, duration_ms: 0,
+  validation_errors: [], persisted_outputs: [],
+})
+const state: { calls: Array<[string, Record<string, unknown>]>; persistCalls: Array<[string, Record<string, unknown>]>; result: UserNodeRunResult } = {
   calls: [],
-  result: { node_id: 'vsh', status: 'done', outputs: {}, duration_ms: 0, validation_errors: [] },
+  persistCalls: [],
+  result: blankResult(),
 }
 
 mockedVi.mock('./api', () => ({
   runUserNode: async (nodeId: string, payload: Record<string, unknown>) => {
     state.calls.push([nodeId, payload])
+    return state.result
+  },
+  runAndPersistUserNode: async (nodeId: string, payload: Record<string, unknown>) => {
+    state.persistCalls.push([nodeId, payload])
     return state.result
   },
 }))
@@ -28,7 +32,8 @@ mockedVi.mock('./api', () => ({
 afterEach(() => {
   document.body.innerHTML = ''
   state.calls = []
-  state.result = { node_id: 'vsh', status: 'done', outputs: {}, duration_ms: 0, validation_errors: [] }
+  state.persistCalls = []
+  state.result = blankResult()
 })
 
 async function renderPanel() {
@@ -40,25 +45,34 @@ async function renderPanel() {
   return { host, root }
 }
 
-const clickRun = async (host: HTMLElement) => {
-  const button = Array.from(host.querySelectorAll('button')).find((item) => item.textContent?.includes('Run'))
+const clickButton = async (host: HTMLElement, label: string) => {
+  const button = Array.from(host.querySelectorAll('button')).find((item) => item.textContent?.includes(label))
   await act(async () => button?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
 }
 
 describe('UserNodeRunPanel', () => {
   it('runs the user node and renders outputs', async () => {
-    state.result = { node_id: 'vsh', status: 'done', outputs: { summary: { ok: true } }, duration_ms: 4, validation_errors: [] }
+    state.result = { node_id: 'vsh', status: 'done', outputs: { summary: { ok: true } }, duration_ms: 4, validation_errors: [], persisted_outputs: [] }
     const { host, root } = await renderPanel()
-    await clickRun(host)
+    await clickButton(host, 'Run')
     expect(state.calls).toEqual([['vsh', { context: { unit_system: 'm' }, inputs: {}, params: { gr_min: 10 } }]])
     expect(host.textContent).toContain('"ok": true')
     await act(async () => root.unmount())
   })
 
-  it('renders traceback responses', async () => {
-    state.result = { node_id: 'vsh', status: 'error', outputs: null, traceback: 'RuntimeError: boom', duration_ms: 4, validation_errors: [] }
+  it('runs and persists with output config', async () => {
+    state.result = { node_id: 'vsh', status: 'done', outputs: {}, duration_ms: 4, validation_errors: [], persisted_outputs: [{ curve_id: 'c1' }] }
     const { host, root } = await renderPanel()
-    await clickRun(host)
+    await clickButton(host, 'Run & Save')
+    expect(state.persistCalls[0][1].outputConfig).toEqual({ target: 'parent', suffix: '', onConflict: 'overwrite' })
+    expect(host.textContent).toContain('"curve_id": "c1"')
+    await act(async () => root.unmount())
+  })
+
+  it('renders traceback responses', async () => {
+    state.result = { node_id: 'vsh', status: 'error', outputs: null, traceback: 'RuntimeError: boom', duration_ms: 4, validation_errors: [], persisted_outputs: [] }
+    const { host, root } = await renderPanel()
+    await clickButton(host, 'Run')
     expect(host.textContent).toContain('RuntimeError: boom')
     await act(async () => root.unmount())
   })

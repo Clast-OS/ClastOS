@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-27 (user-node structured contract rows)
+**Updated:** 2026-04-28 (user-node output persistence)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -156,6 +156,8 @@
   - Returns one normalized user-node contract with validation errors, code hash, and Agent visibility status
 - POST /user-nodes/{node_id}/run — backend/api/user_nodes.py:30
   - Dry-runs one active valid user node in an isolated subprocess, returning typed-dict outputs or traceback without writing to DuckDB
+- POST /user-nodes/{node_id}/run-and-persist — backend/api/user_nodes.py:45
+  - Runs one active valid user node, validates outputs, then persists eligible Curve outputs through workflow outputConfig
 - POST /user-nodes/project-contracts — backend/api/user_nodes.py:27
   - Saves a project-scoped `.node.json` contract into active project `UserNodes/{id}/`, then returns the normalized registry record
 
@@ -410,6 +412,7 @@ Tables split into `backend/database/tables/`:
 - **python_check.py** — AST-only check for `run(context, inputs, params)`
 - **registry.py** — discovers global/project contracts and applies project-over-global ID precedence
 - **run.py** — validates active/valid status and orchestrates dry-run execution for one user node
+- **persist.py** — runs validated user nodes and persists Curve outputs through the existing workflow curve-output service
 - **subprocess_runner.py** — launches the user Python file through the worker process with JSON-only payloads
 - **worker.py** — child-process module loader that calls `run(context, inputs, params)` and serializes outputs or traceback
 - **output_validate.py** — validates typed-dict output shape against declared contract outputs
@@ -418,13 +421,14 @@ Tables split into `backend/database/tables/`:
 - **test_user_nodes_contract_save.py** — endpoint coverage for project contract writes and unsafe ID rejection
 - **test_user_nodes_registry.py** — endpoint coverage for global/project override, Agent visibility, and invalid Python entrypoints
 - **test_user_nodes_runner.py** — endpoint coverage for successful dry-runs, traceback capture, and inactive-node rejection
+- **test_user_nodes_persist.py** — endpoint coverage for run-and-persist curve writes and missing persistence fields
 
 ## User Nodes Frontend (src/renderer/features/user-nodes/)
-- **api.ts** — frontend client for `GET /user-nodes` and dry-run `POST /user-nodes/{id}/run`
+- **api.ts** — frontend client for list, dry-run, run-and-persist, and project contract save endpoints
 - **types.ts** — renderer mirror of user-node contracts, registry records, and dry-run results
 - **UserNodesSection.tsx** — read-only Settings panel showing discovered nodes, scope, validation state, and Agent visibility
 - **UserNodeCard.tsx** — per-node Settings card with validation state and test-run toggle
-- **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params` dry-run form that renders outputs or traceback
+- **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params`/`outputConfig` form for dry-runs and explicit run-and-save execution
 - **UserNodeJsonBox.tsx** — JSON textarea field used by the dry-run form
 - **UserNodeRunPanel.test.tsx** — jsdom coverage for dry-run payload submission and traceback rendering
 - **UserNodeContractForm.tsx** — Settings contract editor shell for metadata, activation, Agent permission, and structured row sections

@@ -1,7 +1,7 @@
-# ClastOS Handoff — User Node Structured Contract Rows
+# ClastOS Handoff — User Node Output Persistence
 
 **Last agent:** Codex
-**Date:** 2026-04-27
+**Date:** 2026-04-28
 
 ## Completed
 
@@ -24,16 +24,20 @@
 - Expanded the Settings contract editor with structured input, output, and parameter rows
 - Input rows now capture matching hints for measurements, curve names, and dataset types
 - Parameter rows now capture default, unit, min/max, and select options
+- Added `POST /user-nodes/{node_id}/run-and-persist` for validated Curve output writes
+- Persistence reuses workflow outputConfig and the existing workflow curve-output service
+- Added a Settings `Output Config` JSON box and separate `Run & Save` action
+- Added backend and frontend coverage for run-and-persist behavior
 
 ## Next
 
-- Add output persistence after dry-run validation, using workflow-style outputConfig and keeping Python away from DuckDB
 - Add workflow palette integration only after the runner is validated, keeping legacy `Scope`/`Vshale` untouched
 - Add Wiki registry indexing and connect `agent_visible` nodes to the future Agent Orchestrator V2
+- Add project-browser refresh after successful persisted user-node outputs
 
 ## Warnings
 
-- The repo still contains unrelated modified and untracked files; this handoff only covers the user-node structured contract row slice
+- The repo still contains unrelated modified and untracked files; this handoff only covers the user-node output persistence slice
 - Existing legacy Agent and workflow node paths remain active by design
-- User Python is executed only through the dry-run subprocess endpoint; this slice still does not persist outputs
+- User Python still cannot touch DuckDB; it only returns JSON, and the service layer persists validated Curve outputs
 - The subprocess is isolated from the app process and receives typed payloads only, but full OS-level sandboxing/import allowlists remain future hardening work

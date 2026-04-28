@@ -16,6 +16,16 @@ export async function runUserNode(
   })
 }
 
+export async function runAndPersistUserNode(
+  nodeId: string,
+  payload: UserNodeRunPayload,
+): Promise<UserNodeRunResult> {
+  return fetchBackendJson<UserNodeRunResult>(`/user-nodes/${nodeId}/run-and-persist`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
 export async function saveProjectUserNode(
   payload: UserNodeContractPayload,
 ): Promise<UserNodeRecord> {

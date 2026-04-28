@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from workflow.spec import OutputConfigSpec
 
 
 class UserNodeRunInput(BaseModel):
@@ -19,3 +20,12 @@ class UserNodeRunResult(BaseModel):
     traceback: str | None = None
     duration_ms: float
     validation_errors: list[str] = Field(default_factory=list)
+    persisted_outputs: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class UserNodePersistInput(UserNodeRunInput):
+    model_config = ConfigDict(populate_by_name=True)
+    output_config: OutputConfigSpec = Field(
+        default_factory=OutputConfigSpec,
+        validation_alias=AliasChoices("outputConfig", "output_config"),
+    )
