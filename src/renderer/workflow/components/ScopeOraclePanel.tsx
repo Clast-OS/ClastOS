@@ -11,6 +11,7 @@ import { useScopeOracleSelectors } from './useScopeOracleSelectors';
 import { readScopeOracleUniverse, useScopeOracleEffects } from './useScopeOracleEffects';
 import { getNodeByType } from '../nodes';
 import type { OracleUniverse, ScopeSelection, ScopeRequirement, ScopeReadiness, ScopeV1Contract } from '../contracts/scopeV1';
+import { mergeUniverses } from './scopeUniverseMerge';
 
 interface Props { workflowId: string; nodeId: string; config: Record<string, unknown> }
 
@@ -49,13 +50,27 @@ function coerceSelection(raw: unknown): ScopeSelection {
   };
 }
 
+function coerceRequirements(raw: unknown, fallback: ScopeRequirement | null) {
+  if (Array.isArray(raw)) {
+    return raw.filter((item): item is ScopeRequirement => Boolean(
+      item && typeof item === 'object' && 'axis' in item && 'value' in item
+    ));
+  }
+  return fallback ? [fallback] : [];
+}
+
 function buildScopeOracleOutputs(
   universe: OracleUniverse | null,
   selection: ScopeSelection,
   requirement: ScopeRequirement | null,
+  requirements: ScopeRequirement[],
   readiness: ScopeReadiness
 ): ScopeOracleOutputs | null {
   if (!universe || !requirement) return null;
+  const activeRequirements = requirements.length > 0 ? requirements : [requirement];
+  const datasetTypes = new Map(universe.dataset_groups.flatMap(group =>
+    group.instances.map((inst) => [inst.dataset_id, group.dataset_type] as const)
+  ));
   const selectedZonesPerWell: Record<string, typeof universe.zones> = {};
   if (selection.interval.mode === 'zones' && selection.interval.zone_ids.length > 0) {
     for (const zone of universe.zones) {
@@ -76,11 +91,14 @@ function buildScopeOracleOutputs(
         well_name: well?.well_name || '',
         dataset_id: inst.dataset_id,
         dataset_name: inst.dataset_name,
+        dataset_type: datasetTypes.get(inst.dataset_id),
         curve_id: inst.curve_id,
         curve_name: group.curve_name,
         measurement: group.measurement,
         point_count: inst.point_count,
         depth_range_md: [inst.depth_min_md, inst.depth_max_md] as [number, number],
+        requirement: matchingRequirement(group.curve_name, group.measurement, activeRequirements),
+        requirement_index: matchingRequirementIndex(group.curve_name, group.measurement, activeRequirements),
         zones: (selectedZonesPerWell[inst.well_id] || []).map((zone) => ({
           zone_id: zone.zone_id,
           zone_name: zone.zone_name,
@@ -93,15 +111,28 @@ function buildScopeOracleOutputs(
   return {
     wells: Array.from(new Map(resolved.map((row) => [row.well_id, { well_id: row.well_id, well_name: row.well_name }])).values()),
     scope: {
-      contract_version: '1.0',
+      contract_version: activeRequirements.length > 1 ? '1.1' : '1.0',
       node: 'scope',
       requirement,
+      requirements: activeRequirements,
       selection,
       resolved,
       readiness,
       summary: `${selection.well_ids.length} wells · ${selection.curve_name_filter.length} curve name${selection.curve_name_filter.length !== 1 ? 's' : ''} · ${selection.interval.mode === 'zones' ? selection.interval.zone_ids.length + ' zones' : 'full interval'}`,
     },
   };
+}
+
+function matchingRequirement(curveName: string, measurement: string, requirements: ScopeRequirement[]) {
+  return requirements[matchingRequirementIndex(curveName, measurement, requirements)];
+}
+
+function matchingRequirementIndex(curveName: string, measurement: string, requirements: ScopeRequirement[]) {
+  const index = requirements.findIndex((req) => (
+    (req.axis === 'measurement' && req.value.toLowerCase() === measurement.toLowerCase()) ||
+    (req.axis === 'mnemonic' && req.value.toLowerCase() === curveName.toLowerCase())
+  ));
+  return index >= 0 ? index : 0;
 }
 
 export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
@@ -111,10 +142,12 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const nodes = useWorkflowStore((s) => s.getActiveWorkflow()?.nodes || []);
   const activeProjectId = useProjectStore((state) => state.activeProject?.project_id);
   const initialRequirement = config.requirement as ScopeRequirement | null || null;
+  const initialRequirements = coerceRequirements(config.requirements, initialRequirement);
 
   const [requirement, setRequirement] = useState<ScopeRequirement | null>(
-    initialRequirement
+    initialRequirements[0] ?? null
   );
+  const [requirements, setRequirements] = useState<ScopeRequirement[]>(initialRequirements);
   const [universe, setUniverse] = useState<OracleUniverse | null>(
     () => readScopeOracleUniverse(activeProjectId, initialRequirement)
   );
@@ -149,44 +182,56 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
 
   const handleRequirementChange = useCallback((newRequirement: ScopeRequirement | null) => {
     setRequirement(newRequirement);
-    updateNodeConfig(workflowId, nodeId, { ...config, requirement: newRequirement });
+    const nextRequirements = newRequirement ? [newRequirement] : [];
+    setRequirements(nextRequirements);
+    updateNodeConfig(workflowId, nodeId, { ...config, requirement: newRequirement, requirements: nextRequirements });
+  }, [workflowId, nodeId, config, updateNodeConfig]);
+
+  const handleRequirementsChange = useCallback((newRequirements: ScopeRequirement[]) => {
+    setRequirements(newRequirements);
+    setRequirement(newRequirements[0] ?? null);
+    updateNodeConfig(workflowId, nodeId, { ...config, requirement: newRequirements[0] ?? null, requirements: newRequirements });
   }, [workflowId, nodeId, config, updateNodeConfig]);
 
   const { visibleCurveGroups, visibleDatasetGroups, visibleWells, readiness } =
     useScopeOracleSelectors(universe, selection, requirement);
   const pendingOutputs = useMemo(
-    () => buildScopeOracleOutputs(universe, selection, requirement, readiness),
-    [readiness, requirement, selection, universe]
+    () => buildScopeOracleOutputs(universe, selection, requirement, requirements, readiness),
+    [readiness, requirement, requirements, selection, universe]
   );
   const pendingSignature = useMemo(() => JSON.stringify(pendingOutputs), [pendingOutputs]);
 
-  useScopeOracleEffects(workflowId, nodeId, requirement, handleRequirementChange, setUniverse, handleSelectionChange);
+  useScopeOracleEffects(
+    workflowId, nodeId, requirement, requirements,
+    handleRequirementChange, handleRequirementsChange, setUniverse, handleSelectionChange
+  );
 
   useEffect(() => {
-    const universeKey = activeProjectId && requirement?.value
-      ? `${activeProjectId}:${requirement.axis}:${requirement.value}`
+    const universeKey = activeProjectId && requirements.length > 0
+      ? `${activeProjectId}:${requirements.map((req) => `${req.axis}:${req.value}`).join('|')}`
       : null;
     if (lastUniverseKey.current === universeKey) return;
     lastUniverseKey.current = universeKey;
     setUniverse(readScopeOracleUniverse(activeProjectId, requirement));
-  }, [activeProjectId, requirement]);
+  }, [activeProjectId, requirement, requirements]);
 
   const refreshUniverse = useCallback(async () => {
-    if (!activeProjectId || !requirement?.value) return;
+    const activeRequirements = requirements.length > 0 ? requirements : requirement ? [requirement] : [];
+    if (!activeProjectId || activeRequirements.length === 0) return;
     try {
-      const response = await fetchBackend('/workflow/scope/oracle', {
-        method: 'POST',
-        body: JSON.stringify({
-          project_id: activeProjectId,
-          requirement: { axis: requirement.axis, value: requirement.value },
-        }),
-      });
-      setUniverse((await response.json()) as OracleUniverse);
+      const universes = await Promise.all(activeRequirements.map(async (req) => {
+        const response = await fetchBackend('/workflow/scope/oracle', {
+          method: 'POST',
+          body: JSON.stringify({ project_id: activeProjectId, requirement: { axis: req.axis, value: req.value } }),
+        });
+        return (await response.json()) as OracleUniverse;
+      }));
+      setUniverse(mergeUniverses(universes));
     } catch (error) {
       console.error('Failed to refresh oracle universe:', error);
       setUniverse(null);
     }
-  }, [activeProjectId, requirement?.axis, requirement?.value]);
+  }, [activeProjectId, requirement, requirements]);
 
   useEffect(() => {
     const handleProjectRefresh = () => { void refreshUniverse(); };

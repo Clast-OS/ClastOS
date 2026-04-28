@@ -27,7 +27,7 @@ export function RequirementStrip({ requirement, onClear, onRestore, isConnected 
           onClick={onRestore}
           className="text-[10px] text-blue-400 hover:underline"
         >
-          Restore from Vshale
+          Restore requirement
         </button>
       </div>
     );
@@ -43,7 +43,7 @@ export function RequirementStrip({ requirement, onClear, onRestore, isConnected 
           {requirement.axis}
         </span>
         <span className="text-[8px] text-blue-400/40 border-l border-blue-400/20 pl-1 ml-1">
-          from {requirement.source === 'vshale_hint' ? 'Vshale' : 'Manual'}
+          from {sourceLabel(requirement.source)}
         </span>
         <button
           onClick={onClear}
@@ -54,4 +54,10 @@ export function RequirementStrip({ requirement, onClear, onRestore, isConnected 
       </div>
     </div>
   );
+}
+
+function sourceLabel(source: ScopeRequirement['source']) {
+  if (source === 'vshale_hint') return 'Vshale';
+  if (source === 'user_node_hint') return 'User node';
+  return 'Manual';
 }

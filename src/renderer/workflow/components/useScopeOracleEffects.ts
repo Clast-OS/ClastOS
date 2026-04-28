@@ -1,9 +1,13 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useState } from 'react';
 import { useWorkflowStore } from '../../stores/workflowStore';
 import { useProjectStore } from '../../shared/stores/projectStore';
 import { getNodeByType } from '../nodes';
 import type { OracleUniverse, ScopeRequirement, ScopeSelection } from '../contracts/scopeV1';
 import { fetchBackend } from '../../lib/fetchBackend';
+import { listUserNodes } from '../../features/user-nodes/api';
+import type { UserNodeRecord } from '../../features/user-nodes/types';
+import { downstreamRequirements } from './scopeRequirementHints';
+import { mergeUniverses } from './scopeUniverseMerge';
 
 const oracleUniverseCache = new Map<string, OracleUniverse>();
 
@@ -40,100 +44,92 @@ export function useScopeOracleEffects(
   _workflowId: string,
   nodeId: string,
   requirement: ScopeRequirement | null,
+  requirements: ScopeRequirement[],
   setRequirement: (req: ScopeRequirement | null) => void,
+  setRequirements: (reqs: ScopeRequirement[]) => void,
   setUniverse: (univ: OracleUniverse | null) => void,
   _setSelection: (sel: ScopeSelection) => void
 ) {
   const edges = useWorkflowStore((s) => s.getActiveWorkflow()?.edges || []);
   const nodes = useWorkflowStore((s) => s.getActiveWorkflow()?.nodes || []);
   const activeProjectId = useProjectStore((s) => s.activeProject?.project_id);
+  const [userNodes, setUserNodes] = useState<UserNodeRecord[]>([]);
 
   // 1. Edge Connection Effect — auto-hydrate requirement from all downstream nodes' scopeHints
+  useEffect(() => {
+    let alive = true;
+    listUserNodes().then((items) => {
+      if (alive) setUserNodes(items.filter((item) => item.active && item.valid));
+    }).catch(() => { if (alive) setUserNodes([]); });
+    return () => { alive = false; };
+  }, []);
+
   useEffect(() => {
     const outgoingEdges = edges.filter((e) => e.sourceNodeId === nodeId);
     if (outgoingEdges.length === 0) {
       if (requirement && requirement.source !== 'manual_override') {
         setRequirement(null);
+        setRequirements([]);
       }
       return;
     }
 
-    // Collect required measurements from all downstream nodes
-    const allMeasurements: string[] = [];
-    for (const edge of outgoingEdges) {
-      const targetNode = nodes.find((n) => n.id === edge.targetNodeId);
-      if (!targetNode) continue;
-      const reg = getNodeByType(targetNode.type);
-      const hints = reg?.scopeHints;
-      if (hints?.requiredMeasurements) {
-        allMeasurements.push(...hints.requiredMeasurements);
-      }
-    }
+    const inferred = downstreamRequirements(edges, nodes, nodeId, userNodes, getNodeByType);
+    if (inferred.length === 0 || sameRequirements(requirements, inferred)) return;
 
-    if (allMeasurements.length === 0) return;
-
-    const newValue = allMeasurements[0];
-    if (!requirement || requirement.value !== newValue) {
-      setRequirement({
-        axis: 'measurement',
-        value: newValue,
-        source: 'vshale_hint',
-      });
-    }
-  }, [edges, nodes, nodeId, requirement, setRequirement]);
+    setRequirement(inferred[0]);
+    setRequirements(inferred);
+  }, [edges, nodes, nodeId, requirement, requirements, setRequirement, setRequirements, userNodes]);
 
   // 2. Universe Fetch Effect
   useEffect(() => {
-    if (!activeProjectId || !requirement?.value) {
+    const activeRequirements = requirements.length > 0 ? requirements : requirement ? [requirement] : [];
+    if (!activeProjectId || activeRequirements.length === 0) {
       setUniverse(null);
       return;
     }
 
-    const fetchUniverse = async () => {
+    const loadUniverses = async () => {
       try {
-        const data = await fetchBackend('/workflow/scope/oracle', {
-          method: 'POST',
-          body: JSON.stringify({
-            project_id: activeProjectId,
-            requirement: { axis: requirement.axis, value: requirement.value },
-          }),
-        });
-        const result = (await data.json()) as OracleUniverse;
-        writeScopeOracleUniverse(activeProjectId, requirement, result);
-        setUniverse(result);
+        const result = await Promise.all(activeRequirements.map((req) => fetchUniverse(activeProjectId, req)));
+        setUniverse(mergeUniverses(result));
       } catch (e) {
         console.error('Failed to fetch oracle universe:', e);
-        if (!readScopeOracleUniverse(activeProjectId, requirement)) setUniverse(null);
+        const cached = activeRequirements.map((req) => readScopeOracleUniverse(activeProjectId, req)).filter(Boolean) as OracleUniverse[];
+        setUniverse(mergeUniverses(cached));
       }
     };
 
-    fetchUniverse();
-  }, [activeProjectId, requirement?.axis, requirement?.value, setUniverse]);
+    loadUniverses();
+  }, [activeProjectId, requirement, requirements, setUniverse]);
 
   // 3. Restore requirement from hint (reads all downstream edges)
   const restoreFromHint = useCallback(() => {
     const edges = useWorkflowStore.getState().getActiveWorkflow()?.edges || [];
     const nodes = useWorkflowStore.getState().getActiveWorkflow()?.nodes || [];
-    const outgoingEdges = edges.filter((e) => e.sourceNodeId === nodeId);
-    const allMeasurements: string[] = [];
-    for (const edge of outgoingEdges) {
-      const targetNode = nodes.find((n) => n.id === edge.targetNodeId);
-      if (!targetNode) continue;
-      const reg = getNodeByType(targetNode.type);
-      const hints = reg?.scopeHints;
-      if (hints?.requiredMeasurements) {
-        allMeasurements.push(...hints.requiredMeasurements);
-      }
+    const inferred = downstreamRequirements(edges, nodes, nodeId, userNodes, getNodeByType);
+    if (inferred.length > 0) {
+      setRequirement(inferred[0]);
+      setRequirements(inferred);
     }
-    if (allMeasurements.length > 0) {
-      setRequirement({
-        axis: 'measurement',
-        value: allMeasurements[0],
-        source: 'vshale_hint',
-      });
-    }
-  }, [nodeId, setRequirement]);
+  }, [nodeId, setRequirement, setRequirements, userNodes]);
 
   // Expose restore on the setRequirement callback's closure
   (setRequirement as any).__restoreFromHint = restoreFromHint;
 }
+
+async function fetchUniverse(projectId: string, requirement: ScopeRequirement) {
+  const data = await fetchBackend('/workflow/scope/oracle', {
+    method: 'POST',
+    body: JSON.stringify({ project_id: projectId, requirement: { axis: requirement.axis, value: requirement.value } }),
+  });
+  const result = (await data.json()) as OracleUniverse;
+  writeScopeOracleUniverse(projectId, requirement, result);
+  return result;
+}
+
+function sameRequirements(left: ScopeRequirement[], right: ScopeRequirement[]) {
+  return JSON.stringify(left.map(key)) === JSON.stringify(right.map(key));
+}
+
+const key = (item: ScopeRequirement) => `${item.axis}:${item.value}`;

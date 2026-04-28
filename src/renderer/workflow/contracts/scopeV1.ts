@@ -1,7 +1,7 @@
 export interface ScopeRequirement {
   axis: 'measurement' | 'mnemonic';
   value: string;
-  source: 'vshale_hint' | 'manual_override' | null;
+  source: 'vshale_hint' | 'user_node_hint' | 'manual_override' | null;
 }
 
 export interface ScopeIntervalSelection {
@@ -31,6 +31,7 @@ export interface ResolvedScopeRow {
   well_name: string;
   dataset_id: string;
   dataset_name: string;
+  dataset_type?: string;
   curve_id: string;
   curve_name: string;
   standard_mnemonic?: string;
@@ -38,6 +39,8 @@ export interface ResolvedScopeRow {
   point_count: number;
   depth_range_md: [number, number];
   zones: ResolvedZone[];
+  requirement?: ScopeRequirement;
+  requirement_index?: number;
 }
 
 export interface ScopeReadiness {
@@ -51,6 +54,7 @@ export interface ScopeV1Contract {
   node: 'scope';
   emitted_at: string; // ISO8601
   requirement: ScopeRequirement;
+  requirements?: ScopeRequirement[];
   selection: ScopeSelection;
   resolved: ResolvedScopeRow[];
   readiness: ScopeReadiness;
