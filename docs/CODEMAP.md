@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-28 (user-node workflow execution)
+**Updated:** 2026-04-28 (multi-requirement scope binding)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -138,6 +138,10 @@
   - minimal M1 resolver for well/dataset/curve/zone filtering against live project tables
 - **scope_oracle.py** — backend/services/scope_oracle.py:6
   - Builds the oracle universe for agent/workflow scope selection; now parameterizes queries by `project_id` so “all wells” stays inside the active project
+- **workflow_scope_oracle_selection.py** — backend/services/workflow_scope_oracle_selection.py:8
+  - Builds workflow Scope contracts from single `requirement` or multi `requirements[]` configs and annotates resolved rows with requirement metadata
+- **workflow_scope_oracle_query.py** — backend/services/workflow_scope_oracle_query.py:8
+  - Query helper for workflow Scope oracle selections; emits canonical alias/PWLS measurements plus dataset type for downstream user-node binding
 - **curve_requirement_sql.py** — backend/services/curve_requirement_sql.py:4
   - Shared alias/PWLS-backed SQL expressions for canonical measurement and mnemonic matching used by the scope oracle and workflow scope node
 - **test_scope_oracle_service.py** — backend/tests/test_scope_oracle_service.py:78
@@ -428,6 +432,7 @@ Tables split into `backend/database/tables/`:
 - **test_user_nodes_persist.py** — endpoint coverage for run-and-persist curve writes and missing persistence fields
 - **test_user_node_workflow_bindings.py** — service coverage for multi-input Scope binding into typed user-node payloads
 - **test_workflow_user_nodes.py** — workflow-run coverage for `user_node:{id}` execution from Scope to saved Curve output
+- **test_workflow_scope_multi_requirement.py** — workflow-run coverage for `requirements[]` Scope output feeding GR+RHOB into a user node
 
 ## User Nodes Frontend (src/renderer/features/user-nodes/)
 - **api.ts** — frontend client for list, dry-run, run-and-persist, and project contract save endpoints
@@ -480,7 +485,7 @@ Tables split into `backend/database/tables/`:
 
 ## Workflow Backend Nodes (backend/workflow/nodes/)
 - **scope.py** — backend/workflow/nodes/scope.py:12
-  - Oracle-backed scope execution now shares the same alias-aware requirement matching helper as `scope_oracle`, keeping agent previews and workflow execution consistent for GR/Vshale requests
+  - Oracle-backed scope execution now supports single `requirement` and multi `requirements[]` configs while keeping the legacy query fallback active
 - **user_node.py** — dynamic backend workflow node for `user_node:{id}`; accepts one `scope` input and executes a verified user-node contract
 - **resolveScopedCurveDecision.ts** — curve binding strategy
 - **selectScopeDatasets.ts** — dataset selection helper

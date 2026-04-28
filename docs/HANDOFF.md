@@ -1,4 +1,4 @@
-# ClastOS Handoff — User Node Workflow Bindings
+# ClastOS Handoff — Multi-Requirement Scope Binding
 
 **Last agent:** Codex
 **Date:** 2026-04-28
@@ -39,16 +39,20 @@
 - User-node workflow binding now maps Scope `resolved` rows into multiple declared inputs by measurement, curve name, and dataset type
 - Supported workflow input payloads now include `Curve`, `DataFrame`, `Well`, `Dataset`, and `Project` JSON objects
 - Added backend service coverage for multi-input user-node binding with GR, RHOB, Well, Dataset, Project, and DataFrame payloads
+- Split workflow Scope oracle SQL/contract building out of the node file so `scope.py` stays thin
+- Scope workflow execution now accepts `requirements[]` in addition to the legacy single `requirement`
+- Scope resolved rows now include canonical alias/PWLS measurement values, `dataset_type`, and per-row requirement metadata
+- Added end-to-end backend coverage for Scope resolving GR+RHOB and feeding both curves to a user-authored Python node
 
 ## Next
 
-- Let the Scope node emit multi-requirement selections so workflows can resolve GR+RHOB style inputs from the UI without a prebuilt `resolved` payload
+- Wire the Scope Oracle UI to author `requirements[]` from downstream user-node contracts, starting with Curve inputs
 - Add Wiki registry indexing and connect `agent_visible` nodes to the future Agent Orchestrator V2
 
 ## Warnings
 
 - The repo still contains unrelated modified and untracked files; this handoff only covers the user-node workflow execution slice
 - Existing legacy Agent and workflow node paths remain active by design
-- User-node workflow execution can bind multiple typed inputs from one Scope payload, but the Scope UI/backend still centers on one requirement at a time
+- User-node workflow execution can bind multiple typed inputs from one Scope payload; backend Scope supports multiple requirements, but the UI still authors one requirement at a time
 - User Python still cannot touch DuckDB; it only returns JSON, and the service layer persists validated Curve outputs
 - The subprocess is isolated from the app process and receives typed payloads only, but full OS-level sandboxing/import allowlists remain future hardening work
