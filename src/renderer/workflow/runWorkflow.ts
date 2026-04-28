@@ -4,36 +4,22 @@ import { useProjectStore } from '../shared/stores/projectStore'
 import { useWorkflowStore } from '../stores/workflowStore'
 import type { OutputConfig } from './types'
 import { getDefaultNodeConfig } from './nodes'
+import { isUserNodeType } from './nodes/userNode'
 
-interface WorkflowRunNodeRecord {
-  node_id: string
-  status: 'idle' | 'done' | 'error'
-  outputs: Record<string, unknown>
-  error?: { message?: string } | null
-}
+interface WorkflowRunNodeRecord { node_id: string; status: 'idle' | 'done' | 'error'; outputs: Record<string, unknown>; error?: { message?: string } | null }
+interface WorkflowRunRecord { status: 'done' | 'error'; nodes: WorkflowRunNodeRecord[] }
 
-interface WorkflowRunRecord {
-  status: 'done' | 'error'
-  nodes: WorkflowRunNodeRecord[]
-}
-
-const BACKEND_RUNNABLE_TYPES = new Set(['scope', 'vshale'])
+const isBackendRunnableType = (type: string) => type === 'scope' || type === 'vshale' || isUserNodeType(type)
 const DEFAULT_OUTPUT_CONFIG = { target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' } as const
 
-const normalizeNodeConfig = (type: string, config: Record<string, unknown>) => ({
-  ...getDefaultNodeConfig(type),
-  ...config,
-})
+const normalizeNodeConfig = (type: string, config: Record<string, unknown>) => ({ ...getDefaultNodeConfig(type), ...config })
 
-const normalizeOutputConfig = (config: OutputConfig | undefined) => ({
-  ...DEFAULT_OUTPUT_CONFIG,
-  ...(config ?? {}),
-})
+const normalizeOutputConfig = (config: OutputConfig | undefined) => ({ ...DEFAULT_OUTPUT_CONFIG, ...(config ?? {}) })
 
 const toSpec = (workflowId: string) => {
   const workflow = useWorkflowStore.getState().getWorkflow(workflowId)
   if (!workflow) return null
-  const nodes = workflow.nodes.filter((node) => BACKEND_RUNNABLE_TYPES.has(node.type))
+  const nodes = workflow.nodes.filter((node) => isBackendRunnableType(node.type))
   const runnableIds = new Set(nodes.map((node) => node.id))
   return {
     id: workflow.id,
@@ -44,9 +30,7 @@ const toSpec = (workflowId: string) => {
       config: normalizeNodeConfig(node.type, node.config),
       outputConfig: normalizeOutputConfig(node.outputConfig),
     })),
-    edges: workflow.edges
-      .filter((edge) => runnableIds.has(edge.sourceNodeId) && runnableIds.has(edge.targetNodeId))
-      .map((edge) => ({
+    edges: workflow.edges.filter((edge) => runnableIds.has(edge.sourceNodeId) && runnableIds.has(edge.targetNodeId)).map((edge) => ({
       id: edge.id,
       sourceNodeId: edge.sourceNodeId,
       sourcePortId: edge.sourcePortId,
@@ -64,10 +48,7 @@ export async function runWorkflow(workflowId: string) {
   const ordered = store.getTopologicalOrder(workflowId).filter((node) => runnableIds.has(node.id))
   ordered.forEach((node) => store.updateNodeStatus(workflowId, node.id, 'running', null))
   try {
-    const record = await fetchBackendJson<WorkflowRunRecord>('/workflow/run', {
-      method: 'POST',
-      body: JSON.stringify({ spec }),
-    })
+    const record = await fetchBackendJson<WorkflowRunRecord>('/workflow/run', { method: 'POST', body: JSON.stringify({ spec }) })
     const byId = new Map(record.nodes.map((node) => [node.node_id, node]))
     ordered.forEach((node) => {
       const item = byId.get(node.id)
@@ -84,9 +65,7 @@ export async function runWorkflow(workflowId: string) {
     await useProjectStore.getState().refreshProjectBrowser()
     return record
   } catch (error) {
-    const message = error instanceof BackendRequestError || error instanceof Error
-      ? error.message
-      : 'Workflow run failed'
+    const message = error instanceof BackendRequestError || error instanceof Error ? error.message : 'Workflow run failed'
     ordered.forEach((node) => store.updateNodeStatus(workflowId, node.id, 'error', message))
     throw error
   }

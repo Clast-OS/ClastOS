@@ -1,4 +1,4 @@
-# ClastOS Handoff — User Node Workflow Palette Drafts
+# ClastOS Handoff — User Node Workflow Execution
 
 **Last agent:** Codex
 **Date:** 2026-04-28
@@ -32,16 +32,19 @@
 - Added frontend coverage that refresh only fires for `done` responses with persisted outputs
 - Added active valid user nodes to the Workflow palette as draggable `user_node:{id}` draft cards
 - Added a generic renderer registration for persisted user-node workflow cards without enabling backend workflow execution yet
+- Added backend workflow execution for `user_node:{id}` nodes
+- Workflow user-node contract v1 accepts exactly one `scope` input and maps it to the first declared `Curve` input
+- Added backend and frontend coverage for Scope → user-node → persisted Curve execution
 
 ## Next
 
-- Add backend workflow execution for `user_node:{id}` after defining the workflow input contract
+- Add richer user-node workflow binding for multiple inputs and non-Curve input types
 - Add Wiki registry indexing and connect `agent_visible` nodes to the future Agent Orchestrator V2
 
 ## Warnings
 
-- The repo still contains unrelated modified and untracked files; this handoff only covers the user-node workflow palette draft slice
+- The repo still contains unrelated modified and untracked files; this handoff only covers the user-node workflow execution slice
 - Existing legacy Agent and workflow node paths remain active by design
-- User-node workflow cards are visual draft nodes; `/workflow/run` still executes only validated legacy backend node types
+- User-node workflow execution currently supports one scoped Curve input; multi-input binding remains future work
 - User Python still cannot touch DuckDB; it only returns JSON, and the service layer persists validated Curve outputs
 - The subprocess is isolated from the app process and receives typed payloads only, but full OS-level sandboxing/import allowlists remain future hardening work

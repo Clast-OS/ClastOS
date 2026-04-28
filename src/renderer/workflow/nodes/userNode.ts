@@ -17,8 +17,11 @@ export function userNodeRegistration(type: string): WorkflowNodeRegistration | u
     category: 'Computation',
     kind: 'compute',
     color: '#06B6D4',
-    inputs: [],
-    outputs: [{ id: 'summary', name: 'Summary', type: 'run_summary', required: false, multiple: false }],
+    inputs: [{ id: 'scope', name: 'Scope', type: 'scope', required: true, multiple: false }],
+    outputs: [
+      { id: 'result', name: 'Result', type: 'run_summary', required: false, multiple: false },
+      { id: 'summary', name: 'Summary', type: 'run_summary', required: false, multiple: false },
+    ],
     defaultConfig: { userNodeId: nodeId, nodeLabel: `User Node ${nodeId}` },
     configFields: [],
     inputBindings: {},

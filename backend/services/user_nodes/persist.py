@@ -9,7 +9,7 @@ from .run import run_user_node
 from .run_models import UserNodePersistInput, UserNodeRunInput, UserNodeRunResult
 
 
-def run_user_node_and_persist(node_id: str, request: UserNodePersistInput) -> UserNodeRunResult:
+def run_user_node_and_persist(node_id: str, request: UserNodePersistInput, conn=None) -> UserNodeRunResult:
     run_request = UserNodeRunInput(**request.model_dump(exclude={"output_config"}))
     result = run_user_node(node_id, run_request)
     if result.status != "done" or not result.outputs:
@@ -17,13 +17,15 @@ def run_user_node_and_persist(node_id: str, request: UserNodePersistInput) -> Us
     errors = _curve_persistence_errors(result.outputs.get("curves"))
     if errors:
         return result.model_copy(update={"status": "invalid_output", "validation_errors": errors})
-    persisted = _persist_curves(result.outputs.get("curves"), request.output_config.model_dump())
+    persisted = _persist_curves(result.outputs.get("curves"), request.output_config.model_dump(), conn)
     return result.model_copy(update={"persisted_outputs": persisted})
 
 
-def _persist_curves(value: Any, output_config: dict[str, Any]) -> list[dict[str, Any]]:
+def _persist_curves(value: Any, output_config: dict[str, Any], conn=None) -> list[dict[str, Any]]:
     if not isinstance(value, list) or not value:
         return []
+    if conn is not None:
+        return [_persist_curve(conn, item, output_config) for item in value if isinstance(item, dict)]
     with get_db.locked_connection() as conn:
         return [_persist_curve(conn, item, output_config) for item in value if isinstance(item, dict)]
 

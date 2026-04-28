@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-28 (user-node workflow palette draft nodes)
+**Updated:** 2026-04-28 (user-node workflow execution)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -413,6 +413,7 @@ Tables split into `backend/database/tables/`:
 - **registry.py** — discovers global/project contracts and applies project-over-global ID precedence
 - **run.py** — validates active/valid status and orchestrates dry-run execution for one user node
 - **persist.py** — runs validated user nodes and persists Curve outputs through the existing workflow curve-output service
+- **workflow_input.py** — converts a single scoped curve into the first declared user-node `Curve` input plus defaults/overrides
 - **subprocess_runner.py** — launches the user Python file through the worker process with JSON-only payloads
 - **worker.py** — child-process module loader that calls `run(context, inputs, params)` and serializes outputs or traceback
 - **output_validate.py** — validates typed-dict output shape against declared contract outputs
@@ -422,6 +423,7 @@ Tables split into `backend/database/tables/`:
 - **test_user_nodes_registry.py** — endpoint coverage for global/project override, Agent visibility, and invalid Python entrypoints
 - **test_user_nodes_runner.py** — endpoint coverage for successful dry-runs, traceback capture, and inactive-node rejection
 - **test_user_nodes_persist.py** — endpoint coverage for run-and-persist curve writes and missing persistence fields
+- **test_workflow_user_nodes.py** — workflow-run coverage for `user_node:{id}` execution from Scope to saved Curve output
 
 ## User Nodes Frontend (src/renderer/features/user-nodes/)
 - **api.ts** — frontend client for list, dry-run, run-and-persist, and project contract save endpoints
@@ -462,6 +464,8 @@ Tables split into `backend/database/tables/`:
 - **runtimeError.ts** — execution error types
 - **runtimeValueCasts.ts** — value casting utilities
 - **runWorkflowNode.ts** — single-node execution dispatcher
+- **runWorkflow.ts** — sends backend-runnable workflow specs, including `user_node:{id}` nodes, to `/workflow/run`
+- **runWorkflowUserNode.test.ts** — coverage that renderer workflow runs include `user_node:{id}` specs
 - **workflowRunnerClient.ts** — HTTP client for workflow runner
 - **workflowSpecAdapter.ts** — React Flow to WorkflowSpec adapter
 - **workflowCurveCache.ts** — curve caching for node config
@@ -473,6 +477,7 @@ Tables split into `backend/database/tables/`:
 ## Workflow Backend Nodes (backend/workflow/nodes/)
 - **scope.py** — backend/workflow/nodes/scope.py:12
   - Oracle-backed scope execution now shares the same alias-aware requirement matching helper as `scope_oracle`, keeping agent previews and workflow execution consistent for GR/Vshale requests
+- **user_node.py** — dynamic backend workflow node for `user_node:{id}`; accepts one `scope` input and executes a verified user-node contract
 - **resolveScopedCurveDecision.ts** — curve binding strategy
 - **selectScopeDatasets.ts** — dataset selection helper
 - **getScopeConsumerHints.ts** — downstream node scope-hint lookup for smart Scope defaults
