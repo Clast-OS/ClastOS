@@ -1,5 +1,6 @@
 import { getPlotRegistration, getWorkflowNodes as getPlotWorkflowNodes } from '../../plots'
 import { ScopeNode } from './scope'
+import { userNodeRegistration } from './userNode'
 import { VshaleNode } from './vshale'
 import type { WorkflowNodeRegistration } from './types'
 
@@ -35,7 +36,7 @@ function adaptPlotNode(type: string): WorkflowNodeRegistration | undefined {
 }
 
 export function getNodeByType(type: string): WorkflowNodeRegistration | undefined {
-  return NODE_REGISTRY.find((node) => node.type === type) ?? adaptPlotNode(type)
+  return NODE_REGISTRY.find((node) => node.type === type) ?? userNodeRegistration(type) ?? adaptPlotNode(type)
 }
 
 export function getNodesByCategory(): Record<string, WorkflowNodeRegistration[]> {

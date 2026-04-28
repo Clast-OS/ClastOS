@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-28 (user-node persisted-output refresh)
+**Updated:** 2026-04-28 (user-node workflow palette draft nodes)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -488,15 +488,17 @@ Tables split into `backend/database/tables/`:
 - **connectionValidator.test.ts** — validation tests
 
 ### Node Registry
-- **nodes/index.ts** — active node registry; now exposes only `Scope (Oracle)` and `Vshale`, while filtering legacy plot-backed workflow nodes (`Crossplot`, `Well Canvas`)
+- **nodes/index.ts** — active node registry; exposes `Scope (Oracle)`, `Vshale`, and generic `user_node:{id}` draft registrations while filtering legacy plot-backed workflow nodes
 - **nodes/types.ts** — node type definitions
 - **nodes/vshale.ts** — Vshale (alias-based)
 - **nodes/scope.ts** — Scope Oracle node with `Wells` and `Scope (v1)` outputs
+- **nodes/userNode.ts** — generic renderer registration for user-node draft cards keyed by `user_node:{id}`
+- **nodes/userNode.test.ts** — coverage for stable user-node workflow registration/config defaults
 
 ### Workflow UI Components
 - **fetchBackend.ts** — shared HTTP client for backend API with retries and default headers; src/renderer/lib/fetchBackend.ts, src/renderer/lib/fetchBackend.test.ts
 - **components/WorkflowToolbar.tsx** — top execution-mode toolbar
-- **components/WorkflowNodePalette.tsx** — left palette of draggable categorized workflow nodes
+- **components/WorkflowNodePalette.tsx** — left palette of draggable categorized workflow nodes, now also listing active valid user nodes as draft cards
 - **components/WorkflowNodeCard.tsx** — custom React Flow node renderer
 - **components/WorkflowNodePortPairRow.tsx** — paired input/output row renderer
 - **components/WorkflowRunStatusPanel.tsx** — execution status panel with SSE streaming

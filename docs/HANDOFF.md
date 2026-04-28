@@ -1,4 +1,4 @@
-# ClastOS Handoff — User Node Persisted-Output Refresh
+# ClastOS Handoff — User Node Workflow Palette Drafts
 
 **Last agent:** Codex
 **Date:** 2026-04-28
@@ -30,15 +30,18 @@
 - Added backend and frontend coverage for run-and-persist behavior
 - Added Project Browser refresh after successful user-node persisted outputs
 - Added frontend coverage that refresh only fires for `done` responses with persisted outputs
+- Added active valid user nodes to the Workflow palette as draggable `user_node:{id}` draft cards
+- Added a generic renderer registration for persisted user-node workflow cards without enabling backend workflow execution yet
 
 ## Next
 
-- Add workflow palette integration only after the runner is validated, keeping legacy `Scope`/`Vshale` untouched
+- Add backend workflow execution for `user_node:{id}` after defining the workflow input contract
 - Add Wiki registry indexing and connect `agent_visible` nodes to the future Agent Orchestrator V2
 
 ## Warnings
 
-- The repo still contains unrelated modified and untracked files; this handoff only covers the user-node persisted-output refresh slice
+- The repo still contains unrelated modified and untracked files; this handoff only covers the user-node workflow palette draft slice
 - Existing legacy Agent and workflow node paths remain active by design
+- User-node workflow cards are visual draft nodes; `/workflow/run` still executes only validated legacy backend node types
 - User Python still cannot touch DuckDB; it only returns JSON, and the service layer persists validated Curve outputs
 - The subprocess is isolated from the app process and receives typed payloads only, but full OS-level sandboxing/import allowlists remain future hardening work
