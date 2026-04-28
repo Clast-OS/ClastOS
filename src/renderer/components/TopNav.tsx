@@ -24,6 +24,13 @@ export default function TopNav() {
       </button>
       <button
         type="button"
+        onClick={() => openFromMenu('user_nodes')}
+        className="text-[13px] font-medium text-[#94A3B8] transition-colors hover:text-[#CBD5E1]"
+      >
+        User Nodes
+      </button>
+      <button
+        type="button"
         className="text-[13px] font-medium text-[#94A3B8] transition-colors hover:text-[#CBD5E1]"
       >
         Dashboard

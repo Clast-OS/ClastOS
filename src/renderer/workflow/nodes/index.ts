@@ -8,7 +8,7 @@ const NODE_REGISTRY: WorkflowNodeRegistration[] = [
   ScopeNode,
   VshaleNode,
 ]
-const LEGACY_PLOT_NODE_TYPES = new Set(['crossplot', 'well_canvas'])
+const LEGACY_PLOT_NODE_TYPES = new Set(['crossplot', 'well_canvas', 'user_nodes'])
 const isNode = (node: WorkflowNodeRegistration | undefined): node is WorkflowNodeRegistration => Boolean(node)
 
 function adaptPlotNode(type: string): WorkflowNodeRegistration | undefined {

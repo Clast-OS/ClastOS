@@ -1,6 +1,7 @@
 import { WellCanvasPlot } from './well_canvas'
 import { CrossplotPlot } from './crossplot'
 import { WorkflowPlot } from './workflow'
+import { UserNodesPlot } from './user_nodes'
 import type { PlotRegistration } from './types'
 
 // ─────────────────────────────────────────────────
@@ -11,6 +12,7 @@ export const PLOT_REGISTRY: PlotRegistration[] = [
   WellCanvasPlot,
   CrossplotPlot,
   WorkflowPlot,
+  UserNodesPlot,
 ]
 
 export function getPlotRegistration(type: string): PlotRegistration | undefined {
