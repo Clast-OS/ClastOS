@@ -1,20 +1,33 @@
 export type UserNodeScope = 'global' | 'project'
 export type AgentExecutionPermission = 'prepare_only' | 'run_with_approval' | 'auto_run'
+export type UserNodeIoType = 'Curve' | 'DataFrame' | 'Well' | 'Project' | 'Dataset' | 'Table' | 'Summary'
+export type UserNodeParamType = 'string' | 'number' | 'boolean' | 'select'
 
-export interface UserNodeIo {
+export interface UserNodeRequirement { dataset_types: string[]; measurements: string[]; curve_names: string[] }
+
+export interface UserNodeInput {
   id: string
   label: string
-  type: string
-  unit?: string | null
-  measurement?: string | null
+  type: UserNodeIoType
+  required: boolean
+  multiple: boolean
+  requirements: UserNodeRequirement
+}
+
+export interface UserNodeOutput {
+  id: string
+  label: string
+  type: UserNodeIoType
+  unit?: string | null; measurement?: string | null
 }
 
 export interface UserNodeParam {
   id: string
   label: string
-  type: string
-  default?: string | number | boolean | null
-  unit?: string | null
+  type: UserNodeParamType
+  default?: string | number | boolean | null; unit?: string | null
+  min?: number | null; max?: number | null
+  options: string[]
 }
 
 export interface UserNodeRecord {
@@ -27,8 +40,8 @@ export interface UserNodeRecord {
   python_entry: string
   python_path: string
   contract_path: string
-  inputs: UserNodeIo[]
-  outputs: UserNodeIo[]
+  inputs: UserNodeInput[]
+  outputs: UserNodeOutput[]
   params: UserNodeParam[]
   wiki_page_path: string | null
   active: boolean
@@ -38,12 +51,7 @@ export interface UserNodeRecord {
   agent_visible: boolean
 }
 
-export interface UserNodeRunPayload {
-  context?: Record<string, unknown>
-  inputs?: Record<string, unknown>
-  params?: Record<string, unknown>
-  timeout_seconds?: number
-}
+export interface UserNodeRunPayload { context?: Record<string, unknown>; inputs?: Record<string, unknown>; params?: Record<string, unknown>; timeout_seconds?: number }
 
 export interface UserNodeRunResult {
   node_id: string
@@ -64,7 +72,7 @@ export interface UserNodeContractPayload {
   wiki_page_path?: string | null
   active: boolean
   agent_execution_permission: AgentExecutionPermission
-  inputs: UserNodeIo[]
-  outputs: UserNodeIo[]
+  inputs: UserNodeInput[]
+  outputs: UserNodeOutput[]
   params: UserNodeParam[]
 }

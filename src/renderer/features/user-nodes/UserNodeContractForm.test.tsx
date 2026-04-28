@@ -27,6 +27,7 @@ afterEach(() => {
 })
 
 const input = (host: HTMLElement, index: number) => host.querySelectorAll('input')[index] as HTMLInputElement
+const labeled = (host: HTMLElement, label: string) => host.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement
 
 const change = (item: HTMLInputElement, value: string) => act(() => {
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
@@ -49,11 +50,22 @@ describe('UserNodeContractForm', () => {
     change(input(host, 1), 'Calculator')
     change(input(host, 4), 'logic.py')
     await act(async () => {
-      host.querySelector('button:last-child')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      host.querySelector('button[title="Add inputs"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      host.querySelector('button[title="Add outputs"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      host.querySelector('button[title="Add parameter"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    change(labeled(host, 'inputs id'), 'gr')
+    change(labeled(host, 'outputs id'), 'vsh')
+    change(labeled(host, 'Parameter id'), 'gr_clean')
+    await act(async () => {
+      host.querySelector('button[title="Save contract"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
     expect((state.calls[0] as { id: string }).id).toBe('calc')
     expect((state.calls[0] as { name: string }).name).toBe('Calculator')
     expect((state.calls[0] as { python_path: string }).python_path).toBe('logic.py')
+    expect((state.calls[0] as { inputs: { id: string }[] }).inputs[0].id).toBe('gr')
+    expect((state.calls[0] as { outputs: { id: string }[] }).outputs[0].id).toBe('vsh')
+    expect((state.calls[0] as { params: { id: string }[] }).params[0].id).toBe('gr_clean')
     expect(saved.length).toBe(1)
     await act(async () => root.unmount())
   })

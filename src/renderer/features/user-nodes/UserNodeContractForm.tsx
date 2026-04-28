@@ -2,6 +2,8 @@ import { Save, X } from 'lucide-react'
 import { useState } from 'react'
 import { saveProjectUserNode } from './api'
 import type { UserNodeContractPayload, UserNodeRecord } from './types'
+import { UserNodeIoRows } from './UserNodeIoRows'
+import { UserNodeParamRows } from './UserNodeParamRows'
 import { UserNodeTextField } from './UserNodeTextField'
 import { asPermission } from './userNodeContractDraft'
 
@@ -54,10 +56,13 @@ export function UserNodeContractForm({ initial, onCancel, onSaved }: Props) {
           <option value="auto_run">Auto-run</option>
         </select>
       </div>
+      <UserNodeIoRows kind="inputs" rows={draft.inputs} onChange={(rows) => update('inputs', rows)} />
+      <UserNodeIoRows kind="outputs" rows={draft.outputs} onChange={(rows) => update('outputs', rows)} />
+      <UserNodeParamRows rows={draft.params} onChange={(rows) => update('params', rows)} />
       {error && <p className="text-sm text-red-300">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="rounded-[6px] border border-[#30363D] p-2 text-[#94A3B8] hover:bg-[#1E2530]"><X className="h-4 w-4" /></button>
-        <button type="button" disabled={busy} onClick={() => void save()} className="flex items-center gap-2 rounded-[6px] bg-[#8B5CF6] px-3 py-2 text-sm text-white disabled:opacity-50"><Save className="h-4 w-4" />Save</button>
+        <button type="button" disabled={busy} onClick={() => void save()} title="Save contract" className="flex items-center gap-2 rounded-[6px] bg-[#8B5CF6] px-3 py-2 text-sm text-white disabled:opacity-50"><Save className="h-4 w-4" />Save</button>
       </div>
     </div>
   )

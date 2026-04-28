@@ -1,4 +1,4 @@
-# ClastOS Handoff — User Node Project Contract Editor
+# ClastOS Handoff — User Node Structured Contract Rows
 
 **Last agent:** Codex
 **Date:** 2026-04-27
@@ -21,17 +21,19 @@
 - Added `POST /user-nodes/project-contracts` to write project-scoped contracts into active project `UserNodes/{id}/`
 - Added a basic Settings contract editor for id/name/version/category, Python/Wiki paths, active state, and Agent execution permission
 - Added backend and frontend coverage for project contract saves
+- Expanded the Settings contract editor with structured input, output, and parameter rows
+- Input rows now capture matching hints for measurements, curve names, and dataset types
+- Parameter rows now capture default, unit, min/max, and select options
 
 ## Next
 
-- Expand the contract editor with structured inputs, outputs, and parameter rows instead of defaulting those arrays
 - Add output persistence after dry-run validation, using workflow-style outputConfig and keeping Python away from DuckDB
 - Add workflow palette integration only after the runner is validated, keeping legacy `Scope`/`Vshale` untouched
 - Add Wiki registry indexing and connect `agent_visible` nodes to the future Agent Orchestrator V2
 
 ## Warnings
 
-- The repo still contains unrelated modified and untracked files; this handoff only covers the user-node dry-run runner slice
+- The repo still contains unrelated modified and untracked files; this handoff only covers the user-node structured contract row slice
 - Existing legacy Agent and workflow node paths remain active by design
 - User Python is executed only through the dry-run subprocess endpoint; this slice still does not persist outputs
 - The subprocess is isolated from the app process and receives typed payloads only, but full OS-level sandboxing/import allowlists remain future hardening work

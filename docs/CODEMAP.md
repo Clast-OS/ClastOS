@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-27 (user-node project contract editor)
+**Updated:** 2026-04-27 (user-node structured contract rows)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -421,14 +421,17 @@ Tables split into `backend/database/tables/`:
 
 ## User Nodes Frontend (src/renderer/features/user-nodes/)
 - **api.ts** — frontend client for `GET /user-nodes` and dry-run `POST /user-nodes/{id}/run`
-- **types.ts** — renderer mirror of normalized user-node registry records and dry-run results
+- **types.ts** — renderer mirror of user-node contracts, registry records, and dry-run results
 - **UserNodesSection.tsx** — read-only Settings panel showing discovered nodes, scope, validation state, and Agent visibility
 - **UserNodeCard.tsx** — per-node Settings card with validation state and test-run toggle
 - **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params` dry-run form that renders outputs or traceback
 - **UserNodeJsonBox.tsx** — JSON textarea field used by the dry-run form
 - **UserNodeRunPanel.test.tsx** — jsdom coverage for dry-run payload submission and traceback rendering
-- **UserNodeContractForm.tsx** — basic Settings contract editor for id/name/version/category, Python/Wiki paths, active state, and Agent permission
-- **UserNodeContractForm.test.tsx** — jsdom coverage for project contract save payloads
+- **UserNodeContractForm.tsx** — Settings contract editor shell for metadata, activation, Agent permission, and structured row sections
+- **UserNodeIoRows.tsx** — structured input/output row editor with matching hints and output metadata
+- **UserNodeParamRows.tsx** — structured parameter row editor with defaults, units, min/max, and select options
+- **userNodeContractArrays.ts** — small helpers and defaults for contract row editing
+- **UserNodeContractForm.test.tsx** — jsdom coverage for project contract save payloads including row arrays
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types

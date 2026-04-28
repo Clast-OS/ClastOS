@@ -1,4 +1,16 @@
-import type { AgentExecutionPermission, UserNodeContractPayload, UserNodeRecord } from './types'
+import type { AgentExecutionPermission, UserNodeContractPayload, UserNodeInput, UserNodeParam, UserNodeRecord } from './types'
+
+const normalizeInput = (input: UserNodeInput): UserNodeInput => ({
+  ...input,
+  required: input.required ?? true,
+  multiple: input.multiple ?? false,
+  requirements: input.requirements ?? { dataset_types: [], measurements: [], curve_names: [] },
+})
+
+const normalizeParam = (param: UserNodeParam): UserNodeParam => ({
+  ...param,
+  options: param.options ?? [],
+})
 
 export const emptyUserNodeContract = (): UserNodeContractPayload => ({
   id: '',
@@ -25,9 +37,9 @@ export const contractFromRecord = (node: UserNodeRecord): UserNodeContractPayloa
   wiki_page_path: node.wiki_page_path ?? '',
   active: node.active,
   agent_execution_permission: node.agent_execution_permission,
-  inputs: node.inputs,
+  inputs: node.inputs.map(normalizeInput),
   outputs: node.outputs,
-  params: node.params,
+  params: node.params.map(normalizeParam),
 })
 
 export const asPermission = (value: string): AgentExecutionPermission =>

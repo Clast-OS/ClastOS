@@ -12,7 +12,7 @@ export const userNodeFixture: UserNodeRecord = {
   contract_path: '/tmp/vsh.node.json',
   inputs: [],
   outputs: [],
-  params: [{ id: 'gr_min', label: 'GR Min', type: 'number', default: 10 }],
+  params: [{ id: 'gr_min', label: 'GR Min', type: 'number', default: 10, options: [] }],
   wiki_page_path: '/tmp/vsh.md',
   active: true,
   valid: true,
