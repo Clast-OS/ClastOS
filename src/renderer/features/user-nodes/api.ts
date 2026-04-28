@@ -1,5 +1,6 @@
 import { fetchBackendJson } from '../../lib/backendJson'
 import type { UserNodeContractPayload, UserNodeRecord, UserNodeRunPayload, UserNodeRunResult } from './types'
+import type { UserNodeSourcePayload } from './userNodeEditorDraft'
 
 export async function listUserNodes(): Promise<UserNodeRecord[]> {
   const data = await fetchBackendJson<{ nodes: UserNodeRecord[] }>('/user-nodes')
@@ -27,10 +28,14 @@ export async function runAndPersistUserNode(
 }
 
 export async function saveProjectUserNode(
-  payload: UserNodeContractPayload,
+  payload: UserNodeContractPayload & UserNodeSourcePayload,
 ): Promise<UserNodeRecord> {
   return fetchBackendJson<UserNodeRecord>('/user-nodes/project-contracts', {
     method: 'POST',
     body: JSON.stringify(payload),
   })
+}
+
+export async function getUserNodeSource(nodeId: string): Promise<UserNodeSourcePayload> {
+  return fetchBackendJson<UserNodeSourcePayload>(`/user-nodes/${nodeId}/source`)
 }

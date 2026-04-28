@@ -4,11 +4,13 @@ import { saveProjectUserNode } from './api'
 import type { UserNodeContractPayload, UserNodeRecord } from './types'
 import { UserNodeIoRows } from './UserNodeIoRows'
 import { UserNodeParamRows } from './UserNodeParamRows'
+import { UserNodeSourceEditors } from './UserNodeSourceEditors'
 import { UserNodeTextField } from './UserNodeTextField'
 import { asPermission } from './userNodeContractDraft'
+import type { UserNodeEditorDraft } from './userNodeEditorDraft'
 
 interface Props {
-  initial: UserNodeContractPayload
+  initial: UserNodeEditorDraft
   onCancel: () => void
   onSaved: (node: UserNodeRecord) => void
 }
@@ -59,6 +61,7 @@ export function UserNodeContractForm({ initial, onCancel, onSaved }: Props) {
       <UserNodeIoRows kind="inputs" rows={draft.inputs} onChange={(rows) => update('inputs', rows)} />
       <UserNodeIoRows kind="outputs" rows={draft.outputs} onChange={(rows) => update('outputs', rows)} />
       <UserNodeParamRows rows={draft.params} onChange={(rows) => update('params', rows)} />
+      <UserNodeSourceEditors value={draft} onChange={(value) => setDraft((current) => ({ ...current, ...value }))} />
       {error && <p className="text-sm text-red-300">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="rounded-[6px] border border-[#30363D] p-2 text-[#94A3B8] hover:bg-[#1E2530]"><X className="h-4 w-4" /></button>

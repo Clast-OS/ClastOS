@@ -55,5 +55,7 @@ class UserNodeContract(BaseModel):
     outputs: list[NodeOutput] = Field(default_factory=list)
     params: list[NodeParam] = Field(default_factory=list)
     wiki_page_path: str | None = None
+    python_source: str | None = None
+    wiki_source: str | None = None
     active: bool = False
     agent_execution_permission: AgentPermission = "run_with_approval"

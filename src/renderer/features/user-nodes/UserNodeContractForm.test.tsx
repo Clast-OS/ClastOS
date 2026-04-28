@@ -35,6 +35,12 @@ const change = (item: HTMLInputElement, value: string) => act(() => {
   item.dispatchEvent(new Event('input', { bubbles: true }))
   item.dispatchEvent(new Event('change', { bubbles: true }))
 })
+const changeText = (item: HTMLTextAreaElement, value: string) => act(() => {
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set
+  setter?.call(item, value)
+  item.dispatchEvent(new Event('input', { bubbles: true }))
+  item.dispatchEvent(new Event('change', { bubbles: true }))
+})
 
 describe('UserNodeContractForm', () => {
   it('saves a project contract payload', async () => {
@@ -49,6 +55,8 @@ describe('UserNodeContractForm', () => {
     change(input(host, 0), 'calc')
     change(input(host, 1), 'Calculator')
     change(input(host, 4), 'logic.py')
+    const pythonEditor = host.querySelectorAll('textarea')[0] as HTMLTextAreaElement
+    changeText(pythonEditor, "def run(context, inputs, params):\n    return {'summary': {'ok': True}}\n")
     await act(async () => {
       host.querySelector('button[title="Add inputs"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       host.querySelector('button[title="Add outputs"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -63,6 +71,7 @@ describe('UserNodeContractForm', () => {
     expect((state.calls[0] as { id: string }).id).toBe('calc')
     expect((state.calls[0] as { name: string }).name).toBe('Calculator')
     expect((state.calls[0] as { python_path: string }).python_path).toBe('logic.py')
+    expect((state.calls[0] as { python_source: string }).python_source).toContain('def run')
     expect((state.calls[0] as { inputs: { id: string }[] }).inputs[0].id).toBe('gr')
     expect((state.calls[0] as { outputs: { id: string }[] }).outputs[0].id).toBe('vsh')
     expect((state.calls[0] as { params: { id: string }[] }).params[0].id).toBe('gr_clean')

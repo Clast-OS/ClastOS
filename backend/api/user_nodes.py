@@ -2,7 +2,8 @@ from fastapi import APIRouter, HTTPException, Query
 
 from services.user_nodes import (
     UserNodeContract, UserNodePersistInput, UserNodeRunInput, get_user_node,
-    list_user_nodes, run_user_node, run_user_node_and_persist, save_project_contract,
+    list_user_nodes, read_sources, run_user_node, run_user_node_and_persist,
+    save_project_contract,
 )
 
 router = APIRouter(prefix="/user-nodes", tags=["user-nodes"])
@@ -27,6 +28,17 @@ def get_node(node_id: str):
     if node is None:
         raise HTTPException(status_code=404, detail="User node not found")
     return node
+
+
+@router.get("/{node_id}/source")
+def get_node_source(node_id: str):
+    node = get_user_node(node_id)
+    if node is None:
+        raise HTTPException(status_code=404, detail="User node not found")
+    try:
+        return read_sources(node)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/project-contracts")

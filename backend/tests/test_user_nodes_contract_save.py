@@ -27,6 +27,28 @@ def test_project_contract_save_writes_and_returns_record(workflow_client, tmp_pa
     assert (node_dir / "calc.node.json").exists()
 
 
+def test_project_contract_save_writes_editor_sources(workflow_client, tmp_path):
+    node_dir = tmp_path / "workflow_project" / "UserNodes" / "calc"
+
+    res = workflow_client.post("/user-nodes/project-contracts", json={
+        "id": "calc",
+        "name": "Calculator",
+        "python_path": "logic.py",
+        "wiki_page_path": "doc.md",
+        "python_source": "def run(context, inputs, params):\n    return {'summary': {'ok': True}}\n",
+        "wiki_source": "# Calc\n",
+        "active": True,
+        "outputs": [{"id": "summary", "label": "Summary", "type": "Summary"}],
+    })
+    source = workflow_client.get("/user-nodes/calc/source")
+
+    assert res.status_code == 200
+    assert res.json()["valid"] is True
+    assert (node_dir / "logic.py").read_text(encoding="utf-8").startswith("def run")
+    assert source.json()["python_source"].startswith("def run")
+    assert source.json()["wiki_source"] == "# Calc\n"
+
+
 def test_project_contract_save_rejects_unsafe_ids(workflow_client):
     res = workflow_client.post("/user-nodes/project-contracts", json={
         "id": "../bad",
