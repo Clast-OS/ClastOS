@@ -2,6 +2,7 @@ import { FileCode2, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { getUserNodeSource, listUserNodes } from './api'
+import { usePropertiesStore } from '../../stores/propertiesStore'
 import type { UserNodeRecord } from './types'
 import { UserNodeCard } from './UserNodeCard'
 import { UserNodeContractForm } from './UserNodeContractForm'
@@ -11,6 +12,8 @@ export function UserNodesSection() {
   const [nodes, setNodes] = useState<UserNodeRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const setContext = usePropertiesStore((state) => state.setContext)
+  const clearContext = usePropertiesStore((state) => state.clearContext)
   const editor = useUserNodeEditorStore(useShallow((state) => ({
     closeDraft: state.closeDraft,
     draft: state.draft,
@@ -19,6 +22,13 @@ export function UserNodesSection() {
     openNewDraft: state.openNewDraft,
     setDraft: state.setDraft,
   })))
+
+  useEffect(() => {
+    setContext({ type: 'user_nodes' })
+    return () => {
+      if (usePropertiesStore.getState().context?.type === 'user_nodes') clearContext()
+    }
+  }, [clearContext, setContext])
 
   useEffect(() => {
     let alive = true

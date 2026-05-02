@@ -23,7 +23,6 @@ vi.mock('./SourceCodeEditor', () => ({
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const input = (host: HTMLElement, index: number) => host.querySelectorAll('input')[index] as HTMLInputElement
 const labeled = (host: HTMLElement, label: string) => host.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement
 
 const change = (item: HTMLInputElement | HTMLTextAreaElement, value: string) => act(() => {
@@ -43,7 +42,7 @@ describe('UserNodeContractForm', () => {
     document.body.innerHTML = ''
     state.calls = []
     const saved: unknown[] = []
-    let draft = emptyUserNodeContract()
+    let draft = { ...emptyUserNodeContract(), id: 'calc', name: 'Calculator', python_path: 'logic.py' }
     const host = document.createElement('div')
     const root = createRoot(host)
     document.body.appendChild(host)
@@ -56,9 +55,6 @@ describe('UserNodeContractForm', () => {
       />,
     )
     await act(async () => { render() })
-    change(input(host, 0), 'calc')
-    change(input(host, 1), 'Calculator')
-    change(input(host, 4), 'logic.py')
     const pythonEditor = host.querySelector('textarea[aria-label="Python source"]') as HTMLTextAreaElement
     change(pythonEditor, "def run(context, inputs, params):\n    return {'summary': {'ok': True}}\n")
     await click(host, 'Add inputs')

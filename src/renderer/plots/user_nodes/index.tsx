@@ -1,6 +1,7 @@
 import { FileCode2 } from 'lucide-react'
 import type { PlotRegistration } from '../types'
 import { UserNodesSection } from '../../features/user-nodes/UserNodesSection'
+import { UserNodeMetadataProperties } from '../../features/user-nodes/UserNodeMetadataProperties'
 
 function UserNodesPane() {
   return (
@@ -12,8 +13,6 @@ function UserNodesPane() {
   )
 }
 
-const EmptyProperties = () => null
-
 export const UserNodesPlot: PlotRegistration = {
   type: 'user_nodes',
   displayName: 'User Nodes',
@@ -21,7 +20,7 @@ export const UserNodesPlot: PlotRegistration = {
   icon: FileCode2,
   menuGroup: 'Analysis',
   component: UserNodesPane,
-  propertiesComponent: EmptyProperties,
+  propertiesComponent: UserNodeMetadataProperties,
   defaultConfig: () => ({}),
   serialize: (config) => JSON.stringify(config),
   deserialize: (data) => JSON.parse(data as string),

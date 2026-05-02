@@ -4,6 +4,7 @@ import ProjectInspectorPanel from './panels/ProjectInspectorPanel'
 import PlaceholderProperties from './panels/PlaceholderProperties'
 import WorkflowProperties from '../plots/workflow/WorkflowProperties'
 import WellCanvasProperties from '../plots/well_canvas/WellCanvasProperties'
+import { UserNodeMetadataProperties } from '../features/user-nodes/UserNodeMetadataProperties'
 
 export function PropertiesRouter({ context }: { context: PropertiesContext }) {
   if (!context) {
@@ -33,6 +34,8 @@ export function PropertiesRouter({ context }: { context: PropertiesContext }) {
       return <ProjectInspectorPanel context={context} />
     case 'workflow_node':
       return <WorkflowProperties />
+    case 'user_nodes':
+      return <UserNodeMetadataProperties />
     default:
       return <PlaceholderProperties context={context} />
   }

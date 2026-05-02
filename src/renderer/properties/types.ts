@@ -8,6 +8,7 @@ export type PropertiesContext =
   | { type: 'crossplot_filter'; chartId: string; filterId: string }
   | { type: 'crossplot_trendline'; chartId: string; trendlineId: string }
   | { type: 'workflow_node'; workflowId: string; nodeId: string }
+  | { type: 'user_nodes' }
   | { type: 'well'; wellId: string }
   | { type: 'dataset'; datasetId: string }
   | { type: 'db_curve'; curveId: string }
