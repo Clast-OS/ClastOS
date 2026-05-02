@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { SourceCodeEditor } from './SourceCodeEditor'
 import type { UserNodeSourcePayload } from './userNodeEditorDraft'
 
@@ -6,29 +7,37 @@ interface Props {
   onChange: (value: UserNodeSourcePayload) => void
 }
 
+const editorClass = 'h-[min(68vh,720px)] min-h-[420px] w-full'
+const tabClass = (active: boolean) =>
+  `rounded-[6px] px-3 py-2 text-sm ${active ? 'bg-[#1E2530] text-white' : 'text-[#94A3B8] hover:bg-[#161B22]'}`
+
 export function UserNodeSourceEditors({ value, onChange }: Props) {
+  const [active, setActive] = useState<'python' | 'wiki'>('python')
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
-      <div className="space-y-1">
-        <span className="text-xs font-medium text-[#CBD5E1]">Python</span>
+    <div className="space-y-2">
+      <div className="flex items-center gap-2 border-b border-[#30363D] pb-2">
+        <button type="button" onClick={() => setActive('python')} className={tabClass(active === 'python')}>Python</button>
+        <button type="button" onClick={() => setActive('wiki')} className={tabClass(active === 'wiki')}>Wiki Markdown</button>
+      </div>
+      {active === 'python' ? (
         <SourceCodeEditor
           label="Python source"
           language="python"
           value={value.python_source ?? ''}
           onChange={(python_source) => onChange({ ...value, python_source })}
           tabSize={4}
+          className={editorClass}
         />
-      </div>
-      <div className="space-y-1">
-        <span className="text-xs font-medium text-[#CBD5E1]">Wiki Markdown</span>
+      ) : (
         <SourceCodeEditor
           label="Wiki Markdown source"
           language="markdown"
           value={value.wiki_source ?? ''}
           onChange={(wiki_source) => onChange({ ...value, wiki_source })}
           tabSize={2}
+          className={editorClass}
         />
-      </div>
+      )}
     </div>
   )
 }

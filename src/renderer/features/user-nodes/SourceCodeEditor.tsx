@@ -7,9 +7,10 @@ export interface SourceCodeEditorProps {
   value: string
   onChange: (value: string) => void
   tabSize: number
+  className?: string
 }
 
-export function SourceCodeEditor({ label, language, value, onChange, tabSize }: SourceCodeEditorProps) {
+export function SourceCodeEditor({ label, language, value, onChange, tabSize, className }: SourceCodeEditorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null)
   const valueRef = useRef(value)
@@ -62,7 +63,7 @@ export function SourceCodeEditor({ label, language, value, onChange, tabSize }: 
     <div
       aria-label={label}
       ref={hostRef}
-      className="h-64 overflow-hidden rounded-[6px] border border-[#30363D] focus-within:border-[#8B5CF6]"
+      className={`${className ?? 'h-64'} overflow-hidden rounded-[6px] border border-[#30363D] focus-within:border-[#8B5CF6]`}
     />
   )
 }
