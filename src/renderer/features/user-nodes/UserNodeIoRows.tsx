@@ -4,8 +4,8 @@ import { emptyInput, emptyOutput, ioTypes, joinList, mapAt, splitList } from './
 
 const fieldClass = 'h-10 min-w-0 rounded-[6px] border border-[#30363D] bg-[#0D1117] px-2 text-sm text-white'
 const checkboxClass = 'flex h-10 items-center justify-center gap-2 rounded-[6px] border border-[#30363D] px-2 text-xs text-[#CBD5E1]'
-const inputRowClass = 'grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.15fr)_112px_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_72px_76px_40px] items-center gap-2 rounded-[6px] border border-[#30363D] p-2'
-const outputRowClass = 'grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)_112px_96px_minmax(0,1fr)_40px] items-center gap-2 rounded-[6px] border border-[#30363D] p-2'
+const inputRowClass = 'grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.25fr)_128px_minmax(0,1fr)_minmax(0,1fr)_72px_40px] items-center gap-2 rounded-[6px] border border-[#30363D] p-2'
+const outputRowClass = 'grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.25fr)_128px_120px_minmax(0,1fr)_40px] items-center gap-2 rounded-[6px] border border-[#30363D] p-2'
 
 interface Props {
   kind: 'inputs' | 'outputs'
@@ -44,9 +44,7 @@ export function UserNodeIoRows({ kind, rows, onChange }: Props) {
               <>
                 <input aria-label="Measurements" value={joinList((rows as UserNodeInput[])[index].requirements.measurements)} onChange={(event) => updateReq(index, 'measurements', event.target.value)} placeholder="measurements" className={fieldClass} />
                 <input aria-label="Curve names" value={joinList((rows as UserNodeInput[])[index].requirements.curve_names)} onChange={(event) => updateReq(index, 'curve_names', event.target.value)} placeholder="curve names" className={fieldClass} />
-                <input aria-label="Dataset types" value={joinList((rows as UserNodeInput[])[index].requirements.dataset_types)} onChange={(event) => updateReq(index, 'dataset_types', event.target.value)} placeholder="dataset types" className={fieldClass} />
                 <label className={checkboxClass}><input type="checkbox" checked={(rows as UserNodeInput[])[index].required} onChange={(event) => update(index, { required: event.target.checked })} />Req</label>
-                <label className={checkboxClass}><input type="checkbox" checked={(rows as UserNodeInput[])[index].multiple} onChange={(event) => update(index, { multiple: event.target.checked })} />Multi</label>
               </>
             ) : (
               <>
