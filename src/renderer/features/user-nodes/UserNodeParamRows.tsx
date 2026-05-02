@@ -2,8 +2,8 @@ import { Plus, Trash2 } from 'lucide-react'
 import type { UserNodeParam } from './types'
 import { emptyParam, joinList, mapAt, paramTypes, splitList } from './userNodeContractArrays'
 
-const fieldClass = 'rounded-[6px] border border-[#30363D] bg-[#0D1117] px-2 py-2 text-sm text-white'
-const rowClass = 'grid min-w-[1100px] grid-cols-[140px_180px_128px_120px_96px_96px_96px_180px_44px] gap-2 rounded-[6px] border border-[#30363D] p-2'
+const fieldClass = 'h-10 min-w-0 rounded-[6px] border border-[#30363D] bg-[#0D1117] px-2 text-sm text-white'
+const rowClass = 'grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.15fr)_112px_96px_80px_80px_80px_minmax(0,1fr)_40px] items-center gap-2 rounded-[6px] border border-[#30363D] p-2'
 
 interface Props {
   rows: UserNodeParam[]
@@ -30,7 +30,7 @@ export function UserNodeParamRows({ rows, onChange }: Props) {
         <button type="button" onClick={add} title="Add parameter" className="rounded-[6px] border border-[#30363D] p-2 text-[#94A3B8] hover:bg-[#1E2530]"><Plus className="h-4 w-4" /></button>
       </div>
       {rows.map((row, index) => (
-        <div key={index} className="overflow-x-auto">
+        <div key={index}>
           <div className={rowClass}>
             <input aria-label="Parameter id" value={row.id} onChange={(event) => update(index, { id: event.target.value })} placeholder="id" className={fieldClass} />
             <input aria-label="Parameter label" value={row.label} onChange={(event) => update(index, { label: event.target.value })} placeholder="label" className={fieldClass} />
