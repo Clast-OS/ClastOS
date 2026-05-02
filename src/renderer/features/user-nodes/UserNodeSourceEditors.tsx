@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { SourceCodeEditor } from './SourceCodeEditor'
+import { useUserNodeEditorStore } from './userNodeEditorStore'
 import type { UserNodeSourcePayload } from './userNodeEditorDraft'
 
 interface Props {
@@ -12,7 +13,9 @@ const tabClass = (active: boolean) =>
   `rounded-[6px] px-3 py-2 text-sm ${active ? 'bg-[#1E2530] text-white' : 'text-[#94A3B8] hover:bg-[#161B22]'}`
 
 export function UserNodeSourceEditors({ value, onChange }: Props) {
-  const [active, setActive] = useState<'python' | 'wiki'>('python')
+  const { active, setActive } = useUserNodeEditorStore(
+    useShallow((state) => ({ active: state.activeSourceTab, setActive: state.setActiveSourceTab })),
+  )
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2 border-b border-[#30363D] pb-2">

@@ -10,8 +10,9 @@ import { asPermission } from './userNodeContractDraft'
 import type { UserNodeEditorDraft } from './userNodeEditorDraft'
 
 interface Props {
-  initial: UserNodeEditorDraft
+  draft: UserNodeEditorDraft
   onCancel: () => void
+  onChange: (draft: UserNodeEditorDraft) => void
   onSaved: (node: UserNodeRecord) => void
 }
 
@@ -19,13 +20,12 @@ const setField = (
   draft: UserNodeContractPayload,
   key: keyof UserNodeContractPayload,
   value: unknown,
-) => ({ ...draft, [key]: value })
+) => ({ ...draft, [key]: value }) as UserNodeEditorDraft
 
-export function UserNodeContractForm({ initial, onCancel, onSaved }: Props) {
-  const [draft, setDraft] = useState(initial)
+export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const update = (key: keyof UserNodeContractPayload, value: unknown) => setDraft((current) => setField(current, key, value))
+  const update = (key: keyof UserNodeContractPayload, value: unknown) => onChange(setField(draft, key, value))
   const save = async () => {
     setBusy(true)
     setError(null)
@@ -61,7 +61,7 @@ export function UserNodeContractForm({ initial, onCancel, onSaved }: Props) {
       <UserNodeIoRows kind="inputs" rows={draft.inputs} onChange={(rows) => update('inputs', rows)} />
       <UserNodeIoRows kind="outputs" rows={draft.outputs} onChange={(rows) => update('outputs', rows)} />
       <UserNodeParamRows rows={draft.params} onChange={(rows) => update('params', rows)} />
-      <UserNodeSourceEditors value={draft} onChange={(value) => setDraft((current) => ({ ...current, ...value }))} />
+      <UserNodeSourceEditors value={draft} onChange={(value) => onChange({ ...draft, ...value })} />
       {error && <p className="text-sm text-red-300">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="rounded-[6px] border border-[#30363D] p-2 text-[#94A3B8] hover:bg-[#1E2530]"><X className="h-4 w-4" /></button>

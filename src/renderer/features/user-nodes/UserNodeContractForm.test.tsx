@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { emptyUserNodeContract } from './userNodeContractDraft'
 import { userNodeFixture } from './userNodeTestFixture'
 
-const state = {
-  calls: [] as unknown[],
-}
+const state = { calls: [] as unknown[] }
+type Payload = { id: string; name: string; python_path: string; python_source: string; inputs: { id: string }[]; outputs: { id: string }[]; params: { id: string }[] }
 
 vi.mock('./api', () => ({
   saveProjectUserNode: async (payload: unknown) => {
@@ -24,56 +23,55 @@ vi.mock('./SourceCodeEditor', () => ({
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-afterEach(() => {
-  document.body.innerHTML = ''
-  state.calls = []
-})
-
 const input = (host: HTMLElement, index: number) => host.querySelectorAll('input')[index] as HTMLInputElement
 const labeled = (host: HTMLElement, label: string) => host.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement
 
 const change = (item: HTMLInputElement | HTMLTextAreaElement, value: string) => act(() => {
-  const prototype = item instanceof HTMLTextAreaElement ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype
+  const prototype = item.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype
   const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set
   setter?.call(item, value)
   item.dispatchEvent(new Event('input', { bubbles: true }))
   item.dispatchEvent(new Event('change', { bubbles: true }))
 })
+const click = (host: HTMLElement, title: string) => act(async () => {
+  host.querySelector(`button[title="${title}"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+})
 
 describe('UserNodeContractForm', () => {
   it('saves a project contract payload', async () => {
     const { UserNodeContractForm } = await import('./UserNodeContractForm')
+    document.body.innerHTML = ''
+    state.calls = []
     const saved: unknown[] = []
+    let draft = emptyUserNodeContract()
     const host = document.createElement('div')
     const root = createRoot(host)
     document.body.appendChild(host)
-    await act(async () => {
-      root.render(<UserNodeContractForm initial={emptyUserNodeContract()} onCancel={() => undefined} onSaved={(node) => saved.push(node)} />)
-    })
+    const render = () => root.render(
+      <UserNodeContractForm
+        draft={draft}
+        onCancel={() => undefined}
+        onChange={(next) => { draft = next; render() }}
+        onSaved={(node) => saved.push(node)}
+      />,
+    )
+    await act(async () => { render() })
     change(input(host, 0), 'calc')
     change(input(host, 1), 'Calculator')
     change(input(host, 4), 'logic.py')
     const pythonEditor = host.querySelector('textarea[aria-label="Python source"]') as HTMLTextAreaElement
     change(pythonEditor, "def run(context, inputs, params):\n    return {'summary': {'ok': True}}\n")
-    await act(async () => {
-      host.querySelector('button[title="Add inputs"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-      host.querySelector('button[title="Add outputs"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-      host.querySelector('button[title="Add parameter"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    })
+    await click(host, 'Add inputs')
+    await click(host, 'Add outputs')
+    await click(host, 'Add parameter')
     change(labeled(host, 'inputs id'), 'gr')
     change(labeled(host, 'outputs id'), 'vsh')
     change(labeled(host, 'Parameter id'), 'gr_clean')
-    await act(async () => {
-      host.querySelector('button[title="Save contract"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    })
-    const payload = state.calls[0] as { id: string; name: string; python_path: string; python_source: string; inputs: { id: string }[]; outputs: { id: string }[]; params: { id: string }[] }
-    expect(payload.id).toBe('calc')
-    expect(payload.name).toBe('Calculator')
-    expect(payload.python_path).toBe('logic.py')
+    await click(host, 'Save contract')
+    const payload = state.calls[0] as Payload
+    expect({ id: payload.id, name: payload.name, python_path: payload.python_path }).toEqual({ id: 'calc', name: 'Calculator', python_path: 'logic.py' })
     expect(payload.python_source).toContain('def run')
-    expect(payload.inputs[0].id).toBe('gr')
-    expect(payload.outputs[0].id).toBe('vsh')
-    expect(payload.params[0].id).toBe('gr_clean')
+    expect([payload.inputs[0].id, payload.outputs[0].id, payload.params[0].id]).toEqual(['gr', 'vsh', 'gr_clean'])
     expect(saved.length).toBe(1)
     await act(async () => root.unmount())
   })
