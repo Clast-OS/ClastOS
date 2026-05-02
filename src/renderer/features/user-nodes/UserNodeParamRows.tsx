@@ -3,6 +3,7 @@ import type { UserNodeParam } from './types'
 import { emptyParam, joinList, mapAt, paramTypes, splitList } from './userNodeContractArrays'
 
 const fieldClass = 'rounded-[6px] border border-[#30363D] bg-[#0D1117] px-2 py-2 text-sm text-white'
+const rowClass = 'grid min-w-[1100px] grid-cols-[140px_180px_128px_120px_96px_96px_96px_180px_44px] gap-2 rounded-[6px] border border-[#30363D] p-2'
 
 interface Props {
   rows: UserNodeParam[]
@@ -29,18 +30,20 @@ export function UserNodeParamRows({ rows, onChange }: Props) {
         <button type="button" onClick={add} title="Add parameter" className="rounded-[6px] border border-[#30363D] p-2 text-[#94A3B8] hover:bg-[#1E2530]"><Plus className="h-4 w-4" /></button>
       </div>
       {rows.map((row, index) => (
-        <div key={index} className="grid gap-2 rounded-[6px] border border-[#30363D] p-2 md:grid-cols-4">
-          <input aria-label="Parameter id" value={row.id} onChange={(event) => update(index, { id: event.target.value })} placeholder="id" className={fieldClass} />
-          <input aria-label="Parameter label" value={row.label} onChange={(event) => update(index, { label: event.target.value })} placeholder="label" className={fieldClass} />
-          <select aria-label="Parameter type" value={row.type} onChange={(event) => update(index, { type: event.target.value as UserNodeParam['type'], default: null })} className={fieldClass}>
-            {paramTypes.map((type) => <option key={type} value={type}>{type}</option>)}
-          </select>
-          <button type="button" onClick={() => remove(index)} title="Remove parameter" className="rounded-[6px] border border-[#30363D] p-2 text-[#94A3B8] hover:bg-[#1E2530]"><Trash2 className="h-4 w-4" /></button>
-          <input aria-label="Default" value={row.default == null ? '' : String(row.default)} onChange={(event) => update(index, { default: asDefault(row, event.target.value) })} placeholder="default" className={fieldClass} />
-          <input aria-label="Unit" value={row.unit ?? ''} onChange={(event) => update(index, { unit: event.target.value })} placeholder="unit" className={fieldClass} />
-          <input aria-label="Minimum" value={row.min == null ? '' : String(row.min)} onChange={(event) => update(index, { min: asNumber(event.target.value) })} placeholder="min" className={fieldClass} />
-          <input aria-label="Maximum" value={row.max == null ? '' : String(row.max)} onChange={(event) => update(index, { max: asNumber(event.target.value) })} placeholder="max" className={fieldClass} />
-          <input aria-label="Options" value={joinList(row.options)} onChange={(event) => update(index, { options: splitList(event.target.value) })} placeholder="options" className={`${fieldClass} md:col-span-4`} />
+        <div key={index} className="overflow-x-auto">
+          <div className={rowClass}>
+            <input aria-label="Parameter id" value={row.id} onChange={(event) => update(index, { id: event.target.value })} placeholder="id" className={fieldClass} />
+            <input aria-label="Parameter label" value={row.label} onChange={(event) => update(index, { label: event.target.value })} placeholder="label" className={fieldClass} />
+            <select aria-label="Parameter type" value={row.type} onChange={(event) => update(index, { type: event.target.value as UserNodeParam['type'], default: null })} className={fieldClass}>
+              {paramTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+            </select>
+            <input aria-label="Default" value={row.default == null ? '' : String(row.default)} onChange={(event) => update(index, { default: asDefault(row, event.target.value) })} placeholder="default" className={fieldClass} />
+            <input aria-label="Unit" value={row.unit ?? ''} onChange={(event) => update(index, { unit: event.target.value })} placeholder="unit" className={fieldClass} />
+            <input aria-label="Minimum" value={row.min == null ? '' : String(row.min)} onChange={(event) => update(index, { min: asNumber(event.target.value) })} placeholder="min" className={fieldClass} />
+            <input aria-label="Maximum" value={row.max == null ? '' : String(row.max)} onChange={(event) => update(index, { max: asNumber(event.target.value) })} placeholder="max" className={fieldClass} />
+            <input aria-label="Options" value={joinList(row.options)} onChange={(event) => update(index, { options: splitList(event.target.value) })} placeholder="options" className={fieldClass} />
+            <button type="button" onClick={() => remove(index)} title="Remove parameter" className="flex h-10 items-center justify-center rounded-[6px] border border-[#30363D] text-[#94A3B8] hover:bg-[#1E2530]"><Trash2 className="h-4 w-4" /></button>
+          </div>
         </div>
       ))}
     </div>

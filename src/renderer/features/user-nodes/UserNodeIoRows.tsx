@@ -3,6 +3,9 @@ import type { UserNodeInput, UserNodeOutput } from './types'
 import { emptyInput, emptyOutput, ioTypes, joinList, mapAt, splitList } from './userNodeContractArrays'
 
 const fieldClass = 'rounded-[6px] border border-[#30363D] bg-[#0D1117] px-2 py-2 text-sm text-white'
+const checkboxClass = 'flex h-10 items-center justify-center gap-2 rounded-[6px] border border-[#30363D] px-2 text-xs text-[#CBD5E1]'
+const inputRowClass = 'grid min-w-[1160px] grid-cols-[140px_180px_128px_170px_170px_170px_84px_86px_44px] gap-2 rounded-[6px] border border-[#30363D] p-2'
+const outputRowClass = 'grid min-w-[820px] grid-cols-[150px_220px_128px_120px_160px_44px] gap-2 rounded-[6px] border border-[#30363D] p-2'
 
 interface Props {
   kind: 'inputs' | 'outputs'
@@ -30,20 +33,20 @@ export function UserNodeIoRows({ kind, rows, onChange }: Props) {
         <button type="button" onClick={add} title={`Add ${kind}`} className="rounded-[6px] border border-[#30363D] p-2 text-[#94A3B8] hover:bg-[#1E2530]"><Plus className="h-4 w-4" /></button>
       </div>
       {rows.map((row, index) => (
-        <div key={index} className="grid gap-2 rounded-[6px] border border-[#30363D] p-2 md:grid-cols-4">
+        <div key={index} className="overflow-x-auto">
+          <div className={isInputKind(kind) ? inputRowClass : outputRowClass}>
           <input aria-label={`${kind} id`} value={row.id} onChange={(event) => update(index, { id: event.target.value })} placeholder="id" className={fieldClass} />
           <input aria-label={`${kind} label`} value={row.label} onChange={(event) => update(index, { label: event.target.value })} placeholder="label" className={fieldClass} />
           <select aria-label={`${kind} type`} value={row.type} onChange={(event) => update(index, { type: event.target.value as UserNodeInput['type'] })} className={fieldClass}>
             {ioTypes.map((type) => <option key={type} value={type}>{type}</option>)}
           </select>
-          <button type="button" onClick={() => remove(index)} title={`Remove ${kind}`} className="rounded-[6px] border border-[#30363D] p-2 text-[#94A3B8] hover:bg-[#1E2530]"><Trash2 className="h-4 w-4" /></button>
           {isInputKind(kind) ? (
             <>
               <input aria-label="Measurements" value={joinList((rows as UserNodeInput[])[index].requirements.measurements)} onChange={(event) => updateReq(index, 'measurements', event.target.value)} placeholder="measurements" className={fieldClass} />
               <input aria-label="Curve names" value={joinList((rows as UserNodeInput[])[index].requirements.curve_names)} onChange={(event) => updateReq(index, 'curve_names', event.target.value)} placeholder="curve names" className={fieldClass} />
               <input aria-label="Dataset types" value={joinList((rows as UserNodeInput[])[index].requirements.dataset_types)} onChange={(event) => updateReq(index, 'dataset_types', event.target.value)} placeholder="dataset types" className={fieldClass} />
-              <label className="flex items-center gap-2 text-sm text-[#CBD5E1]"><input type="checkbox" checked={(rows as UserNodeInput[])[index].required} onChange={(event) => update(index, { required: event.target.checked })} />Required</label>
-              <label className="flex items-center gap-2 text-sm text-[#CBD5E1]"><input type="checkbox" checked={(rows as UserNodeInput[])[index].multiple} onChange={(event) => update(index, { multiple: event.target.checked })} />Multiple</label>
+              <label className={checkboxClass}><input type="checkbox" checked={(rows as UserNodeInput[])[index].required} onChange={(event) => update(index, { required: event.target.checked })} />Req</label>
+              <label className={checkboxClass}><input type="checkbox" checked={(rows as UserNodeInput[])[index].multiple} onChange={(event) => update(index, { multiple: event.target.checked })} />Multi</label>
             </>
           ) : (
             <>
@@ -51,6 +54,8 @@ export function UserNodeIoRows({ kind, rows, onChange }: Props) {
               <input aria-label="Measurement" value={(row as UserNodeOutput).measurement ?? ''} onChange={(event) => update(index, { measurement: event.target.value })} placeholder="measurement" className={fieldClass} />
             </>
           )}
+          <button type="button" onClick={() => remove(index)} title={`Remove ${kind}`} className="flex h-10 items-center justify-center rounded-[6px] border border-[#30363D] text-[#94A3B8] hover:bg-[#1E2530]"><Trash2 className="h-4 w-4" /></button>
+          </div>
         </div>
       ))}
     </div>
