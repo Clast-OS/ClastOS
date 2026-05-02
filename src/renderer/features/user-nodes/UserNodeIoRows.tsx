@@ -4,8 +4,8 @@ import { emptyInput, emptyOutput, ioTypes, joinList, mapAt, splitList } from './
 
 const fieldClass = 'h-10 min-w-0 rounded-[6px] border border-[#30363D] bg-[#0D1117] px-2 text-sm text-white'
 const checkboxClass = 'flex h-10 items-center justify-center gap-2 rounded-[6px] border border-[#30363D] px-2 text-xs text-[#CBD5E1]'
-const inputRowClass = 'grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.25fr)_128px_minmax(0,1fr)_minmax(0,1fr)_72px_40px] items-center gap-2 rounded-[6px] border border-[#30363D] p-2'
-const outputRowClass = 'grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.25fr)_128px_120px_minmax(0,1fr)_40px] items-center gap-2 rounded-[6px] border border-[#30363D] p-2'
+const inputRowClass = 'grid grid-cols-[200px_280px_188px_minmax(0,1fr)_minmax(0,1fr)_72px_40px] items-center gap-2 rounded-[6px] border border-[#30363D] p-2'
+const outputRowClass = 'grid grid-cols-[200px_280px_188px_120px_minmax(0,1fr)_40px] items-center gap-2 rounded-[6px] border border-[#30363D] p-2'
 
 interface Props {
   kind: 'inputs' | 'outputs'
