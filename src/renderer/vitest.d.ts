@@ -4,6 +4,7 @@ declare module 'vitest' {
     export function it(name: string, fn: () => void | Promise<void>): void;
     export const vi: {
         fn<T extends (...args: any[]) => any>(impl?: T): T;
+        mock(path: string, factory: () => unknown): void;
         restoreAllMocks(): void;
     };
     export function expect<T>(value: T): {
