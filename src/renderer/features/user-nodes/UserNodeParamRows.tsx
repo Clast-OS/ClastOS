@@ -3,7 +3,7 @@ import type { UserNodeParam } from './types'
 import { emptyParam, joinList, mapAt, paramTypes, splitList } from './userNodeContractArrays'
 
 const fieldClass = 'h-10 min-w-0 rounded-[6px] border border-[#30363D] bg-[#0D1117] px-2 text-sm text-white'
-const rowClass = 'grid grid-cols-[200px_280px_188px_96px_80px_80px_80px_minmax(0,1fr)_40px] items-center gap-2 rounded-[6px] border border-[#30363D] p-2'
+const rowClass = 'grid grid-cols-[120px_180px_128px_96px_80px_80px_80px_minmax(0,1fr)_40px] items-center gap-2 rounded-[6px] border border-[#30363D] p-2'
 
 interface Props {
   rows: UserNodeParam[]
