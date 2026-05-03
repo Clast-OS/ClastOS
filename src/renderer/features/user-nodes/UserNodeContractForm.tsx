@@ -38,7 +38,7 @@ export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Pro
     }
   }
   return (
-    <div className="max-h-[85vh] space-y-3 overflow-y-auto rounded-[6px] border border-borderColor p-3">
+    <div className="max-h-[85vh] space-y-3 overflow-y-auto rounded-[6px] border border-borderColor p-3 pr-2">
       <div className="flex items-center justify-end gap-2 border-b border-borderColor pb-3">
         <button type="button" onClick={onCancel} title="Close editor" className="rounded-[6px] border border-borderColor p-2 text-text-secondary hover:bg-elevated">
           <X className="h-4 w-4" />

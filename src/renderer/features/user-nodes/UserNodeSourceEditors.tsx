@@ -8,7 +8,7 @@ interface Props {
   onChange: (value: UserNodeSourcePayload) => void
 }
 
-const editorClass = 'h-[min(68vh,720px)] min-h-[420px] w-full'
+const editorClass = 'h-[min(42vh,480px)] min-h-[260px] w-full'
 const tabClass = (active: boolean) =>
   `rounded-[6px] px-3 py-2 text-sm ${active ? 'bg-elevated text-white' : 'text-text-secondary hover:bg-surface'}`
 
