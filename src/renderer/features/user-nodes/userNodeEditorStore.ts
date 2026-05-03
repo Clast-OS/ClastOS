@@ -6,15 +6,18 @@ import { contractFromRecord, emptyUserNodeContract } from './userNodeContractDra
 import { defaultPythonSource, defaultWikiSource, type UserNodeEditorDraft } from './userNodeEditorDraft'
 
 export type UserNodeSourceTab = 'python' | 'wiki'
+export type UserNodePropertiesTab = 'contract' | 'scope'
 
 interface UserNodeEditorState {
   draft: UserNodeEditorDraft | null
+  activePropertiesTab: UserNodePropertiesTab
   activeSourceTab: UserNodeSourceTab
   closeDraft: () => void
   mergeDraft: (patch: Partial<UserNodeEditorDraft>) => void
   mergeDraftForId: (id: string, patch: Partial<UserNodeEditorDraft>) => void
   openExistingDraft: (node: UserNodeRecord) => void
   openNewDraft: () => void
+  setActivePropertiesTab: (tab: UserNodePropertiesTab) => void
   setActiveSourceTab: (tab: UserNodeSourceTab) => void
   setDraft: (draft: UserNodeEditorDraft) => void
 }
@@ -23,6 +26,7 @@ export const useUserNodeEditorStore = create<UserNodeEditorState>()(
   persist(
     (set) => ({
       draft: null,
+      activePropertiesTab: 'contract',
       activeSourceTab: 'python',
       closeDraft: () => set({ draft: null }),
       mergeDraft: (patch) => set((state) => ({ draft: state.draft ? { ...state.draft, ...patch } : null })),
@@ -30,22 +34,32 @@ export const useUserNodeEditorStore = create<UserNodeEditorState>()(
         if (state.draft?.id !== id) return state
         return { draft: { ...state.draft, ...patch } }
       }),
-      openExistingDraft: (node) => set({ draft: { ...contractFromRecord(node), python_source: '', wiki_source: '' }, activeSourceTab: 'python' }),
+      openExistingDraft: (node) => set({
+        draft: { ...contractFromRecord(node), python_source: '', wiki_source: '' },
+        activePropertiesTab: 'contract',
+        activeSourceTab: 'python',
+      }),
       openNewDraft: () => set({
         draft: {
           ...emptyUserNodeContract(),
           python_source: defaultPythonSource(),
           wiki_source: defaultWikiSource(),
         },
+        activePropertiesTab: 'contract',
         activeSourceTab: 'python',
       }),
+      setActivePropertiesTab: (tab) => set({ activePropertiesTab: tab }),
       setActiveSourceTab: (tab) => set({ activeSourceTab: tab }),
       setDraft: (draft) => set({ draft }),
     }),
     {
       name: 'clastos-user-node-editor-v1',
       storage: createJSONStorage(() => electronStorage),
-      partialize: (state) => ({ draft: state.draft, activeSourceTab: state.activeSourceTab }),
+      partialize: (state) => ({
+        draft: state.draft,
+        activePropertiesTab: state.activePropertiesTab,
+        activeSourceTab: state.activeSourceTab,
+      }),
     },
   ),
 )

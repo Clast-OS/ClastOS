@@ -2,7 +2,6 @@ import { Save, X } from 'lucide-react'
 import { useState } from 'react'
 import { saveProjectUserNode } from './api'
 import type { UserNodeContractPayload, UserNodeRecord } from './types'
-import { UserNodeEditorRunPanel } from './UserNodeEditorRunPanel'
 import { UserNodeIoRows } from './UserNodeIoRows'
 import { UserNodeParamRows } from './UserNodeParamRows'
 import { UserNodeSourceEditors } from './UserNodeSourceEditors'
@@ -61,7 +60,6 @@ export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Pro
       <UserNodeIoRows kind="inputs" rows={draft.inputs} onChange={(rows) => update('inputs', rows)} />
       <UserNodeIoRows kind="outputs" rows={draft.outputs} onChange={(rows) => update('outputs', rows)} />
       <UserNodeParamRows rows={draft.params} onChange={(rows) => update('params', rows)} />
-      <UserNodeEditorRunPanel draft={draft} />
       <UserNodeSourceEditors value={draft} onChange={(value) => onChange({ ...draft, ...value })} />
       {error && <p className="text-sm text-red-300">{error}</p>}
     </div>
