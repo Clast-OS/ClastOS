@@ -26,7 +26,7 @@ const SidePanel: React.FC = () => {
     return (
         <div className="flex h-full select-none">
             {/* Icon Bar – 48px wide */}
-            <div className="w-[48px] h-full bg-[#0D1117] border-r border-[#1E2530] flex flex-col items-center py-4 gap-2">
+            <div className="w-[48px] h-full bg-base border-r border-elevated flex flex-col items-center py-4 gap-2">
                 {navigationItems.map((item) => {
                     const Icon = item.icon;
                     const isActive = currentView === item.id;
@@ -37,7 +37,7 @@ const SidePanel: React.FC = () => {
                             onClick={() => setCurrentView(item.id)}
                             className={cn(
                                 "group relative w-full flex items-center justify-center py-3 transition-colors",
-                                isActive ? "bg-[#1E2530] border-l-2 border-[#3B82F6]" : "hover:bg-[#1E2530]"
+                                isActive ? "bg-elevated border-l-2 border-accentColor" : "hover:bg-elevated"
                             )}
                         >
                             <Icon
@@ -45,12 +45,12 @@ const SidePanel: React.FC = () => {
                                 strokeWidth={1.5}
                                 className={cn(
                                     "transition-colors",
-                                    isActive ? "text-[#F0F4F8]" : "text-[#64748B] group-hover:text-[#F0F4F8]"
+                                    isActive ? "text-text-primary" : "text-text-muted group-hover:text-text-primary"
                                 )}
                             />
 
                             {/* Tooltip */}
-                            <div className="absolute left-[54px] px-2 py-1 bg-[#1E2530] text-[11px] text-[#F0F4F8] border border-[#30363D] rounded shadow-xl opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-[60]">
+                            <div className="absolute left-[54px] px-2 py-1 bg-elevated text-[11px] text-text-primary border border-borderColor rounded shadow-xl opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-[60]">
                                 {item.label} ({item.shortcut})
                             </div>
                         </button>
@@ -59,12 +59,12 @@ const SidePanel: React.FC = () => {
             </div>
 
             {/* Project Browser – 240px wide */}
-            <div className="w-[240px] h-full bg-[#0D1117] border-r border-[#1E2530]">
+            <div className="w-[240px] h-full bg-base border-r border-elevated">
                 {currentProject ? (
                     <ProjectBrowser />
                 ) : (
                     <div className="p-4 h-full flex items-center justify-center text-center">
-                        <span className="text-[12px] text-[#64748B] font-inter italic">
+                        <span className="text-[12px] text-text-muted font-inter italic">
                             Open a project to get started
                         </span>
                     </div>

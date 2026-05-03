@@ -8,7 +8,7 @@ interface PWLSStatusProps {
 }
 
 export const PWLSStatus: React.FC<PWLSStatusProps> = ({ pwlsStatus }) => (
-    <div className="space-y-2 font-jetbrains text-sm text-[#E5E7EB]">
+    <div className="space-y-2 font-jetbrains text-sm text-text-primary">
         <div>PWLS Properties: {formatNumber(pwlsStatus?.properties_count)}</div>
         <div>Aliases: {formatNumber(pwlsStatus?.aliases_count)}</div>
         <div>Display defaults: {formatNumber(pwlsStatus?.display_defaults_count)}</div>

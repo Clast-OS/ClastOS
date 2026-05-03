@@ -18,11 +18,11 @@ export default function BottomBar({
   const totalPoints = data?.total_points || 0;
 
   return (
-    <div className="h-10 bg-[#1A1D27] border-t border-slate-800 flex items-center px-3 gap-3 shrink-0">
+    <div className="h-10 bg-surface border-t border-slate-800 flex items-center px-3 gap-3 shrink-0">
       <div className="ml-auto flex items-center gap-4">
         {activeChartId && (
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 px-2 py-0.5 bg-[#0F1117] border border-slate-700 rounded text-[10px] font-mono">
+            <div className="flex items-center gap-2 px-2 py-0.5 bg-base border border-slate-700 rounded text-[10px] font-mono">
               <div className="flex items-center gap-1 text-emerald-400" title="Visible Points">
                 <Eye className="w-3 h-3" />
                 <span>{(stats?.visible ?? totalPoints).toLocaleString()}</span>

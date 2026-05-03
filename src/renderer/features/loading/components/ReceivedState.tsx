@@ -8,8 +8,8 @@ export const ReceivedState: React.FC = () => {
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {files.map((file) => (
-                <div key={file.id} className="bg-[#1E2530] p-4 rounded-md border border-[#30363D] flex items-center space-x-4">
-                    <div className="bg-[#2D3748] p-2 rounded-md">
+                <div key={file.id} className="bg-elevated p-4 rounded-md border border-borderColor flex items-center space-x-4">
+                    <div className="bg-borderColor p-2 rounded-md">
                         <FileCode size={24} className="text-blue-400" />
                     </div>
                     <div className="flex-1 min-w-0">

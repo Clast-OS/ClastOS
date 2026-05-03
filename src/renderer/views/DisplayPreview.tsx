@@ -11,7 +11,7 @@ export const DisplayPreview: React.FC<DisplayPreviewProps> = ({
     displayDefaultsResult,
     mnemonicInput,
 }) => (
-    <div className="bg-[#0D1117] border border-[#2D3748] rounded-[6px] p-4 space-y-2 font-jetbrains text-sm text-[#E5E7EB]">
+    <div className="bg-base border border-borderColor rounded-[6px] p-4 space-y-2 font-jetbrains text-sm text-text-primary">
         <div className="font-semibold text-white">
             {mnemonicInput.trim().toUpperCase()} -&gt; {displayDefaultsResult.display_name}
         </div>

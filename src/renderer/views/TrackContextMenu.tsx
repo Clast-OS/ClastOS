@@ -8,7 +8,7 @@ export interface TrackContextMenuProps {
     onClose: () => void;
 }
 
-const BTN_CLASS = 'w-8 h-8 flex items-center justify-center rounded-[6px] text-[#C9D1D9] hover:bg-[#21262D]';
+const BTN_CLASS = 'w-8 h-8 flex items-center justify-center rounded-[6px] text-[#C9D1D9] hover:bg-elevated';
 
 export const TrackContextMenu: React.FC<TrackContextMenuProps> = ({
     onAddTrack,

@@ -21,7 +21,7 @@ export const CrossplotPlot: PlotRegistration = {
 
   node: {
     category: 'Visualization',
-    color: '#3B82F6',
+    color: 'var(--color-accentColor)',
     inputs: [
       { id: 'well', name: 'Well', type: 'well', required: true, multiple: true },
       { id: 'x_curve', name: 'X Axis', type: 'curve_float', required: true, multiple: false },

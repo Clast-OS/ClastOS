@@ -21,8 +21,8 @@ export function AgentThreadList({ threads, activeThreadId, onOpen, onDelete }: P
   if (threads.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-8 text-center">
-        <div className="text-sm text-[#64748B]">No previous threads.</div>
-        <div className="text-xs text-[#4B5563]">Start a conversation to see it here.</div>
+        <div className="text-sm text-text-muted">No previous threads.</div>
+        <div className="text-xs text-text-disabled">Start a conversation to see it here.</div>
       </div>
     )
   }
@@ -38,14 +38,14 @@ export function AgentThreadList({ threads, activeThreadId, onOpen, onDelete }: P
             onClick={() => onOpen(t)}
           >
             <div className="min-w-0 flex-1">
-              <div className={`truncate text-sm ${isActive ? 'font-medium text-white' : 'text-[#CBD5E1]'}`}>
+              <div className={`truncate text-sm ${isActive ? 'font-medium text-white' : 'text-text-primary'}`}>
                 {t.title || 'Untitled thread'}
               </div>
-              <div className="mt-0.5 text-[11px] text-[#4B5563]">{timeAgo(t.created_at)}</div>
+              <div className="mt-0.5 text-[11px] text-text-disabled">{timeAgo(t.created_at)}</div>
             </div>
             <button
               onClick={(e) => { e.stopPropagation(); onDelete(t.thread_id) }}
-              className="mt-0.5 hidden shrink-0 rounded p-0.5 text-[#4B5563] hover:text-red-400 group-hover:block"
+              className="mt-0.5 hidden shrink-0 rounded p-0.5 text-text-disabled hover:text-red-400 group-hover:block"
               title="Delete thread"
             >
               ✕

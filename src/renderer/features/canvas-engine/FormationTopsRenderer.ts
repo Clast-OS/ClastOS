@@ -33,7 +33,7 @@ export function renderFormationTops(
         nameText.x = DEPTH_TRACK_WIDTH + 8;
         nameText.y = y - 6;
         labelsContainer.addChild(nameText);
-        const depthText = new PIXI.Text(`${depth.toFixed(1)}m`, { ...labelStyle, fontSize: 9, fill: '#94A3B8' });
+        const depthText = new PIXI.Text(`${depth.toFixed(1)}m`, { ...labelStyle, fontSize: 9, fill: 'var(--color-text-secondary)' });
         depthText.x = DEPTH_TRACK_WIDTH + 8 + nameText.width + 8;
         depthText.y = y - 5;
         labelsContainer.addChild(depthText);

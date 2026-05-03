@@ -19,7 +19,7 @@ export default function ProjectBrowserDock({ width, collapsed, onToggle, onResiz
 
   if (collapsed) {
     return (
-      <div className="w-8 h-full bg-[#0F1117] border-r border-[#1E2530] flex flex-col items-center pt-2 shrink-0">
+      <div className="w-8 h-full bg-base border-r border-elevated flex flex-col items-center pt-2 shrink-0">
         <button type="button" onClick={onToggle} aria-label="Expand project browser"
           className="p-1 text-slate-500 hover:text-slate-300 transition-colors">
           <ChevronRight className="w-4 h-4" />
@@ -30,8 +30,8 @@ export default function ProjectBrowserDock({ width, collapsed, onToggle, onResiz
 
   return (
     <div className="relative h-full shrink-0" style={{ width }}>
-      <div className="h-full bg-[#0F1117] border-r border-[#1E2530] overflow-hidden flex flex-col">
-        <div className="flex items-center border-b border-[#1E2530] shrink-0">
+      <div className="h-full bg-base border-r border-elevated overflow-hidden flex flex-col">
+        <div className="flex items-center border-b border-elevated shrink-0">
           <button type="button" onClick={() => setTab('explorer')} title="Explorer"
             className={`flex items-center gap-1 px-3 py-1.5 text-[11px] border-b-2 transition-colors ${tab === 'explorer' ? 'border-blue-500 text-white' : 'border-transparent text-slate-500 hover:text-slate-300'}`}>
             <FolderOpen className="w-3 h-3" /><span className="uppercase tracking-widest font-jetbrains">Explorer</span>
@@ -57,7 +57,7 @@ export default function ProjectBrowserDock({ width, collapsed, onToggle, onResiz
         aria-label="Resize project browser"
         aria-orientation="vertical"
         tabIndex={0}
-        className="absolute right-0 top-0 w-[4px] h-full cursor-col-resize bg-[#1E2530] hover:bg-[#3B82F6] focus:bg-[#3B82F6] transition-colors z-10 outline-none"
+        className="absolute right-0 top-0 w-[4px] h-full cursor-col-resize bg-elevated hover:bg-accentColor focus:bg-accentColor transition-colors z-10 outline-none"
         onMouseDown={(e) => onMouseDown(e, width)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') { e.preventDefault(); onResize(width + 10) }

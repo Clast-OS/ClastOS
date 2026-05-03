@@ -8,8 +8,8 @@ interface WellInspectorCardProps {
 const WellInspectorCard: React.FC<WellInspectorCardProps> = ({ projectWell }) => (
     <div className="p-4 space-y-6">
         <section className="space-y-2">
-            <div className="text-xs tracking-[0.16em] uppercase text-[#64748B] font-inter">Well</div>
-            <div className="font-jetbrains text-sm text-[#E5E7EB] space-y-1">
+            <div className="text-xs tracking-[0.16em] uppercase text-text-muted font-inter">Well</div>
+            <div className="font-jetbrains text-sm text-text-primary space-y-1">
                 <div>Name: {projectWell.wellName}</div>
                 <div>Datasets: {projectWell.datasetCount}</div>
                 <div>Curves: {projectWell.curveCount}</div>

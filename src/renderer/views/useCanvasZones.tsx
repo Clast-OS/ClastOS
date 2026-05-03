@@ -590,7 +590,7 @@ export function useCanvasZones(params: Params): {
                             style={{ top: `${pendingY}px` }} />
                     )}
                     {dragBoundaryY !== null && (
-                        <div className="absolute left-0 right-0 border-t-2 border-[#F59E0B]"
+                        <div className="absolute left-0 right-0 border-t-2 border-warning"
                             style={{ top: `${dragBoundaryY}px` }} />
                     )}
                 </div>

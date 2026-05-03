@@ -111,7 +111,7 @@ export default function WorkflowView(props: PlotComponentProps) {
     target: edge.targetNodeId,
     targetHandle: edge.targetPortId,
     type: 'smoothstep',
-    style: { stroke: '#3B82F6', strokeWidth: 2 },
+    style: { stroke: 'var(--color-accentColor)', strokeWidth: 2 },
   })), [workflow?.edges])
   const [nodes, setNodes, onNodesChange] = useNodesState(rfNodes)
   const [edges, setEdges, onEdgesChange] = useEdgesState(rfEdges)
@@ -134,7 +134,7 @@ export default function WorkflowView(props: PlotComponentProps) {
     const validation = validateConnection(sourceNode.type, connection.sourceHandle ?? '', targetNode.type, connection.targetHandle ?? '')
     if (!validation.valid) return console.warn('[workflow] Invalid connection:', validation.reason)
     const edgeId = storeAddEdge(workflowId, { sourceNodeId: connection.source, sourcePortId: connection.sourceHandle ?? '', targetNodeId: connection.target, targetPortId: connection.targetHandle ?? '' })
-    setEdges((current) => addEdge({ ...connection, id: edgeId, type: 'smoothstep', style: { stroke: '#3B82F6', strokeWidth: 2 } }, current))
+    setEdges((current) => addEdge({ ...connection, id: edgeId, type: 'smoothstep', style: { stroke: 'var(--color-accentColor)', strokeWidth: 2 } }, current))
   }, [setEdges, storeAddEdge, workflow?.nodes, workflowId])
 
   const onEdgesDelete = useCallback((deletedEdges: Edge[]) => {
@@ -164,15 +164,15 @@ export default function WorkflowView(props: PlotComponentProps) {
   }, [])
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#0D1117]">
+    <div className="flex h-full w-full flex-col bg-base">
       <WorkflowToolbar workflowId={workflowId} />
       <div className="flex flex-1 overflow-hidden">
         <WorkflowNodePalette workflowId={workflowId} />
         <div ref={flowRef} className="flex-1">
           <ReactFlow nodes={nodes} edges={edges} defaultViewport={{ x: 0, y: 0, zoom: 1 }} onDrop={onDrop} onConnect={onConnect} onDragOver={onDragOver} onEdgesDelete={onEdgesDelete} onEdgesChange={onEdgesChange} onNodesChange={onNodesChange} onNodesDelete={onNodesDelete} onNodeDragStop={onNodeDragStop} nodeTypes={nodeTypes} proOptions={{ hideAttribution: true }}>
-            <Background variant={BackgroundVariant.Dots} color="#1E2530" gap={24} size={1} />
-            <Controls style={{ background: '#161B22', border: '1px solid #1E2530' }} />
-            <MiniMap style={{ background: '#0D1117', border: '1px solid #1E2530' }} nodeColor="#1E2530" />
+            <Background variant={BackgroundVariant.Dots} color="var(--color-elevated)" gap={24} size={1} />
+            <Controls style={{ background: 'var(--color-surface)', border: '1px solid var(--color-elevated)' }} />
+            <MiniMap style={{ background: 'var(--color-base)', border: '1px solid var(--color-elevated)' }} nodeColor="var(--color-elevated)" />
           </ReactFlow>
         </div>
       </div>

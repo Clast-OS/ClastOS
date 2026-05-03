@@ -49,21 +49,21 @@ const CurveValueTooltip: React.FC<CurveValueTooltipProps> = ({
 
     return (
         <div
-            className="absolute z-20 pointer-events-none w-[188px] rounded-[6px] border border-[#2D3748] bg-[#161B22]/95 px-3 py-2 shadow-2xl backdrop-blur-sm"
+            className="absolute z-20 pointer-events-none w-[188px] rounded-[6px] border border-borderColor bg-surface/95 px-3 py-2 shadow-2xl backdrop-blur-sm"
             style={{ left, top }}
         >
             <div className="font-jetbrains text-[11px] text-[#F8FAFC]">
                 Depth: {depth.toFixed(2)}
             </div>
-            <div className="my-2 h-px bg-[#2D3748]" />
-            <div className="space-y-1.5 font-jetbrains text-[10px] text-[#CBD5E1]">
+            <div className="my-2 h-px bg-borderColor" />
+            <div className="space-y-1.5 font-jetbrains text-[10px] text-text-primary">
                 {values.map((entry) => (
                     <div key={entry.instanceId} className="flex items-center gap-2">
                         <span
-                            className="h-3 w-3 rounded-[2px] border border-[#2D3748] flex-shrink-0"
+                            className="h-3 w-3 rounded-[2px] border border-borderColor flex-shrink-0"
                             style={{ backgroundColor: entry.color }}
                         />
-                        <span className="min-w-[38px] text-[#E2E8F0]">{entry.curveName}</span>
+                        <span className="min-w-[38px] text-text-primary">{entry.curveName}</span>
                         <span className="ml-auto text-right">
                             {formatValue(entry.value)} {entry.unit ?? ''}
                         </span>

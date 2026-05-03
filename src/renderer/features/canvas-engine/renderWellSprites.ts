@@ -2,6 +2,7 @@ import * as PIXI from 'pixi.js';
 import type { CrossplotPoint, CrossplotConfig, CrossplotData } from '../crossplot/types';
 import type { ViewportRange, PlotBounds } from './crossplotEngineTypes';
 import { resolvePointAppearance, getFilterColor } from './crossplotUtils';
+import { colorToHexNumber } from './crossplotColorUtils';
 import { xToPixel, yToPixel } from './crossplotCoordTransform';
 
 export function renderWellSprites(
@@ -32,11 +33,11 @@ export function renderWellSprites(
         sprite.x = px; sprite.y = py;
         pointPositions[idx] = { x: px, y: py };
         const pointId = `${point.well_id}|${point.depth}`;
-        const wellColor = wellColorMap.get(wellId) || '#94A3B8';
+        const wellColor = wellColorMap.get(wellId) || 'var(--color-text-secondary)';
         const filterColor = getFilterColor(point, filterColorMap);
         let finalGroupColor = groupColorMap.get(pointId) || null;
         if (selectedDepths.has(pointId)) finalGroupColor = selectionColorStr;
-        else if (groupColorMap.has(pointId) && parseInt(groupColorMap.get(pointId)!.replace('#', '0x'), 16) === selectionHexColor) finalGroupColor = null;
+        else if (groupColorMap.has(pointId) && colorToHexNumber(groupColorMap.get(pointId)!) === selectionHexColor) finalGroupColor = null;
         const { tint, alpha } = resolvePointAppearance(point, wellColor, filterColor, finalGroupColor, config, depthRange, data.c_range ? { min: data.c_range.min ?? 0, max: data.c_range.max ?? 1 } : null);
         sprite.tint = tint; sprite.alpha = alpha; sprite.visible = true;
     });

@@ -48,12 +48,12 @@ const Toolbar: React.FC = () => {
                 <button
                     type="button"
                     onClick={() => setPlotDropdownOpen(!plotDropdownOpen)}
-                    className={`text-[13px] font-medium transition-colors ${plotDropdownOpen ? 'text-[#F0F4F8] underline underline-offset-4' : 'text-[#94A3B8] hover:text-[#CBD5E1]'}`}
+                    className={`text-[13px] font-medium transition-colors ${plotDropdownOpen ? 'text-text-primary underline underline-offset-4' : 'text-text-secondary hover:text-text-primary'}`}
                 >
                     Plot
                 </button>
                 {plotDropdownOpen && (
-                    <div className="absolute top-full left-0 mt-1 w-64 bg-[#1A1D27] border border-[#30363D] rounded-[6px] shadow-lg py-1 z-50 max-h-80 overflow-y-auto">
+                    <div className="absolute top-full left-0 mt-1 w-64 bg-surface border border-borderColor rounded-[6px] shadow-lg py-1 z-50 max-h-80 overflow-y-auto">
                         {Object.entries(groups).map(([groupName, plots]) => (
                             <div key={groupName}>
                                 <p className="text-[10px] text-slate-500 px-3 py-1 uppercase tracking-wider font-medium">
@@ -64,9 +64,9 @@ const Toolbar: React.FC = () => {
                                         key={plot.type}
                                         type="button"
                                         onClick={() => handleOpenPlot(plot)}
-                                        className="flex items-center w-full px-3 py-2 text-[13px] text-[#CBD5E1] hover:bg-[#252D3A] transition-colors"
+                                        className="flex items-center w-full px-3 py-2 text-[13px] text-text-primary hover:bg-[#252D3A] transition-colors"
                                     >
-                                        <plot.icon size={14} className="mr-2 text-[#64748B] shrink-0" />
+                                        <plot.icon size={14} className="mr-2 text-text-muted shrink-0" />
                                         <span>{plot.displayName}</span>
                                         <span className="ml-auto text-[11px] text-slate-500 truncate max-w-[120px]">
                                             {plot.description}
@@ -83,7 +83,7 @@ const Toolbar: React.FC = () => {
             <button
                 type="button"
                 onClick={handleDashboard}
-                className="text-[13px] font-medium text-[#94A3B8] hover:text-[#CBD5E1] transition-colors"
+                className="text-[13px] font-medium text-text-secondary hover:text-text-primary transition-colors"
             >
                 Dashboard
             </button>
@@ -103,7 +103,7 @@ const Toolbar: React.FC = () => {
                 <ToolbarButton
                     icon={Sparkles}
                     tooltip="AI Agent (Cmd+Space)"
-                    color="#8B5CF6"
+                    color="var(--color-agent)"
                     onClick={toggleAgentPanelOpen}
                 />
                 <ToolbarButton
@@ -126,14 +126,14 @@ interface ToolbarButtonProps {
 const ToolbarButton: React.FC<ToolbarButtonProps> = ({ icon: Icon, tooltip, onClick, color }) => (
     <button
         onClick={onClick}
-        className="group relative p-2 rounded-[6px] transition-colors hover:bg-[#1E2530]"
+        className="group relative p-2 rounded-[6px] transition-colors hover:bg-elevated"
         title={tooltip}
     >
         <Icon
             size={16}
             strokeWidth={1.5}
-            color={color || '#64748B'}
-            className="transition-colors group-hover:text-[#F0F4F8]"
+            color={color || 'var(--color-text-muted)'}
+            className="transition-colors group-hover:text-text-primary"
         />
     </button>
 );

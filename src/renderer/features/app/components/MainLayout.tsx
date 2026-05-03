@@ -11,7 +11,7 @@ interface MainLayoutProps {
 
 const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     return (
-        <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#0D1117] text-white font-inter">
+        <div className="flex flex-col h-screen w-screen overflow-hidden bg-base text-white font-inter">
             {/* Top Toolbar */}
             <Toolbar />
 
@@ -20,7 +20,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                 <SidePanel />
 
                 {/* Main Content Area */}
-                <main className="flex-1 overflow-hidden relative border-t border-[#30363D]">
+                <main className="flex-1 overflow-hidden relative border-t border-borderColor">
                     {children}
                     <AgentPanel />
                     <LoadingPanel />

@@ -34,7 +34,7 @@ export const useSelectionStore = create<SelectionState>((set) => ({
     selectedDepths: [],
     selectedWellId: null,
     selectionSource: null,
-    selectionColor: '#8B5CF6',
+    selectionColor: 'var(--color-agent)',
 
     setSelection: (depths, wellId, source) =>
         set({ selectedDepths: depths, selectedWellId: wellId, selectionSource: source }),

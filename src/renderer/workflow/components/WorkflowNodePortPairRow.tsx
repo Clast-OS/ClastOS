@@ -26,7 +26,7 @@ export function WorkflowNodePortPairRow({ input, output }: Props) {
             id={input.id}
             type="target"
             position={Position.Left}
-            style={{ top: '50%', left: -10, width: 12, height: 12, transform: 'translateY(-50%)', background: '#3B82F6', border: '2px solid #1E2530' }}
+            style={{ top: '50%', left: -10, width: 12, height: 12, transform: 'translateY(-50%)', background: 'var(--color-accentColor)', border: '2px solid var(--color-elevated)' }}
           />
           <PortLabel align="left" port={input} />
         </>
@@ -39,7 +39,7 @@ export function WorkflowNodePortPairRow({ input, output }: Props) {
             id={output.id}
             type="source"
             position={Position.Right}
-            style={{ top: '50%', right: -10, width: 12, height: 12, transform: 'translateY(-50%)', background: '#10B981', border: '2px solid #1E2530' }}
+            style={{ top: '50%', right: -10, width: 12, height: 12, transform: 'translateY(-50%)', background: 'var(--color-success)', border: '2px solid var(--color-elevated)' }}
           />
         </>
       )}

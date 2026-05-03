@@ -33,8 +33,8 @@ const WorkspaceSettingsSection: React.FC = () => {
 
     return (
         <section className="space-y-6">
-            <div className="flex items-center gap-3 border-b border-[#30363D] pb-3">
-                <Folder className="w-5 h-5 text-[#3B82F6]" />
+            <div className="flex items-center gap-3 border-b border-borderColor pb-3">
+                <Folder className="w-5 h-5 text-accentColor" />
                 <h2 className="text-lg font-semibold text-white font-inter">Workspace</h2>
             </div>
             <ThemeSettings />

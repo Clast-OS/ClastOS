@@ -25,15 +25,15 @@ export default function WellCanvasProperties({ config }: PlotPropertiesProps) {
     <div className="p-4 space-y-6 overflow-y-auto">
       {/* ── Wells ── */}
       <section className="space-y-3">
-        <div className="text-xs tracking-[0.16em] uppercase text-[#64748B] font-inter">
+        <div className="text-xs tracking-[0.16em] uppercase text-text-muted font-inter">
           Wells
         </div>
-        <div className="space-y-3 font-jetbrains text-sm text-[#E5E7EB]">
+        <div className="space-y-3 font-jetbrains text-sm text-text-primary">
           {/* Well separator width */}
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-sm">Well gap</label>
-              <span className="text-xs font-mono text-[#94A3B8]">{gapValue} px</span>
+              <span className="text-xs font-mono text-text-secondary">{gapValue} px</span>
             </div>
             <input
               type="range"
@@ -47,7 +47,7 @@ export default function WellCanvasProperties({ config }: PlotPropertiesProps) {
               }}
               className="w-full accent-blue-500"
             />
-            <div className="flex justify-between text-[10px] text-[#4B5563] mt-0.5">
+            <div className="flex justify-between text-[10px] text-text-disabled mt-0.5">
               <span>16</span>
               <span>240</span>
             </div>

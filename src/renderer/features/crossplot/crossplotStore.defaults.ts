@@ -1,6 +1,6 @@
 import type { CrossplotConfig } from './types';
 
-const WELL_PALETTE = ['#10B981', '#3B82F6', '#F59E0B', '#EF4444', '#8B5CF6', '#06B6D4', '#EC4899', '#84CC16'];
+const WELL_PALETTE = ['var(--color-success)', 'var(--color-accentColor)', 'var(--color-warning)', 'var(--color-error)', 'var(--color-agent)', 'var(--color-info)', 'var(--color-error)', 'var(--color-success)'];
 
 const createChartId = () => {
   const cryptoRef = globalThis.crypto as Crypto | undefined;
@@ -13,7 +13,7 @@ const createDefaultChart = (name: string): CrossplotConfig => ({
   yMin: null, yMax: null, colorBy: 'well', colorRamp: 'blue_red', colorMin: null, colorMax: null,
   filters: [], groups: [], trendlines: [], pointSize: 3, showXHist: true, showYHist: true,
   showMineralLines: false, hasY2: false, showCoreData: false, pointShape: 'Circle',
-  filteredOpacity: 15, pointBorderWidth: 0, pointBorderColor: '#000000', gridColor: '#334155',
+  filteredOpacity: 15, pointBorderWidth: 0, pointBorderColor: '#000000', gridColor: 'var(--color-scrollbar-thumb)',
   gridWidth: 1, gridType: 'solid', gridLines: 10, lightMode: false,
 });
 

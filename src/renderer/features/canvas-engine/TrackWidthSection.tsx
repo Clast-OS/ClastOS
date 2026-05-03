@@ -10,7 +10,7 @@ interface TrackWidthSectionProps {
 
 const TrackWidthSection: React.FC<TrackWidthSectionProps> = ({ track, onUpdateTrack }) => (
     <section className="space-y-3">
-        <div className="text-xs tracking-[0.16em] uppercase text-[#64748B] font-inter">Width</div>
+        <div className="text-xs tracking-[0.16em] uppercase text-text-muted font-inter">Width</div>
         <div className="space-y-2">
             <input
                 type="number"
@@ -22,7 +22,7 @@ const TrackWidthSection: React.FC<TrackWidthSectionProps> = ({ track, onUpdateTr
                         onUpdateTrack({ width: Math.max(0.1, nextValue) * PX_PER_CM });
                     }
                 }}
-                className="w-full bg-[#161B22] border border-[#2D3748] rounded-[6px] px-3 py-2 text-sm text-white font-jetbrains"
+                className="w-full bg-surface border border-borderColor rounded-[6px] px-3 py-2 text-sm text-white font-jetbrains"
             />
         </div>
     </section>

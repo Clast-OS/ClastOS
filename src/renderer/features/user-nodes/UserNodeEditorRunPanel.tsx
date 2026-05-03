@@ -41,7 +41,7 @@ export function UserNodeEditorRunPanel({ draft }: Props) {
   const disabled = !draft.id || !oracle.scope || oracle.scope.resolved.length === 0 ||
     oracle.loading || running || saving || oracle.readiness.status === 'blocked'
   return (
-    <section className="space-y-3 rounded-[6px] border border-[#30363D] bg-[#0D1117] p-3">
+    <section className="space-y-3 rounded-[6px] border border-borderColor bg-base p-3">
       <UserNodeOraclePicker oracle={oracle} />
       <UserNodeRunControls
         disabled={disabled}

@@ -51,18 +51,18 @@ export function UserNodesSection() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center gap-3 border-b border-[#30363D] pb-3">
-        <FileCode2 className="h-5 w-5 text-[#8B5CF6]" />
+      <div className="flex items-center gap-3 border-b border-borderColor pb-3">
+        <FileCode2 className="h-5 w-5 text-agent" />
         <h2 className="font-inter text-lg font-semibold text-white">User Nodes</h2>
-        <button type="button" onClick={editor.openNewDraft} title="New node" className="ml-auto rounded-[6px] border border-[#30363D] p-2 text-[#94A3B8] hover:bg-[#1E2530] hover:text-white">
+        <button type="button" onClick={editor.openNewDraft} title="New node" className="ml-auto rounded-[6px] border border-borderColor p-2 text-text-secondary hover:bg-elevated hover:text-white">
           <Plus className="h-4 w-4" />
         </button>
       </div>
       {editor.draft && <UserNodeContractForm draft={editor.draft} onCancel={editor.closeDraft} onChange={editor.setDraft} onSaved={onSaved} />}
-      {loading && <div className="h-16 rounded-[6px] bg-[#161B22]" />}
+      {loading && <div className="h-16 rounded-[6px] bg-surface" />}
       {error && <p className="text-sm text-red-300">{error}</p>}
       {!loading && !error && nodes.length === 0 && (
-        <p className="text-sm text-[#94A3B8]">No user node contracts found.</p>
+        <p className="text-sm text-text-secondary">No user node contracts found.</p>
       )}
       <div className="space-y-2">
         {nodes.map((node) => (

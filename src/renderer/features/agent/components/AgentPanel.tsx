@@ -229,7 +229,7 @@ export function AgentPanel() {
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[70]">
-      <div className="pointer-events-auto absolute right-6 top-20 flex h-[calc(100vh-7rem)] w-[420px] flex-col rounded-[6px] border border-[#30363D] bg-[#0D1117] shadow-2xl">
+      <div className="pointer-events-auto absolute right-6 top-20 flex h-[calc(100vh-7rem)] w-[420px] flex-col rounded-[6px] border border-borderColor bg-base shadow-2xl">
         <AgentHeader
           profile={profile}
           threadTitle={threadTitle || (threadId ? 'Untitled thread' : undefined)}
@@ -275,7 +275,7 @@ function AgentEmptyNoProfile() {
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-8 text-center">
       <div className="text-2xl">✦</div>
       <div className="text-sm font-medium text-white">No provider configured</div>
-      <div className="text-xs text-[#64748B]">
+      <div className="text-xs text-text-muted">
         Go to Settings → Model Providers to add an Anthropic, OpenRouter, or Ollama profile, then come back.
       </div>
     </div>

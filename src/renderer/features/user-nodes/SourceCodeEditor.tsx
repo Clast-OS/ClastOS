@@ -63,7 +63,7 @@ export function SourceCodeEditor({ label, language, value, onChange, tabSize, cl
     <div
       aria-label={label}
       ref={hostRef}
-      className={`${className ?? 'h-64'} overflow-hidden rounded-[6px] border border-[#30363D] focus-within:border-[#8B5CF6]`}
+      className={`${className ?? 'h-64'} overflow-hidden rounded-[6px] border border-borderColor focus-within:border-agent`}
     />
   )
 }

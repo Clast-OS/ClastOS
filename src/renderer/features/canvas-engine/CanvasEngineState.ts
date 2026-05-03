@@ -5,6 +5,7 @@ import type { CanvasTheme } from '../crossplot/types/theme';
 import { resolveDropTarget, type CurveDropTarget } from './DropTargetResolver';
 import { rebuildTracks } from './CanvasEngineSetup';
 import { engineSetDirty } from './canvasEngineInternals';
+import { colorToHexNumber } from './crossplotColorUtils';
 
 interface DepthRange { depthFrom: number; depthTo: number; }
 
@@ -57,7 +58,7 @@ export function engineSetCrosshairEnabled(state: CanvasEngineInternals, enabled:
 
 export function engineSetSelectedDepths(state: CanvasEngineInternals, depths: string[], colorHex?: string) {
     state.selectedDepths = depths;
-    if (colorHex) state.selectionColor = parseInt(colorHex.replace('#', ''), 16);
+    if (colorHex) state.selectionColor = colorToHexNumber(colorHex);
     engineSetDirty(state);
 }
 
@@ -65,7 +66,7 @@ export function engineSetTheme(state: CanvasEngineInternals, theme: CanvasTheme 
     state.theme = theme;
     if (theme?.background && typeof theme.background === 'string') {
         try {
-            const bg = parseInt(theme.background.replace('#', '0x'), 16);
+            const bg = colorToHexNumber(theme.background);
             if (state.app?.renderer?.background) state.app.renderer.background.color = bg;
         } catch { /* ignore */ }
     }

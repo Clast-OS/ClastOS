@@ -79,30 +79,30 @@ const ProjectBrowser: React.FC = () => {
     const { handleCurveInspect, handleDatasetInspect, handleWellInspect } = useProjectBrowserInspectActions(projectUnit, setActiveWell, setCurrentView, inspectProjectCurve, inspectProjectDataset, inspectProjectWell, activeProject);
 
     return (
-        <div ref={containerRef} className="flex flex-col h-full w-[240px] bg-[#0D1117] border-r border-[#1E2530] relative" tabIndex={0} onMouseDown={() => containerRef.current?.focus()} onKeyDown={handleKeyDown}>
+        <div ref={containerRef} className="flex flex-col h-full w-[240px] bg-base border-r border-elevated relative" tabIndex={0} onMouseDown={() => containerRef.current?.focus()} onKeyDown={handleKeyDown}>
             {renaming && (
-                <div className="absolute left-0 right-0 top-10 mx-2 z-50 bg-[#161B22] border border-[#3B82F6] rounded-[6px] p-2 flex flex-col gap-2 shadow-2xl">
-                    <span className="text-[10px] text-[#94A3B8]">Rename to:</span>
+                <div className="absolute left-0 right-0 top-10 mx-2 z-50 bg-surface border border-accentColor rounded-[6px] p-2 flex flex-col gap-2 shadow-2xl">
+                    <span className="text-[10px] text-text-secondary">Rename to:</span>
                     <input
                         autoFocus
                         value={newName}
                         onChange={(e) => setNewName(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); if (e.key === 'Escape') { setRenaming(null); setNewName(''); } }}
-                        className="bg-[#0D1117] border border-[#30363D] rounded px-2 py-1 text-[12px] text-[#F0F4F8] outline-none focus:border-[#3B82F6]"
+                        className="bg-base border border-borderColor rounded px-2 py-1 text-[12px] text-text-primary outline-none focus:border-accentColor"
                         placeholder="New name"
                     />
                     <div className="flex gap-2 justify-end">
-                        <button onClick={() => { setRenaming(null); setNewName(''); }} className="text-[10px] text-[#64748B] hover:text-[#94A3B8]">Cancel</button>
-                        <button onClick={handleRename} className="text-[10px] text-[#3B82F6] hover:text-[#60A5FA] font-medium">Save</button>
+                        <button onClick={() => { setRenaming(null); setNewName(''); }} className="text-[10px] text-text-muted hover:text-text-secondary">Cancel</button>
+                        <button onClick={handleRename} className="text-[10px] text-accentColor hover:text-accentColor font-medium">Save</button>
                     </div>
                 </div>
             )}
-            <div className="px-3 py-2 flex-shrink-0"><span className="text-[10px] font-inter font-semibold uppercase text-[#64748B] tracking-widest">Project</span></div>
+            <div className="px-3 py-2 flex-shrink-0"><span className="text-[10px] font-inter font-semibold uppercase text-text-muted tracking-widest">Project</span></div>
             <div className="flex-1 overflow-y-auto custom-scrollbar" style={{ padding: '8px 0' }}>
                 {loading
-                    ? <div className="px-4 py-2 text-[10px] text-[#4B5563] animate-pulse">Loading...</div>
+                    ? <div className="px-4 py-2 text-[10px] text-text-disabled animate-pulse">Loading...</div>
                     : wells.length === 0
-                        ? <div className="px-4 py-6 text-center italic text-[#4B5563] text-[10px]">No wells loaded</div>
+                        ? <div className="px-4 py-6 text-center italic text-text-disabled text-[10px]">No wells loaded</div>
                         : (wells as Well[]).map((well) => (
                             <WellNode key={well.well_id} well={well} canvases={canvasesForWell(well.well_id)} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onToggleNode={toggleNode} onToggleNodeById={toggleNodeById} onNodeClick={handleNodeClick} onWellDragStart={handleWellDragStart} onWellInspect={handleWellInspect} onOpenWell={handleOpenWell} onContextMenu={handleContextMenu} onDatasetDragStart={handleDatasetDragStart} onDatasetInspect={handleDatasetInspect} onCurveDragStart={handleCurveDragStart} onCurveInspect={handleCurveInspect} onCanvasDragStart={handleCanvasDragStart} onSelectNode={setSelectedNode} fetchFormationTops={fetchFormationTops} onSetActiveWell={setActiveWell} onSetActiveCanvas={setActiveCanvas} onSetCurrentView={setCurrentView} />
                         ))

@@ -27,9 +27,9 @@ export function UserNodeMetadataProperties() {
     setDraft({ ...draft, [key]: value })
   return (
     <div className="h-full space-y-3 overflow-y-auto p-3">
-      <div className="border-b border-[#30363D] pb-2">
+      <div className="border-b border-borderColor pb-2">
         <h3 className="text-sm font-semibold text-white">Contract</h3>
-        <p className="mt-1 text-xs text-[#64748B]">User node metadata</p>
+        <p className="mt-1 text-xs text-text-muted">User node metadata</p>
       </div>
       {fields.map(([key, label]) => (
         <UserNodeTextField

@@ -7,12 +7,12 @@ interface LoadSummaryCardProps {
 }
 
 export const LoadSummaryCard: React.FC<LoadSummaryCardProps> = ({ files }) => (
-    <div className="bg-[#1E2530] w-full p-6 rounded-md border border-[#30363D] text-left space-y-4">
+    <div className="bg-elevated w-full p-6 rounded-md border border-borderColor text-left space-y-4">
         <p className="text-sm text-gray-300">
             Will be added to <span className="font-bold text-white tracking-widest uppercase">PROJECT HOME</span>:
         </p>
         <FileList files={files} />
-        <div className="pt-4 border-t border-[#30363D] text-xs text-gray-500">
+        <div className="pt-4 border-t border-borderColor text-xs text-gray-500">
             <p>Original files are preserved in the immutable vault.</p>
         </div>
     </div>

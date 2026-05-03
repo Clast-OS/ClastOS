@@ -16,7 +16,7 @@ export function userNodeRegistration(type: string): WorkflowNodeRegistration | u
     icon: FileCode2,
     category: 'Computation',
     kind: 'compute',
-    color: '#06B6D4',
+    color: 'var(--color-info)',
     inputs: [{ id: 'scope', name: 'Scope', type: 'scope', required: true, multiple: false }],
     outputs: [
       { id: 'result', name: 'Result', type: 'run_summary', required: false, multiple: false },

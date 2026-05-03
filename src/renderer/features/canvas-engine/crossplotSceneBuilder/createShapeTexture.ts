@@ -1,8 +1,9 @@
 import * as PIXI from 'pixi.js';
+import { colorToHexNumber } from '../crossplotColorUtils';
 
 export function createShapeTexture(app: PIXI.Application, shape: string, size: number, bw: number, bc: string): PIXI.Texture {
     const g = new PIXI.Graphics();
-    if (bw > 0) g.lineStyle(bw, parseInt(bc.replace('#', '0x'), 16), 1);
+    if (bw > 0) g.lineStyle(bw, colorToHexNumber(bc), 1);
     g.beginFill(0xFFFFFF);
     const s = shape.toLowerCase();
     if (s === 'square') g.drawRect(-size, -size, size * 2, size * 2);

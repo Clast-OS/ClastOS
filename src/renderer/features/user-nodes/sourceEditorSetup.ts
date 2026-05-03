@@ -22,10 +22,10 @@ export const setupSourceEditorTheme = () => {
       { token: 'number', foreground: 'FCD34D' },
     ],
     colors: {
-      'editor.background': '#0D1117',
-      'editor.foreground': '#E2E8F0',
-      'editor.lineHighlightBackground': '#111827',
-      'editorLineNumber.foreground': '#475569',
+      'editor.background': '#0F1117',
+      'editor.foreground': '#F0F4F8',
+      'editor.lineHighlightBackground': '#0F1117',
+      'editorLineNumber.foreground': '#4A5568',
       'editor.selectionBackground': '#334155',
     },
   })

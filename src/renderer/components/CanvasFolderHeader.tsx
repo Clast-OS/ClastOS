@@ -9,13 +9,13 @@ interface CanvasFolderHeaderProps {
 export const CanvasFolderHeader: React.FC<CanvasFolderHeaderProps> = ({ isExpanded, onToggle }) => (
     <div
         onClick={onToggle}
-        className="flex items-center h-[26px] select-none cursor-pointer transition-colors hover:bg-[#161B22]"
+        className="flex items-center h-[26px] select-none cursor-pointer transition-colors hover:bg-surface"
         style={{ paddingLeft: '16px', paddingRight: '8px' }}
     >
-        <div className="mr-1 text-[#4B5563] hover:text-[#94A3B8] cursor-pointer">
+        <div className="mr-1 text-text-disabled hover:text-text-secondary cursor-pointer">
             {isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
         </div>
-        <Folder size={12} className="text-[#64748B] mr-2 flex-shrink-0" />
-        <span className="text-[11px] text-[#94A3B8] font-inter truncate">Canvases</span>
+        <Folder size={12} className="text-text-muted mr-2 flex-shrink-0" />
+        <span className="text-[11px] text-text-secondary font-inter truncate">Canvases</span>
     </div>
 );

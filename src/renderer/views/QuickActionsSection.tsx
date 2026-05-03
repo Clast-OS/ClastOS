@@ -14,12 +14,12 @@ const QuickActionsSection: React.FC<QuickActionsSectionProps> = ({ openingProjec
     return (
         <div className="w-full space-y-6">
             <div className="flex items-center gap-3">
-                <Plus className="w-5 h-5 text-[#3B82F6]" />
-                <h2 className="text-[#F0F4F8] text-xs font-semibold tracking-[0.15em] uppercase">Quick Actions</h2>
-                <div className="h-[1px] flex-1 bg-gradient-to-r from-[#30363D] to-transparent ml-2"></div>
+                <Plus className="w-5 h-5 text-accentColor" />
+                <h2 className="text-text-primary text-xs font-semibold tracking-[0.15em] uppercase">Quick Actions</h2>
+                <div className="h-[1px] flex-1 bg-gradient-to-r from-borderColor to-transparent ml-2"></div>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <QuickActionCard icon={Plus} title="New Project" description="Start fresh with a dedicated project workspace." iconBgClass="bg-[#3B82F6]/10 group-hover:bg-[#3B82F6]/20" iconColorClass="text-[#3B82F6]" enabled={!openingProjectPath} onClick={onNewProject} />
+                <QuickActionCard icon={Plus} title="New Project" description="Start fresh with a dedicated project workspace." iconBgClass="bg-accentColor/10 group-hover:bg-accentColor/20" iconColorClass="text-accentColor" enabled={!openingProjectPath} onClick={onNewProject} />
                 <QuickActionCard icon={isOpeningExternal ? Loader2 : Folder} title={isOpeningExternal ? 'Opening...' : 'Open Project'} description="Browse your computer for an existing workspace." iconBgClass="bg-emerald-500/10 group-hover:bg-emerald-500/20" iconColorClass="text-emerald-500" enabled={!openingProjectPath} onClick={onBrowseOpen} />
                 <QuickActionCard icon={FlaskConical} title="Sample Data" description="Explore features with ready-to-use well datasets." iconBgClass="bg-purple-500/10" iconColorClass="text-purple-500" enabled={false} />
                 <QuickActionCard icon={PlayCircle} title="Interactive Demo" description="Guided tour of the ClastOS platform ecosystem." iconBgClass="bg-amber-500/10" iconColorClass="text-amber-500" enabled={false} />

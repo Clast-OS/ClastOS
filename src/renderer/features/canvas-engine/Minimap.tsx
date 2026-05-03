@@ -53,11 +53,11 @@ const Minimap: React.FC<MinimapProps> = ({
     const heightRatio = Math.min(Math.max(viewportSpan / depthSpan, 0), 1);
 
     return (
-        <div ref={containerRef} className="absolute left-[72px] top-[72px] bottom-0 w-[8px] rounded-[4px] border border-[#2D3748] bg-[#111827] z-10 cursor-row-resize" onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}>
+        <div ref={containerRef} className="absolute left-[72px] top-[72px] bottom-0 w-[8px] rounded-[4px] border border-borderColor bg-base z-10 cursor-row-resize" onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}>
             {uniqueFlaggedDepths.map((depth, index) => (
-                <div key={`${depth}-${index}`} className="absolute left-1/2 h-[4px] w-[4px] -translate-x-1/2 rounded-full bg-[#F59E0B]" style={{ top: `${Math.min(Math.max(((depth - depthFrom) / depthSpan) * 100, 0), 100)}%` }} />
+                <div key={`${depth}-${index}`} className="absolute left-1/2 h-[4px] w-[4px] -translate-x-1/2 rounded-full bg-warning" style={{ top: `${Math.min(Math.max(((depth - depthFrom) / depthSpan) * 100, 0), 100)}%` }} />
             ))}
-            <div className="absolute left-0 right-0 rounded-[4px] border border-[#60A5FA] bg-[#3B82F6]/60" style={{ top: `${topRatio * 100}%`, height: `${Math.max(heightRatio * 100, 4)}%` }} />
+            <div className="absolute left-0 right-0 rounded-[4px] border border-accentColor bg-accentColor/60" style={{ top: `${topRatio * 100}%`, height: `${Math.max(heightRatio * 100, 4)}%` }} />
         </div>
     );
 };

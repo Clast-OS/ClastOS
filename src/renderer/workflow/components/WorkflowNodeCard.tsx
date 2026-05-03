@@ -16,7 +16,7 @@ interface WorkflowNodeData {
   widthPx: number
 }
 
-const STATUS_COLORS: Record<NodeStatus, string> = { idle: '#475569', running: '#3B82F6', done: '#10B981', error: '#EF4444', stale: '#F59E0B' }
+const STATUS_COLORS: Record<NodeStatus, string> = { idle: 'var(--color-text-disabled)', running: 'var(--color-accentColor)', done: 'var(--color-success)', error: 'var(--color-error)', stale: 'var(--color-warning)' }
 const NODE_WIDTH_STEP = 40
 
 export const WorkflowNodeCard = memo(({ data }: NodeProps) => {
@@ -47,14 +47,14 @@ export const WorkflowNodeCard = memo(({ data }: NodeProps) => {
     : registration.displayName
 
   return (
-    <div onClick={selectNode} className="overflow-hidden rounded-[6px] border border-[#1E2530] shadow-xl" style={{ background: '#161B22', width: node.widthPx }}>
+    <div onClick={selectNode} className="overflow-hidden rounded-[6px] border border-elevated shadow-xl" style={{ background: 'var(--color-surface)', width: node.widthPx }}>
       <div className="flex items-center gap-2 px-3 py-2" style={{ background: registration.color }}>
         <Icon size={14} className="shrink-0 text-white" />
         <span className="flex-1 truncate text-sm font-medium text-white">{label}</span>
         <div className="h-2 w-2 shrink-0 rounded-full" style={{ background: STATUS_COLORS[node.status] }} title={node.status} />
         <button type="button" onClick={resizeNode(-NODE_WIDTH_STEP)} className="rounded bg-black/15 px-1 text-xs text-white transition-colors hover:bg-black/25" title="Smaller node">-</button>
         <button type="button" onClick={resizeNode(NODE_WIDTH_STEP)} className="rounded bg-black/15 px-1 text-xs text-white transition-colors hover:bg-black/25" title="Larger node">+</button>
-        <span onClick={toggleMode} className="cursor-pointer select-none rounded px-1 text-xs text-white" style={{ background: node.executionMode === 'eager' ? '#10B981' : '#F59E0B' }} title="Click to toggle eager/lazy">{node.executionMode === 'eager' ? 'A' : 'M'}</span>
+        <span onClick={toggleMode} className="cursor-pointer select-none rounded px-1 text-xs text-white" style={{ background: node.executionMode === 'eager' ? 'var(--color-success)' : 'var(--color-warning)' }} title="Click to toggle eager/lazy">{node.executionMode === 'eager' ? 'A' : 'M'}</span>
       </div>
       <div className="space-y-1 px-3 py-2">
         {Array.from({ length: rowCount }, (_, index) => (
@@ -67,7 +67,7 @@ export const WorkflowNodeCard = memo(({ data }: NodeProps) => {
       </div>
       {node.status === 'stale' && <div className="border-t border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs text-amber-400">Upstream changed - re-run needed</div>}
       {node.status === 'error' && node.error && <div className="truncate border-t border-red-500/20 bg-red-500/10 px-3 py-1 text-xs text-red-400">{node.error}</div>}
-      {node.executionMode === 'lazy' && node.status !== 'running' && <div className="border-t border-[#1E2530] px-3 py-2"><button type="button" onClick={(event) => { event.stopPropagation(); console.log('[workflow] manual run:', workflowData.nodeId) }} className="w-full rounded-[6px] bg-[#1E2530] px-2 py-1 text-xs text-slate-300 transition-colors hover:bg-[#2D3748]">Run</button></div>}
+      {node.executionMode === 'lazy' && node.status !== 'running' && <div className="border-t border-elevated px-3 py-2"><button type="button" onClick={(event) => { event.stopPropagation(); console.log('[workflow] manual run:', workflowData.nodeId) }} className="w-full rounded-[6px] bg-elevated px-2 py-1 text-xs text-slate-300 transition-colors hover:bg-borderColor">Run</button></div>}
     </div>
   )
 })

@@ -71,9 +71,9 @@ const ProjectContextMenu: React.FC<Props> = ({ contextMenu, onOpenWell, onSetDel
     }
 
     return (
-        <div className="fixed z-[200] bg-[#1C2128] border border-[#30363D] rounded-[6px] shadow-2xl p-1 flex flex-col gap-1" style={{ left: contextMenu.x, top: contextMenu.y }} onClick={(e) => e.stopPropagation()}>
+        <div className="fixed z-[200] bg-surface border border-borderColor rounded-[6px] shadow-2xl p-1 flex flex-col gap-1" style={{ left: contextMenu.x, top: contextMenu.y }} onClick={(e) => e.stopPropagation()}>
             {items.map((item, i) => (
-                <button key={i} onClick={item.action} title={item.title} className={`w-8 h-8 flex items-center justify-center rounded-[6px] ${item.danger ? 'text-[#F85149] hover:bg-[#F8514920]' : 'text-[#C9D1D9] hover:bg-[#21262D]'}`}>
+                <button key={i} onClick={item.action} title={item.title} className={`w-8 h-8 flex items-center justify-center rounded-[6px] ${item.danger ? 'text-[#F85149] hover:bg-[#F8514920]' : 'text-[#C9D1D9] hover:bg-elevated'}`}>
                     {item.icon}
                 </button>
             ))}

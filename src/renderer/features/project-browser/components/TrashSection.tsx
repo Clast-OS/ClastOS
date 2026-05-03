@@ -48,25 +48,25 @@ const TrashSection: React.FC<Props> = ({ activeProjectId, refreshToken, onRestor
         : item.type;
 
     return (
-        <div className="border-t border-[#1E2530] py-1">
-            <button onClick={() => setExpanded(!expanded)} className="flex h-[28px] w-full items-center px-2 text-left hover:bg-[#161B22]">
+        <div className="border-t border-elevated py-1">
+            <button onClick={() => setExpanded(!expanded)} className="flex h-[28px] w-full items-center px-2 text-left hover:bg-surface">
                 {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
-                <Trash2 size={14} className="ml-1 mr-2 text-[#64748B]" />
-                <span className="text-[12px] font-inter text-[#94A3B8]">Trash</span>
-                <span className="ml-auto font-mono text-[10px] text-[#64748B]">{items.length}</span>
+                <Trash2 size={14} className="ml-1 mr-2 text-text-muted" />
+                <span className="text-[12px] font-inter text-text-secondary">Trash</span>
+                <span className="ml-auto font-mono text-[10px] text-text-muted">{items.length}</span>
             </button>
             {expanded && (
                 <div className="px-2 pb-2">
-                    <button onClick={empty} className="mb-1 text-[10px] text-[#64748B] hover:text-[#F0F4F8]">Empty Trash</button>
-                    {message && <div className="mb-1 text-[10px] text-[#94A3B8]">{message}</div>}
-                    {items.length === 0 && <div className="px-2 py-2 text-[10px] italic text-[#4B5563]">Trash is empty</div>}
+                    <button onClick={empty} className="mb-1 text-[10px] text-text-muted hover:text-text-primary">Empty Trash</button>
+                    {message && <div className="mb-1 text-[10px] text-text-secondary">{message}</div>}
+                    {items.length === 0 && <div className="px-2 py-2 text-[10px] italic text-text-disabled">Trash is empty</div>}
                     {items.map((item) => (
-                        <div key={`${item.type}-${item.id}`} className="flex items-center gap-1 rounded-[6px] px-2 py-1 hover:bg-[#161B22]">
+                        <div key={`${item.type}-${item.id}`} className="flex items-center gap-1 rounded-[6px] px-2 py-1 hover:bg-surface">
                             <div className="min-w-0 flex-1">
-                                <div className="truncate text-[11px] text-[#CBD5E1]">{item.name}</div>
-                                <div className="truncate text-[9px] text-[#64748B]">{item.parent ?? 'Project'} · {labelFor(item)}</div>
+                                <div className="truncate text-[11px] text-text-primary">{item.name}</div>
+                                <div className="truncate text-[9px] text-text-muted">{item.parent ?? 'Project'} · {labelFor(item)}</div>
                             </div>
-                            <button title="Restore" onClick={() => void restore(item)} className="text-[#64748B] hover:text-[#3B82F6]">
+                            <button title="Restore" onClick={() => void restore(item)} className="text-text-muted hover:text-accentColor">
                                 <RotateCcw size={12} />
                             </button>
                         </div>

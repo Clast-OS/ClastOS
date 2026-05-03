@@ -4,8 +4,8 @@ import {
 
 export const PLOT_CANVAS_UI = {
   emptyIcons: { Database, PlusCircle },
-  legendColors: ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'],
-  selectionColors: ['#EF4444', '#F97316', '#FACC15', '#22C55E', '#3B82F6', '#6366F1', '#A855F7', '#EC4899'],
+  legendColors: ['var(--color-success)', 'var(--color-accentColor)', 'var(--color-warning)', 'var(--color-error)', 'var(--color-agent)', 'var(--color-info)', 'var(--color-error)', 'var(--color-success)'],
+  selectionColors: ['var(--color-error)', 'var(--color-warning)', '#FACC15', 'var(--color-success)', 'var(--color-accentColor)', '#6366F1', 'var(--color-agent)', 'var(--color-error)'],
   tools: [
     { id: 'pan', icon: MousePointer2, label: 'Pan (Hand)' },
     { id: 'box', icon: SquareDashed, label: 'Box Select' },

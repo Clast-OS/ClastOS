@@ -95,6 +95,6 @@ export async function handleDropCurve(params: DropParams) {
         if (!targetTrackId && targetPanelId !== primaryPanel.panelId) { targetPanelId = primaryPanel.panelId; targetTrackId = addTrack(canvas.canvasId, targetPanelId); }
     }
     if (!targetTrackId) throw new Error('Could not determine a target track');
-    const d = meta.display_defaults ?? { color_hex: '#6B7280', scale_min: null, scale_max: null, scale_type: 'linear' as const, scale_reversed: false };
+    const d = meta.display_defaults ?? { color_hex: 'var(--color-text-disabled)', scale_min: null, scale_max: null, scale_type: 'linear' as const, scale_reversed: false };
     addCurveToTrack(canvas.canvasId, targetPanelId, targetTrackId, { curveId: payload.curveId, curveName: payload.curveName, wellId: payload.wellId, wellName: payload.wellName, color: d.color_hex, lineWidth: 2, opacity: 1, scaleMin: d.scale_min ?? 0, scaleMax: d.scale_max ?? 1, scaleType: d.scale_type, scaleReversed: d.scale_reversed, visible: true, unit: (meta as any).unit || payload.unit });
 }

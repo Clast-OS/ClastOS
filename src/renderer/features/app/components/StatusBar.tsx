@@ -14,17 +14,17 @@ const StatusBar: React.FC<StatusBarProps> = ({ isWelcome }) => {
     const cursorDepth = useAppStore((s) => s.cursorDepth);
 
     return (
-        <div className="h-[28px] bg-[#0D1117] border-t border-[#1E2530] flex items-center justify-between px-3 text-[11px] text-[#64748B] font-jetbrains select-none z-50">
+        <div className="h-[28px] bg-base border-t border-elevated flex items-center justify-between px-3 text-[11px] text-text-muted font-jetbrains select-none z-50">
             {/* Left side – Status & Project */}
             <div className="flex items-center gap-4">
                 <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.4)]"></span>
-                    <span className="font-bold text-[#10B981] uppercase tracking-wider">READY</span>
+                    <span className="w-2 h-2 rounded-full bg-success shadow-[0_0_8px_rgba(16,185,129,0.4)]"></span>
+                    <span className="font-bold text-success uppercase tracking-wider">READY</span>
                 </div>
 
                 {currentProject && (
-                    <div className="flex items-center gap-2 border-l border-[#1E2530] pl-4">
-                        <span className="text-[#F0F4F8] font-bold uppercase tracking-tight">
+                    <div className="flex items-center gap-2 border-l border-elevated pl-4">
+                        <span className="text-text-primary font-bold uppercase tracking-tight">
                             {currentProject.project_name}
                         </span>
                     </div>
@@ -36,27 +36,27 @@ const StatusBar: React.FC<StatusBarProps> = ({ isWelcome }) => {
                 {!isWelcome && (
                     <>
                         <div className="flex items-center gap-1">
-                            <span className="text-[#4B5563]">DEPTH:</span>
-                            <span className="text-[#F0F4F8] tabular-nums">
+                            <span className="text-text-disabled">DEPTH:</span>
+                            <span className="text-text-primary tabular-nums">
                                 {cursorDepth === null ? '---,--' : cursorDepth.toFixed(2)}
                             </span>
                         </div>
                         <div className="flex items-center gap-1">
-                            <span className="text-[#4B5563]">ZOOM:</span>
-                            <span className="text-[#F0F4F8] tabular-nums">1.0x</span>
+                            <span className="text-text-disabled">ZOOM:</span>
+                            <span className="text-text-primary tabular-nums">1.0x</span>
                         </div>
                         <div className="flex items-center gap-1">
-                            <span className="text-[#4B5563]">WELLS:</span>
-                            <span className="text-[#F0F4F8] tabular-nums">{wells.length}</span>
+                            <span className="text-text-disabled">WELLS:</span>
+                            <span className="text-text-primary tabular-nums">{wells.length}</span>
                         </div>
                     </>
                 )}
 
-                <div className="flex items-center gap-2 border-l border-[#1E2530] pl-6 h-full">
+                <div className="flex items-center gap-2 border-l border-elevated pl-6 h-full">
                     {isLoading ? (
                         <span className="animate-pulse">ENV DETECTION...</span>
                     ) : (
-                        <span className="text-[#94A3B8] lowercase transition-colors hover:text-[#F0F4F8]">
+                        <span className="text-text-secondary lowercase transition-colors hover:text-text-primary">
                             {user?.username}@{user?.machine_name}
                         </span>
                     )}

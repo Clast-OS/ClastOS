@@ -30,7 +30,7 @@ const ProjectSettingsSection: React.FC = () => {
 
     return (
         <section className="space-y-6">
-            <div className="flex items-center gap-3 border-b border-[#30363D] pb-3">
+            <div className="flex items-center gap-3 border-b border-borderColor pb-3">
                 <span className="text-xl">📁</span>
                 <h2 className="text-lg font-semibold text-white font-inter">Project</h2>
             </div>

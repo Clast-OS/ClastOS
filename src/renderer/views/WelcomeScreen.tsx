@@ -60,8 +60,8 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onProjectCreated }) => {
     return (
         <div className="flex flex-col items-center justify-center min-h-screen w-full px-8 py-12 space-y-16 max-w-6xl mx-auto">
             <div className="text-center space-y-4">
-                <h1 className="text-7xl font-bold tracking-tight text-white font-inter">Clast<span className="text-[#3B82F6]">OS</span></h1>
-                <p className="text-[#94A3B8] text-xl max-w-lg mx-auto font-medium">The open-source petrophysics operating system.<span className="block text-sm mt-2 opacity-60 font-normal">Local-first • AI-native • Extensible</span></p>
+                <h1 className="text-7xl font-bold tracking-tight text-white font-inter">Clast<span className="text-accentColor">OS</span></h1>
+                <p className="text-text-secondary text-xl max-w-lg mx-auto font-medium">The open-source petrophysics operating system.<span className="block text-sm mt-2 opacity-60 font-normal">Local-first • AI-native • Extensible</span></p>
             </div>
             <RecentProjectsSection isLoading={isLoading} projects={recentProjects} openingProjectPath={openingProjectPath} onOpen={handleOpenProject} />
             <QuickActionsSection openingProjectPath={openingProjectPath} recentProjectPaths={recentProjects.map(p => p.path)} onNewProject={() => setShowNewProject(true)} onBrowseOpen={handleBrowseOpen} />

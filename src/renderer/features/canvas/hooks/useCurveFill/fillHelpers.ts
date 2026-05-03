@@ -10,7 +10,7 @@ export function resolveReferenceValue(curve: CurveOnTrack) {
 }
 
 export function resolveReferenceFillDefaults(curve: CurveOnTrack) {
-    const fallbackNegative = mixHex(curve.color, '#0F172A', 0.6);
+    const fallbackNegative = mixHex(curve.color, 'var(--color-base)', 0.6);
     return {
         color: curve.fill?.color ?? curve.color,
         positiveColor: curve.fill?.positiveColor ?? curve.color,

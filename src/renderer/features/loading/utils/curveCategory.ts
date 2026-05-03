@@ -1,7 +1,7 @@
 export const CATEGORY_COLORS: Record<string, string> = {
-    'Gamma Ray': '#10B981', 'Resistivity': '#3B82F6', 'Density': '#F59E0B',
-    'Neutron': '#8B5CF6', 'Sonic': '#EF4444', 'Caliper': '#94A3B8',
-    'Depth': '#2D3748', 'Other': '#4B5563',
+    'Gamma Ray': 'var(--color-success)', 'Resistivity': 'var(--color-accentColor)', 'Density': 'var(--color-warning)',
+    'Neutron': 'var(--color-agent)', 'Sonic': 'var(--color-error)', 'Caliper': 'var(--color-text-secondary)',
+    'Depth': 'var(--color-borderColor)', 'Other': 'var(--color-text-disabled)',
 };
 
 export function getCategoryLabel(mnemonic: string): string {

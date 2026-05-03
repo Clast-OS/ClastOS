@@ -14,22 +14,22 @@ export const LoadingPanel: React.FC = () => {
     if (state === 'IDLE') return null;
 
     return (
-        <div className="fixed inset-0 bg-[#0F1117] z-[100] flex flex-col animate-in slide-in-from-bottom duration-250 ease-out">
+        <div className="fixed inset-0 bg-base z-[100] flex flex-col animate-in slide-in-from-bottom duration-250 ease-out">
             {/* Top Bar */}
-            <div className="h-[52px] flex items-center justify-between px-6 border-b border-[#2D3748] bg-[#0F1117] flex-shrink-0">
+            <div className="h-[52px] flex items-center justify-between px-6 border-b border-borderColor bg-base flex-shrink-0">
                 <div className="flex items-center gap-3">
-                    <span className="text-[11px] font-inter font-normal text-[#94A3B8] uppercase tracking-[0.08em]">
+                    <span className="text-[11px] font-inter font-normal text-text-secondary uppercase tracking-[0.08em]">
                         Import
                     </span>
                     {files.length > 0 && (
-                        <h3 className="text-[15px] font-semibold text-[#F0F4F8] font-inter">
+                        <h3 className="text-[15px] font-semibold text-text-primary font-inter">
                             {files[0].name}
                         </h3>
                     )}
                 </div>
                 <button
                     onClick={reset}
-                    className="flex items-center gap-1.5 text-[#94A3B8] hover:text-[#F0F4F8] transition-colors text-[13px] font-inter font-normal"
+                    className="flex items-center gap-1.5 text-text-secondary hover:text-text-primary transition-colors text-[13px] font-inter font-normal"
                 >
                     <X size={16} strokeWidth={1.5} />
                     Cancel

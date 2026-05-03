@@ -15,7 +15,7 @@ export const VshaleNode: WorkflowNodeRegistration = {
   icon: Layers,
   category: 'Computation',
   kind: 'compute',
-  color: '#F59E0B',
+  color: 'var(--color-warning)',
   inputs: [
     { id: 'scope', name: 'Scope', type: 'scope', required: true, multiple: false },
   ],

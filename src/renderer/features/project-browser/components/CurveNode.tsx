@@ -41,7 +41,7 @@ const CurveNode: React.FC<CurveNodeProps> = ({
     const isSelected = selectedNode === id;
     const isDepth = curve.name.toUpperCase() === 'DEPT' || curve.name.toUpperCase() === 'DEPTH';
     const isText = curve.curve_type === 'text';
-    const color = isText ? '#8B5CF6' : '#22C55E';
+    const color = isText ? 'var(--color-agent)' : 'var(--color-success)';
     const isExpanded = expandedNodes[id];
     const tops = formationTops[curve.curve_id] || [];
 
@@ -59,15 +59,15 @@ const CurveNode: React.FC<CurveNodeProps> = ({
                 onDragStart={(event) => onDragStart(event, well, curve)}
                 onClick={() => onInspect(curve, dataset, well, id)}
                 onContextMenu={(e) => onContextMenu(e, 'curve', curve, id)}
-                className={`flex items-center h-[28px] select-none group transition-colors ${isDepth ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'} ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`}
+                className={`flex items-center h-[28px] select-none group transition-colors ${isDepth ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'} ${isSelected ? 'bg-elevated' : 'hover:bg-surface'}`}
                 style={{ paddingLeft: '40px', paddingRight: '8px' }}
             >
-                {isSelected && <div className="absolute left-0 w-[2px] h-[28px] bg-[#3B82F6]" />}
-                <div onClick={(e) => { e.stopPropagation(); onToggleNode(id, e); }} className="mr-1 text-[#4B5563] hover:text-[#94A3B8] cursor-pointer">
+                {isSelected && <div className="absolute left-0 w-[2px] h-[28px] bg-accentColor" />}
+                <div onClick={(e) => { e.stopPropagation(); onToggleNode(id, e); }} className="mr-1 text-text-disabled hover:text-text-secondary cursor-pointer">
                     {isText ? (isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />) : null}
                 </div>
-                {isText ? <Type size={12} className="mr-2 text-[#8B5CF6] flex-shrink-0" /> : <div className="w-2 h-2 rounded-full mr-2 flex-shrink-0" style={{ backgroundColor: isDepth ? 'transparent' : color, border: isDepth ? `1px solid ${color}` : 'none' }} />}
-                <span className={`font-jetbrains text-[11px] truncate ${isDepth ? 'text-[#4B5563]' : 'text-[#C9D1D9]'}`}>{curve.name}</span>
+                {isText ? <Type size={12} className="mr-2 text-agent flex-shrink-0" /> : <div className="w-2 h-2 rounded-full mr-2 flex-shrink-0" style={{ backgroundColor: isDepth ? 'transparent' : color, border: isDepth ? `1px solid ${color}` : 'none' }} />}
+                <span className={`font-jetbrains text-[11px] truncate ${isDepth ? 'text-text-disabled' : 'text-[#C9D1D9]'}`}>{curve.name}</span>
             </div>
             {isExpanded && tops.map((top) => (
                 <FormationTopRow

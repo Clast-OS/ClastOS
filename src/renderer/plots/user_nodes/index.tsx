@@ -5,7 +5,7 @@ import { UserNodeMetadataProperties } from '../../features/user-nodes/UserNodeMe
 
 function UserNodesPane() {
   return (
-    <div className="h-full overflow-y-auto bg-[#0F1117] p-4">
+    <div className="h-full overflow-y-auto bg-base p-4">
       <div className="mx-auto max-w-5xl">
         <UserNodesSection />
       </div>
@@ -28,7 +28,7 @@ export const UserNodesPlot: PlotRegistration = {
   subscribes: [],
   node: {
     category: 'Source',
-    color: '#06B6D4',
+    color: 'var(--color-info)',
     inputs: [],
     outputs: [],
     defaultCanvasTemplate: null,

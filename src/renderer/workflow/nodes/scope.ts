@@ -9,7 +9,7 @@ export const ScopeNode: WorkflowNodeRegistration = {
   icon: Filter,
   category: 'Source',
   kind: 'source',
-  color: '#10B981',
+  color: 'var(--color-success)',
   inputs: [],
   outputs: [
     { id: 'wells', name: 'Wells', type: 'scope_list', required: true, multiple: false },

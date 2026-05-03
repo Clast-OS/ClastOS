@@ -75,19 +75,19 @@ export function ProviderProfileForm({ onCancel, onSave, profile, providers }: Pr
       : 'API-key auth only in this build.'
   const apiKeyPlaceholder = provider === 'qwen_model_studio' ? 'Model Studio API key' : 'API key (optional)'
   return (
-    <div className="space-y-3 rounded-[6px] border border-[#30363D] bg-[#11161F] p-4">
-      <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Profile name" className="w-full rounded-[6px] border border-[#30363D] bg-[#0F1117] px-3 py-2 text-sm text-white outline-none" />
-      <select value={provider} onChange={(event) => changeProvider(event.target.value)} className="w-full rounded-[6px] border border-[#30363D] bg-[#0F1117] px-3 py-2 text-sm text-white outline-none">
+    <div className="space-y-3 rounded-[6px] border border-borderColor bg-[#11161F] p-4">
+      <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Profile name" className="w-full rounded-[6px] border border-borderColor bg-base px-3 py-2 text-sm text-white outline-none" />
+      <select value={provider} onChange={(event) => changeProvider(event.target.value)} className="w-full rounded-[6px] border border-borderColor bg-base px-3 py-2 text-sm text-white outline-none">
         {providers.map((item) => <option key={item.kind} value={item.kind}>{item.label} · {item.stability}</option>)}
       </select>
-      <input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="Base URL" className="w-full rounded-[6px] border border-[#30363D] bg-[#0F1117] px-3 py-2 text-sm text-white outline-none" />
+      <input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="Base URL" className="w-full rounded-[6px] border border-borderColor bg-base px-3 py-2 text-sm text-white outline-none" />
       <ProviderModelPicker loading={loading} models={models} value={model} onChange={setModel} onLoad={() => void loadAndPersistModels()} />
-      <input value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={apiKeyPlaceholder} className="w-full rounded-[6px] border border-[#30363D] bg-[#0F1117] px-3 py-2 text-sm text-white outline-none" />
-      <div className="text-[11px] text-[#64748B]">{authHint}</div>
-      {status ? <div className="text-xs text-[#94A3B8]">{status}</div> : null}
+      <input value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={apiKeyPlaceholder} className="w-full rounded-[6px] border border-borderColor bg-base px-3 py-2 text-sm text-white outline-none" />
+      <div className="text-[11px] text-text-muted">{authHint}</div>
+      {status ? <div className="text-xs text-text-secondary">{status}</div> : null}
       <div className="flex justify-end gap-2">
-        {profile ? <button onClick={onCancel} className="rounded-[6px] bg-[#1E2530] px-3 py-2 text-sm text-white">Cancel</button> : null}
-        <button onClick={() => void submit()} className="rounded-[6px] bg-[#3B82F6] px-3 py-2 text-sm text-white">{profile ? 'Update Profile' : 'Save Profile'}</button>
+        {profile ? <button onClick={onCancel} className="rounded-[6px] bg-elevated px-3 py-2 text-sm text-white">Cancel</button> : null}
+        <button onClick={() => void submit()} className="rounded-[6px] bg-accentColor px-3 py-2 text-sm text-white">{profile ? 'Update Profile' : 'Save Profile'}</button>
       </div>
     </div>
   )

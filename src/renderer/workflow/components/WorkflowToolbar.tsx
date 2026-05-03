@@ -14,20 +14,20 @@ export function WorkflowToolbar({ workflowId }: Props) {
   const workflow = workflowId ? getWorkflow(workflowId) : null
 
   if (!workflow) {
-    return <div className="h-10 shrink-0 border-b border-[#1E2530] bg-[#0D1117]" />
+    return <div className="h-10 shrink-0 border-b border-elevated bg-base" />
   }
 
   const allEager = workflow.nodes.every((node) => node.executionMode === 'eager')
 
   return (
-    <div className="flex h-10 shrink-0 items-center gap-3 border-b border-[#1E2530] bg-[#0D1117] px-3">
+    <div className="flex h-10 shrink-0 items-center gap-3 border-b border-elevated bg-base px-3">
       <span className="text-sm font-medium text-slate-300">{workflow.name}</span>
       <div className="flex-1" />
       <button
         type="button"
         onClick={() => setAllNodesExecutionMode(workflow.id, allEager ? 'lazy' : 'eager')}
         className="flex items-center gap-1 rounded-[6px] px-2 py-1 text-xs text-white"
-        style={{ background: allEager ? '#10B981' : '#F59E0B' }}
+        style={{ background: allEager ? 'var(--color-success)' : 'var(--color-warning)' }}
         title={allEager ? 'All nodes: Eager (auto-run)' : 'All nodes: Lazy (manual run)'}
       >
         {allEager ? <Zap size={12} /> : <Clock size={12} />}
@@ -40,7 +40,7 @@ export function WorkflowToolbar({ workflowId }: Props) {
           setRunning(true)
           void runWorkflow(workflow.id).finally(() => setRunning(false))
         }}
-        className="flex items-center gap-1 rounded-[6px] bg-[#3B82F6] px-3 py-1 text-xs text-white transition-colors hover:bg-[#2563EB] disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex items-center gap-1 rounded-[6px] bg-accentColor px-3 py-1 text-xs text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
       >
         <Play size={12} />
         {running ? 'Running' : 'Run All'}

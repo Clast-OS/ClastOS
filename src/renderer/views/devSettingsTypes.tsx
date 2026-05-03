@@ -41,11 +41,11 @@ export const formatDateTime = (value: string | null): string => {
 };
 
 export const ColorSwatch: React.FC<{ color: string }> = ({ color }) => (
-    <span className="inline-block w-6 h-4 rounded-[2px] border border-[#2D3748] align-middle" style={{ backgroundColor: color }} aria-hidden="true" />
+    <span className="inline-block w-6 h-4 rounded-[2px] border border-borderColor align-middle" style={{ backgroundColor: color }} aria-hidden="true" />
 );
 
 export const DevPanel: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
-    <div className="bg-[#161B22] border border-[#2D3748] rounded-[6px] p-5 space-y-4">
+    <div className="bg-surface border border-borderColor rounded-[6px] p-5 space-y-4">
         <div className="text-sm font-semibold text-white font-inter">{title}</div>
         {children}
     </div>

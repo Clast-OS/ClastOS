@@ -11,7 +11,7 @@ export function drawGridLines(
     const gridLines = cfg.gridLines || 10;
     const xTicks = getTicks(vp.xMin, vp.xMax, cfg.xLog, gridLines);
     const yTicks = getTicks(vp.yMin, vp.yMax, cfg.yLog, gridLines);
-    const gridColor = hexToTint(cfg.gridColor || '#334155');
+    const gridColor = hexToTint(cfg.gridColor || 'var(--color-scrollbar-thumb)');
     const gridType = cfg.gridType || 'solid';
     if (gridType === 'none') return;
     gg.lineStyle({ width: cfg.gridWidth || 1, color: gridColor, alpha: 0.3 });

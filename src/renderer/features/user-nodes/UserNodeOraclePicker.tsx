@@ -19,8 +19,8 @@ export function UserNodeOraclePicker({ oracle }: Props) {
   const matchingDatasetNames = oracle.visibleDatasetGroups.filter((row) => row.satisfies).map((row) => row.id)
   const matchingWellIds = oracle.visibleWells.filter((row) => row.satisfies).map((row) => row.id)
   return (
-    <div className="space-y-3 rounded-[6px] border border-[#30363D] bg-[#0D1117] p-3">
-      <p className="bg-[#111827] px-2 py-1 font-jetbrains text-xs font-bold uppercase tracking-[0.18em] text-[#94A3B8]">
+    <div className="space-y-3 rounded-[6px] border border-borderColor bg-base p-3">
+      <p className="bg-base px-2 py-1 font-jetbrains text-xs font-bold uppercase tracking-[0.18em] text-text-secondary">
         Scope Oracle
       </p>
       <StatsBar stats={oracle.universe?.stats ?? null} />
@@ -61,7 +61,7 @@ export function UserNodeOraclePicker({ oracle }: Props) {
         wellNames={oracle.wellNames}
         selectedWellIds={oracle.selection.well_ids}
       />
-      <div className="rounded-[6px] border border-[#30363D] bg-[#111827] p-2 text-xs text-[#CBD5E1]">
+      <div className="rounded-[6px] border border-borderColor bg-base p-2 text-xs text-text-primary">
         {oracle.readiness.status === 'blocked' ? 'Blocked' : 'Ready'} · {oracle.scope?.summary ?? 'No selected scope'}
       </div>
     </div>

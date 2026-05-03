@@ -11,10 +11,10 @@ const CurveDisplaySection: React.FC<CurveDisplaySectionProps> = ({ curve, onUpda
     const safeOpacity = Number.isFinite(curve.opacity) ? curve.opacity : 1;
     return (
         <section className="space-y-3">
-            <div className="text-xs tracking-[0.16em] uppercase text-[#64748B] font-inter">Display</div>
-            <div className="space-y-3 font-jetbrains text-sm text-[#E5E7EB]">
+            <div className="text-xs tracking-[0.16em] uppercase text-text-muted font-inter">Display</div>
+            <div className="space-y-3 font-jetbrains text-sm text-text-primary">
                 <ColorPickerField
-                    value={curve.color ?? '#10B981'}
+                    value={curve.color ?? 'var(--color-success)'}
                     onChange={(color) => onUpdateCurve({ color })}
                 />
                 <div className="flex items-center gap-2">
@@ -24,7 +24,7 @@ const CurveDisplaySection: React.FC<CurveDisplaySectionProps> = ({ curve, onUpda
                             key={lineWidth}
                             type="button"
                             onClick={() => onUpdateCurve({ lineWidth: lineWidth as 1 | 2 | 3 })}
-                            className={`px-3 py-1 rounded-[6px] border ${curve.lineWidth === lineWidth ? 'border-[#3B82F6] text-white' : 'border-[#2D3748] text-[#94A3B8]'}`}
+                            className={`px-3 py-1 rounded-[6px] border ${curve.lineWidth === lineWidth ? 'border-accentColor text-white' : 'border-borderColor text-text-secondary'}`}
                         >
                             {lineWidth}
                         </button>

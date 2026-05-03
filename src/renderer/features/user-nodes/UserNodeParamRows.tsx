@@ -2,8 +2,8 @@ import { Plus, Trash2 } from 'lucide-react'
 import type { UserNodeParam } from './types'
 import { emptyParam, joinList, mapAt, paramTypes, splitList } from './userNodeContractArrays'
 
-const fieldClass = 'h-10 min-w-0 rounded-[6px] border border-[#30363D] bg-[#0D1117] px-2 text-sm text-white'
-const rowClass = 'grid grid-cols-[120px_180px_128px_96px_80px_80px_80px_minmax(0,1fr)_40px] items-center gap-2 rounded-[6px] border border-[#30363D] p-2'
+const fieldClass = 'h-10 min-w-0 rounded-[6px] border border-borderColor bg-base px-2 text-sm text-white'
+const rowClass = 'grid grid-cols-[120px_180px_128px_96px_80px_80px_80px_minmax(0,1fr)_40px] items-center gap-2 rounded-[6px] border border-borderColor p-2'
 
 interface Props {
   rows: UserNodeParam[]
@@ -27,7 +27,7 @@ export function UserNodeParamRows({ rows, onChange }: Props) {
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-white">Parameters</h3>
-        <button type="button" onClick={add} title="Add parameter" className="rounded-[6px] border border-[#30363D] p-2 text-[#94A3B8] hover:bg-[#1E2530]"><Plus className="h-4 w-4" /></button>
+        <button type="button" onClick={add} title="Add parameter" className="rounded-[6px] border border-borderColor p-2 text-text-secondary hover:bg-elevated"><Plus className="h-4 w-4" /></button>
       </div>
       {rows.map((row, index) => (
         <div key={index}>
@@ -42,7 +42,7 @@ export function UserNodeParamRows({ rows, onChange }: Props) {
             <input aria-label="Minimum" value={row.min == null ? '' : String(row.min)} onChange={(event) => update(index, { min: asNumber(event.target.value) })} placeholder="min" className={fieldClass} />
             <input aria-label="Maximum" value={row.max == null ? '' : String(row.max)} onChange={(event) => update(index, { max: asNumber(event.target.value) })} placeholder="max" className={fieldClass} />
             <input aria-label="Options" value={joinList(row.options)} onChange={(event) => update(index, { options: splitList(event.target.value) })} placeholder="options" className={fieldClass} />
-            <button type="button" onClick={() => remove(index)} title="Remove parameter" className="flex h-10 items-center justify-center rounded-[6px] border border-[#30363D] text-[#94A3B8] hover:bg-[#1E2530]"><Trash2 className="h-4 w-4" /></button>
+            <button type="button" onClick={() => remove(index)} title="Remove parameter" className="flex h-10 items-center justify-center rounded-[6px] border border-borderColor text-text-secondary hover:bg-elevated"><Trash2 className="h-4 w-4" /></button>
           </div>
         </div>
       ))}

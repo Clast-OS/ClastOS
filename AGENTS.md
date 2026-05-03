@@ -24,11 +24,8 @@ without flagging them explicitly.
 Do these steps in order. Do not skip any.
 
 1. Read this file completely
-##2. Read HANDOFF.md — pick up exactly where the last agent stopped
-##3. Read docs/CODEMAP.md — use it to find files, never explore the filesystem
-##4. Run tests to confirm clean starting state:
-     cd backend && python -m pytest tests/ -v -q
-     npm run typecheck --silent
+
+
 5. Only then write code
 
 ##Do NOT use find, ls, or cat to explore the codebase.
@@ -432,21 +429,6 @@ execute ALL of these steps without being asked:
      cd backend && python -m pytest tests/ -v -q
      npm run typecheck --silent
 
-2. Update HANDOFF.md:
-     Last agent: [Codex / Antigravity]
-     Completed:
-       - bullet list of what was done this session
-     Next:
-       - bullet list of what remains, in order
-     Warnings:
-       - anything the next agent must know before starting
-
-3. Update docs/CODEMAP.md:
-   - Add any new files
-   - Add any new endpoints with file:line
-   - Add any new tables
-   - Add any new store fields
-   Use grep to verify accuracy. Never update from memory.
 
 4. Commit:
      git add -A

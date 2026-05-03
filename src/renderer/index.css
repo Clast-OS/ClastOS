@@ -5,7 +5,6 @@
 @layer base {
   :root {
     --background: 226 21% 7%;
-    /* #0F1117 approx */
     --foreground: 210 40% 98%;
     --card: 222.2 84% 4.9%;
     --card-foreground: 210 40% 98%;
@@ -30,7 +29,6 @@
     @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
     overflow: hidden;
-    /* Desktop App style */
     font-family: 'Inter', sans-serif;
   }
 
@@ -48,7 +46,7 @@
   }
 
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #2D3748;
+    background: var(--color-scrollbar-thumb, #334155);
     border-radius: 10px;
     visibility: hidden;
   }
@@ -57,44 +55,43 @@
     visibility: visible;
   }
 
-  /* From designer: Custom scrollbar styles */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
+
   ::-webkit-scrollbar-track {
-    background: #0F1117; 
+    background: var(--color-base, #0F1117);
   }
+
   ::-webkit-scrollbar-thumb {
-    background: #334155; 
+    background: var(--color-scrollbar-thumb, #334155);
     border-radius: 4px;
   }
+
   ::-webkit-scrollbar-thumb:hover {
-    background: #475569;
+    background: var(--color-scrollbar-thumb-hover, #475569);
   }
 }
 
-/* flexlayout-react ClastOS theme — secondary plot tabs */
 .flexlayout__layout {
-  background: #0F1117;
+  background: var(--color-base, #0F1117);
 }
 
 .flexlayout__tabset {
-  background: #0F1117;
+  background: var(--color-base, #0F1117);
   border: none;
 }
 
-/* Plot tab bar — subtle, attached to content */
 .flexlayout__tabset_tabbar_outer {
-  background: #0F1117;
-  border-bottom: 1px solid rgba(30, 37, 48, 0.6);
+  background: var(--color-base, #0F1117);
+  border-bottom: 1px solid var(--color-border, rgba(30, 37, 48, 0.6));
   padding: 0;
 }
 
-/* Plot tabs — smaller, less visual weight than pane tabs */
 .flexlayout__tab_button {
   background: transparent;
-  color: #475569;
+  color: var(--color-text-disabled, #475569);
   font-size: 11px;
   font-weight: 400;
   padding: 0 12px;
@@ -105,94 +102,93 @@
 }
 
 .flexlayout__tab_button--selected {
-  color: #CBD5E1;
+  color: var(--color-text-primary, #CBD5E1);
   font-weight: 500;
-  border-bottom: 1px solid #3B82F6;
-  background: rgba(59, 130, 246, 0.05);
+  border-bottom: 1px solid var(--color-accent, #3B82F6);
+  background: var(--color-accent-muted, rgba(59, 130, 246, 0.05));
 }
 
 .flexlayout__tab_button:hover {
-  background: rgba(30, 37, 48, 0.5);
-  color: #94A3B8;
+  background: var(--color-hover, rgba(30, 37, 48, 0.5));
+  color: var(--color-text-secondary, #94A3B8);
 }
 
 .flexlayout__tab_button_trailing {
-  color: #334155;
+  color: var(--color-scrollbar-thumb, #334155);
   font-size: 14px;
 }
 
 .flexlayout__tab_button_trailing:hover {
-  color: #E2E8F0;
-  background: rgba(30, 37, 48, 0.8);
+  color: var(--color-text-primary, #E2E8F0);
+  background: var(--color-elevated, rgba(30, 37, 48, 0.8));
   border-radius: 3px;
 }
 
-/* Tab strip height — compact */
 .flexlayout__tabset_tabbar {
   height: 28px;
 }
 
 .flexlayout__splitter {
-  background: #1E2530;
+  background: var(--color-elevated, #1E2530);
 }
 
 .flexlayout__splitter:hover,
 .flexlayout__splitter_drag {
-  background: #3B82F6;
+  background: var(--color-accent, #3B82F6);
 }
 
 .flexlayout__outline_rect {
-  border: 2px solid #3B82F6;
-  background: rgba(59, 130, 246, 0.1);
+  border: 2px solid var(--color-accent, #3B82F6);
+  background: var(--color-accent-muted, rgba(59, 130, 246, 0.1));
 }
 
 .flexlayout__tab_toolbar_button {
-  color: #475569;
+  color: var(--color-text-disabled, #475569);
 }
 
 .flexlayout__tab_toolbar_button:hover {
-  color: #E2E8F0;
+  color: var(--color-text-primary, #E2E8F0);
 }
 
 .flexlayout__outline_rect_edge {
-  background: rgba(59, 130, 246, 0.3);
+  background: var(--color-accent-muted, rgba(59, 130, 246, 0.3));
 }
 
 .react-flow {
-  background: #0D1117;
+  background: var(--color-base, #0D1117);
 }
 
 .react-flow__background {
-  background: #0D1117;
+  background: var(--color-base, #0D1117);
 }
 
 .react-flow__controls {
-  background: #161B22;
-  border: 1px solid #1E2530;
+  background: var(--color-surface, #161B22);
+  border: 1px solid var(--color-elevated, #1E2530);
   border-radius: 6px;
 }
 
 .react-flow__controls-button {
-  background: #161B22;
-  border-color: #1E2530;
-  color: #94A3B8;
+  background: var(--color-surface, #161B22);
+  border-color: var(--color-elevated, #1E2530);
+  color: var(--color-text-secondary, #94A3B8);
 }
 
 .react-flow__controls-button:hover {
-  background: #1E2530;
+  background: var(--color-elevated, #1E2530);
 }
 
 .react-flow__minimap {
-  background: #0D1117;
-  border: 1px solid #1E2530;
+  background: var(--color-base, #0D1117);
+  border: 1px solid var(--color-elevated, #1E2530);
   border-radius: 6px;
 }
 
 .react-flow__edge-path {
-  stroke: #3B82F6;
+  stroke: var(--color-accent, #3B82F6);
   stroke-width: 2;
 }
 
 .react-flow__handle {
-  border: 2px solid #1E2530;
+  border: 2px solid var(--color-elevated, #1E2530);
 }

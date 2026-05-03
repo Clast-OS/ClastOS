@@ -21,7 +21,7 @@ export const WellCanvasPlot: PlotRegistration = {
 
   node: {
     category: 'Visualization',
-    color: '#10B981',
+    color: 'var(--color-success)',
     inputs: [
       { id: 'well', name: 'Well', type: 'well', required: true, multiple: false },
       { id: 'depth_selection', name: 'Highlight depths', type: 'depth_selection', required: false, multiple: false },

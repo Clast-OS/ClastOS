@@ -29,8 +29,8 @@ export interface ScopeQuery {
 
 export type ScopeQueryPatch = (patch: ScopeQuery) => void
 
-export const SCOPE_CARD_CLS = 'space-y-3 rounded-[6px] border border-[#1E2530] bg-[#0F1117] p-3'
-export const SCOPE_INPUT_CLS = 'w-full rounded-[6px] border border-[#1E2530] bg-[#0D1117] px-3 py-2 text-sm text-slate-200'
+export const SCOPE_CARD_CLS = 'space-y-3 rounded-[6px] border border-elevated bg-base p-3'
+export const SCOPE_INPUT_CLS = 'w-full rounded-[6px] border border-elevated bg-base px-3 py-2 text-sm text-slate-200'
 export const SCOPE_LABEL_CLS = 'text-[11px] uppercase tracking-widest text-slate-500'
 
 export const splitScopeList = (value: string) => value.split(',').map((item) => item.trim()).filter(Boolean)

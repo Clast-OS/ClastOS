@@ -37,13 +37,13 @@ export default function CrossplotArea({ layout, setLayout }: CrossplotAreaProps)
     }
   }, [hasSelection]);
 
-  let containerClasses = "flex flex-col h-full bg-[#0F1117] transition-all duration-300 ease-in-out ";
+  let containerClasses = "flex flex-col h-full bg-base transition-all duration-300 ease-in-out ";
   if (layout === 'standalone') {
     containerClasses += "w-full";
   } else if (layout === 'split') {
     containerClasses += "w-[50%] lg:w-[45%] border-l border-slate-800 relative";
   } else if (layout === 'overlay') {
-    containerClasses += "absolute right-0 top-0 bottom-0 w-[80%] md:w-[60%] shadow-2xl z-40 border-l border-slate-700 bg-[#0F1117]/95 backdrop-blur-sm";
+    containerClasses += "absolute right-0 top-0 bottom-0 w-[80%] md:w-[60%] shadow-2xl z-40 border-l border-slate-700 bg-base/95 backdrop-blur-sm";
   } else if (layout === 'floating') {
     containerClasses += "absolute right-4 lg:right-8 top-4 lg:top-8 bottom-4 lg:bottom-8 w-[80%] lg:w-[50%] shadow-2xl z-40 border border-slate-700 rounded-lg overflow-hidden";
   }

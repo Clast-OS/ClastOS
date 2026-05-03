@@ -26,7 +26,7 @@ export function WellCanvasEmptyState({
     });
     return (
         <div
-            className="flex flex-col items-center justify-center h-full gap-3 text-slate-600 bg-[#0F1117]"
+            className="flex flex-col items-center justify-center h-full gap-3 text-slate-600 bg-base"
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}

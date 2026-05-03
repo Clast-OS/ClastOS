@@ -8,7 +8,7 @@ interface Props {
 }
 
 export function WorkflowNodeConfigField({ field, value, onChange }: Props) {
-  const shared = 'w-full rounded-[6px] border border-[#1E2530] bg-[#0F1117] px-2 py-1 text-xs text-slate-200'
+  const shared = 'w-full rounded-[6px] border border-elevated bg-base px-2 py-1 text-xs text-slate-200'
   const handleText = (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onChange(event.target.value)
   const handleNumber = (event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value === '' ? null : Number(event.target.value))
 

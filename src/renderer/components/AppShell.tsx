@@ -25,14 +25,14 @@ export default function AppShell() {
   const showSettings = currentView === 'settings'
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#0F1117] text-white font-inter">
-      <div className="flex items-center h-[40px] w-full bg-[#0F1117] border-b border-[#1E2530] px-3 shrink-0">
+    <div className="flex flex-col h-screen w-screen overflow-hidden bg-base text-white font-inter">
+      <div className="flex items-center h-[40px] w-full bg-base border-b border-elevated px-3 shrink-0">
         <div className="flex items-center gap-2 shrink-0">
-          <div className="w-5 h-5 bg-[#3B82F6] rounded-[4px] flex items-center justify-center shrink-0">
+          <div className="w-5 h-5 bg-accentColor rounded-[4px] flex items-center justify-center shrink-0">
             <span className="text-[12px] font-bold text-white font-inter">C</span>
           </div>
-          <span className="text-[13px] font-bold text-[#F0F4F8] tracking-tight font-inter">
-            Clast<span className="text-[#3B82F6]">OS</span>
+          <span className="text-[13px] font-bold text-text-primary tracking-tight font-inter">
+            Clast<span className="text-accentColor">OS</span>
           </span>
         </div>
         <div className="flex-1 flex items-center justify-center gap-6">
@@ -50,7 +50,7 @@ export default function AppShell() {
           onResize={setExplorerWidth}
         /> : null}
         <div className="flex flex-col flex-1 overflow-hidden">
-          {!showSettings ? <div className="shrink-0 bg-[#0D1117] border-b border-[#1E2530]"><WorkspaceTabs /></div> : null}
+          {!showSettings ? <div className="shrink-0 bg-base border-b border-elevated"><WorkspaceTabs /></div> : null}
           <div className="relative flex-1 overflow-hidden">
             {showSettings ? <SettingsView /> : <DockingLayout />}
             <AgentPanel />

@@ -50,11 +50,11 @@ const DatasetNode: React.FC<Props> = ({ dataset, well, selectedNode, expandedNod
     const DatasetIcon = getDatasetIcon(dataset.dataset_type);
     return (
         <div>
-            <div draggable onDragStart={(e) => onDragStart(e, well, dataset)} onClick={() => onInspect(dataset, well, id)} onContextMenu={(e) => onContextMenu(e, 'dataset', dataset, id)} className={`flex items-center h-[28px] cursor-pointer select-none transition-colors ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`} style={{ paddingLeft: '16px', paddingRight: '8px' }}>
-                {isSelected && <div className="absolute left-0 w-[2px] h-[28px] bg-[#3B82F6]" />}
-                <div onClick={(e) => onToggleNode(id, e)} className="mr-1 text-[#4B5563] hover:text-[#94A3B8] cursor-pointer">{isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}</div>
-                <DatasetIcon size={14} className="text-[#64748B] mr-2 flex-shrink-0" />
-                <span className="text-[11px] text-[#94A3B8] font-inter truncate">{dataset.name}</span>
+            <div draggable onDragStart={(e) => onDragStart(e, well, dataset)} onClick={() => onInspect(dataset, well, id)} onContextMenu={(e) => onContextMenu(e, 'dataset', dataset, id)} className={`flex items-center h-[28px] cursor-pointer select-none transition-colors ${isSelected ? 'bg-elevated' : 'hover:bg-surface'}`} style={{ paddingLeft: '16px', paddingRight: '8px' }}>
+                {isSelected && <div className="absolute left-0 w-[2px] h-[28px] bg-accentColor" />}
+                <div onClick={(e) => onToggleNode(id, e)} className="mr-1 text-text-disabled hover:text-text-secondary cursor-pointer">{isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}</div>
+                <DatasetIcon size={14} className="text-text-muted mr-2 flex-shrink-0" />
+                <span className="text-[11px] text-text-secondary font-inter truncate">{dataset.name}</span>
             </div>
             {isExpanded && dataset.curves.map((curve) => (
                 <CurveNode key={curve.curve_id} curve={curve} dataset={dataset} well={well} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onDragStart={onCurveDragStart} onInspect={onCurveInspect} onContextMenu={onContextMenu} onToggleNode={onToggleNode} onSelectNode={onSelectNode} fetchFormationTops={fetchFormationTops} />
@@ -63,11 +63,11 @@ const DatasetNode: React.FC<Props> = ({ dataset, well, selectedNode, expandedNod
                 <div
                     key={zone.id}
                     onContextMenu={(e) => onContextMenu(e, 'zone', { ...zone, datasetId: dataset.id }, `zone|${dataset.id}|${zone.id}`)}
-                    className="flex items-center justify-between h-[24px] select-none hover:bg-[#161B22]"
+                    className="flex items-center justify-between h-[24px] select-none hover:bg-surface"
                     style={{ paddingLeft: '36px', paddingRight: '8px' }}
                 >
-                    <span className="text-[10px] text-[#94A3B8] font-inter truncate">{zone.name}</span>
-                    <span className="text-[10px] text-[#64748B] font-mono shrink-0">
+                    <span className="text-[10px] text-text-secondary font-inter truncate">{zone.name}</span>
+                    <span className="text-[10px] text-text-muted font-mono shrink-0">
                         {zone.top_md?.toFixed(1)}-{zone.base_md?.toFixed(1)}
                     </span>
                 </div>

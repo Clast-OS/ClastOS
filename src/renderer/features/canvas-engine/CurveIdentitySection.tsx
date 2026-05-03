@@ -17,11 +17,11 @@ const CurveIdentitySection: React.FC<CurveIdentitySectionProps> = ({
     depthTo,
 }) => (
     <section className="space-y-2">
-        <div className="text-xs tracking-[0.16em] uppercase text-[#64748B] font-inter">Identity</div>
-        <div className="font-jetbrains text-sm text-[#E5E7EB] space-y-2">
+        <div className="text-xs tracking-[0.16em] uppercase text-text-muted font-inter">Identity</div>
+        <div className="font-jetbrains text-sm text-text-primary space-y-2">
             <div className="flex flex-col gap-1">
-                <span className="text-[#94A3B8] text-[11px] font-inter">Display Name</span>
-                <span className="bg-[#161B22] border border-[#2D3748] rounded-[6px] px-2 py-1 w-full block">
+                <span className="text-text-secondary text-[11px] font-inter">Display Name</span>
+                <span className="bg-surface border border-borderColor rounded-[6px] px-2 py-1 w-full block">
                     {curve.displayName ?? curve.curveName}
                 </span>
             </div>

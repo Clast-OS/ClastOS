@@ -36,7 +36,7 @@ export function VshaleEndpointValueCell({ rowKey, kind, config, rowOverride, sta
   }
   return <div onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }) }}>
     {editing
-      ? <input autoFocus type="number" value={draft} onBlur={(e) => commit(e.currentTarget.value)} onChange={(e) => updateDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') commit(e.currentTarget.value); if (e.key === 'Escape') { setEditing(false); setDraft(value == null ? '' : String(value)) } }} className="w-full rounded-[4px] border border-[#3B82F6] bg-[#111827] px-2 py-1 text-[11px] text-slate-100" />
+      ? <input autoFocus type="number" value={draft} onBlur={(e) => commit(e.currentTarget.value)} onChange={(e) => updateDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') commit(e.currentTarget.value); if (e.key === 'Escape') { setEditing(false); setDraft(value == null ? '' : String(value)) } }} className="w-full rounded-[4px] border border-accentColor bg-base px-2 py-1 text-[11px] text-slate-100" />
       : <button type="button" className="w-full rounded-[4px] px-1 py-1 text-left hover:bg-[#172033]" onClick={() => { setDraft(value == null ? '' : String(value)); setEditing(true) }}><strong>{value == null ? '...' : value.toFixed(1)}</strong></button>}
     {menu && <VshaleInlineMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={[
       ...(isOverridden ? [{ label: 'Reset to global', onSelect: () => applyPatch({ [sourceKey]: undefined, [manualKey]: undefined }) }] : []),

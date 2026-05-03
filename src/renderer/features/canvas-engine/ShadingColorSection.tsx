@@ -18,8 +18,8 @@ const ShadingColorSection: React.FC<ShadingColorSectionProps> = ({ curve, onUpda
         : (fill.mode === 'reference' ? 'Below Baseline' : 'Right Color');
     return (
         <section className="space-y-4">
-            <div className="text-xs tracking-[0.16em] uppercase text-[#64748B] font-inter">{title}</div>
-            <div className="space-y-3 font-jetbrains text-sm text-[#E5E7EB]">
+            <div className="text-xs tracking-[0.16em] uppercase text-text-muted font-inter">{title}</div>
+            <div className="space-y-3 font-jetbrains text-sm text-text-primary">
                 <ColorPickerField value={color} onChange={(c) => onUpdateCurve({ fill: { ...fill, [isPositive ? 'positiveColor' : 'negativeColor']: c, ...(isPositive ? { color: c } : {}) } })} keyPrefix={keyPrefix} inputClassName="text-xs" />
             </div>
         </section>

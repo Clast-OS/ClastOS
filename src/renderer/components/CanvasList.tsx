@@ -30,11 +30,11 @@ export const CanvasList: React.FC<CanvasListProps> = ({
                         onViewChange('wellCanvas');
                     }}
                     onContextMenu={(e) => onContextMenu(e, 'canvas', canvas, nodeId)}
-                    className={`flex items-center h-[26px] select-none cursor-pointer transition-colors ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`}
+                    className={`flex items-center h-[26px] select-none cursor-pointer transition-colors ${isSelected ? 'bg-elevated' : 'hover:bg-surface'}`}
                     style={{ paddingLeft: '40px', paddingRight: '8px' }}
                 >
-                    {isSelected && <div className="absolute left-0 w-[2px] h-[26px] bg-[#3B82F6]" />}
-                    <Layers size={12} className="text-[#64748B] mr-2 flex-shrink-0" />
+                    {isSelected && <div className="absolute left-0 w-[2px] h-[26px] bg-accentColor" />}
+                    <Layers size={12} className="text-text-muted mr-2 flex-shrink-0" />
                     <span className="text-[11px] text-[#C9D1D9] font-inter truncate">{canvas.name}</span>
                 </div>
             );

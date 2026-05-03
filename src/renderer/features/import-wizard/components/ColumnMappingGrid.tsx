@@ -41,7 +41,7 @@ const Row = ({ row }: { row: MappingRow }) => {
       <select
         value={row.user_choice ?? ''}
         onChange={(e) => setRowChoice(row.source_column, e.target.value || null)}
-        className="bg-[#11161d] border border-[#2a3440] rounded-[6px] px-2 py-1 text-slate-100"
+        className="bg-base border border-elevated rounded-[6px] px-2 py-1 text-slate-100"
       >
         <option value="">— unresolved —</option>
         {measurements.map((m) => (
@@ -58,14 +58,14 @@ const Row = ({ row }: { row: MappingRow }) => {
       <button
         type="button"
         onClick={() => approveRow(row.source_column)}
-        className={`rounded-[6px] px-2 py-1 border ${row.approved ? 'border-emerald-700 bg-emerald-950/40 text-emerald-300' : 'border-[#2a3440] bg-[#11161d] text-slate-200 hover:bg-[#18212b]'}`}
+        className={`rounded-[6px] px-2 py-1 border ${row.approved ? 'border-emerald-700 bg-emerald-950/40 text-emerald-300' : 'border-elevated bg-base text-slate-200 hover:bg-[#18212b]'}`}
       >
         OK
       </button>
       <button
         type="button"
         onClick={() => toggleRejectRow(row.source_column)}
-        className={`rounded-[6px] px-2 py-1 border ${row.rejected ? 'border-rose-700 bg-rose-950/40 text-rose-300' : 'border-[#2a3440] bg-[#11161d] text-slate-200 hover:bg-[#18212b]'}`}
+        className={`rounded-[6px] px-2 py-1 border ${row.rejected ? 'border-rose-700 bg-rose-950/40 text-rose-300' : 'border-elevated bg-base text-slate-200 hover:bg-[#18212b]'}`}
       >
         Skip
       </button>
@@ -85,14 +85,14 @@ export const ColumnMappingGrid = () => {
   if (!rows.length) return null;
 
   return (
-    <div className="rounded-[6px] border border-[#2a3440] bg-[#0d1218] overflow-hidden">
-      <div className="grid grid-cols-[1.6fr_1.8fr_0.8fr_0.9fr_0.7fr_0.6fr_0.6fr] gap-2 items-center px-3 py-2 border-b border-[#2a3440] text-[11px] uppercase tracking-wide text-slate-500">
+    <div className="rounded-[6px] border border-elevated bg-[#0d1218] overflow-hidden">
+      <div className="grid grid-cols-[1.6fr_1.8fr_0.8fr_0.9fr_0.7fr_0.6fr_0.6fr] gap-2 items-center px-3 py-2 border-b border-elevated text-[11px] uppercase tracking-wide text-slate-500">
         <div>Source column</div>
         <div>Measurement</div>
         <div>Unit</div>
         <div>Resolved via</div>
         <div>Confidence</div>
-        <button type="button" onClick={approveAll} className="rounded-[6px] border border-[#2a3440] bg-[#11161d] px-2 py-1 text-slate-200 hover:bg-[#18212b]">
+        <button type="button" onClick={approveAll} className="rounded-[6px] border border-elevated bg-base px-2 py-1 text-slate-200 hover:bg-[#18212b]">
           OK all
         </button>
         <div />

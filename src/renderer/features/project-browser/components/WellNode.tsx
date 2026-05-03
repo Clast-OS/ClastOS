@@ -49,11 +49,11 @@ const WellNode: React.FC<Props> = ({ well, canvases, selectedNode, expandedNodes
     const isSelected = selectedNode === id;
     return (
         <div>
-            <div draggable onDragStart={(e) => onWellDragStart(e, well)} onClick={() => onWellInspect(well, id)} onDoubleClick={() => onOpenWell(well.well_id, well.well_name)} onContextMenu={(e) => onContextMenu(e, 'well', well, id)} className={`flex items-center h-[28px] cursor-pointer select-none transition-colors ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`} style={{ paddingLeft: '4px', paddingRight: '8px' }}>
-                {isSelected && <div className="absolute left-0 w-[2px] h-[28px] bg-[#3B82F6]" />}
-                <div onClick={(e) => onToggleNode(id, e)} className="mr-1 text-[#4B5563] hover:text-[#94A3B8] cursor-pointer">{isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}</div>
-                <Droplet size={14} className="text-[#3B82F6] mr-2 flex-shrink-0" />
-                <span className="text-[12px] text-[#F0F4F8] font-inter font-medium truncate">{well.well_name}</span>
+            <div draggable onDragStart={(e) => onWellDragStart(e, well)} onClick={() => onWellInspect(well, id)} onDoubleClick={() => onOpenWell(well.well_id, well.well_name)} onContextMenu={(e) => onContextMenu(e, 'well', well, id)} className={`flex items-center h-[28px] cursor-pointer select-none transition-colors ${isSelected ? 'bg-elevated' : 'hover:bg-surface'}`} style={{ paddingLeft: '4px', paddingRight: '8px' }}>
+                {isSelected && <div className="absolute left-0 w-[2px] h-[28px] bg-accentColor" />}
+                <div onClick={(e) => onToggleNode(id, e)} className="mr-1 text-text-disabled hover:text-text-secondary cursor-pointer">{isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}</div>
+                <Droplet size={14} className="text-accentColor mr-2 flex-shrink-0" />
+                <span className="text-[12px] text-text-primary font-inter font-medium truncate">{well.well_name}</span>
             </div>
             {isExpanded && <CanvasFolder wellId={well.well_id} wellName={well.well_name} canvases={canvases} expandedNodes={expandedNodes} selectedNode={selectedNode} onToggleById={onToggleNodeById} onNodeClick={onNodeClick} onSetActiveWell={onSetActiveWell} onSetActiveCanvas={onSetActiveCanvas} onSetCurrentView={onSetCurrentView} onContextMenu={onContextMenu} onCanvasDragStart={onCanvasDragStart} />}
             {isExpanded && well.datasets.map((dataset) => (

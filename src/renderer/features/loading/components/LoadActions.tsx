@@ -17,7 +17,7 @@ export const LoadActions: React.FC<LoadActionsProps> = ({ canLoad, onLoad, onBac
         </button>
         <button
             onClick={onBack}
-            className="px-8 bg-[#2D3748] hover:bg-[#3D4859] text-gray-300 font-medium py-3 rounded-md transition-all"
+            className="px-8 bg-borderColor hover:bg-[#3D4859] text-gray-300 font-medium py-3 rounded-md transition-all"
         >
             Back
         </button>

@@ -18,7 +18,7 @@ export default function PlotCanvas() {
   const { dragOver, handleDragLeave, handleDragOver, handleDrop } = usePlotDragDrop(activeChartId, chart, updateChart);
   const interactions = usePlotInteractions({ activeChartId, chart, engineRef, selectionAction, selectionColor, selectionTool, setSelectionAction, setSelectionColor, setSelectionTool, syncCategoricalGroup });
   return (
-    <div className="flex-1 h-full min-h-0 relative overflow-hidden bg-[#0F1117]">
+    <div className="flex-1 h-full min-h-0 relative overflow-hidden bg-base">
       <PlotCanvasToolbar handleColorChange={interactions.handleColorChange} handleToolChange={interactions.handleToolChange} selectionAction={selectionAction} selectionColor={selectionColor} selectionTool={selectionTool} showPalette={interactions.showPalette} toggleSelectionAction={interactions.toggleSelectionAction} setShowPalette={interactions.setShowPalette} />
       <PlotCanvasLegend datasets={datasets} show={datasets.length > 0 && !showEmpty} />
       <div ref={canvasRef} className={`absolute inset-0 ${dragOver ? 'ring-2 ring-inset ring-purple-500/50' : ''}`} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop} onContextMenu={interactions.handleContextMenu} />

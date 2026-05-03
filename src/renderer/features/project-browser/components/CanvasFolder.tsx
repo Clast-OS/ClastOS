@@ -25,18 +25,18 @@ const CanvasFolder: React.FC<Props> = ({ wellId, wellName, canvases, expandedNod
     if (canvases.length === 0) return null;
     return (
         <div>
-            <div onClick={() => onToggleById(folderId)} className="flex items-center h-[26px] select-none cursor-pointer transition-colors hover:bg-[#161B22]" style={{ paddingLeft: '16px', paddingRight: '8px' }}>
-                <div className="mr-1 text-[#4B5563] hover:text-[#94A3B8] cursor-pointer">{isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}</div>
-                <Folder size={12} className="text-[#64748B] mr-2 flex-shrink-0" />
-                <span className="text-[11px] text-[#94A3B8] font-inter truncate">Canvases</span>
+            <div onClick={() => onToggleById(folderId)} className="flex items-center h-[26px] select-none cursor-pointer transition-colors hover:bg-surface" style={{ paddingLeft: '16px', paddingRight: '8px' }}>
+                <div className="mr-1 text-text-disabled hover:text-text-secondary cursor-pointer">{isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}</div>
+                <Folder size={12} className="text-text-muted mr-2 flex-shrink-0" />
+                <span className="text-[11px] text-text-secondary font-inter truncate">Canvases</span>
             </div>
             {isExpanded && canvases.map((canvas) => {
                 const nodeId = `canvas-${canvas.canvasId}`;
                 const isSelected = selectedNode === nodeId;
                 return (
-                    <div key={nodeId} draggable onDragStart={(e) => onCanvasDragStart(e, canvas)} onClick={() => { onNodeClick(nodeId); onSetActiveWell(wellId, wellName); onSetActiveCanvas(canvas.canvasId); onSetCurrentView('wellCanvas'); }} onContextMenu={(e) => onContextMenu(e, 'canvas', canvas, nodeId)} className={`flex items-center h-[26px] select-none cursor-pointer transition-colors ${isSelected ? 'bg-[#1E2530]' : 'hover:bg-[#161B22]'}`} style={{ paddingLeft: '40px', paddingRight: '8px' }}>
-                        {isSelected && <div className="absolute left-0 w-[2px] h-[26px] bg-[#3B82F6]" />}
-                        <Layers size={12} className="text-[#64748B] mr-2 flex-shrink-0" />
+                    <div key={nodeId} draggable onDragStart={(e) => onCanvasDragStart(e, canvas)} onClick={() => { onNodeClick(nodeId); onSetActiveWell(wellId, wellName); onSetActiveCanvas(canvas.canvasId); onSetCurrentView('wellCanvas'); }} onContextMenu={(e) => onContextMenu(e, 'canvas', canvas, nodeId)} className={`flex items-center h-[26px] select-none cursor-pointer transition-colors ${isSelected ? 'bg-elevated' : 'hover:bg-surface'}`} style={{ paddingLeft: '40px', paddingRight: '8px' }}>
+                        {isSelected && <div className="absolute left-0 w-[2px] h-[26px] bg-accentColor" />}
+                        <Layers size={12} className="text-text-muted mr-2 flex-shrink-0" />
                         <span className="text-[11px] text-[#C9D1D9] font-inter truncate">{canvas.name}</span>
                     </div>
                 );

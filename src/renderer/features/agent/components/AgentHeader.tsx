@@ -34,14 +34,14 @@ export function AgentHeader({
     : 'No provider configured'
 
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-[#30363D] px-4 py-3">
+    <div className="flex items-center justify-between gap-2 border-b border-borderColor px-4 py-3">
       {/* Left: identity */}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <span className="text-sm font-semibold text-white">ClastOS Agent</span>
           {profile && <ProviderDot profile={profile} />}
         </div>
-        <div className="truncate text-xs text-[#64748B]">
+        <div className="truncate text-xs text-text-muted">
           {threadTitle ?? subtitle}
         </div>
       </div>
@@ -52,11 +52,11 @@ export function AgentHeader({
         <button
           onClick={onShowThreads}
           title="Thread history"
-          className="relative rounded-[6px] px-2 py-1 text-xs text-[#64748B] hover:bg-[#1E2530] hover:text-[#CBD5E1]"
+          className="relative rounded-[6px] px-2 py-1 text-xs text-text-muted hover:bg-elevated hover:text-text-primary"
         >
           ☰
           {typeof threadCount === 'number' && threadCount > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#7C3AED] text-[9px] font-bold text-white">
+            <span className="absolute -right-0.5 -top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-agent text-[9px] font-bold text-white">
               {threadCount > 9 ? '9+' : threadCount}
             </span>
           )}
@@ -66,7 +66,7 @@ export function AgentHeader({
         <button
           onClick={onNewThread}
           title="New thread"
-          className="rounded-[6px] px-2 py-1 text-xs text-[#64748B] hover:bg-[#1E2530] hover:text-[#CBD5E1]"
+          className="rounded-[6px] px-2 py-1 text-xs text-text-muted hover:bg-elevated hover:text-text-primary"
         >
           ✎
         </button>
@@ -74,7 +74,7 @@ export function AgentHeader({
         {/* Close */}
         <button
           onClick={onClose}
-          className="rounded-[6px] px-2 py-1 text-xs text-[#64748B] hover:bg-[#1E2530] hover:text-[#CBD5E1]"
+          className="rounded-[6px] px-2 py-1 text-xs text-text-muted hover:bg-elevated hover:text-text-primary"
         >
           ✕
         </button>

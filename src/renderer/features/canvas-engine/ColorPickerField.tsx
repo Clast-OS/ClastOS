@@ -15,12 +15,12 @@ export const ColorPickerField: React.FC<ColorPickerFieldProps> = ({ value, onCha
                 type="color"
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-8 h-8 rounded-[6px] border border-[#2D3748] bg-transparent cursor-pointer p-0"
+                className="w-8 h-8 rounded-[6px] border border-borderColor bg-transparent cursor-pointer p-0"
             />
             <input
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
-                className={`flex-1 bg-[#161B22] border border-[#2D3748] rounded-[6px] px-3 py-2 ${inputClassName ?? ''}`}
+                className={`flex-1 bg-surface border border-borderColor rounded-[6px] px-3 py-2 ${inputClassName ?? ''}`}
             />
         </div>
         <div className="flex flex-wrap gap-2">
@@ -29,7 +29,7 @@ export const ColorPickerField: React.FC<ColorPickerFieldProps> = ({ value, onCha
                     key={`${keyPrefix}${color}`}
                     type="button"
                     onClick={() => onChange(color)}
-                    className="w-6 h-6 rounded-[6px] border border-[#2D3748]"
+                    className="w-6 h-6 rounded-[6px] border border-borderColor"
                     style={{ backgroundColor: color }}
                 />
             ))}

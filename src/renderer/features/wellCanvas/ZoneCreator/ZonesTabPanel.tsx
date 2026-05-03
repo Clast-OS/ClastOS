@@ -10,7 +10,7 @@ export function ZonesTabPanel() {
   const datasetId = useZoneCreatorDataset()
 
   return (
-    <div className="flex flex-col h-full bg-[#0F1117] text-white select-none relative">
+    <div className="flex flex-col h-full bg-base text-white select-none relative">
       <ZoneCreatorWellPicker />
       <ZoneCreatorDatasetPicker onRequestCreate={() => setShowCreate(true)} />
       {datasetId && <ZoneSlotList datasetId={datasetId} />}

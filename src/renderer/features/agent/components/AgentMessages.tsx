@@ -78,20 +78,20 @@ function ToolEventRowItem({ row }: { row: ToolEventRow }) {
         className={`flex w-full items-center gap-2 text-left text-xs ${row.hasDetail ? 'cursor-pointer hover:opacity-80' : 'cursor-default'}`}
       >
         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDot(row.status)}`} />
-        <span className="text-[#94A3B8]">{toolIcon(row.name)}</span>
+        <span className="text-text-secondary">{toolIcon(row.name)}</span>
         <span className={`font-mono ${statusColor(row.status)}`}>{row.name}</span>
         {row.count > 1 && (
-          <span className="rounded bg-[#11161F] px-1.5 py-0.5 text-[10px] text-[#94A3B8]">
+          <span className="rounded bg-[#11161F] px-1.5 py-0.5 text-[10px] text-text-secondary">
             x{row.count}
           </span>
         )}
-        {row.summary && <span className="ml-auto truncate text-[#4B5563]">{row.summary}</span>}
+        {row.summary && <span className="ml-auto truncate text-text-disabled">{row.summary}</span>}
         {row.hasDetail && (
-          <span className="ml-1 shrink-0 text-[#4B5563]">{expanded ? '▴' : '▾'}</span>
+          <span className="ml-1 shrink-0 text-text-disabled">{expanded ? '▴' : '▾'}</span>
         )}
       </button>
       {expanded && row.hasDetail && (
-        <pre className="mt-1 max-h-40 overflow-auto rounded bg-[#0A0E17] p-2 text-[10px] text-[#94A3B8]">
+        <pre className="mt-1 max-h-40 overflow-auto rounded bg-base p-2 text-[10px] text-text-secondary">
           {JSON.stringify(row.content, null, 2)}
         </pre>
       )}
@@ -114,7 +114,7 @@ function ApprovalCard({
   return (
     <div
       className={`rounded-[6px] border p-3 ${
-        isDestructive ? 'border-red-800/60 bg-[#1A0A0A]' : 'border-[#7C3AED]/60 bg-[#1A1130]'
+        isDestructive ? 'border-red-800/60 bg-elevated' : 'border-agent/60 bg-elevated'
       }`}
     >
       <div
@@ -128,10 +128,10 @@ function ApprovalCard({
 
       {/* Human-readable preview if backend provided one */}
       {approval.preview && (
-        <div className="mb-2 text-xs text-[#94A3B8]">{approval.preview}</div>
+        <div className="mb-2 text-xs text-text-secondary">{approval.preview}</div>
       )}
 
-      <pre className="mb-3 max-h-36 overflow-auto rounded bg-[#0D1117] p-2 text-xs text-[#CBD5E1]">
+      <pre className="mb-3 max-h-36 overflow-auto rounded bg-base p-2 text-xs text-text-primary">
         {JSON.stringify(approval.arguments, null, 2)}
       </pre>
       <div className="flex gap-2">
@@ -140,14 +140,14 @@ function ApprovalCard({
           className={`flex-1 rounded-[6px] px-3 py-1.5 text-sm font-medium text-white ${
             isDestructive
               ? 'bg-red-700 hover:bg-red-600'
-              : 'bg-[#7C3AED] hover:bg-[#6D28D9]'
+              : 'bg-agent hover:bg-[#6D28D9]'
           }`}
         >
           Approve
         </button>
         <button
           onClick={onReject}
-          className="flex-1 rounded-[6px] border border-[#30363D] px-3 py-1.5 text-sm text-[#94A3B8] hover:bg-[#1E2530]"
+          className="flex-1 rounded-[6px] border border-borderColor px-3 py-1.5 text-sm text-text-secondary hover:bg-elevated"
         >
           Reject
         </button>
@@ -166,20 +166,20 @@ function MessageBubble({ message }: { message: UiMessage }) {
     <div
       className={`rounded-[6px] border p-3 ${
         isUser
-          ? 'border-[#30363D] bg-[#0F1520]'
+          ? 'border-borderColor bg-[#0F1520]'
           : isError
           ? 'border-red-900/50 bg-red-950/30'
-          : 'border-[#30363D] bg-[#11161F]'
+          : 'border-borderColor bg-[#11161F]'
       }`}
     >
       <div
         className={`mb-1 text-[11px] uppercase tracking-wide ${
-          isError ? 'text-red-400' : isUser ? 'text-[#4B5563]' : 'text-[#7C3AED]'
+          isError ? 'text-red-400' : isUser ? 'text-text-disabled' : 'text-agent'
         }`}
       >
         {isUser ? 'you' : isError ? 'error' : 'agent'}
       </div>
-      <div className="whitespace-pre-wrap text-sm leading-relaxed text-[#F0F4F8]">
+      <div className="whitespace-pre-wrap text-sm leading-relaxed text-text-primary">
         {message.content || '\u00a0'}
       </div>
     </div>
@@ -201,14 +201,14 @@ const CAPABILITY_HINTS = [
 function EmptyState() {
   return (
     <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-6">
-      <div className="text-xs font-medium uppercase tracking-wide text-[#4B5563]">
+      <div className="text-xs font-medium uppercase tracking-wide text-text-disabled">
         What the agent can do
       </div>
       <div className="space-y-2">
         {CAPABILITY_HINTS.map((hint) => (
           <div
             key={hint}
-            className="rounded-[6px] border border-[#1E2530] bg-[#0F1520] px-3 py-2 text-xs text-[#94A3B8]"
+            className="rounded-[6px] border border-elevated bg-[#0F1520] px-3 py-2 text-xs text-text-secondary"
           >
             {hint}
           </div>
@@ -251,14 +251,14 @@ export function AgentMessages({
       ))}
 
       {(visibleRows.length > 0 || hiddenCount > 0) && (
-        <div className="rounded-[6px] border border-[#1E2530] bg-[#0B0F17] p-3">
+        <div className="rounded-[6px] border border-elevated bg-[#0B0F17] p-3">
           <div className="mb-2 flex items-center justify-between gap-3">
-            <div className="text-[11px] uppercase tracking-wide text-[#4B5563]">
+            <div className="text-[11px] uppercase tracking-wide text-text-disabled">
               Tool Activity
             </div>
             {hiddenCount > 0 && (
               <button
-                className="text-[11px] text-[#64748B] hover:text-[#94A3B8]"
+                className="text-[11px] text-text-muted hover:text-text-secondary"
                 onClick={() => setShowBackgroundTools((prev) => !prev)}
               >
                 {showBackgroundTools ? 'Hide background steps' : `Show ${hiddenCount} background step${hiddenCount === 1 ? '' : 's'}`}
@@ -282,8 +282,8 @@ export function AgentMessages({
       )}
 
       {busy && !pendingApproval && (
-        <div className="flex items-center gap-2 px-1 text-sm text-[#64748B]">
-          <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#7C3AED]" />
+        <div className="flex items-center gap-2 px-1 text-sm text-text-muted">
+          <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-agent" />
           Thinking…
         </div>
       )}

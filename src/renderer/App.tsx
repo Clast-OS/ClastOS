@@ -10,22 +10,22 @@ export default function App() {
     const setCurrentView = useAppStore((s) => s.setCurrentView);
     if (isRestoringProject) {
         return (
-            <div className="flex h-screen w-screen items-center justify-center bg-[#0F1117] text-white font-inter">
+            <div className="flex h-screen w-screen items-center justify-center bg-base text-white font-inter">
                 <div className="space-y-2 text-center">
                     <div className="text-sm text-slate-300">Restoring project session...</div>
-                    <div className="text-[10px] font-jetbrains uppercase tracking-widest text-[#3B82F6]">{backendStatus}</div>
+                    <div className="text-[10px] font-jetbrains uppercase tracking-widest text-accentColor">{backendStatus}</div>
                 </div>
             </div>
         );
     }
     if (!currentProject) {
         return (
-            <div className="flex flex-col h-screen w-screen bg-[#0F1117] text-white overflow-hidden font-inter" onDragOver={handleDragOver} onDrop={handleDrop}>
+            <div className="flex flex-col h-screen w-screen bg-base text-white overflow-hidden font-inter" onDragOver={handleDragOver} onDrop={handleDrop}>
                 {showHomeSetup && <ProjectsHomeSetup onComplete={handleHomeSetupComplete} />}
                 <div className="flex-1 flex flex-col items-center justify-center animate-in fade-in zoom-in-95 duration-500 overflow-y-auto">
                     <div className="absolute top-8 left-8 flex items-center gap-2 opacity-50 hover:opacity-100 transition-opacity z-10">
-                        <div className="w-2 h-2 rounded-full bg-[#3B82F6] animate-pulse" />
-                        <div className="text-[#3B82F6] text-[10px] tabular-nums tracking-widest font-jetbrains uppercase">{backendStatus}</div>
+                        <div className="w-2 h-2 rounded-full bg-accentColor animate-pulse" />
+                        <div className="text-accentColor text-[10px] tabular-nums tracking-widest font-jetbrains uppercase">{backendStatus}</div>
                     </div>
                     <WelcomeScreen onProjectCreated={() => setCurrentView('home')} />
                 </div>

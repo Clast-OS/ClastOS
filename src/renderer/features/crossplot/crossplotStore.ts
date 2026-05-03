@@ -15,7 +15,7 @@ const initialChart = CROSSPLOT_STORE_DEFAULTS.createDefaultChart('Crossplot 1');
 export const useCrossplotStore = create<CrossplotState>()((...args) => ({
   charts: [initialChart], activeChartId: initialChart.chartId, crossplotData: new Map(),
   crossplotLoading: {}, crossplotError: {}, distributionStats: new Map(),
-  selectionTool: 'pan', selectionColor: '#EF4444', selectionAction: 'add',
+  selectionTool: 'pan', selectionColor: 'var(--color-error)', selectionAction: 'add',
   ...createSelectionSlice(...args), ...createChartSlice(...args), ...createDatasetSlice(...args),
   ...createFilterSlice(...args), ...createGroupSlice(...args), ...createTrendlineSlice(...args),
   ...createFetchSlice(...args),

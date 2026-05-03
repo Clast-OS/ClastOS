@@ -1,1 +1,1 @@
-export const DATASET_COLORS = ['#10B981', '#3B82F6', '#F59E0B', '#EF4444', '#8B5CF6', '#06B6D4', '#EC4899', '#84CC16', '#F43F5E', '#14B8A6', '#F97316', '#A855F7', '#6366F1', '#D946EF', '#EAB308', '#22C55E'];
+export const DATASET_COLORS = ['var(--color-success)', 'var(--color-accentColor)', 'var(--color-warning)', 'var(--color-error)', 'var(--color-agent)', 'var(--color-info)', 'var(--color-error)', 'var(--color-success)', '#F43F5E', 'var(--color-info)', 'var(--color-warning)', 'var(--color-agent)', '#6366F1', '#D946EF', 'var(--color-warning)', 'var(--color-success)'];

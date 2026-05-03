@@ -33,17 +33,17 @@ export function resolvePointAppearance(
         const min = depthRange?.min ?? point.depth;
         const max = depthRange?.max ?? point.depth;
         const t = max === min ? 0 : (point.depth - min) / (max - min);
-        color = interpolateColor('#3B82F6', '#EF4444', t);
+        color = interpolateColor('var(--color-accentColor)', 'var(--color-error)', t);
     } else if (config.colorBy === 'curve' && cRange && point.c !== null) {
         const min = config.colorMin ?? cRange.min ?? 0;
         const max = config.colorMax ?? cRange.max ?? 1;
         const t = max === min ? 0 : (point.c - min) / (max - min);
-        color = interpolateColor('#3B82F6', '#EF4444', Math.min(Math.max(t, 0), 1));
+        color = interpolateColor('var(--color-accentColor)', 'var(--color-error)', Math.min(Math.max(t, 0), 1));
         if (point.c < min || point.c > max) {
             alpha = filteredAlpha;
         }
     } else if (config.colorBy === 'quality') {
-        color = point.passes_filters ? '#10B981' : '#F59E0B';
+        color = point.passes_filters ? 'var(--color-success)' : 'var(--color-warning)';
     }
 
     return { tint: hexToTint(color), alpha };

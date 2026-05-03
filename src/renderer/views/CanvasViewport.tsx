@@ -54,9 +54,9 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         </div>
         {!activeCanvas && <CanvasEmptyState />}
         {activeCanvas && activeCanvas.panels.every((p) => p.tracks.length === 0) && (
-            <div className={`absolute inset-0 flex flex-col items-center justify-center transition-colors ${isDragOver ? 'bg-[#3B82F6]/5' : 'bg-transparent'}`}>
-                <div className="w-14 h-14 rounded-full bg-[#161B22] flex items-center justify-center">
-                    <Plus size={28} className={isDragOver ? 'text-[#3B82F6]' : 'text-[#2D3748]'} />
+            <div className={`absolute inset-0 flex flex-col items-center justify-center transition-colors ${isDragOver ? 'bg-accentColor/5' : 'bg-transparent'}`}>
+                <div className="w-14 h-14 rounded-full bg-surface flex items-center justify-center">
+                    <Plus size={28} className={isDragOver ? 'text-accentColor' : 'text-borderColor'} />
                 </div>
             </div>
         )}

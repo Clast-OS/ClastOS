@@ -15,12 +15,12 @@ const CurveScaleSection: React.FC<CurveScaleSectionProps> = ({ curve, onUpdateCu
 
     return (
         <section className="space-y-3">
-            <div className="text-xs tracking-[0.16em] uppercase text-[#64748B] font-inter">Scale</div>
-            <div className="space-y-3 font-jetbrains text-sm text-[#E5E7EB]">
+            <div className="text-xs tracking-[0.16em] uppercase text-text-muted font-inter">Scale</div>
+            <div className="space-y-3 font-jetbrains text-sm text-text-primary">
                 <select
                     value={curve.scaleType}
                     onChange={(event) => onUpdateCurve({ scaleType: event.target.value as 'linear' | 'log' })}
-                    className="w-full bg-[#161B22] border border-[#2D3748] rounded-[6px] px-3 py-2"
+                    className="w-full bg-surface border border-borderColor rounded-[6px] px-3 py-2"
                 >
                     <option value="linear">Linear</option>
                     <option value="log">Log</option>
@@ -33,7 +33,7 @@ const CurveScaleSection: React.FC<CurveScaleSectionProps> = ({ curve, onUpdateCu
                             const v = Number.parseFloat(event.target.value);
                             if (Number.isFinite(v)) onUpdateCurve({ scaleMin: v });
                         }}
-                        className="bg-[#161B22] border border-[#2D3748] rounded-[6px] px-3 py-2"
+                        className="bg-surface border border-borderColor rounded-[6px] px-3 py-2"
                     />
                     <input
                         type="number"
@@ -42,7 +42,7 @@ const CurveScaleSection: React.FC<CurveScaleSectionProps> = ({ curve, onUpdateCu
                             const v = Number.parseFloat(event.target.value);
                             if (Number.isFinite(v)) onUpdateCurve({ scaleMax: v });
                         }}
-                        className="bg-[#161B22] border border-[#2D3748] rounded-[6px] px-3 py-2"
+                        className="bg-surface border border-borderColor rounded-[6px] px-3 py-2"
                     />
                 </div>
                 <label className="flex items-center gap-2">

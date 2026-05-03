@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { ThemeProvider } from './components/ThemeProvider';
 import './index.css';
 
 import React from 'react';
@@ -43,6 +44,8 @@ const root = createRoot(container);
 
 root.render(
     <ErrorBoundary>
-        <App />
+        <ThemeProvider>
+            <App />
+        </ThemeProvider>
     </ErrorBoundary>
 );

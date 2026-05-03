@@ -18,20 +18,20 @@ export default function TopNav() {
       <button
         type="button"
         onClick={() => openFromMenu('workflow')}
-        className="text-[13px] font-medium text-[#94A3B8] transition-colors hover:text-[#CBD5E1]"
+        className="text-[13px] font-medium text-text-secondary transition-colors hover:text-text-primary"
       >
         Workflow
       </button>
       <button
         type="button"
         onClick={() => openFromMenu('user_nodes')}
-        className="text-[13px] font-medium text-[#94A3B8] transition-colors hover:text-[#CBD5E1]"
+        className="text-[13px] font-medium text-text-secondary transition-colors hover:text-text-primary"
       >
         User Nodes
       </button>
       <button
         type="button"
-        className="text-[13px] font-medium text-[#94A3B8] transition-colors hover:text-[#CBD5E1]"
+        className="text-[13px] font-medium text-text-secondary transition-colors hover:text-text-primary"
       >
         Dashboard
       </button>

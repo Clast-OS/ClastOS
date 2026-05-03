@@ -38,14 +38,14 @@ const ZoneCreationSection: React.FC<ZoneCreationSectionProps> = ({ track }) => {
                     </button>
                     <button
                         type="button"
-                        className="w-full px-3 py-2 rounded-[6px] border border-[#2D3748] hover:bg-[#2D3748] text-[11px] text-white font-medium transition-colors"
+                        className="w-full px-3 py-2 rounded-[6px] border border-borderColor hover:bg-borderColor text-[11px] text-white font-medium transition-colors"
                         onClick={() => void finalizeZoneCreation(false)}
                     >
                         Keep Gaps
                     </button>
                     <button
                         type="button"
-                        className="w-full px-3 py-2 rounded-[6px] border border-[#475569] hover:bg-[#1E293B] text-[11px] text-white font-medium transition-colors"
+                        className="w-full px-3 py-2 rounded-[6px] border border-text-disabled hover:bg-elevated text-[11px] text-white font-medium transition-colors"
                         onClick={() => setZoneCreationExitPromptTrackId(null)}
                     >
                         Cancel

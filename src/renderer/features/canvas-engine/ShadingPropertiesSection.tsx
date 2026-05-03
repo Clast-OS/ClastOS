@@ -18,11 +18,11 @@ const ShadingPropertiesSection: React.FC<ShadingPropertiesSectionProps> = ({ cur
     return (
         <div className="p-4 space-y-6">
             <section className="space-y-3">
-                <div className="text-xs tracking-[0.16em] uppercase text-[#64748B] font-inter">Identity</div>
-                <div className="font-jetbrains text-sm text-[#E5E7EB] space-y-2">
+                <div className="text-xs tracking-[0.16em] uppercase text-text-muted font-inter">Identity</div>
+                <div className="font-jetbrains text-sm text-text-primary space-y-2">
                     <div className="flex flex-col gap-1">
-                        <span className="text-[#94A3B8] text-[11px] font-inter">Display Name</span>
-                        <input value={fill.displayName ?? ''} placeholder="Auto" onChange={(event) => { onUpdateCurve({ fill: { ...fill, displayName: event.target.value || undefined } }); }} className="bg-[#161B22] border border-[#2D3748] rounded-[6px] px-2 py-1 w-full" />
+                        <span className="text-text-secondary text-[11px] font-inter">Display Name</span>
+                        <input value={fill.displayName ?? ''} placeholder="Auto" onChange={(event) => { onUpdateCurve({ fill: { ...fill, displayName: event.target.value || undefined } }); }} className="bg-surface border border-borderColor rounded-[6px] px-2 py-1 w-full" />
                     </div>
                     <div className="pt-1">Type: {fill.mode === 'between' ? 'Between Curves' : fill.mode === 'reference' ? 'Reference Baseline' : fill.mode === 'left' ? 'Left Fill' : 'Right Fill'}</div>
                 </div>
@@ -35,8 +35,8 @@ const ShadingPropertiesSection: React.FC<ShadingPropertiesSectionProps> = ({ cur
             <TextPropertiesFields fontSize={fill.labelFontSize ?? 10} fontWeight={fill.labelFontWeight} fontStyle={fill.labelFontStyle} onFontSizeChange={(size) => onUpdateCurve({ fill: { ...fill, labelFontSize: size } })} onFontWeightChange={(weight) => onUpdateCurve({ fill: { ...fill, labelFontWeight: weight } })} onFontStyleChange={(style) => onUpdateCurve({ fill: { ...fill, labelFontStyle: style } })} />
             <RenderOrderButtons curveIndex={curveIndex} totalCurves={totalCurves} onReorderCurve={onReorderCurve} />
             <section className="space-y-2">
-                <div className="text-xs tracking-[0.16em] uppercase text-[#64748B] font-inter">Actions</div>
-                <button type="button" onClick={() => { onUpdateCurve({ fill: { mode: 'none' } }); }} className="w-full px-3 py-2 bg-[#161B22] border border-[#2D3748] rounded-[6px] text-left text-[#FCA5A5] font-inter">Remove Shading</button>
+                <div className="text-xs tracking-[0.16em] uppercase text-text-muted font-inter">Actions</div>
+                <button type="button" onClick={() => { onUpdateCurve({ fill: { mode: 'none' } }); }} className="w-full px-3 py-2 bg-surface border border-borderColor rounded-[6px] text-left text-[#FCA5A5] font-inter">Remove Shading</button>
             </section>
         </div>
     );

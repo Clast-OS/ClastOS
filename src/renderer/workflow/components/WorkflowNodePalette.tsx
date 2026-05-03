@@ -28,8 +28,8 @@ export function WorkflowNodePalette({ workflowId }: Props) {
   }, [])
 
   return (
-    <div className="w-48 shrink-0 overflow-y-auto border-r border-[#1E2530] bg-[#0D1117]">
-      <div className="border-b border-[#1E2530] px-3 py-2 text-xs uppercase tracking-widest text-slate-500">Node Palette</div>
+    <div className="w-48 shrink-0 overflow-y-auto border-r border-elevated bg-base">
+      <div className="border-b border-elevated px-3 py-2 text-xs uppercase tracking-widest text-slate-500">Node Palette</div>
       {groups.map(({ category, nodes }) => (
         <div key={category}>
           <div className="mt-2 px-3 py-1 text-[10px] uppercase tracking-widest text-slate-600">
@@ -43,7 +43,7 @@ export function WorkflowNodePalette({ workflowId }: Props) {
                 event.dataTransfer.setData('workflow-node-type', node.type)
                 event.dataTransfer.effectAllowed = 'copy'
               }}
-              className="flex cursor-grab select-none items-center gap-2 px-3 py-2 text-sm text-slate-400 transition-colors hover:bg-[#1E2530] hover:text-white"
+              className="flex cursor-grab select-none items-center gap-2 px-3 py-2 text-sm text-slate-400 transition-colors hover:bg-elevated hover:text-white"
               style={{ borderLeft: `3px solid ${node.color}` }}
             >
               <node.icon size={13} className="shrink-0" />
@@ -65,8 +65,8 @@ export function WorkflowNodePalette({ workflowId }: Props) {
                 event.dataTransfer.setData('workflow-node-type', userNodeType(node.id))
                 event.dataTransfer.effectAllowed = 'copy'
               }}
-              className="flex cursor-grab select-none items-center gap-2 px-3 py-2 text-sm text-slate-400 transition-colors hover:bg-[#1E2530] hover:text-white"
-              style={{ borderLeft: '3px solid #06B6D4' }}
+              className="flex cursor-grab select-none items-center gap-2 px-3 py-2 text-sm text-slate-400 transition-colors hover:bg-elevated hover:text-white"
+              style={{ borderLeft: '3px solid var(--color-info)' }}
             >
               <FileCode2 size={13} className="shrink-0" />
               <span className="truncate">{node.name}</span>

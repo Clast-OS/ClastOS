@@ -44,20 +44,20 @@ const EpsgSearchList: React.FC<EpsgSearchListProps> = ({ search, epsgData, value
             <div
                 style={style}
                 onClick={() => { onChange(`EPSG:${item.code}`); onClose(); }}
-                className={`px-3 py-2 cursor-pointer flex flex-col transition-all border-b border-[#30363D]/30 
-                    ${isSelected ? 'bg-[#1E2530] border-l-2 border-l-[#3B82F6]' : 'hover:bg-[#1E2530]'}`}
+                className={`px-3 py-2 cursor-pointer flex flex-col transition-all border-b border-borderColor/30 
+                    ${isSelected ? 'bg-elevated border-l-2 border-l-accentColor' : 'hover:bg-elevated'}`}
             >
                 <div className="flex justify-between items-start">
-                    <span className="font-inter font-medium text-[14px] text-[#F0F4F8] truncate mr-2 leading-tight">{item.name}</span>
-                    <span className="font-jetbrains text-[12px] text-[#F0F4F8] bg-[#2D3748] px-1.5 py-0.5 rounded-[4px] flex-shrink-0 ml-2">EPSG:{item.code}</span>
+                    <span className="font-inter font-medium text-[14px] text-text-primary truncate mr-2 leading-tight">{item.name}</span>
+                    <span className="font-jetbrains text-[12px] text-text-primary bg-borderColor px-1.5 py-0.5 rounded-[4px] flex-shrink-0 ml-2">EPSG:{item.code}</span>
                 </div>
-                <span className="text-[12px] text-[#94A3B8] font-inter font-normal truncate mt-1">{item.area}</span>
+                <span className="text-[12px] text-text-secondary font-inter font-normal truncate mt-1">{item.area}</span>
             </div>
         );
     }, [value, onChange, onClose]);
 
     if (searchResults.length === 0) {
-        return <div className="px-3 py-4 text-center text-[#94A3B8] text-sm font-inter">No results found for "{search}"</div>;
+        return <div className="px-3 py-4 text-center text-text-secondary text-sm font-inter">No results found for "{search}"</div>;
     }
 
     return (

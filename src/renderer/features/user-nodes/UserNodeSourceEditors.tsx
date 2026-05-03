@@ -10,7 +10,7 @@ interface Props {
 
 const editorClass = 'h-[min(68vh,720px)] min-h-[420px] w-full'
 const tabClass = (active: boolean) =>
-  `rounded-[6px] px-3 py-2 text-sm ${active ? 'bg-[#1E2530] text-white' : 'text-[#94A3B8] hover:bg-[#161B22]'}`
+  `rounded-[6px] px-3 py-2 text-sm ${active ? 'bg-elevated text-white' : 'text-text-secondary hover:bg-surface'}`
 
 export function UserNodeSourceEditors({ value, onChange }: Props) {
   const { active, setActive } = useUserNodeEditorStore(
@@ -18,7 +18,7 @@ export function UserNodeSourceEditors({ value, onChange }: Props) {
   )
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2 border-b border-[#30363D] pb-2">
+      <div className="flex items-center gap-2 border-b border-borderColor pb-2">
         <button type="button" onClick={() => setActive('python')} className={tabClass(active === 'python')}>Python</button>
         <button type="button" onClick={() => setActive('wiki')} className={tabClass(active === 'wiki')}>Wiki Markdown</button>
       </div>

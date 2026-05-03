@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js';
 import type { CrossplotConfig } from '../crossplot/types';
 import type { PlotBounds, ViewportRange } from './crossplotEngineTypes';
+import { hexToTint } from './crossplotColorUtils';
 
 export function drawHistograms(
     histXGraphics: PIXI.Graphics,
@@ -50,7 +51,7 @@ function computeTotal(counts: Map<string, number[]>, bins: number): number[] {
 function drawXHist(g: PIXI.Graphics, counts: Map<string, number[]>, bounds: PlotBounds, maxC: number, cm: Map<string, string>, cfg: CrossplotConfig, bins: number): void {
     const bw = bounds.width / bins, yBase = bounds.y - 4;
     counts.forEach((c, wid) => {
-        const col = parseInt((cm.get(wid) || '#8B5CF6').replace('#', ''), 16);
+        const col = hexToTint(cm.get(wid) || 'var(--color-agent)');
         g.beginFill(col, 0.4); g.lineStyle(1, col, 0.6);
         c.forEach((n, i) => { if (n === 0) return; const h = (n / maxC) * 45; g.drawRect(cfg.xReversed ? bounds.x + bounds.width - (i + 1) * bw : bounds.x + i * bw, yBase - h, bw - 1, h); });
         g.endFill();
@@ -60,7 +61,7 @@ function drawXHist(g: PIXI.Graphics, counts: Map<string, number[]>, bounds: Plot
 function drawYHist(g: PIXI.Graphics, counts: Map<string, number[]>, bounds: PlotBounds, maxC: number, cm: Map<string, string>, cfg: CrossplotConfig, bins: number): void {
     const bh = bounds.height / bins, xBase = bounds.x + bounds.width + 4;
     counts.forEach((c, wid) => {
-        const col = parseInt((cm.get(wid) || '#8B5CF6').replace('#', ''), 16);
+        const col = hexToTint(cm.get(wid) || 'var(--color-agent)');
         g.beginFill(col, 0.4); g.lineStyle(1, col, 0.6);
         c.forEach((n, i) => { if (n === 0) return; const w = (n / maxC) * 45; g.drawRect(xBase, cfg.yReversed ? bounds.y + i * bh : bounds.y + bounds.height - (i + 1) * bh, w, bh - 1); });
         g.endFill();

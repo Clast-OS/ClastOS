@@ -31,19 +31,19 @@ export const AnalyzedState: React.FC = () => {
 
     return (
         <div className="flex h-full w-full gap-8 overflow-hidden">
-            <div className="w-[55%] flex flex-col h-full border-r border-[#2D3748]">
+            <div className="w-[55%] flex flex-col h-full border-r border-borderColor">
                 <WellMetaBlock wellMeta={wellMeta || {}} fileName={file.name} />
-                <div className="mx-[24px] border-b border-[#2D3748]" />
+                <div className="mx-[24px] border-b border-borderColor" />
                 <CurvesTable curves={curves} groups={groups} onSelectCurve={setSelectedCurve} />
             </div>
             <div className="w-[45%] flex flex-col h-full overflow-hidden">
                 <div className="flex-grow flex flex-col min-h-0 overflow-hidden px-8 py-6">
-                    <h5 className="flex-shrink-0 text-[11px] font-inter font-medium text-[#64748B] uppercase tracking-[0.08em] mb-6">Data Quality</h5>
+                    <h5 className="flex-shrink-0 text-[11px] font-inter font-medium text-text-muted uppercase tracking-[0.08em] mb-6">Data Quality</h5>
                     <div className="flex-grow overflow-y-auto custom-scrollbar pr-2">
                         <DataQualityPanel groups={groups} flaggedCurves={flaggedCurves} primaryCurves={primaryCurves} nullSummary={nullSummary} wellNull={String(wellMeta?.NULL || '')} onPrimaryChange={(cat, val) => setPrimaryCurves((prev) => ({ ...prev, [cat]: val }))} />
                     </div>
                 </div>
-                <div className="border-t border-[#2D3748]" />
+                <div className="border-t border-borderColor" />
                 <LoadSummaryCard files={files} />
             </div>
             {selectedCurve && <CurveDrawer curve={selectedCurve} onClose={() => setSelectedCurve(null)} />}

@@ -19,7 +19,7 @@ const TopActions: React.FC = () => {
     return (
         <div className="flex items-center gap-[4px]">
             <ActionButton icon={Save} tooltip="Save (Cmd+S)" onClick={handleSave} />
-            <ActionButton icon={Sparkles} tooltip="AI Agent (Cmd+Space)" color="#8B5CF6" onClick={toggleAgentPanelOpen} />
+            <ActionButton icon={Sparkles} tooltip="AI Agent (Cmd+Space)" color="var(--color-agent)" onClick={toggleAgentPanelOpen} />
             <ActionButton icon={Settings} tooltip="Settings (Cmd+,)" onClick={() => setCurrentView(currentView === 'settings' ? 'home' : 'settings')} />
         </div>
     );
@@ -35,14 +35,14 @@ interface ActionButtonProps {
 const ActionButton: React.FC<ActionButtonProps> = ({ icon: Icon, tooltip, onClick, color }) => (
     <button
         onClick={onClick}
-        className="group relative p-2 rounded-[6px] transition-colors hover:bg-[#1E2530]"
+        className="group relative p-2 rounded-[6px] transition-colors hover:bg-elevated"
         title={tooltip}
     >
         <Icon
             size={16}
             strokeWidth={1.5}
-            color={color || '#64748B'}
-            className="transition-colors group-hover:text-[#F0F4F8]"
+            color={color || 'var(--color-text-muted)'}
+            className="transition-colors group-hover:text-text-primary"
         />
     </button>
 );

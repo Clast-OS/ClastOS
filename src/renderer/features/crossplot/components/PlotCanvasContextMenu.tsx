@@ -7,7 +7,7 @@ export function PlotCanvasContextMenu(props: {
 }) {
   const { Copy, Download, Trash2 } = PLOT_CANVAS_UI.menuActions;
   return (
-    <div className="absolute z-50 w-48 bg-[#1A1D27] border border-slate-700 rounded-md shadow-2xl py-1 overflow-hidden" style={{ left: props.contextMenu.x, top: props.contextMenu.y }}>
+    <div className="absolute z-50 w-48 bg-surface border border-slate-700 rounded-md shadow-2xl py-1 overflow-hidden" style={{ left: props.contextMenu.x, top: props.contextMenu.y }}>
       {PLOT_CANVAS_UI.tools.map(({ id, icon: Icon, label }) => (
         <button key={id} className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs transition-colors cursor-pointer ${props.selectionTool === id ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`} onClick={() => props.handleToolChange(id)}><Icon className="w-3.5 h-3.5" /> {label}</button>
       ))}

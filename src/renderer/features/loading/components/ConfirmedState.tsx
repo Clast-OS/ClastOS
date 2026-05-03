@@ -31,9 +31,9 @@ export const ConfirmedState: React.FC = () => {
             <LoadSummaryCard files={s.files} />
             {isCsv && (
                 <div className="w-full space-y-4">
-                    <div className="bg-[#1E2530] p-4 rounded-md border border-[#30363D] space-y-2 text-left">
+                    <div className="bg-elevated p-4 rounded-md border border-borderColor space-y-2 text-left">
                         <label className="text-xs text-gray-400 block">Assign tops to well</label>
-                        <select value={selectedWellId} onChange={(e) => { setSelectedWellId(e.target.value); s.setFormationTopsWellId(e.target.value || null); }} className="w-full bg-[#0F1117] border border-[#30363D] text-white text-sm rounded px-2 py-1.5 outline-none">
+                        <select value={selectedWellId} onChange={(e) => { setSelectedWellId(e.target.value); s.setFormationTopsWellId(e.target.value || null); }} className="w-full bg-base border border-borderColor text-white text-sm rounded px-2 py-1.5 outline-none">
                             <option value="">Select well...</option>
                             {wells.map((w) => <option key={w.well_id} value={w.well_id}>{w.well_name}</option>)}
                         </select>
@@ -49,13 +49,13 @@ export const ConfirmedState: React.FC = () => {
                             ⚠ Unit mismatch (CSV: {normalizedDepthUnit.toUpperCase()} · Proj: {projectUnit.toUpperCase()}). Auto-conversion applied.
                         </div>
                     )}
-                    <div className="bg-[#1E2530] p-4 rounded-md border border-[#30363D] space-y-3 text-left">
+                    <div className="bg-elevated p-4 rounded-md border border-borderColor space-y-3 text-left">
                         <p className="text-sm text-white font-medium">Map CSV columns</p>
                         <div className="grid grid-cols-2 gap-3">
                             {[{ label: 'Formation Names', value: formCol, onChange: setFormCol }, { label: 'Depth Values', value: depthCol, onChange: setDepthCol }].map(({ label, value, onChange }) => (
                                 <div key={label}>
                                     <label className="text-xs text-gray-400 mb-1 block">{label}</label>
-                                    <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full bg-[#0F1117] border border-[#30363D] text-white text-sm rounded px-2 py-1.5 outline-none">
+                                    <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full bg-base border border-borderColor text-white text-sm rounded px-2 py-1.5 outline-none">
                                         <option value="">Select column...</option>
                                         {csvHeaders.map((h) => <option key={h} value={h}>{h}</option>)}
                                     </select>

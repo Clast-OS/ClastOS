@@ -7,7 +7,7 @@ interface AutoLayoutTrackRowProps {
 
 export function AutoLayoutTrackRow({ track }: AutoLayoutTrackRowProps) {
     return (
-        <div className="flex flex-wrap items-center gap-2 text-[#D1D5DB]">
+        <div className="flex flex-wrap items-center gap-2 text-text-muted">
             <span>{track.curve_name}</span>
             <ColorSwatch color={track.color_hex} />
             <span>{track.color_hex}</span>

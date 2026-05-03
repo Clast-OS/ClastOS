@@ -27,15 +27,15 @@ const NewProjectPanel: React.FC<NewProjectPanelProps> = ({ onCancel, onSuccess }
 
     return (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 animate-in fade-in duration-200">
-            <div className="bg-[#161B22] border border-[#30363D] rounded-lg w-[480px] p-6 shadow-2xl space-y-6">
+            <div className="bg-surface border border-borderColor rounded-lg w-[480px] p-6 shadow-2xl space-y-6">
                 <h2 className="text-xl font-semibold font-inter">New Project</h2>
                 {error && <div className="text-red-400 text-sm bg-red-400/10 p-2 rounded border border-red-400/20">{error}</div>}
                 <ProjectFormFields name={name} location={location} onNameChange={setName} onBrowse={handleBrowse} />
                 <EPSGDropdown label="Coordinate System" value={coordSystem} onChange={setCoordSystem} />
                 <UnitSystemToggle unitSystem={unitSystem} onChange={setUnitSystem} />
                 <div className="flex gap-3 pt-2">
-                    <button onClick={onCancel} className="flex-1 bg-[#21262D] hover:bg-[#30363D] border border-[#30363D] rounded-[6px] py-2 text-sm font-medium transition-colors">Cancel</button>
-                    <button onClick={handleCreate} className="flex-1 bg-[#3B82F6] hover:bg-[#2563EB] text-white rounded-[6px] py-2 text-sm font-medium shadow-lg shadow-[#3B82F6]/20 transition-all active:scale-95">Create Project</button>
+                    <button onClick={onCancel} className="flex-1 bg-elevated hover:bg-borderColor border border-borderColor rounded-[6px] py-2 text-sm font-medium transition-colors">Cancel</button>
+                    <button onClick={handleCreate} className="flex-1 bg-accentColor hover:bg-accent-hover text-white rounded-[6px] py-2 text-sm font-medium shadow-lg shadow-accentColor/20 transition-all active:scale-95">Create Project</button>
                 </div>
             </div>
         </div>

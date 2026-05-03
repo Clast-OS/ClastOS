@@ -76,48 +76,48 @@ export const ImportWizardPanel = () => {
 
   return (
     <div className="fixed inset-0 z-[160] bg-black/40 backdrop-blur-[1px] flex items-end justify-center">
-      <div className="w-[min(1200px,96vw)] h-[min(88vh,900px)] mb-4 rounded-[6px] border border-[#2a3440] bg-[#0b1016] shadow-2xl flex flex-col overflow-hidden animate-[fadeIn_120ms_ease-out]">
-        <div className="px-4 py-3 border-b border-[#2a3440] flex items-center justify-between">
+      <div className="w-[min(1200px,96vw)] h-[min(88vh,900px)] mb-4 rounded-[6px] border border-elevated bg-[#0b1016] shadow-2xl flex flex-col overflow-hidden animate-[fadeIn_120ms_ease-out]">
+        <div className="px-4 py-3 border-b border-elevated flex items-center justify-between">
           <div>
             <h2 className="text-[14px] font-semibold text-slate-100">Import Wizard</h2>
             <p className="text-[12px] text-slate-400">PWLS-backed column mapping for RCA / SCAL imports</p>
           </div>
-          <button type="button" onClick={close} className="rounded-[6px] border border-[#2a3440] px-3 py-1.5 text-[12px] text-slate-200 hover:bg-[#11161d]">
+          <button type="button" onClick={close} className="rounded-[6px] border border-elevated px-3 py-1.5 text-[12px] text-slate-200 hover:bg-base">
             Close
           </button>
         </div>
 
-        <div className="px-4 py-3 border-b border-[#2a3440] grid grid-cols-[auto_auto_1fr_auto] gap-3 items-center text-[12px]">
+        <div className="px-4 py-3 border-b border-elevated grid grid-cols-[auto_auto_1fr_auto] gap-3 items-center text-[12px]">
           <label className="flex items-center gap-2 text-slate-300">
             <span>Type</span>
-            <select value={datasetType} onChange={(e) => setDatasetType(e.target.value as DatasetType)} className="bg-[#11161d] border border-[#2a3440] rounded-[6px] px-2 py-1">
+            <select value={datasetType} onChange={(e) => setDatasetType(e.target.value as DatasetType)} className="bg-base border border-elevated rounded-[6px] px-2 py-1">
               {DATASET_TYPES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </label>
           <label className="flex items-center gap-2 text-slate-300">
             <span>Target well</span>
-            <select value={selectedWellId ?? ''} onChange={(e) => setSelectedWell(e.target.value || null)} className="bg-[#11161d] border border-[#2a3440] rounded-[6px] px-2 py-1 min-w-[220px]">
+            <select value={selectedWellId ?? ''} onChange={(e) => setSelectedWell(e.target.value || null)} className="bg-base border border-elevated rounded-[6px] px-2 py-1 min-w-[220px]">
               <option value="">— project-level —</option>
               {wells.map((w) => <option key={w.well_id} value={w.well_id}>{w.well_name}</option>)}
             </select>
           </label>
           <label className="flex items-center gap-2 text-slate-300">
             <span>Lab vendor</span>
-            <input value={labVendor} onChange={(e) => setLabVendor(e.target.value)} placeholder="Core Labs, Weatherford…" className="w-full bg-[#11161d] border border-[#2a3440] rounded-[6px] px-2 py-1 text-slate-100" />
+            <input value={labVendor} onChange={(e) => setLabVendor(e.target.value)} placeholder="Core Labs, Weatherford…" className="w-full bg-base border border-elevated rounded-[6px] px-2 py-1 text-slate-100" />
           </label>
           <div className="justify-self-end flex gap-2 text-[11px] text-slate-400">
-            <span className="rounded-[999px] bg-[#11161d] border border-[#2a3440] px-2 py-1">wells {inventory?.wells ?? '—'}</span>
-            <span className="rounded-[999px] bg-[#11161d] border border-[#2a3440] px-2 py-1">datasets {inventory?.datasets ?? '—'}</span>
-            <span className="rounded-[999px] bg-[#11161d] border border-[#2a3440] px-2 py-1">curves {inventory?.curves ?? '—'}</span>
+            <span className="rounded-[999px] bg-base border border-elevated px-2 py-1">wells {inventory?.wells ?? '—'}</span>
+            <span className="rounded-[999px] bg-base border border-elevated px-2 py-1">datasets {inventory?.datasets ?? '—'}</span>
+            <span className="rounded-[999px] bg-base border border-elevated px-2 py-1">curves {inventory?.curves ?? '—'}</span>
           </div>
         </div>
 
-        <div className="px-4 py-3 border-b border-[#2a3440] grid grid-cols-[1fr_auto] gap-3 items-start">
+        <div className="px-4 py-3 border-b border-elevated grid grid-cols-[1fr_auto] gap-3 items-start">
           <div className="space-y-2">
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={handleDrop}
-              className="rounded-[6px] border border-dashed border-[#334155] bg-[#0f1720] px-3 py-4 text-[12px] text-slate-300"
+              className="rounded-[6px] border border-dashed border-scrollbar-thumb bg-[#0f1720] px-3 py-4 text-[12px] text-slate-300"
             >
               <p>Drop a CSV / TSV / XLSX file here, or choose one below.</p>
               <input
@@ -135,9 +135,9 @@ export const ImportWizardPanel = () => {
                 value={headerText}
                 onChange={(e) => setHeaderText(e.target.value)}
                 placeholder="Debug: paste a header row here (comma/tab/semicolon separated)"
-                className="flex-1 bg-[#11161d] border border-[#2a3440] rounded-[6px] px-3 py-2 text-[12px] text-slate-100"
+                className="flex-1 bg-base border border-elevated rounded-[6px] px-3 py-2 text-[12px] text-slate-100"
               />
-              <button type="button" onClick={() => void handleResolve()} className="rounded-[6px] border border-[#2a3440] bg-[#11161d] px-3 py-2 text-[12px] text-slate-200 hover:bg-[#18212b]">
+              <button type="button" onClick={() => void handleResolve()} className="rounded-[6px] border border-elevated bg-base px-3 py-2 text-[12px] text-slate-200 hover:bg-[#18212b]">
                 Resolve header
               </button>
             </div>
@@ -190,12 +190,12 @@ export const ImportWizardPanel = () => {
           <ColumnMappingGrid />
         </div>
 
-        <div className="px-4 py-3 border-t border-[#2a3440] flex items-center justify-between">
-          <button type="button" onClick={reset} className="rounded-[6px] border border-[#2a3440] px-3 py-2 text-[12px] text-slate-200 hover:bg-[#11161d]">
+        <div className="px-4 py-3 border-t border-elevated flex items-center justify-between">
+          <button type="button" onClick={reset} className="rounded-[6px] border border-elevated px-3 py-2 text-[12px] text-slate-200 hover:bg-base">
             Reset
           </button>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => void commitLearnings()} className="rounded-[6px] border border-[#2a3440] px-3 py-2 text-[12px] text-slate-200 hover:bg-[#11161d]">
+            <button type="button" onClick={() => void commitLearnings()} className="rounded-[6px] border border-elevated px-3 py-2 text-[12px] text-slate-200 hover:bg-base">
               Save mappings only
             </button>
             <button type="button" onClick={() => void commitDataset()} className="rounded-[6px] border border-sky-700 bg-sky-950/40 px-3 py-2 text-[12px] text-sky-200 hover:bg-sky-950/60">

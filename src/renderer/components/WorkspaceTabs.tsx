@@ -26,11 +26,11 @@ export default function WorkspaceTabs() {
           onDoubleClick={() => setEditingId(ws.id)}
           className={`flex items-center gap-1.5 px-3 h-full text-[12px] font-semibold cursor-pointer border-b-[2px] transition-colors ${
             ws.id === activeWorkspaceId
-              ? 'text-[#E2E8F0] border-[#3B82F6] bg-[#141922]'
-              : 'text-[#475569] border-transparent hover:text-[#94A3B8] hover:bg-[#11161E]'
+              ? 'text-text-primary border-accentColor bg-[#141922]'
+              : 'text-text-disabled border-transparent hover:text-text-secondary hover:bg-[#11161E]'
           }`}
         >
-          <LayoutGrid size={11} className="text-[#64748B] shrink-0" />
+          <LayoutGrid size={11} className="text-text-muted shrink-0" />
           {editingId === ws.id ? (
             <input
               autoFocus
@@ -45,7 +45,7 @@ export default function WorkspaceTabs() {
                   setEditingId(null)
                 }
               }}
-              className="bg-transparent text-[#E2E8F0] outline-none w-24"
+              className="bg-transparent text-text-primary outline-none w-24"
             />
           ) : (
             <span className="flex items-center gap-1">
@@ -53,7 +53,7 @@ export default function WorkspaceTabs() {
               {workspaces.length > 1 && (
                 <button
                   onClick={(e) => { e.stopPropagation(); deleteWorkspace(ws.id) }}
-                  className="text-[#475569] hover:text-[#E2E8F0] ml-0.5 text-[10px]"
+                  className="text-text-disabled hover:text-text-primary ml-0.5 text-[10px]"
                 >
                   ×
                 </button>
@@ -62,7 +62,7 @@ export default function WorkspaceTabs() {
           )}
         </div>
       ))}
-      <button onClick={handleAdd} className="px-1.5 h-full flex items-center text-[#475569] hover:text-[#94A3B8] transition-colors" title="New pane">
+      <button onClick={handleAdd} className="px-1.5 h-full flex items-center text-text-disabled hover:text-text-secondary transition-colors" title="New pane">
         <Plus size={13} />
       </button>
     </div>

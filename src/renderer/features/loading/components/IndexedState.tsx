@@ -32,11 +32,11 @@ export const IndexedState: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 gap-4 w-full">
-                <div className="bg-[#1E2530] p-4 rounded-md border border-[#30363D]">
+                <div className="bg-elevated p-4 rounded-md border border-borderColor">
                     <p className="text-2xl font-bold text-white">{files.length}</p>
                     <p className="text-[10px] text-gray-500 uppercase tracking-widest">Wells Added</p>
                 </div>
-                <div className="bg-[#1E2530] p-4 rounded-md border border-[#30363D]">
+                <div className="bg-elevated p-4 rounded-md border border-borderColor">
                     <p className="text-2xl font-bold text-white">{totalCurves}</p>
                     <p className="text-[10px] text-gray-500 uppercase tracking-widest">Curves Indexed</p>
                 </div>

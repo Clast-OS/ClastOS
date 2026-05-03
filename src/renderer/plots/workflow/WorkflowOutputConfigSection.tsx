@@ -19,7 +19,7 @@ export function WorkflowOutputConfigSection({
   onChangeCurveName,
   onChangeWriteEnabled,
 }: Props) {
-  const input = 'w-full rounded-[6px] border border-[#1E2530] bg-[#0F1117] px-2 py-1 text-xs text-slate-200'
+  const input = 'w-full rounded-[6px] border border-elevated bg-base px-2 py-1 text-xs text-slate-200'
   const update = (patch: Partial<OutputConfig>) => onChange({ ...value, ...patch })
   const changeConflict = (next: OutputConfig['onConflict']) => {
     if (next === 'overwrite') return update({ onConflict: next, suffix: '' })
@@ -30,13 +30,13 @@ export function WorkflowOutputConfigSection({
     <div className="space-y-2">
       <p className="text-xs uppercase tracking-widest text-slate-500">Save Configuration</p>
       {typeof writeEnabled === 'boolean' && onChangeWriteEnabled && (
-        <label className="flex items-center justify-between gap-3 rounded-[6px] border border-[#1E2530] bg-[#0F1117] px-3 py-2">
+        <label className="flex items-center justify-between gap-3 rounded-[6px] border border-elevated bg-base px-3 py-2">
           <span className="text-xs text-slate-300">Save result to project</span>
           <input
             type="checkbox"
             checked={writeEnabled}
             onChange={(event) => onChangeWriteEnabled(event.target.checked)}
-            className="h-4 w-4 rounded border-[#1E2530] bg-[#0D1117]"
+            className="h-4 w-4 rounded border-elevated bg-base"
           />
         </label>
       )}

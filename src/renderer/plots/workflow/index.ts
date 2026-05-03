@@ -18,7 +18,7 @@ export const WorkflowPlot: PlotRegistration = {
   subscribes: ['depths', 'wells'],
   node: {
     category: 'Source',
-    color: '#8B5CF6',
+    color: 'var(--color-agent)',
     inputs: [],
     outputs: [],
     defaultCanvasTemplate: null,

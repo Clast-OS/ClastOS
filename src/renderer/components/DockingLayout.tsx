@@ -87,7 +87,7 @@ export default function DockingLayout() {
 
   if (!workspace || !model) {
     return (
-      <div style={{ position: 'absolute', inset: 0, background: '#0F1117' }} className="flex items-center justify-center">
+      <div style={{ position: 'absolute', inset: 0, background: 'var(--color-base)' }} className="flex items-center justify-center">
         <p className="text-slate-600 text-sm">
           Open a plot from the Plot menu above
         </p>
@@ -99,7 +99,7 @@ export default function DockingLayout() {
     <div style={{
       position: 'absolute',
       top: 0, left: 0, right: 0, bottom: 0,
-      background: '#0F1117',
+      background: 'var(--color-base)',
     }}>
       <Layout
         model={model}
