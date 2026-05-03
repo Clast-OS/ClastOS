@@ -39,16 +39,8 @@ export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Pro
   }
   return (
     <div className="max-h-[85vh] space-y-3 overflow-y-auto rounded-[6px] border border-borderColor p-3 pr-2">
-      <div className="flex items-center justify-end gap-2 border-b border-borderColor pb-3">
-        <button type="button" onClick={onCancel} title="Close editor" className="rounded-[6px] border border-borderColor p-2 text-text-secondary hover:bg-elevated">
-          <X className="h-4 w-4" />
-        </button>
-        <button type="button" disabled={busy} onClick={() => void save()} title="Save contract" className="flex items-center gap-2 rounded-[6px] bg-agent px-3 py-2 text-sm text-white disabled:opacity-50">
-          <Save className="h-4 w-4" />Save
-        </button>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm text-text-primary">
+      <div className="flex flex-wrap items-center justify-end gap-3 border-b border-borderColor pb-3">
+        <label className="mr-auto flex items-center gap-2 text-sm text-text-primary">
           <input type="checkbox" checked={draft.active} onChange={(event) => update('active', event.target.checked)} />
           Active
         </label>
@@ -57,6 +49,12 @@ export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Pro
           <option value="run_with_approval">Run with approval</option>
           <option value="auto_run">Auto-run</option>
         </select>
+        <button type="button" onClick={onCancel} title="Close editor" className="rounded-[6px] border border-borderColor p-2 text-text-secondary hover:bg-elevated">
+          <X className="h-4 w-4" />
+        </button>
+        <button type="button" disabled={busy} onClick={() => void save()} title="Save contract" className="flex items-center gap-2 rounded-[6px] bg-agent px-3 py-2 text-sm text-white disabled:opacity-50">
+          <Save className="h-4 w-4" />Save
+        </button>
       </div>
       <UserNodeIoRows kind="inputs" rows={draft.inputs} onChange={(rows) => update('inputs', rows)} />
       <UserNodeIoRows kind="outputs" rows={draft.outputs} onChange={(rows) => update('outputs', rows)} />
