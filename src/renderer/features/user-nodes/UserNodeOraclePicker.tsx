@@ -24,43 +24,45 @@ export function UserNodeOraclePicker({ oracle }: Props) {
         Scope Oracle
       </p>
       <StatsBar stats={oracle.universe?.stats ?? null} />
-      <EntityPanel
-        label="Curves"
-        rows={oracle.visibleCurveGroups}
-        selected={oracle.selection.curve_name_filter}
-        onToggle={(id) => toggle('curve_name_filter', id)}
-        onSelectAll={(ids) => setList('curve_name_filter', ids)}
-        onClearAll={() => setList('curve_name_filter', [])}
-        matchingIds={matchingCurveNames}
-      />
-      <EntityPanel
-        label="Datasets"
-        rows={oracle.visibleDatasetGroups}
-        selected={oracle.selection.dataset_name_filter}
-        onToggle={(id) => toggle('dataset_name_filter', id)}
-        onSelectAll={(ids) => setList('dataset_name_filter', ids)}
-        onClearAll={() => setList('dataset_name_filter', [])}
-        matchingIds={matchingDatasetNames}
-      />
-      <EntityPanel
-        label="Wells"
-        rows={oracle.visibleWells}
-        selected={oracle.selection.well_ids}
-        onToggle={(id) => toggle('well_ids', id)}
-        onSelectAll={(ids) => setList('well_ids', ids)}
-        onClearAll={() => setList('well_ids', [])}
-        matchingIds={matchingWellIds}
-      />
-      <IntervalSelector
-        selection={oracle.selection.interval}
-        zones={oracle.universe?.zones ?? []}
-        onUpdate={(patch) => oracle.setSelection({
-          ...oracle.selection,
-          interval: { ...oracle.selection.interval, ...patch },
-        })}
-        wellNames={oracle.wellNames}
-        selectedWellIds={oracle.selection.well_ids}
-      />
+      <div className="grid gap-3 xl:grid-cols-4">
+        <EntityPanel
+          label="Curves"
+          rows={oracle.visibleCurveGroups}
+          selected={oracle.selection.curve_name_filter}
+          onToggle={(id) => toggle('curve_name_filter', id)}
+          onSelectAll={(ids) => setList('curve_name_filter', ids)}
+          onClearAll={() => setList('curve_name_filter', [])}
+          matchingIds={matchingCurveNames}
+        />
+        <EntityPanel
+          label="Datasets"
+          rows={oracle.visibleDatasetGroups}
+          selected={oracle.selection.dataset_name_filter}
+          onToggle={(id) => toggle('dataset_name_filter', id)}
+          onSelectAll={(ids) => setList('dataset_name_filter', ids)}
+          onClearAll={() => setList('dataset_name_filter', [])}
+          matchingIds={matchingDatasetNames}
+        />
+        <EntityPanel
+          label="Wells"
+          rows={oracle.visibleWells}
+          selected={oracle.selection.well_ids}
+          onToggle={(id) => toggle('well_ids', id)}
+          onSelectAll={(ids) => setList('well_ids', ids)}
+          onClearAll={() => setList('well_ids', [])}
+          matchingIds={matchingWellIds}
+        />
+        <IntervalSelector
+          selection={oracle.selection.interval}
+          zones={oracle.universe?.zones ?? []}
+          onUpdate={(patch) => oracle.setSelection({
+            ...oracle.selection,
+            interval: { ...oracle.selection.interval, ...patch },
+          })}
+          wellNames={oracle.wellNames}
+          selectedWellIds={oracle.selection.well_ids}
+        />
+      </div>
       <div className="rounded-[6px] border border-borderColor bg-base p-2 text-xs text-text-primary">
         {oracle.readiness.status === 'blocked' ? 'Blocked' : 'Ready'} · {oracle.scope?.summary ?? 'No selected scope'}
       </div>
