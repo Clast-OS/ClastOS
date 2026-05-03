@@ -26,6 +26,30 @@ def test_user_node_scoped_run_binds_curve_payload(workflow_client, tmp_path, mon
     }
 
 
+def test_user_node_scoped_run_can_persist_outputs(workflow_client, tmp_path, monkeypatch):
+    root = tmp_path / "global_nodes"
+    _write_node(root / "vsh", "vshale_user", name="Vshale", body=(
+        "def run(context, inputs, params):\n"
+        "    gr = inputs['gr']\n"
+        "    return {'curves': [{'name': 'VSH_SCOPE', 'depth': gr['depth'],"
+        " 'values': [v / 100.0 for v in gr['values']], 'unit': 'v/v',"
+        " 'well_id': gr['well_id'], 'dataset_id': gr['dataset_id'],"
+        " 'source_curve_id': gr['curve_id']}], 'summary': {}}\n"
+    ))
+    monkeypatch.setenv("CLASTOS_USER_NODE_LIBRARY", str(root))
+
+    res = workflow_client.post("/user-nodes/vshale_user/run-scoped-and-persist", json={
+        "scope": {"resolved": [_gamma_scope_row()]},
+        "outputConfig": {"target": "parent", "suffix": "", "onConflict": "overwrite"},
+    })
+
+    assert res.status_code == 200
+    saved = res.json()["persisted_outputs"][0]
+    assert saved["curve_name"] == "VSH_SCOPE"
+    curves = workflow_client.get("/curves", params={"well_id": saved["well_id"]}).json()
+    assert any(curve["curve_name"] == "VSH_SCOPE" for curve in curves)
+
+
 def _gamma_scope_row() -> dict:
     with get_db.locked_connection() as conn:
         row = conn.execute(

@@ -35,3 +35,11 @@ class UserNodeScopedRunInput(BaseModel):
     scope: dict[str, Any] = Field(default_factory=dict)
     params: dict[str, Any] = Field(default_factory=dict)
     timeout_seconds: float = 10.0
+
+
+class UserNodeScopedPersistInput(UserNodeScopedRunInput):
+    model_config = ConfigDict(populate_by_name=True)
+    output_config: OutputConfigSpec = Field(
+        default_factory=OutputConfigSpec,
+        validation_alias=AliasChoices("outputConfig", "output_config"),
+    )

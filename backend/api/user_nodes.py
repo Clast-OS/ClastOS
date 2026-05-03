@@ -1,13 +1,13 @@
 from fastapi import APIRouter, HTTPException, Query
 
 from services.user_nodes import (
-    UserNodeContract, UserNodePersistInput, UserNodeRunInput, UserNodeScopedRunInput,
-    get_user_node, list_user_nodes, read_sources, run_user_node,
-    run_user_node_and_persist, run_user_node_with_scope, save_project_contract,
+    UserNodeContract, UserNodePersistInput, UserNodeRunInput, UserNodeScopedPersistInput,
+    UserNodeScopedRunInput, get_user_node, list_user_nodes, read_sources, run_user_node,
+    run_user_node_and_persist, run_user_node_with_scope,
+    run_user_node_with_scope_and_persist, save_project_contract,
 )
 
 router = APIRouter(prefix="/user-nodes", tags=["user-nodes"])
-
 
 @router.get("")
 def get_nodes(
@@ -21,14 +21,12 @@ def get_nodes(
         nodes = [node for node in nodes if node.agent_visible]
     return {"nodes": nodes}
 
-
 @router.get("/{node_id}")
 def get_node(node_id: str):
     node = get_user_node(node_id)
     if node is None:
         raise HTTPException(status_code=404, detail="User node not found")
     return node
-
 
 @router.get("/{node_id}/source")
 def get_node_source(node_id: str):
@@ -61,6 +59,14 @@ def run_node(node_id: str, req: UserNodeRunInput):
 def run_scoped_node(node_id: str, req: UserNodeScopedRunInput):
     try:
         return run_user_node_with_scope(node_id, req)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{node_id}/run-scoped-and-persist")
+def run_scoped_and_persist_node(node_id: str, req: UserNodeScopedPersistInput):
+    try:
+        return run_user_node_with_scope_and_persist(node_id, req)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
