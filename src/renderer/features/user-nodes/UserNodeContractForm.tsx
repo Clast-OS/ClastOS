@@ -8,6 +8,7 @@ import { UserNodeParamRows } from './UserNodeParamRows'
 import { UserNodeSourceEditors } from './UserNodeSourceEditors'
 import { asPermission } from './userNodeContractDraft'
 import type { UserNodeEditorDraft } from './userNodeEditorDraft'
+import { usePropertiesStore } from '../../stores/propertiesStore'
 
 interface Props {
   draft: UserNodeEditorDraft
@@ -25,6 +26,7 @@ const setField = (
 export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const setContext = usePropertiesStore((state) => state.setContext)
   const update = (key: keyof UserNodeContractPayload, value: unknown) => onChange(setField(draft, key, value))
   const save = async () => {
     setBusy(true)
@@ -38,7 +40,11 @@ export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Pro
     }
   }
   return (
-    <div className="max-h-[85vh] space-y-3 overflow-y-auto rounded-[6px] border border-borderColor p-3 pr-2">
+    <div
+      className="max-h-[85vh] space-y-3 overflow-y-auto rounded-[6px] border border-borderColor p-3 pr-2"
+      onFocusCapture={() => setContext({ type: 'user_nodes' })}
+      onPointerDownCapture={() => setContext({ type: 'user_nodes' })}
+    >
       <div className="flex flex-wrap items-center justify-end gap-3 border-b border-borderColor pb-3">
         <label className="mr-auto flex items-center gap-2 text-sm text-text-primary">
           <input type="checkbox" checked={draft.active} onChange={(event) => update('active', event.target.checked)} />
