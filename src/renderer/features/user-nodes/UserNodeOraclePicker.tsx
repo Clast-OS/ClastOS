@@ -21,7 +21,7 @@ export function UserNodeOraclePicker({ oracle }: Props) {
   return (
     <div className="space-y-3 rounded-[6px] border border-borderColor bg-base p-3">
       <StatsBar stats={oracle.universe?.stats ?? null} />
-      <div className="grid gap-3 xl:grid-cols-2">
+      <div className="grid gap-3">
         <EntityPanel
           label="Curves"
           rows={oracle.visibleCurveGroups}
