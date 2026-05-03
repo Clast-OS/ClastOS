@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useProjectStore } from '../../shared/stores/projectStore'
 import { emptyUserNodeContract } from './userNodeContractDraft'
+import { useUserNodeEditorStore } from './userNodeEditorStore'
 import type { UserNodeRunResult } from './types'
 
 const state: { runs: Array<[string, Record<string, unknown>]> } = { runs: [] }
@@ -25,6 +26,7 @@ vi.mock('../../lib/backendJson', () => ({
 }))
 
 vi.mock('./api', () => ({
+  runScopedAndPersistUserNode: async () => result,
   runScopedUserNode: async (nodeId: string, payload: Record<string, unknown>) => {
     state.runs.push([nodeId, payload])
     return result
@@ -36,6 +38,7 @@ vi.mock('./api', () => ({
 afterEach(() => {
   state.runs = []
   useProjectStore.setState({ activeProject: null })
+  useUserNodeEditorStore.setState({ lastRunOutput: null, lastRunTone: 'result' })
   document.body.innerHTML = ''
 })
 
@@ -62,7 +65,7 @@ describe('UserNodeEditorRunPanel', () => {
     await act(async () => run?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(state.runs[0][0]).toBe('vsh')
     expect((state.runs[0][1].scope as { resolved: Array<{ curve_id: string }> }).resolved[0].curve_id).toBe('c1')
-    expect(host.textContent).toContain('"ok": true')
+    expect(useUserNodeEditorStore.getState().lastRunOutput).toContain('"ok": true')
     await act(async () => root.unmount())
   })
 })

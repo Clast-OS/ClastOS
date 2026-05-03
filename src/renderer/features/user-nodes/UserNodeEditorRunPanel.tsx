@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
 import { runScopedAndPersistUserNode, runScopedUserNode } from './api'
-import type { UserNodeRunResult } from './types'
 import { UserNodeOraclePicker } from './UserNodeOraclePicker'
 import { refreshProjectBrowserAfterUserNodePersist } from './userNodeProjectRefresh'
 import { useUserNodeOracle } from './useUserNodeOracle'
 import { UserNodeRunControls } from './UserNodeRunControls'
-import { UserNodeRunOutput } from './UserNodeRunOutput'
+import { useUserNodeEditorStore } from './userNodeEditorStore'
 import type { UserNodeEditorDraft } from './userNodeEditorDraft'
 
 interface Props { draft: UserNodeEditorDraft }
@@ -14,8 +13,8 @@ const outputConfig = { target: 'parent', suffix: '', onConflict: 'overwrite' }
 
 export function UserNodeEditorRunPanel({ draft }: Props) {
   const oracle = useUserNodeOracle(draft)
+  const setLastRunOutput = useUserNodeEditorStore((state) => state.setLastRunOutput)
   const params = useMemo(() => Object.fromEntries(draft.params.map((p) => [p.id, p.default ?? null])), [draft.params])
-  const [result, setResult] = useState<UserNodeRunResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [running, setRunning] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -23,16 +22,18 @@ export function UserNodeEditorRunPanel({ draft }: Props) {
     if (!oracle.scope || oracle.scope.resolved.length === 0) return
     setRunning(!persist)
     setSaving(persist)
-    setResult(null)
     setError(null)
+    setLastRunOutput(null)
     try {
       const next = persist
         ? await runScopedAndPersistUserNode(draft.id, { scope: oracle.scope, params, outputConfig })
         : await runScopedUserNode(draft.id, { scope: oracle.scope, params })
-      setResult(next)
+      setLastRunOutput(JSON.stringify(next, null, 2))
       if (persist) refreshProjectBrowserAfterUserNodePersist(next)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Run failed.')
+      const message = err instanceof Error ? err.message : 'Run failed.'
+      setError(message)
+      setLastRunOutput(message, 'error')
     } finally {
       setRunning(false)
       setSaving(false)
@@ -56,8 +57,6 @@ export function UserNodeEditorRunPanel({ draft }: Props) {
         onSave={() => void submit(true)}
       />
       {(error || oracle.error) && <p className="text-sm text-red-300">{error ?? oracle.error}</p>}
-      {result?.traceback && <UserNodeRunOutput tone="error" value={result.traceback} />}
-      {result && <UserNodeRunOutput value={JSON.stringify(result, null, 2)} />}
     </section>
   )
 }

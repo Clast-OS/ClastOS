@@ -2,6 +2,7 @@ import { Save, X } from 'lucide-react'
 import { useState } from 'react'
 import { saveProjectUserNode } from './api'
 import type { UserNodeContractPayload, UserNodeRecord } from './types'
+import { UserNodeEditorOutputPanel } from './UserNodeEditorOutputPanel'
 import { UserNodeIoRows } from './UserNodeIoRows'
 import { UserNodeParamRows } from './UserNodeParamRows'
 import { UserNodeSourceEditors } from './UserNodeSourceEditors'
@@ -37,7 +38,7 @@ export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Pro
     }
   }
   return (
-    <div className="space-y-3 rounded-[6px] border border-borderColor p-3">
+    <div className="max-h-[85vh] space-y-3 overflow-y-auto rounded-[6px] border border-borderColor p-3">
       <div className="flex items-center justify-end gap-2 border-b border-borderColor pb-3">
         <button type="button" onClick={onCancel} title="Close editor" className="rounded-[6px] border border-borderColor p-2 text-text-secondary hover:bg-elevated">
           <X className="h-4 w-4" />
@@ -61,6 +62,7 @@ export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Pro
       <UserNodeIoRows kind="outputs" rows={draft.outputs} onChange={(rows) => update('outputs', rows)} />
       <UserNodeParamRows rows={draft.params} onChange={(rows) => update('params', rows)} />
       <UserNodeSourceEditors value={draft} onChange={(value) => onChange({ ...draft, ...value })} />
+      <UserNodeEditorOutputPanel />
       {error && <p className="text-sm text-red-300">{error}</p>}
     </div>
   )
