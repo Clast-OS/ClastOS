@@ -20,11 +20,8 @@ export function UserNodeOraclePicker({ oracle }: Props) {
   const matchingWellIds = oracle.visibleWells.filter((row) => row.satisfies).map((row) => row.id)
   return (
     <div className="space-y-3 rounded-[6px] border border-borderColor bg-base p-3">
-      <p className="bg-base px-2 py-1 font-jetbrains text-xs font-bold uppercase tracking-[0.18em] text-text-secondary">
-        Scope Oracle
-      </p>
       <StatsBar stats={oracle.universe?.stats ?? null} />
-      <div className="grid gap-3 xl:grid-cols-4">
+      <div className="grid gap-3 xl:grid-cols-2">
         <EntityPanel
           label="Curves"
           rows={oracle.visibleCurveGroups}
