@@ -29,3 +29,9 @@ class UserNodePersistInput(UserNodeRunInput):
         default_factory=OutputConfigSpec,
         validation_alias=AliasChoices("outputConfig", "output_config"),
     )
+
+
+class UserNodeScopedRunInput(BaseModel):
+    scope: dict[str, Any] = Field(default_factory=dict)
+    params: dict[str, Any] = Field(default_factory=dict)
+    timeout_seconds: float = 10.0

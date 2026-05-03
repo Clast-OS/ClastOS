@@ -27,6 +27,16 @@ export async function runAndPersistUserNode(
   })
 }
 
+export async function runScopedUserNode(
+  nodeId: string,
+  payload: { scope: unknown; params?: Record<string, unknown>; timeout_seconds?: number },
+): Promise<UserNodeRunResult> {
+  return fetchBackendJson<UserNodeRunResult>(`/user-nodes/${nodeId}/run-scoped`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
 export async function saveProjectUserNode(
   payload: UserNodeContractPayload & UserNodeSourcePayload,
 ): Promise<UserNodeRecord> {

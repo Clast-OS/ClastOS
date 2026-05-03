@@ -9,6 +9,7 @@ const state = { calls: [] as unknown[] }
 type Payload = { id: string; name: string; python_path: string; python_source: string; inputs: { id: string }[]; outputs: { id: string }[]; params: { id: string }[] }
 
 vi.mock('./api', () => ({
+  runScopedUserNode: async () => undefined,
   saveProjectUserNode: async (payload: unknown) => {
     state.calls.push(payload)
     return { ...userNodeFixture, ...(payload as object) }

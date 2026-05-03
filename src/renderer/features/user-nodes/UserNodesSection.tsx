@@ -41,7 +41,6 @@ export function UserNodesSection() {
 
   const onSaved = (node: UserNodeRecord) => {
     setNodes((current) => [node, ...current.filter((item) => item.id !== node.id)])
-    editor.closeDraft()
   }
   const editDraft = (node: UserNodeRecord) => {
     editor.openExistingDraft(node)

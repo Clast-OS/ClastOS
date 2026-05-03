@@ -2,6 +2,7 @@ import { Save, X } from 'lucide-react'
 import { useState } from 'react'
 import { saveProjectUserNode } from './api'
 import type { UserNodeContractPayload, UserNodeRecord } from './types'
+import { UserNodeEditorRunPanel } from './UserNodeEditorRunPanel'
 import { UserNodeIoRows } from './UserNodeIoRows'
 import { UserNodeParamRows } from './UserNodeParamRows'
 import { UserNodeSourceEditors } from './UserNodeSourceEditors'
@@ -38,6 +39,14 @@ export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Pro
   }
   return (
     <div className="space-y-3 rounded-[6px] border border-[#30363D] p-3">
+      <div className="flex items-center justify-end gap-2 border-b border-[#30363D] pb-3">
+        <button type="button" onClick={onCancel} title="Close editor" className="rounded-[6px] border border-[#30363D] p-2 text-[#94A3B8] hover:bg-[#1E2530]">
+          <X className="h-4 w-4" />
+        </button>
+        <button type="button" disabled={busy} onClick={() => void save()} title="Save contract" className="flex items-center gap-2 rounded-[6px] bg-[#8B5CF6] px-3 py-2 text-sm text-white disabled:opacity-50">
+          <Save className="h-4 w-4" />Save
+        </button>
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm text-[#CBD5E1]">
           <input type="checkbox" checked={draft.active} onChange={(event) => update('active', event.target.checked)} />
@@ -53,11 +62,8 @@ export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Pro
       <UserNodeIoRows kind="outputs" rows={draft.outputs} onChange={(rows) => update('outputs', rows)} />
       <UserNodeParamRows rows={draft.params} onChange={(rows) => update('params', rows)} />
       <UserNodeSourceEditors value={draft} onChange={(value) => onChange({ ...draft, ...value })} />
+      <UserNodeEditorRunPanel draft={draft} />
       {error && <p className="text-sm text-red-300">{error}</p>}
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="rounded-[6px] border border-[#30363D] p-2 text-[#94A3B8] hover:bg-[#1E2530]"><X className="h-4 w-4" /></button>
-        <button type="button" disabled={busy} onClick={() => void save()} title="Save contract" className="flex items-center gap-2 rounded-[6px] bg-[#8B5CF6] px-3 py-2 text-sm text-white disabled:opacity-50"><Save className="h-4 w-4" />Save</button>
-      </div>
     </div>
   )
 }
