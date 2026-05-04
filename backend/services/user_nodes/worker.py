@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import io
 import importlib.util
 import json
 import sys
 import traceback
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
-
 
 class _Bindings(dict):
     def __init__(self, kind: str, values: dict[str, Any]):
@@ -20,17 +21,26 @@ class _Bindings(dict):
             f"Available {self._kind}s: {names}. Check the node contract ids."
         )
 
-
 def main() -> int:
     module_path, entry = sys.argv[1], sys.argv[2]
     payload = json.loads(sys.stdin.read())
+    stdout = io.StringIO()
+    stderr = io.StringIO()
     try:
-        result = _call(Path(module_path), entry, payload)
-        print(json.dumps({"status": "done", "outputs": _jsonable(result)}))
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            result = _call(Path(module_path), entry, payload)
+        _write({
+            "status": "done",
+            "outputs": _jsonable(result),
+            "console": _console(stdout, stderr),
+        })
     except Exception:
-        print(json.dumps({"status": "error", "traceback": traceback.format_exc()}))
+        _write({
+            "status": "error",
+            "console": _console(stdout, stderr),
+            "traceback": traceback.format_exc(),
+        })
     return 0
-
 
 def _call(path: Path, entry: str, payload: dict[str, Any]) -> Any:
     spec = importlib.util.spec_from_file_location("clastos_user_node", str(path))
@@ -45,7 +55,6 @@ def _call(path: Path, entry: str, payload: dict[str, Any]) -> Any:
         _Bindings("param", payload.get("params", {})),
     )
 
-
 def _jsonable(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(k): _jsonable(v) for k, v in value.items()}
@@ -59,6 +68,12 @@ def _jsonable(value: Any) -> Any:
         return _jsonable(value.item())
     return str(value)
 
+def _console(stdout: io.StringIO, stderr: io.StringIO) -> str | None:
+    text = "\n".join(part.strip() for part in (stdout.getvalue(), stderr.getvalue()) if part.strip())
+    return text or None
+
+def _write(payload: dict[str, Any]) -> None:
+    sys.__stdout__.write(json.dumps(payload))
 
 if __name__ == "__main__":
     raise SystemExit(main())

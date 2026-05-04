@@ -23,6 +23,7 @@ def run_user_node(node_id: str, request: UserNodeRunInput) -> UserNodeRunResult:
     duration_ms = (time.time() - start) * 1000.0
     if result.get("status") != "done":
         return UserNodeRunResult(node_id=node.id, status="error",
+                                 console=result.get("console"),
                                  traceback=result.get("traceback"), duration_ms=duration_ms)
     outputs = result.get("outputs")
     errors = [] if isinstance(outputs, dict) else ["User node must return a dictionary."]
@@ -30,6 +31,7 @@ def run_user_node(node_id: str, request: UserNodeRunInput) -> UserNodeRunResult:
         errors.extend(validate_outputs(node, outputs))
     return UserNodeRunResult(node_id=node.id, status="done" if not errors else "invalid_output",
                              outputs=outputs if isinstance(outputs, dict) else None,
+                             console=result.get("console"),
                              duration_ms=duration_ms, validation_errors=errors)
 
 

@@ -57,6 +57,7 @@ export interface UserNodeRunResult {
   node_id: string
   status: 'done' | 'error' | 'invalid_output'
   outputs?: Record<string, unknown> | null
+  console?: string | null
   traceback?: string | null
   duration_ms: number
   validation_errors: string[]

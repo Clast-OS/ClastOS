@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { runScopedAndPersistUserNode, runScopedUserNode } from './api'
+import { formatUserNodeRunResult } from './formatUserNodeRunResult'
 import { UserNodeOraclePicker } from './UserNodeOraclePicker'
 import { refreshProjectBrowserAfterUserNodePersist } from './userNodeProjectRefresh'
 import { useUserNodeOracle } from './useUserNodeOracle'
@@ -28,7 +29,7 @@ export function UserNodeEditorRunPanel({ draft }: Props) {
       const next = persist
         ? await runScopedAndPersistUserNode(draft.id, { scope: oracle.scope, params, outputConfig })
         : await runScopedUserNode(draft.id, { scope: oracle.scope, params })
-      setLastRunOutput(JSON.stringify(next, null, 2))
+      setLastRunOutput(formatUserNodeRunResult(next), next.traceback || next.validation_errors.length ? 'error' : 'result')
       if (persist) refreshProjectBrowserAfterUserNodePersist(next)
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Run failed.'

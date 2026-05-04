@@ -422,7 +422,7 @@ Tables split into `backend/database/tables/`:
 - **workflow_payloads.py** — JSON payload builders for scoped Curve data, tabular DataFrame rows, Well/Dataset summaries, and Project context
 - **workflow_scope_rows.py** — extracts and requirement-matches scoped curve rows using measurement, curve-name, and dataset-type hints
 - **subprocess_runner.py** — launches the user Python file through the worker process with JSON-only payloads
-- **worker.py** — child-process module loader that calls `run(context, inputs, params)`, normalizes top-level input/param keys, and serializes outputs or traceback with missing-key diagnostics
+- **worker.py** — child-process module loader that calls `run(context, inputs, params)`, normalizes top-level input/param keys, captures explicit stdout/stderr prints, and serializes outputs or traceback with missing-key diagnostics
 - **output_validate.py** — validates typed-dict output shape against declared contract outputs
 - **run_models.py** — request/result models for dry-run execution
 - **save.py** — validates safe node IDs and writes project-scoped `.node.json` contracts
@@ -439,11 +439,13 @@ Tables split into `backend/database/tables/`:
 - **types.ts** — renderer mirror of user-node contracts, registry records, dry-run results, and editable numeric parameter drafts
 - **UserNodesSection.tsx** — read-only Settings panel showing discovered nodes, scope, validation state, and Agent visibility
 - **UserNodeCard.tsx** — per-node Settings card with validation state and edit entrypoint only; manual JSON test-run access is no longer exposed here
-- **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params`/`outputConfig` form for dry-runs and explicit run-and-save execution
+- **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params`/`outputConfig` form for dry-runs and explicit run-and-save execution, rendering focused error/print/output sections instead of raw transport JSON
 - **UserNodeJsonBox.tsx** — JSON textarea field used by the dry-run form
+- **formatUserNodeRunResult.ts** — shared formatter that prioritizes traceback line info, captured Python `print(...)` output, validation errors, and summarized curve outputs for user-facing display
 - **userNodeProjectRefresh.ts** — refreshes the Project Browser after successful user-node persisted outputs
 - **userNodeProjectRefresh.test.ts** — coverage for refresh gating on `done` responses with persisted outputs
 - **UserNodeRunPanel.test.tsx** — jsdom coverage for dry-run, run-and-save payloads, and traceback rendering
+- **formatUserNodeRunResult.test.ts** — coverage that user-facing output hides transport metadata while preserving traceback and explicit print output
 - **UserNodeRunControls.tsx** — Scope Oracle execution controls with secondary Preview and primary Run & Save actions
 - **UserNodeEditorOutputPanel.tsx** — editor output viewer copy that distinguishes preview/save results
 - **UserNodeEditorRunPanel.test.tsx** — jsdom coverage that editor Preview dry-runs and Run & Save persists outputs then refreshes the Project Browser

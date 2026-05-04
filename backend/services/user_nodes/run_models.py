@@ -17,6 +17,7 @@ class UserNodeRunResult(BaseModel):
     node_id: str
     status: str
     outputs: dict[str, Any] | None = None
+    console: str | None = None
     traceback: str | None = None
     duration_ms: float
     validation_errors: list[str] = Field(default_factory=list)

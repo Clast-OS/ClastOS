@@ -1,9 +1,11 @@
 import { Play, Save } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { runAndPersistUserNode, runUserNode } from './api'
-import type { UserNodeRecord, UserNodeRunResult } from './types'
+import { formatUserNodeRunResult } from './formatUserNodeRunResult'
 import { refreshProjectBrowserAfterUserNodePersist } from './userNodeProjectRefresh'
 import { UserNodeJsonBox } from './UserNodeJsonBox'
+import { UserNodeRunOutput } from './UserNodeRunOutput'
+import type { UserNodeRecord, UserNodeRunResult } from './types'
 
 interface Props {
   node: UserNodeRecord
@@ -20,6 +22,8 @@ export function UserNodeRunPanel({ node }: Props) {
   const [result, setResult] = useState<UserNodeRunResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const text = result ? formatUserNodeRunResult(result) : null
+  const tone = result?.traceback || result?.validation_errors.length ? 'error' : undefined
 
   const submit = async (persist: boolean) => {
     setBusy(true)
@@ -59,7 +63,7 @@ export function UserNodeRunPanel({ node }: Props) {
         </button>
       </div>
       {error && <p className="text-sm text-red-300">{error}</p>}
-      {result && <pre className="max-h-64 overflow-auto rounded-[6px] bg-base p-3 font-jetbrains text-xs text-text-primary">{pretty(result)}</pre>}
+      {text && <UserNodeRunOutput value={text} tone={tone} />}
     </div>
   )
 }

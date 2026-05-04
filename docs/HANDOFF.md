@@ -5,6 +5,9 @@
 
 ## Completed
 
+- Captured explicit user-node Python `print(...)` output in the isolated worker and returned it separately from structured node outputs/tracebacks as `console`
+- Updated user-node dry-run results so the renderer can show focused sections for traceback line info, printed output, validation errors, summarized outputs, and saved curves instead of dumping the full transport JSON blob
+- Added backend regression coverage for Python `print(...)` capture and frontend formatter coverage that transport metadata like `duration_ms` stays out of the user-facing output
 - Moved the user-node editor `Python Output` panel below the source editor instead of keeping it in a wide-screen side rail
 - Updated the user-node contract form render test to lock in that stacked editor/output order
 - Improved the user-node child worker so top-level `inputs[...]` and `params[...]` misses now raise a targeted message that includes the missing key and the available binding ids

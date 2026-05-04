@@ -25,6 +25,19 @@ def test_user_node_run_executes_active_node(workflow_client, tmp_path, monkeypat
     assert res.json()["outputs"]["curves"][0]["values"] == [0.1, 0.2]
 
 
+def test_user_node_run_captures_print_output(workflow_client, tmp_path, monkeypatch):
+    root = tmp_path / "global_nodes"
+    _write_node(root / "log", "log_run", name="Log Run", body=(
+        "def run(context, inputs, params):\n"
+        "    print('hello from python')\n"
+        "    return {'summary': {'ok': True}}\n"
+    ))
+    monkeypatch.setenv("CLASTOS_USER_NODE_LIBRARY", str(root))
+    res = workflow_client.post("/user-nodes/log_run/run", json={})
+    assert res.status_code == 200
+    assert res.json()["console"] == "hello from python"
+
+
 def test_user_node_run_returns_traceback(workflow_client, tmp_path, monkeypatch):
     root = tmp_path / "global_nodes"
     _write_node(root / "bad", "bad_run", name="Bad Run", body=(
