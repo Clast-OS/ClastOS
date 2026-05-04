@@ -7,11 +7,8 @@ import { emptyUserNodeContract } from './userNodeContractDraft'
 import { useUserNodeEditorStore } from './userNodeEditorStore'
 import type { UserNodeRunResult } from './types'
 
-const state: { runs: Array<[string, Record<string, unknown>]> } = { runs: [] }
-const result: UserNodeRunResult = {
-  node_id: 'vsh', status: 'done', outputs: { summary: { ok: true } },
-  duration_ms: 1, validation_errors: [], persisted_outputs: [],
-}
+const state: { runs: Array<[string, Record<string, unknown>]>; saves: Array<[string, Record<string, unknown>]> } = { runs: [], saves: [] }
+const result: UserNodeRunResult = { node_id: 'vsh', status: 'done', outputs: { summary: { ok: true } }, duration_ms: 1, validation_errors: [], persisted_outputs: [{ curve_id: 'saved-1' }] }
 
 vi.mock('../../lib/backendJson', () => ({
   fetchBackendJson: async () => ({
@@ -26,7 +23,10 @@ vi.mock('../../lib/backendJson', () => ({
 }))
 
 vi.mock('./api', () => ({
-  runScopedAndPersistUserNode: async () => result,
+  runScopedAndPersistUserNode: async (nodeId: string, payload: Record<string, unknown>) => {
+    state.saves.push([nodeId, payload])
+    return result
+  },
   runScopedUserNode: async (nodeId: string, payload: Record<string, unknown>) => {
     state.runs.push([nodeId, payload])
     return result
@@ -36,36 +36,42 @@ vi.mock('./api', () => ({
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 afterEach(() => {
-  state.runs = []
+  state.runs = []; state.saves = []
   useProjectStore.setState({ activeProject: null })
   useUserNodeEditorStore.setState({ lastRunOutput: null, lastRunTone: 'result' })
   document.body.innerHTML = ''
 })
 
 describe('UserNodeEditorRunPanel', () => {
-  it('builds scope from requirements and runs saved user node code', async () => {
-    const { UserNodeEditorRunPanel } = await import('./UserNodeEditorRunPanel')
-    useProjectStore.setState({ activeProject: {
-      project_id: 'p1', project_name: 'Project', location: '', coordinate_system: 'EPSG:4326', unit_system: 'm',
-    } })
-    const draft = {
-      ...emptyUserNodeContract(),
-      id: 'vsh',
-      inputs: [{
-        id: 'gr', label: 'GR', type: 'Curve' as const, required: true, multiple: false,
-        requirements: { dataset_types: [], measurements: ['gamma_ray'], curve_names: [] },
-      }],
-    }
-    const host = document.createElement('div')
-    const root = createRoot(host)
-    document.body.appendChild(host)
-    await act(async () => { root.render(<UserNodeEditorRunPanel draft={draft} />) })
-    await act(async () => { await Promise.resolve(); await Promise.resolve() })
-    const run = Array.from(host.querySelectorAll('button')).find((item) => item.textContent?.includes('Run'))
+  it('previews and saves scoped user-node output curves', async () => {
+    let refreshes = 0
+    const { host, root } = await renderPanel(async () => { refreshes += 1 })
+    const run = button(host, 'Preview')
     await act(async () => run?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(state.runs[0][0]).toBe('vsh')
     expect((state.runs[0][1].scope as { resolved: Array<{ curve_id: string }> }).resolved[0].curve_id).toBe('c1')
     expect(useUserNodeEditorStore.getState().lastRunOutput).toContain('"ok": true')
+    const save = button(host, 'Run & Save')
+    await act(async () => save?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(state.saves[0][0]).toBe('vsh')
+    expect(state.saves[0][1].outputConfig).toEqual({ target: 'parent', suffix: '', onConflict: 'overwrite' })
+    expect(refreshes).toBe(1)
     await act(async () => root.unmount())
   })
 })
+
+async function renderPanel(refreshProjectBrowser?: () => Promise<void>) {
+  const { UserNodeEditorRunPanel } = await import('./UserNodeEditorRunPanel')
+  useProjectStore.setState({ activeProject: project(), refreshProjectBrowser })
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  document.body.appendChild(host)
+  await act(async () => { root.render(<UserNodeEditorRunPanel draft={draft()} />) })
+  await act(async () => { await Promise.resolve(); await Promise.resolve() })
+  return { host, root }
+}
+
+const button = (host: HTMLElement, text: string) => Array.from(host.querySelectorAll('button')).find((item) => item.textContent?.includes(text))
+const project = () => ({ project_id: 'p1', project_name: 'Project', location: '', coordinate_system: 'EPSG:4326', unit_system: 'm' as const })
+const draft = () => ({ ...emptyUserNodeContract(), id: 'vsh', inputs: [input()] })
+const input = () => ({ id: 'gr', label: 'GR', type: 'Curve' as const, required: true, multiple: false, requirements: { dataset_types: [], measurements: ['gamma_ray'], curve_names: [] } })

@@ -23,10 +23,10 @@ export function UserNodeRunControls(props: Props) {
       <button type="button" onClick={props.onRefresh} title="Refresh test scope" className="ml-auto rounded-[6px] border border-borderColor p-2 text-text-secondary hover:bg-elevated">
         <RefreshCw className="h-4 w-4" />
       </button>
-      <button type="button" disabled={props.disabled} onClick={props.onRun} className="flex items-center gap-2 rounded-[6px] bg-agent px-3 py-2 text-sm text-white disabled:opacity-50">
-        <Play className="h-4 w-4" />{props.running ? 'Running' : 'Run'}
+      <button type="button" disabled={props.disabled} onClick={props.onRun} className="flex items-center gap-2 rounded-[6px] border border-borderColor px-3 py-2 text-sm text-text-primary hover:bg-elevated disabled:opacity-50">
+        <Play className="h-4 w-4" />{props.running ? 'Running' : 'Preview'}
       </button>
-      <button type="button" disabled={props.disabled} onClick={props.onSave} className="flex items-center gap-2 rounded-[6px] border border-borderColor px-3 py-2 text-sm text-text-primary hover:bg-elevated disabled:opacity-50">
+      <button type="button" disabled={props.disabled} onClick={props.onSave} className="flex items-center gap-2 rounded-[6px] bg-agent px-3 py-2 text-sm text-white disabled:opacity-50">
         <Save className="h-4 w-4" />{props.saving ? 'Saving' : 'Run & Save'}
       </button>
     </div>

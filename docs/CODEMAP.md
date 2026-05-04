@@ -444,6 +444,9 @@ Tables split into `backend/database/tables/`:
 - **userNodeProjectRefresh.ts** — refreshes the Project Browser after successful user-node persisted outputs
 - **userNodeProjectRefresh.test.ts** — coverage for refresh gating on `done` responses with persisted outputs
 - **UserNodeRunPanel.test.tsx** — jsdom coverage for dry-run, run-and-save payloads, and traceback rendering
+- **UserNodeRunControls.tsx** — Scope Oracle execution controls with secondary Preview and primary Run & Save actions
+- **UserNodeEditorOutputPanel.tsx** — editor output viewer copy that distinguishes preview/save results
+- **UserNodeEditorRunPanel.test.tsx** — jsdom coverage that editor Preview dry-runs and Run & Save persists outputs then refreshes the Project Browser
 - **UserNodeContractForm.tsx** — Settings contract editor shell for metadata, activation, Agent permission, and structured row sections
 - **UserNodeIoRows.tsx** — structured input/output row editor with matching hints and output metadata
 - **UserNodeParamRows.tsx** — structured parameter row editor with defaults, units, min/max, and select options

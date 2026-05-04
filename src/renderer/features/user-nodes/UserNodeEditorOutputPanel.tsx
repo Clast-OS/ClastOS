@@ -15,7 +15,7 @@ export function UserNodeEditorOutputPanel() {
         <UserNodeRunOutput value={output} tone={tone === 'error' ? 'error' : undefined} />
       ) : (
         <div className="rounded-[6px] bg-surface p-3 font-jetbrains text-xs text-text-secondary">
-          Run the node from the Scope Oracle tab to see the latest output here.
+          Preview or save the node from the Scope Oracle tab to see the latest output here.
         </div>
       )}
     </section>
