@@ -2,7 +2,8 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
-import { rememberUserNode } from '../../features/user-nodes/userNodeRegistryCache'
+import type { UserNodeRecord } from '../../features/user-nodes/types'
+import { clearUserNodeCache, rememberUserNode } from '../../features/user-nodes/userNodeRegistryCache'
 import { userNodeFixture } from '../../features/user-nodes/userNodeTestFixture'
 import { useWorkflowStore } from '../../stores/workflowStore'
 import { UserNodeWorkflowProperties } from './UserNodeWorkflowProperties'
@@ -12,6 +13,7 @@ import { UserNodeWorkflowProperties } from './UserNodeWorkflowProperties'
 describe('UserNodeWorkflowProperties', () => {
   it('renders method models and grouped config from the user-node contract', () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    clearUserNodeCache()
     rememberUserNode({
       ...userNodeFixture,
       id: 'sp_vsh',
@@ -38,6 +40,21 @@ describe('UserNodeWorkflowProperties', () => {
     act(() => Array.from(host.querySelectorAll('button')).find((button) => button.textContent === 'Config')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(host.textContent).toContain('RT cutoff')
     expect((host.querySelector('input[placeholder="Vsh_GR"]') as HTMLInputElement | null)?.value).toBe('VSH_SP')
+    act(() => root.unmount())
+  })
+
+  it('does not crash on legacy cached records without methods', () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    clearUserNodeCache()
+    const legacy = { ...userNodeFixture, id: 'legacy', methods: undefined } as unknown as UserNodeRecord
+    rememberUserNode(legacy)
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    const nodeId = state.addNode(workflowId, 'user_node:legacy', { x: 0, y: 0 })
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    act(() => root.render(<UserNodeWorkflowProperties workflowId={workflowId} nodeId={nodeId} type="user_node:legacy" config={{}} outputConfig={{ target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }} wells={[]} onChangeOutput={() => {}} />))
+    expect(host.textContent).toContain('Shared parameters')
     act(() => root.unmount())
   })
 })

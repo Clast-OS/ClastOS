@@ -1,17 +1,30 @@
 import type { UserNodeInput, UserNodeMethod, UserNodeParam, UserNodeRecord } from '../../features/user-nodes/types'
 
 export function userNodeMethods(node: UserNodeRecord): UserNodeMethod[] {
-  if (node.methods.length > 0) return node.methods
+  const methods = Array.isArray(node.methods) ? node.methods : []
+  if (methods.length > 0) return methods
   const method = userNodeMethodParam(node)
   return method?.options.map((id) => ({ id, label: id, params: [] })) ?? []
 }
 
 export function userNodeMethodParam(node: UserNodeRecord) {
-  return node.params.find((param) => (
+  return userNodeParams(node).find((param) => (
     param.type === 'select'
-    && param.options.length > 1
+    && (param.options ?? []).length > 1
     && /method|model/i.test(`${param.id} ${param.label}`)
   ))
+}
+
+export function userNodeInputs(node: UserNodeRecord): UserNodeInput[] {
+  return Array.isArray(node.inputs) ? node.inputs : []
+}
+
+export function userNodeOutputs(node: UserNodeRecord) {
+  return Array.isArray(node.outputs) ? node.outputs : []
+}
+
+export function userNodeParams(node: UserNodeRecord): UserNodeParam[] {
+  return Array.isArray(node.params) ? node.params : []
 }
 
 export function defaultMethod(node: UserNodeRecord) {
@@ -47,7 +60,7 @@ export function paramsForTab(
   const methodParam = userNodeMethodParam(node)
   const method = userNodeMethods(node).find((item) => item.id === methodId)
   const methodIds = new Set(method?.params ?? [])
-  return node.params.filter((param) => {
+  return userNodeParams(node).filter((param) => {
     if (param.id === methodParam?.id) return false
     const belongs = param.method === methodId || methodIds.has(param.id)
     if (tab === 'models') return belongs

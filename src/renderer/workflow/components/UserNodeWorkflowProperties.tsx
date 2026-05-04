@@ -10,17 +10,12 @@ import type { OutputConfig } from '../types'
 import { WorkflowOutputConfigSection } from '../../plots/workflow/WorkflowOutputConfigSection'
 import { WorkflowPropertiesTabs } from '../../plots/workflow/WorkflowPropertiesTabs'
 import { UserNodeParamControl } from './UserNodeParamControl'
-import { defaultMethod, groupedParams, paramsForTab, userNodeMethodParam, userNodeMethods } from './userNodePropertiesModel'
+import { defaultMethod, groupedParams, paramsForTab, userNodeInputs, userNodeMethodParam, userNodeMethods, userNodeOutputs } from './userNodePropertiesModel'
 
-interface Props {
-  workflowId: string; nodeId: string; type: string; config: Record<string, unknown>
-  outputConfig: OutputConfig; wells: Well[]; onChangeOutput: (config: OutputConfig) => void
-}
-
-const PREFIX = 'user_node:'
+interface Props { workflowId: string; nodeId: string; type: string; config: Record<string, unknown>; outputConfig: OutputConfig; wells: Well[]; onChangeOutput: (config: OutputConfig) => void }
 
 export function UserNodeWorkflowProperties(props: Props) {
-  const userNodeId = props.type.slice(PREFIX.length)
+  const userNodeId = props.type.slice('user_node:'.length)
   const [record, setRecord] = useState(() => getCachedUserNode(userNodeId) ?? null)
   const [activeTab, setActiveTab] = useState<'config' | 'save'>('config')
   const updateNodeConfig = useWorkflowStore((s) => s.updateNodeConfig)
@@ -36,20 +31,22 @@ export function UserNodeWorkflowProperties(props: Props) {
   const patchParam = (id: string, value: unknown) => patch({ params: { ...params, [id]: value } })
   if (!record) return <p className="text-xs text-slate-500">Loading user node contract...</p>
   const hasModels = methods.length > 1
+  const inputs = userNodeInputs(record)
+  const outputs = userNodeOutputs(record)
   const configParams = paramsForTab(record, selected, 'config')
   const modelParams = paramsForTab(record, selected, 'models')
-  const curveName = record.outputs.find((output) => output.type === 'Curve')?.label ?? record.name
+  const curveName = outputs.find((output) => output.type === 'Curve')?.label ?? record.name
   const datasetOptions = Array.from(new Set(props.wells.flatMap((well) => well.datasets.map((dataset) => dataset.name)))).sort()
   return <div className="space-y-3">
     {hasModels && <WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} configLabel="Models" saveLabel="Config" />}
     {(!hasModels || activeTab === 'save') && <>
-      <ParamGroups groups={groupedParams(configParams, record.inputs)} params={params} onChange={patchParam} />
-      {record.outputs.some((output) => output.type === 'Curve') && <WorkflowOutputConfigSection value={props.outputConfig} onChange={props.onChangeOutput} datasetOptions={datasetOptions} curveName={String(props.config.curveName ?? curveName)} writeEnabled={props.config.writeEnabled !== false} onChangeCurveName={(value) => patch({ curveName: value })} onChangeWriteEnabled={(value) => patch({ writeEnabled: value })} />}
+      <ParamGroups groups={groupedParams(configParams, inputs)} params={params} onChange={patchParam} />
+      {outputs.some((output) => output.type === 'Curve') && <WorkflowOutputConfigSection value={props.outputConfig} onChange={props.onChangeOutput} datasetOptions={datasetOptions} curveName={String(props.config.curveName ?? curveName)} writeEnabled={props.config.writeEnabled !== false} onChangeCurveName={(value) => patch({ curveName: value })} onChangeWriteEnabled={(value) => patch({ writeEnabled: value })} />}
     </>}
     {hasModels && activeTab === 'config' && <div className="space-y-3 rounded-[6px] border border-elevated bg-base p-3">
       <Header running={running} onRun={() => { setRunning(true); void runWorkflow(props.workflowId).finally(() => setRunning(false)) }} />
       <label className="space-y-1 text-[11px] text-slate-300"><span>Method</span><select className="w-full rounded-[6px] border border-elevated bg-base px-2 py-2 text-sm text-slate-200" value={selected ?? ''} onChange={(event) => patchMethod(event.target.value, record, params, patch)}>{methods.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label>
-      <ParamGroups groups={groupedParams(modelParams, record.inputs)} params={params} onChange={patchParam} empty="No method-specific parameters" />
+      <ParamGroups groups={groupedParams(modelParams, inputs)} params={params} onChange={patchParam} empty="No method-specific parameters" />
     </div>}
   </div>
 }
