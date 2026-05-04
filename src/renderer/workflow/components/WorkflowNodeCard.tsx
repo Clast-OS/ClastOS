@@ -4,6 +4,8 @@ import type { NodeExecutionMode, NodeStatus } from '../types'
 import { usePropertiesStore } from '../../stores/propertiesStore'
 import { useWorkflowStore } from '../../stores/workflowStore'
 import { getNodeByType } from '../nodes'
+import { resolveUserNodeLabel } from '../nodes/userNodeLabel'
+import { isUserNodeType } from '../nodes/userNode'
 import { WorkflowNodePortPairRow } from './WorkflowNodePortPairRow'
 
 interface WorkflowNodeData {
@@ -42,9 +44,11 @@ export const WorkflowNodeCard = memo(({ data }: NodeProps) => {
   const rowCount = Math.max(registration.inputs.length, registration.outputs.length)
   const inputStart = Math.floor((rowCount - registration.inputs.length) / 2)
   const outputStart = Math.floor((rowCount - registration.outputs.length) / 2)
-  const label = typeof node.config.nodeLabel === 'string' && node.config.nodeLabel.trim()
-    ? node.config.nodeLabel
-    : registration.displayName
+  const label = isUserNodeType(workflowData.nodeType)
+    ? resolveUserNodeLabel(workflowData.nodeType, node.config.nodeLabel)
+    : typeof node.config.nodeLabel === 'string' && node.config.nodeLabel.trim()
+      ? node.config.nodeLabel
+      : registration.displayName
 
   return (
     <div onClick={selectNode} className="overflow-hidden rounded-[6px] border border-elevated shadow-xl" style={{ background: 'var(--color-surface)', width: node.widthPx }}>

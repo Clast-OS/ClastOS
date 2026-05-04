@@ -9,6 +9,8 @@
 - Added active-workspace tab detection so the dock can pass the focused workflow id into the palette for drag/drop without relying on the old inline `WorkflowView` panel
 - Added renderer regression coverage for the new dock tab and the workspace-layout active-tab helper
 - Removed the old fixed-width inner sidebar shells from both `Explorer` and `Palette` so each tab now fills the dock all the way to the canvas edge without the stray internal vertical divider
+- Fixed workflow user-node labels so both new nodes and old persisted `User Node <id>` cards resolve to the saved node-editor contract name instead of the internal slug, while still preserving real custom workflow labels
+- Added a small renderer-side user-node registry cache so workflow registration/default config can synchronously reuse the saved contract name after list/save calls
 - Captured explicit user-node Python `print(...)` output in the isolated worker and returned it separately from structured node outputs/tracebacks as `console`
 - Updated user-node dry-run results so the renderer shows traceback line info, printed output, validation errors, or a quiet success message instead of dumping the full transport JSON blob
 - Added backend regression coverage for Python `print(...)` capture and frontend formatter coverage that transport metadata like `duration_ms` stays out of the user-facing output
