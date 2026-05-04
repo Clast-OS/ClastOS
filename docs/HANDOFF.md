@@ -6,6 +6,7 @@
 ## Completed
 
 - Improved the user-node child worker so top-level `inputs[...]` and `params[...]` misses now raise a targeted message that includes the missing key and the available binding ids
+- Normalized whitespace around user-node input and param ids for direct editor runs and workflow-scoped runs, fixing contracts that saved ids like `sp `
 - Added backend regression coverage for the `inputs["sp"]` failure mode so contract/code mismatches stay easy to diagnose
 - Added a backend user-node contract registry beside the legacy Agent/workflow implementation
 - The registry discovers `.node.json` contracts from `CLASTOS_USER_NODE_LIBRARY` / `~/ClastOS/UserNodes` and the active project `UserNodes/`, with project contracts overriding global contracts by ID

@@ -36,7 +36,7 @@ def _node() -> UserNodeRecord:
         contract_path="node.json",
         inputs=[
             _input("gr", "Curve", measurements=["gamma_ray"]),
-            _input("rhob", "Curve", curve_names=["RHOB"]),
+            _input("rhob ", "Curve", curve_names=["RHOB"]),
             _input("well", "Well"),
             _input("dataset", "Dataset", curve_names=["RHOB"]),
             _input("project", "Project"),

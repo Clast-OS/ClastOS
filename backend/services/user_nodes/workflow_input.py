@@ -14,9 +14,9 @@ def build_workflow_request(conn, node: UserNodeRecord, scope: dict | None, confi
 
 
 def _params(node: UserNodeRecord, config: dict) -> dict:
-    defaults = {item.id: item.default for item in node.params}
+    defaults = {item.id.strip(): item.default for item in node.params}
     overrides = config.get("params") if isinstance(config.get("params"), dict) else {}
-    return {**defaults, **overrides}
+    return {**defaults, **{str(k).strip(): v for k, v in overrides.items()}}
 
 
 def _unit_system(conn) -> str:

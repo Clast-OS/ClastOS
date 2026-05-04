@@ -16,8 +16,8 @@ def test_user_node_run_executes_active_node(workflow_client, tmp_path, monkeypat
 
     res = workflow_client.post("/user-nodes/vshale_user/run", json={
         "context": {"unit_system": "m"},
-        "inputs": {"gr": {"values": [0.1, 0.2]}},
-        "params": {"gr_min": 10},
+        "inputs": {"gr ": {"values": [0.1, 0.2]}},
+        "params": {"gr_min ": 10},
     })
 
     assert res.status_code == 200

@@ -23,7 +23,7 @@ def bind_inputs(conn, node: UserNodeRecord, scope: dict | None) -> dict:
         if value is _MISSING and item.required:
             raise ValueError(f"Required user-node input `{item.id}` could not be bound.")
         if value is not _MISSING:
-            values[item.id] = value
+            values[item.id.strip()] = value
     return values
 
 

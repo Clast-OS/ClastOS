@@ -10,7 +10,7 @@ from typing import Any
 
 class _Bindings(dict):
     def __init__(self, kind: str, values: dict[str, Any]):
-        super().__init__(values)
+        super().__init__({str(k).strip(): v for k, v in values.items()})
         self._kind = kind
 
     def __missing__(self, key: object):
