@@ -1,4 +1,3 @@
-"""Vshale computation for workflow nodes."""
 from __future__ import annotations
 
 from typing import Any
@@ -9,17 +8,14 @@ from petrophysics.equations.vshale import METHODS
 from petrophysics.equations.vshale.base import normalize_igr
 from services.workflow_vshale_endpoints import resolve_endpoint, row_config, stats
 
+from .scope_rows import vshale_scope_rows
 from .zone_mask import build_zone_mask
 
 
 def compute_vshale(
     conn, scope: dict[str, Any], config: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    resolved = scope.get("resolved") or []
-    if resolved:
-        return [_compute_single(conn, row, config) for row in resolved]
-    # Legacy single-well scope dict
-    return [_compute_single(conn, scope, config)]
+    return [_compute_single(conn, row, config) for row in vshale_scope_rows(scope, config)]
 
 
 def _compute_single(
@@ -30,7 +26,6 @@ def _compute_single(
     well_name = primary.get("well_name", "")
     dataset_id = primary["dataset_id"]
     intervals = primary.get("zones") or primary.get("intervals") or []
-
     rows = conn.execute(
         "SELECT depth, value, quality_flag FROM curve_data WHERE curve_id = ? ORDER BY depth",
         [curve_id],

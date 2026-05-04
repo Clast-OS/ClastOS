@@ -6,10 +6,12 @@ interface Props {
   readiness: ScopeReadiness;
   onPass: () => void;
   isPassing: boolean;
+  targetLabel?: string | null;
 }
 
-export function ReadinessCard({ readiness, onPass, isPassing }: Props) {
+export function ReadinessCard({ readiness, onPass, isPassing, targetLabel }: Props) {
   const { status, blockers, warnings } = readiness;
+  const target = targetLabel?.trim() || 'connected node';
 
   return (
     <div className={`rounded-lg border p-3 flex flex-col gap-3 transition-colors ${
@@ -27,7 +29,7 @@ export function ReadinessCard({ readiness, onPass, isPassing }: Props) {
             status === 'warning' ? 'text-amber-500' :
             'text-red-500'
           }`}>
-            {status === 'ready' ? 'Ready for Vshale' :
+            {status === 'ready' ? `Ready for ${target}` :
              status === 'warning' ? 'Ready with Warnings' :
              'Blocked'}
           </span>
@@ -64,7 +66,7 @@ export function ReadinessCard({ readiness, onPass, isPassing }: Props) {
             : 'bg-blue-600 text-white hover:bg-blue-500 shadow-lg shadow-blue-900/20'
         }`}
       >
-        {isPassing ? 'Processing...' : 'Pass to Vshale Node'}
+        {isPassing ? 'Processing...' : `Pass to ${target}`}
         {!isPassing && <ArrowRight size={14} />}
       </button>
     </div>

@@ -12,6 +12,8 @@ import { readScopeOracleUniverse, useScopeOracleEffects } from './useScopeOracle
 import { getNodeByType } from '../nodes';
 import type { OracleUniverse, ScopeSelection, ScopeRequirement, ScopeReadiness, ScopeV1Contract } from '../contracts/scopeV1';
 import { mergeUniverses } from './scopeUniverseMerge';
+import { isUserNodeType } from '../nodes/userNode';
+import { resolveUserNodeLabel } from '../nodes/userNodeLabel';
 
 interface Props { workflowId: string; nodeId: string; config: Record<string, unknown> }
 
@@ -311,6 +313,26 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   };
 
   const isConnected = edges.some(e => e.sourceNodeId === nodeId);
+  const targetNodeLabel = useMemo(() => {
+    const targetLabels = edges
+      .filter((item) => item.sourceNodeId === nodeId)
+      .map((edge) => nodes.find((item) => item.id === edge.targetNodeId))
+      .filter((targetNode): targetNode is NonNullable<typeof targetNode> => Boolean(targetNode))
+      .map((targetNode) => {
+        const registration = getNodeByType(targetNode.type);
+        if (!registration) return null;
+        if (isUserNodeType(targetNode.type)) {
+          return resolveUserNodeLabel(targetNode.type, targetNode.config.nodeLabel);
+        }
+        return typeof targetNode.config.nodeLabel === 'string' && targetNode.config.nodeLabel.trim()
+          ? targetNode.config.nodeLabel.trim()
+          : registration.displayName;
+      })
+      .filter((label): label is string => Boolean(label));
+    if (targetLabels.length === 0) return null;
+    if (targetLabels.length === 1) return targetLabels[0];
+    return `${targetLabels.length} downstream nodes`;
+  }, [edges, nodeId, nodes]);
 
   // Matching IDs/names scoped to what's currently visible in each panel (after cross-filtering).
   // This keeps the badge denominator and the "Match" button consistent with the visible rows.
@@ -396,6 +418,7 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
         readiness={readiness}
         onPass={onPass}
         isPassing={isPassing}
+        targetLabel={targetNodeLabel}
       />
     </div>
   );

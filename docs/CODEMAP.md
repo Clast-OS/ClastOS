@@ -537,7 +537,9 @@ Tables split into `backend/database/tables/`:
 - **components/scopePickerSummary.ts** — closed-state summary text helper for reconstructed Scope pickers
 - **components/ScopeSummaryStats.tsx** — compact top summary cards for project/match/valid counts
 - **components/ScopeLivePreview.tsx** — live scope resolution preview with local estimates first, backend warnings/counts when available
-- **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs the emitted `scope`/`wells` outputs to the current selection so downstream nodes do not keep stale well lists after a scope edit, re-fetches the oracle universe after project-browser refresh events, and hydrates from the last cached universe so the readiness card does not flash `Blocked` while properties remount
+- **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs emitted outputs, hydrates from cached universes during refresh, and labels readiness for one target or multiple downstream nodes when a shared Scope fans out
+- **components/ReadinessCard.tsx** — Scope readiness/action card with target-aware copy for one downstream consumer or shared fan-out
+- **components/ReadinessCard.test.tsx** — jsdom/server-render coverage for downstream target labels in Scope readiness copy
 - **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers used by Scope/Vshale preview filtering
 - **components/scopeQueryTypes.ts** — recovered ScopeQuery interface for wells/datasets/curves/zones
 - **components/useScopeOptions.ts** — project-browser-driven well, dataset, mnemonic, measurement, and zone option narrowing plus local preview counts for Scope, including `zoneNamesByDataset` for zone repopulation
@@ -716,6 +718,7 @@ Tables split into `backend/database/tables/`:
 - **curve_data.py** — curve data and depth-range queries
 - **workflow_scope.py** — M1 scope resolution against wells, datasets, aliases, and formation_tops
 - **workflow_vshale.py** — Vshale workflow execution; now honors `gr_min_source` / `gr_max_source`, manual endpoint inputs, and full-row endpoint overrides during workflow runs
+- **workflow_vshale/scope_rows.py** — filters shared multi-requirement Scope contracts down to the Vshale input requirement before calculation
 - **workflow_vshale_endpoints.py** — shared Vshale endpoint-source resolution for manual/default/stat/global endpoint selection, full-row override lookup, and shorthand `gr_min` / `gr_max` normalization
 - **workflow_vshale_config.py** — normalizes shorthand Vshale config into the existing endpoint-source/manual shape before workflow execution
 - **petrophysics_operator/** — agent-facing orchestration package that resolves GR-capable wells, builds one single-well Vshale workflow spec per target, executes the runs, and aggregates an operator-level summary
@@ -731,6 +734,7 @@ Tables split into `backend/database/tables/`:
 - **tests/test_petrophysics_operator_success.py** — service-level success coverage for single-well, single-well-name, and all-wells Vshale orchestration, including `/projects/wells` visibility of saved `Vsh_Results` curves
 - **tests/test_petrophysics_operator_failures.py** — service-level failure coverage for `no_data` and explicit missing-GR well reporting
 - **tests/test_workflow_vshale_shorthand.py** — regression coverage proving shorthand `gr_min` / `gr_max` maps to the same workflow summary outputs as the legacy manual-endpoint path
+- **tests/test_workflow_vshale_scope_filter.py** — regression coverage for one Scope feeding multiple requirements while Vshale consumes only gamma-ray rows
 
 ## Electron Main Process (src/main/)
 - **main.ts** — Entry point (90 lines)

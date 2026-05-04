@@ -1,10 +1,16 @@
-# ClastOS Handoff — User Node Missing-Key Diagnostics
+# ClastOS Handoff — Shared Scope Fan-Out
 
 **Last agent:** Codex
 **Date:** 2026-05-04
 
 ## Completed
 
+- Implemented shared Scope fan-out for Vshale by filtering `scope.resolved` to the Vshale input requirement before compute, so one Scope can include GR plus other method/node requirements without Vshale consuming the wrong curve rows
+- Added `backend/services/workflow_vshale/scope_rows.py` for consumer-side Scope row filtering with default `measurement=gamma_ray` behavior and optional `input_requirement` / `inputRequirement` config override
+- Updated Scope Oracle readiness copy to label multiple downstream consumers as `N downstream nodes` instead of implying the Scope has only one target
+- Added backend regression coverage where one Scope resolves both `GAMMA` and `RHOB`, while Vshale consumes only the gamma row
+- Updated the Scope Oracle cached-universe renderer test to include a real Scope → Vshale graph edge
+- Verification passed: `python -m pytest backend/tests/test_workflow_vshale_scope_filter.py -q`, `python -m pytest tests/ -v -q` from `backend/`, `npm run typecheck --silent`, `npm run lint --silent`, and `npm run test --silent`
 - Moved the workflow node palette out of the workflow canvas and into the left dock as a first-class `Palette` tab beside `Explorer`
 - Added active-workspace tab detection so the dock can pass the focused workflow id into the palette for drag/drop without relying on the old inline `WorkflowView` panel
 - Added renderer regression coverage for the new dock tab and the workspace-layout active-tab helper
@@ -64,13 +70,14 @@
 
 ## Next
 
-- Wire the Scope Oracle UI to author `requirements[]` from downstream user-node contracts, starting with Curve inputs
+- Add explicit built-in SP Vshale semantics only after the petrophysics decision is approved; the fan-out plumbing is now ready for it
 - Add Wiki registry indexing and connect `agent_visible` nodes to the future Agent Orchestrator V2
 
 ## Warnings
 
-- The repo still contains unrelated modified and untracked files; this handoff only covers the user-node workflow execution slice
+- The repo still contains unrelated modified and untracked files; this handoff only covers the shared Scope fan-out slice
+- `docs/ProductBible.md` is referenced by AGENTS.md but is absent from this checkout, so no petrophysics method decision was invented
 - Existing legacy Agent and workflow node paths remain active by design
-- User-node workflow execution can bind multiple typed inputs from one Scope payload; backend Scope supports multiple requirements, but the UI still authors one requirement at a time
+- User-node workflow execution can bind multiple typed inputs from one Scope payload; backend Scope supports multiple requirements, and Vshale now consumes only its matching requirement
 - User Python still cannot touch DuckDB; it only returns JSON, and the service layer persists validated Curve outputs
 - The subprocess is isolated from the app process and receives typed payloads only, but full OS-level sandboxing/import allowlists remain future hardening work

@@ -124,10 +124,23 @@ describe('WorkflowProperties', () => {
     const host = document.createElement('div')
     const root = createRoot(host)
     document.body.appendChild(host)
+    const scopeId = useWorkflowStore.getState().addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const vshaleId = useWorkflowStore.getState().addNode(
+      workflowId,
+      'vshale',
+      { x: 120, y: 0 },
+      { nodeLabel: 'Vshale' },
+    )
+    useWorkflowStore.getState().addEdge(workflowId, {
+      sourceNodeId: scopeId,
+      sourcePortId: 'scope',
+      targetNodeId: vshaleId,
+      targetPortId: 'scope',
+    })
     act(() => root.render(
       <ScopeOraclePanel
         workflowId={workflowId}
-        nodeId="scope-1"
+        nodeId={scopeId}
         config={{
           requirement: { axis: 'measurement', value: 'gamma_ray', source: 'manual_override' },
           selection: {
