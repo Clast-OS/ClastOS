@@ -79,7 +79,7 @@ const ProjectBrowser: React.FC = () => {
     const { handleCurveInspect, handleDatasetInspect, handleWellInspect } = useProjectBrowserInspectActions(projectUnit, setActiveWell, setCurrentView, inspectProjectCurve, inspectProjectDataset, inspectProjectWell, activeProject);
 
     return (
-        <div ref={containerRef} className="flex flex-col h-full w-[240px] bg-base border-r border-elevated relative" tabIndex={0} onMouseDown={() => containerRef.current?.focus()} onKeyDown={handleKeyDown}>
+        <div ref={containerRef} className="relative flex h-full w-full min-w-0 flex-col bg-base" tabIndex={0} onMouseDown={() => containerRef.current?.focus()} onKeyDown={handleKeyDown}>
             {renaming && (
                 <div className="absolute left-0 right-0 top-10 mx-2 z-50 bg-surface border border-accentColor rounded-[6px] p-2 flex flex-col gap-2 shadow-2xl">
                     <span className="text-[10px] text-text-secondary">Rename to:</span>

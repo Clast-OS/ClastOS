@@ -28,7 +28,7 @@ export function WorkflowNodePalette({ workflowId }: Props) {
   }, [])
 
   return (
-    <div className="w-48 shrink-0 overflow-y-auto border-r border-elevated bg-base">
+    <div className="h-full w-full overflow-y-auto bg-base">
       <div className="border-b border-elevated px-3 py-2 text-xs uppercase tracking-widest text-slate-500">Node Palette</div>
       {groups.map(({ category, nodes }) => (
         <div key={category}>

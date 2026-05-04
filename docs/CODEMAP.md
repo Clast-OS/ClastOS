@@ -684,7 +684,7 @@ Tables split into `backend/database/tables/`:
 - **TopNav.tsx** — primary top navigation; Workflow opens from dedicated button (`src/renderer/components/TopNav.tsx:5`)
 - **TopNavPlotMenu.tsx** — Plot dropdown menu (Workflow excluded)
 - **CanvasFolder.tsx** — CanvasFolderHeader.tsx, CanvasList.tsx
-- **ProjectBrowser.tsx** — well canvas list filtered by `persistedCanvasIds` (see `useProjectBrowserOpenActions.ts`); ProjectBrowserDock.tsx, ProjectFormFields.tsx
+- **ProjectBrowser.tsx** — well canvas list filtered by `persistedCanvasIds` (see `useProjectBrowserOpenActions.ts`); now fills the full dock tab width instead of keeping the old fixed-width inner sidebar shell
 - **ProjectBrowserDock.tsx** — now hosts `Explorer | Palette | Zones` tabs and routes the workflow node palette into the left dock based on the active workspace tab
 - **activeWorkspaceTab.ts** — extracts the selected FlexLayout tab id/component from the active workspace layout so dock UI can react to the focused plot
 - **ProjectBrowserDock.test.tsx** — jsdom coverage that the dock exposes a Palette tab and passes the active workflow id through to the palette
