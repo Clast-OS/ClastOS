@@ -5,8 +5,11 @@
 
 ## Completed
 
+- Moved the workflow node palette out of the workflow canvas and into the left dock as a first-class `Palette` tab beside `Explorer`
+- Added active-workspace tab detection so the dock can pass the focused workflow id into the palette for drag/drop without relying on the old inline `WorkflowView` panel
+- Added renderer regression coverage for the new dock tab and the workspace-layout active-tab helper
 - Captured explicit user-node Python `print(...)` output in the isolated worker and returned it separately from structured node outputs/tracebacks as `console`
-- Updated user-node dry-run results so the renderer can show focused sections for traceback line info, printed output, validation errors, summarized outputs, and saved curves instead of dumping the full transport JSON blob
+- Updated user-node dry-run results so the renderer shows traceback line info, printed output, validation errors, or a quiet success message instead of dumping the full transport JSON blob
 - Added backend regression coverage for Python `print(...)` capture and frontend formatter coverage that transport metadata like `duration_ms` stays out of the user-facing output
 - Moved the user-node editor `Python Output` panel below the source editor instead of keeping it in a wide-screen side rail
 - Updated the user-node contract form render test to lock in that stacked editor/output order

@@ -1,27 +1,31 @@
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, FolderOpen, Layers } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FileCode2, FolderOpen, Layers } from 'lucide-react'
 import ProjectBrowser from './ProjectBrowser'
 import { useDockResize } from './useDockResize'
+import { usePlotInstanceStore } from '../stores/plotInstanceStore'
+import { useWorkspaceStore } from '../stores/workspaceStore'
+import { getActiveWorkspaceTab } from './activeWorkspaceTab'
+import { WorkflowNodePalette } from '../workflow/components/WorkflowNodePalette'
 import { ZonesTabPanel } from '../features/wellCanvas/ZoneCreator/ZonesTabPanel'
 
-type Tab = 'explorer' | 'zones'
-
-interface Props {
-  width: number
-  collapsed: boolean
-  onToggle: () => void
-  onResize: (w: number) => void
-}
+type Tab = 'explorer' | 'palette' | 'zones'
+interface Props { width: number; collapsed: boolean; onToggle: () => void; onResize: (w: number) => void }
 
 export default function ProjectBrowserDock({ width, collapsed, onToggle, onResize }: Props) {
   const { onMouseDown } = useDockResize({ onResize, edge: 'right' })
   const [tab, setTab] = useState<Tab>('explorer')
+  const layout = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === s.activeWorkspaceId)?.layout)
+  const activeTab = getActiveWorkspaceTab(layout)
+  const workflowId = usePlotInstanceStore((s) => {
+    if (activeTab?.component !== 'workflow') return null
+    const config = s.instances[activeTab.documentId]?.config as { workflowId?: string } | undefined
+    return typeof config?.workflowId === 'string' ? config.workflowId : null
+  })
 
   if (collapsed) {
     return (
       <div className="w-8 h-full bg-base border-r border-elevated flex flex-col items-center pt-2 shrink-0">
-        <button type="button" onClick={onToggle} aria-label="Expand project browser"
-          className="p-1 text-slate-500 hover:text-slate-300 transition-colors">
+        <button type="button" onClick={onToggle} aria-label="Expand project browser" className="p-1 text-slate-500 hover:text-slate-300 transition-colors">
           <ChevronRight className="w-4 h-4" />
         </button>
       </div>
@@ -36,19 +40,23 @@ export default function ProjectBrowserDock({ width, collapsed, onToggle, onResiz
             className={`flex items-center gap-1 px-3 py-1.5 text-[11px] border-b-2 transition-colors ${tab === 'explorer' ? 'border-blue-500 text-white' : 'border-transparent text-slate-500 hover:text-slate-300'}`}>
             <FolderOpen className="w-3 h-3" /><span className="uppercase tracking-widest font-jetbrains">Explorer</span>
           </button>
+          <button type="button" onClick={() => setTab('palette')} title="Palette"
+            className={`flex items-center gap-1 px-3 py-1.5 text-[11px] border-b-2 transition-colors ${tab === 'palette' ? 'border-cyan-500 text-white' : 'border-transparent text-slate-500 hover:text-slate-300'}`}>
+            <FileCode2 className="w-3 h-3" /><span className="uppercase tracking-widest font-jetbrains">Palette</span>
+          </button>
           <button type="button" onClick={() => setTab('zones')} title="Zones"
             className={`flex items-center gap-1 px-3 py-1.5 text-[11px] border-b-2 transition-colors ${tab === 'zones' ? 'border-purple-500 text-white' : 'border-transparent text-slate-500 hover:text-slate-300'}`}>
             <Layers className="w-3 h-3" /><span className="uppercase tracking-widest font-jetbrains">Zones</span>
           </button>
           <div className="ml-auto">
-            <button type="button" onClick={onToggle} aria-label="Collapse project browser"
-              className="p-1 mr-1 text-slate-500 hover:text-slate-300 transition-colors">
+            <button type="button" onClick={onToggle} aria-label="Collapse project browser" className="p-1 mr-1 text-slate-500 hover:text-slate-300 transition-colors">
               <ChevronLeft className="w-3 h-3" />
             </button>
           </div>
         </div>
         <div className="flex-1 overflow-hidden">
           {tab === 'explorer' && <ProjectBrowser />}
+          {tab === 'palette' && <WorkflowNodePalette workflowId={workflowId} />}
           {tab === 'zones' && <ZonesTabPanel />}
         </div>
       </div>

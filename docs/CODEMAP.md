@@ -519,7 +519,7 @@ Tables split into `backend/database/tables/`:
 ### Workflow UI Components
 - **fetchBackend.ts** — shared HTTP client for backend API with retries and default headers; src/renderer/lib/fetchBackend.ts, src/renderer/lib/fetchBackend.test.ts
 - **components/WorkflowToolbar.tsx** — top execution-mode toolbar
-- **components/WorkflowNodePalette.tsx** — left palette of draggable categorized workflow nodes, now also listing active valid user nodes as draft cards
+- **components/WorkflowNodePalette.tsx** — dock-hosted palette of draggable categorized workflow nodes, now also listing active valid user nodes as draft cards
 - **components/WorkflowNodeCard.tsx** — custom React Flow node renderer
 - **components/WorkflowNodePortPairRow.tsx** — paired input/output row renderer
 - **components/WorkflowRunStatusPanel.tsx** — execution status panel with SSE streaming
@@ -685,7 +685,10 @@ Tables split into `backend/database/tables/`:
 - **TopNavPlotMenu.tsx** — Plot dropdown menu (Workflow excluded)
 - **CanvasFolder.tsx** — CanvasFolderHeader.tsx, CanvasList.tsx
 - **ProjectBrowser.tsx** — well canvas list filtered by `persistedCanvasIds` (see `useProjectBrowserOpenActions.ts`); ProjectBrowserDock.tsx, ProjectFormFields.tsx
-- **ProjectBrowserDock.tsx** — now hosts `Explorer | Zones | Node Palette` tabs (`src/renderer/components/ProjectBrowserDock.tsx:16`)
+- **ProjectBrowserDock.tsx** — now hosts `Explorer | Palette | Zones` tabs and routes the workflow node palette into the left dock based on the active workspace tab
+- **activeWorkspaceTab.ts** — extracts the selected FlexLayout tab id/component from the active workspace layout so dock UI can react to the focused plot
+- **ProjectBrowserDock.test.tsx** — jsdom coverage that the dock exposes a Palette tab and passes the active workflow id through to the palette
+- **activeWorkspaceTab.test.ts** — coverage for active-tab extraction from FlexLayout workspace JSON
 - **PropertiesDock.tsx** — PropertiesDockContent.tsx, CanvasPropertiesWrapper.tsx
 - **PropertiesDockContent.tsx** — scroll container for long properties tabs before routing to node/canvas property views
 - **DocumentPane.tsx** — DocumentTabBar.tsx, DocumentRenderer.tsx, DocumentPaneLaunchButtons.tsx

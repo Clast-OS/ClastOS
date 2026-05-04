@@ -19,7 +19,6 @@ import type { PlotComponentProps } from '../plots/types'
 import { useWorkflowStore } from '../stores/workflowStore'
 import { validateConnection } from '../workflow/connectionValidator'
 import { WorkflowNodeCard } from '../workflow/components/WorkflowNodeCard'
-import { WorkflowNodePalette } from '../workflow/components/WorkflowNodePalette'
 import { WorkflowToolbar } from '../workflow/components/WorkflowToolbar'
 import type { NodeExecutionMode, NodeStatus } from '../workflow/types'
 
@@ -167,7 +166,6 @@ export default function WorkflowView(props: PlotComponentProps) {
     <div className="flex h-full w-full flex-col bg-base">
       <WorkflowToolbar workflowId={workflowId} />
       <div className="flex flex-1 overflow-hidden">
-        <WorkflowNodePalette workflowId={workflowId} />
         <div ref={flowRef} className="flex-1">
           <ReactFlow nodes={nodes} edges={edges} defaultViewport={{ x: 0, y: 0, zoom: 1 }} onDrop={onDrop} onConnect={onConnect} onDragOver={onDragOver} onEdgesDelete={onEdgesDelete} onEdgesChange={onEdgesChange} onNodesChange={onNodesChange} onNodesDelete={onNodesDelete} onNodeDragStop={onNodeDragStop} nodeTypes={nodeTypes} proOptions={{ hideAttribution: true }}>
             <Background variant={BackgroundVariant.Dots} color="var(--color-elevated)" gap={24} size={1} />
