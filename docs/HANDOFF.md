@@ -1,10 +1,18 @@
-# ClastOS Handoff — Shared Scope Fan-Out
+# ClastOS Handoff — User Node Models/Config
 
 **Last agent:** Codex
 **Date:** 2026-05-04
 
 ## Completed
 
+- Added optional user-node contract `methods[]` plus param `scope` / `method` metadata so user-authored nodes can describe method families and input-specific parameter sets without custom frontend code
+- Extended normalized user-node records and renderer types to carry methods and scoped params through `/user-nodes`
+- Added generic workflow user-node properties: `Models` appears when a contract has multiple methods or a select method/model param; `Config` groups parameters by `input:<id>`, `pair:<ids>`, `row`, or matching input-id prefixes
+- Reused existing workflow output naming for user nodes with Curve outputs, so Config can expose curve name, save target, conflict behavior, and write toggle
+- User-node workflow persistence now honors `curveName` and `writeEnabled`, so the Config tab’s curve output controls affect saved curves instead of being decorative
+- Workflow execution now passes a selected user-node method into `params["method"]` unless the contract already provides a method select param id
+- Added backend coverage that a selected user-node workflow method reaches Python, and renderer coverage for method tabs, grouped two-curve params, and curve-output naming defaults
+- Verification passed: `python -m pytest backend/tests/test_workflow_user_nodes.py -q`, `python -m pytest tests/ -v -q` from `backend/`, `npm run typecheck --silent`, `npm run lint --silent`, and `npm run test --silent`
 - Implemented shared Scope fan-out for Vshale by filtering `scope.resolved` to the Vshale input requirement before compute, so one Scope can include GR plus other method/node requirements without Vshale consuming the wrong curve rows
 - Added `backend/services/workflow_vshale/scope_rows.py` for consumer-side Scope row filtering with default `measurement=gamma_ray` behavior and optional `input_requirement` / `inputRequirement` config override
 - Updated Scope Oracle readiness copy to label multiple downstream consumers as `N downstream nodes` instead of implying the Scope has only one target
@@ -70,12 +78,13 @@
 
 ## Next
 
-- Add explicit built-in SP Vshale semantics only after the petrophysics decision is approved; the fan-out plumbing is now ready for it
+- Add editor affordances for authoring `methods[]` visually; for now, users can get Models via either `methods[]` in `.node.json` or a select param named/labelled method/model
+- Add explicit built-in SP Vshale semantics only after the petrophysics decision is approved; the fan-out and user-node property plumbing are now ready for it
 - Add Wiki registry indexing and connect `agent_visible` nodes to the future Agent Orchestrator V2
 
 ## Warnings
 
-- The repo still contains unrelated modified and untracked files; this handoff only covers the shared Scope fan-out slice
+- The repo still contains unrelated modified and untracked files; this handoff covers the user-node Models/Config properties slice
 - `docs/ProductBible.md` is referenced by AGENTS.md but is absent from this checkout, so no petrophysics method decision was invented
 - Existing legacy Agent and workflow node paths remain active by design
 - User-node workflow execution can bind multiple typed inputs from one Scope payload; backend Scope supports multiple requirements, and Vshale now consumes only its matching requirement

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from .models import AgentPermission, NodeInput, NodeOutput, NodeParam, NodeScope
+from .models import AgentPermission, NodeInput, NodeMethod, NodeOutput, NodeParam, NodeScope
 
 
 class UserNodeRecord(BaseModel):
@@ -18,6 +18,7 @@ class UserNodeRecord(BaseModel):
     inputs: list[NodeInput] = Field(default_factory=list)
     outputs: list[NodeOutput] = Field(default_factory=list)
     params: list[NodeParam] = Field(default_factory=list)
+    methods: list[NodeMethod] = Field(default_factory=list)
     wiki_page_path: str | None = None
     active: bool
     valid: bool

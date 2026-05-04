@@ -409,35 +409,35 @@ Tables split into `backend/database/tables/`:
   - Covers the exported `run_in_thread(...)` / `resume_in_thread(...)` bridge pausing on approval, resuming via persisted history, and falling back to the stored thread approval id even after the transient approval map/profile cache is cleared
 
 ## User Node Registry (backend/services/user_nodes/)
-- **models.py** — UI-defined user-node contract models: inputs, outputs, params, Python path, Wiki link, active state, and Agent execution permission
-- **record.py** — normalized registry record returned to API consumers, including scope, code hash, validation errors, and `agent_visible`
+- **models.py** — UI-defined user-node contract models: inputs, outputs, params, optional methods/param scopes, Python path, Wiki link, active state, and Agent execution permission
+- **record.py** — normalized registry record returned to API consumers, including methods, scope, code hash, validation errors, and `agent_visible`
 - **paths.py** — resolves the global library from `CLASTOS_USER_NODE_LIBRARY` or `~/ClastOS/UserNodes`, plus active project `UserNodes/`
 - **load.py** — parses `.node.json` contracts and validates linked Python files without executing them
 - **python_check.py** — AST-only check for `run(context, inputs, params)`
 - **registry.py** — discovers global/project contracts and applies project-over-global ID precedence
 - **run.py** — validates active/valid status and orchestrates dry-run execution for one user node
-- **persist.py** — runs validated user nodes and persists Curve outputs through the existing workflow curve-output service
-- **workflow_input.py** — builds workflow run requests for user nodes, combining context, typed input bindings, whitespace-normalized params, and timeout
+- **persist.py** — runs validated user nodes and persists Curve outputs through the existing workflow curve-output service, honoring workflow curve-name and write-enable config
+- **workflow_input.py** — builds workflow run requests for user nodes, combining context, typed input bindings, whitespace-normalized params, selected method, and timeout
 - **workflow_bindings.py** — maps Scope `resolved` rows into declared user-node inputs, including Curve, DataFrame, Well, Dataset, Project, and whitespace-normalized input ids
 - **workflow_payloads.py** — JSON payload builders for scoped Curve data, tabular DataFrame rows, Well/Dataset summaries, and Project context
 - **workflow_scope_rows.py** — extracts and requirement-matches scoped curve rows using measurement, curve-name, and dataset-type hints
 - **subprocess_runner.py** — launches the user Python file through the worker process with JSON-only payloads
 - **worker.py** — child-process module loader that calls `run(context, inputs, params)`, normalizes top-level input/param keys, captures explicit stdout/stderr prints, and serializes outputs or traceback with missing-key diagnostics
 - **output_validate.py** — validates typed-dict output shape against declared contract outputs
-- **run_models.py** — request/result models for dry-run execution
+- **run_models.py** — request/result models for dry-run/persist execution, including workflow curve-name and write-enable aliases
 - **save.py** — validates safe node IDs and writes project-scoped `.node.json` contracts
 - **test_user_nodes_contract_save.py** — endpoint coverage for project contract writes and unsafe ID rejection
 - **test_user_nodes_registry.py** — endpoint coverage for global/project override, Agent visibility, and invalid Python entrypoints
 - **test_user_nodes_runner.py** — endpoint coverage for successful dry-runs, traceback capture, inactive-node rejection, and missing input key diagnostics
 - **test_user_nodes_persist.py** — endpoint coverage for run-and-persist curve writes and missing persistence fields
 - **test_user_node_workflow_bindings.py** — service coverage for multi-input Scope binding into typed user-node payloads
-- **test_workflow_user_nodes.py** — workflow-run coverage for `user_node:{id}` execution from Scope to saved Curve output
+- **test_workflow_user_nodes.py** — workflow-run coverage for `user_node:{id}` execution from Scope to saved Curve output and selected-method params
 - **test_workflow_scope_multi_requirement.py** — workflow-run coverage for `requirements[]` Scope output feeding GR+RHOB into a user node
 
 ## User Nodes Frontend (src/renderer/features/user-nodes/)
 - **api.ts** — frontend client for list, dry-run, run-and-persist, and project contract save endpoints; normalizes numeric parameter drafts before contract save
 - **userNodeRegistryCache.ts** — in-memory cache of discovered/saved user-node contracts so workflow registration and canvas labels can resolve the saved editor name synchronously by id
-- **types.ts** — renderer mirror of user-node contracts, registry records, dry-run results, and editable numeric parameter drafts
+- **types.ts** — renderer mirror of user-node contracts, methods, scoped params, registry records, dry-run results, and editable numeric parameter drafts
 - **UserNodesSection.tsx** — read-only Settings panel showing discovered nodes, scope, validation state, and Agent visibility
 - **UserNodeCard.tsx** — per-node Settings card with validation state and edit entrypoint only; manual JSON test-run access is no longer exposed here
 - **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params`/`outputConfig` form for dry-runs and explicit run-and-save execution, rendering focused error/print/output sections instead of raw transport JSON
@@ -514,7 +514,7 @@ Tables split into `backend/database/tables/`:
 - **nodes/types.ts** — node type definitions
 - **nodes/vshale.ts** — Vshale (alias-based)
 - **nodes/scope.ts** — Scope Oracle node with `Wells` and `Scope (v1)` outputs
-- **nodes/userNode.ts** — generic renderer registration for user-node draft cards keyed by `user_node:{id}`, seeding workflow node labels from the saved contract name when available
+- **nodes/userNode.ts** — generic renderer registration for user-node draft cards keyed by `user_node:{id}`, seeding labels and customization flags from the saved contract when available
 - **nodes/userNodeLabel.ts** — shared workflow label resolver that upgrades legacy `User Node <id>` labels to the saved contract name while preserving real custom workflow labels
 - **nodes/userNode.test.ts** — coverage for stable user-node workflow registration/config defaults
 - **nodes/userNodeLabel.test.ts** — coverage for legacy-label fallback to the saved user-node contract name
@@ -540,6 +540,10 @@ Tables split into `backend/database/tables/`:
 - **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs emitted outputs, hydrates from cached universes during refresh, and labels readiness for one target or multiple downstream nodes when a shared Scope fans out
 - **components/ReadinessCard.tsx** — Scope readiness/action card with target-aware copy for one downstream consumer or shared fan-out
 - **components/ReadinessCard.test.tsx** — jsdom/server-render coverage for downstream target labels in Scope readiness copy
+- **components/UserNodeWorkflowProperties.tsx** — generic workflow properties panel for user nodes; renders Models when a contract exposes multiple methods and Config groups params by input/scope plus curve-output save settings
+- **components/UserNodeParamControl.tsx** — contract-driven scalar/select/toggle control for user-node workflow parameters
+- **components/userNodePropertiesModel.ts** — helper for deriving user-node method choices, method params, and input-scoped parameter groups
+- **components/UserNodeWorkflowProperties.test.tsx** — renderer coverage for method tabs, input-grouped params, and curve-output naming defaults
 - **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers used by Scope/Vshale preview filtering
 - **components/scopeQueryTypes.ts** — recovered ScopeQuery interface for wells/datasets/curves/zones
 - **components/useScopeOptions.ts** — project-browser-driven well, dataset, mnemonic, measurement, and zone option narrowing plus local preview counts for Scope, including `zoneNamesByDataset` for zone repopulation
@@ -573,7 +577,7 @@ Tables split into `backend/database/tables/`:
 - **Workflow plot registration** — src/renderer/plots/workflow/index.ts:6
 - **Workflow properties panel** — src/renderer/plots/workflow/WorkflowProperties.tsx:1, now routes selected workflow nodes through `WorkflowNodeProperties` so custom Scope/Vshale panels render
 - **Workflow properties tabs** — src/renderer/plots/workflow/WorkflowPropertiesTabs.tsx:6
-- **Workflow node properties** — src/renderer/plots/workflow/WorkflowNodeProperties.tsx
+- **Workflow node properties** — src/renderer/plots/workflow/WorkflowNodeProperties.tsx, routes user nodes to the generic contract-driven Models/Config panel
 - **Workflow node hints** — src/renderer/plots/workflow/WorkflowNodeHints.tsx:7
 - **Workflow scope preview** — src/renderer/plots/workflow/WorkflowScopePreview.tsx:11
 - **Workflow well multi-field** — src/renderer/plots/workflow/WorkflowWellMultiField.tsx

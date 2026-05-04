@@ -36,6 +36,8 @@ def execute_user_node(conn, node_id: str, config: dict, inputs: dict, output_con
     request = UserNodePersistInput(
         **build_workflow_request(conn, node, inputs.get("scope"), config),
         output_config=output_config,
+        curveName=config.get("curveName"),
+        writeEnabled=config.get("writeEnabled", True),
     )
     result = run_user_node_and_persist(node.id, request, conn)
     if result.status != "done":

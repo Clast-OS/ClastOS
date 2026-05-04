@@ -25,6 +25,7 @@ export const emptyUserNodeContract = (): UserNodeContractPayload => ({
   inputs: [],
   outputs: [],
   params: [],
+  methods: [],
 })
 
 export const contractFromRecord = (node: UserNodeRecord): UserNodeContractPayload => ({
@@ -40,6 +41,7 @@ export const contractFromRecord = (node: UserNodeRecord): UserNodeContractPayloa
   inputs: node.inputs.map(normalizeInput),
   outputs: node.outputs,
   params: node.params.map(normalizeParam),
+  methods: node.methods ?? [],
 })
 
 export const asPermission = (value: string): AgentExecutionPermission =>

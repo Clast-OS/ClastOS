@@ -28,24 +28,25 @@ export interface UserNodeParam {
   default?: string | number | boolean | null; unit?: string | null
   min?: string | number | null; max?: string | number | null
   options: string[]
+  scope?: string | null; method?: string | null
+}
+
+export interface UserNodeMethod {
+  id: string
+  label: string
+  params: string[]
 }
 
 export interface UserNodeRecord {
-  id: string
-  name: string
-  category: string
+  id: string; name: string; category: string
   scope: UserNodeScope
-  version: string
-  code_hash: string | null
-  python_entry: string
-  python_path: string
-  contract_path: string
+  version: string; code_hash: string | null
+  python_entry: string; python_path: string; contract_path: string
   inputs: UserNodeInput[]
   outputs: UserNodeOutput[]
   params: UserNodeParam[]
-  wiki_page_path: string | null
-  active: boolean
-  valid: boolean
+  methods: UserNodeMethod[]
+  wiki_page_path: string | null; active: boolean; valid: boolean
   errors: string[]
   agent_execution_permission: AgentExecutionPermission
   agent_visible: boolean
@@ -56,25 +57,20 @@ export interface UserNodeRunPayload { context?: Record<string, unknown>; inputs?
 export interface UserNodeRunResult {
   node_id: string
   status: 'done' | 'error' | 'invalid_output'
-  outputs?: Record<string, unknown> | null
-  console?: string | null
-  traceback?: string | null
+  outputs?: Record<string, unknown> | null; console?: string | null; traceback?: string | null
   duration_ms: number
   validation_errors: string[]
   persisted_outputs: Record<string, unknown>[]
 }
 
 export interface UserNodeContractPayload {
-  id: string
-  name: string
-  category: string
-  version: string
-  python_path: string
-  python_entry: string
+  id: string; name: string; category: string; version: string
+  python_path: string; python_entry: string
   wiki_page_path?: string | null
   active: boolean
   agent_execution_permission: AgentExecutionPermission
   inputs: UserNodeInput[]
   outputs: UserNodeOutput[]
   params: UserNodeParam[]
+  methods: UserNodeMethod[]
 }

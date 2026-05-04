@@ -13,6 +13,7 @@ export const userNodeFixture: UserNodeRecord = {
   inputs: [],
   outputs: [],
   params: [{ id: 'gr_min', label: 'GR Min', type: 'number', default: 10, options: [] }],
+  methods: [],
   wiki_page_path: '/tmp/vsh.md',
   active: true,
   valid: true,

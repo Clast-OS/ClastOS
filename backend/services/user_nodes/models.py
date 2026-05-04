@@ -42,6 +42,14 @@ class NodeParam(BaseModel):
     min: float | None = None
     max: float | None = None
     options: list[str] = Field(default_factory=list)
+    scope: str | None = None
+    method: str | None = None
+
+
+class NodeMethod(BaseModel):
+    id: str
+    label: str
+    params: list[str] = Field(default_factory=list)
 
 
 class UserNodeContract(BaseModel):
@@ -54,6 +62,7 @@ class UserNodeContract(BaseModel):
     inputs: list[NodeInput] = Field(default_factory=list)
     outputs: list[NodeOutput] = Field(default_factory=list)
     params: list[NodeParam] = Field(default_factory=list)
+    methods: list[NodeMethod] = Field(default_factory=list)
     wiki_page_path: str | None = None
     python_source: str | None = None
     wiki_source: str | None = None

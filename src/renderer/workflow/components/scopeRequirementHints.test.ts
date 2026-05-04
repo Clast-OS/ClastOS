@@ -41,7 +41,7 @@ function record(): UserNodeRecord {
       { id: 'gr', label: 'GR', type: 'Curve', required: true, multiple: false, requirements: { dataset_types: [], measurements: ['gamma_ray'], curve_names: [] } },
       { id: 'rhob', label: 'RHOB', type: 'Curve', required: true, multiple: false, requirements: { dataset_types: [], measurements: [], curve_names: ['RHOB'] } },
     ],
-    outputs: [], params: [], wiki_page_path: null, active: true, valid: true, errors: [],
+    outputs: [], params: [], methods: [], wiki_page_path: null, active: true, valid: true, errors: [],
     agent_execution_permission: 'run_with_approval', agent_visible: true,
   }
 }
