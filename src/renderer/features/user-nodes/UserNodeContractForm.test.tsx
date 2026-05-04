@@ -40,8 +40,7 @@ const click = (host: HTMLElement, title: string) => act(async () => {
 describe('UserNodeContractForm', () => {
   it('saves a project contract payload', async () => {
     const { UserNodeContractForm } = await import('./UserNodeContractForm')
-    document.body.innerHTML = ''
-    state.calls = []
+    document.body.innerHTML = ''; state.calls = []
     const saved: unknown[] = []
     let draft = { ...emptyUserNodeContract(), id: 'calc', name: 'Calculator', python_path: 'logic.py' }
     const host = document.createElement('div')
@@ -57,6 +56,8 @@ describe('UserNodeContractForm', () => {
     )
     await act(async () => { render() })
     const pythonEditor = host.querySelector('textarea[aria-label="Python source"]') as HTMLTextAreaElement
+    const outputHeading = Array.from(host.querySelectorAll('h3')).find((item) => item.textContent === 'Python Output')
+    expect(Boolean(outputHeading && pythonEditor.compareDocumentPosition(outputHeading) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
     change(pythonEditor, "def run(context, inputs, params):\n    return {'summary': {'ok': True}}\n")
     await click(host, 'Add inputs')
     await click(host, 'Add outputs')

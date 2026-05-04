@@ -65,11 +65,9 @@ export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Pro
       <UserNodeIoRows kind="inputs" rows={draft.inputs} onChange={(rows) => update('inputs', rows)} />
       <UserNodeIoRows kind="outputs" rows={draft.outputs} onChange={(rows) => update('outputs', rows)} />
       <UserNodeParamRows rows={draft.params} onChange={(rows) => update('params', rows)} />
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+      <div className="space-y-3">
         <UserNodeSourceEditors value={draft} onChange={(value) => onChange({ ...draft, ...value })} />
-        <div className="xl:sticky xl:top-0">
-          <UserNodeEditorOutputPanel />
-        </div>
+        <UserNodeEditorOutputPanel />
       </div>
       {error && <p className="text-sm text-red-300">{error}</p>}
     </div>

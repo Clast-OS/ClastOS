@@ -5,6 +5,8 @@
 
 ## Completed
 
+- Moved the user-node editor `Python Output` panel below the source editor instead of keeping it in a wide-screen side rail
+- Updated the user-node contract form render test to lock in that stacked editor/output order
 - Improved the user-node child worker so top-level `inputs[...]` and `params[...]` misses now raise a targeted message that includes the missing key and the available binding ids
 - Normalized whitespace around user-node input and param ids for direct editor runs and workflow-scoped runs, fixing contracts that saved ids like `sp `
 - Updated the node editor Scope Oracle controls so Preview is secondary and Run & Save is the primary persisted-output action, with coverage that successful saves refresh Project Browser

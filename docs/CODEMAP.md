@@ -1,7 +1,7 @@
 ---
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
-**Updated:** 2026-04-28 (multi-requirement scope binding)
+**Updated:** 2026-05-04 (user-node editor stacked output)
 **Status:** Current — 100% file length compliance (80-line rule, all new files)
 
 ## Backend API Endpoints
@@ -447,11 +447,11 @@ Tables split into `backend/database/tables/`:
 - **UserNodeRunControls.tsx** — Scope Oracle execution controls with secondary Preview and primary Run & Save actions
 - **UserNodeEditorOutputPanel.tsx** — editor output viewer copy that distinguishes preview/save results
 - **UserNodeEditorRunPanel.test.tsx** — jsdom coverage that editor Preview dry-runs and Run & Save persists outputs then refreshes the Project Browser
-- **UserNodeContractForm.tsx** — Settings contract editor shell for metadata, activation, Agent permission, and structured row sections; now relies on the parent properties panel for scrolling instead of creating a nested scroll container
+- **UserNodeContractForm.tsx** — Settings contract editor shell for metadata, activation, Agent permission, and structured row sections; now relies on the parent properties panel for scrolling instead of creating a nested scroll container, and stacks Python Output directly beneath the source editors
 - **UserNodeIoRows.tsx** — structured input/output row editor with matching hints, tighter row density, and smaller action chrome
 - **UserNodeParamRows.tsx** — structured parameter row editor with defaults, units, min/max, select options, partial negative-number input support, and tighter row density
-- **UserNodeSourceEditors.tsx** — source tabs plus Monaco sizing for Python/Wiki editors; height trimmed so output remains visible more often
-- **UserNodeRunOutput.tsx** — scrollable output renderer with a viewport-capped height tuned for the side-by-side editor layout
+- **UserNodeSourceEditors.tsx** — source tabs plus Monaco sizing for Python/Wiki editors; height trimmed so the stacked output panel stays visible without crowding the editor
+- **UserNodeRunOutput.tsx** — scrollable output renderer with a viewport-capped height for the editor output panel
 - **userNodeContractArrays.ts** — small helpers and defaults for contract row editing
 - **UserNodeContractForm.test.tsx** — jsdom coverage for project contract save payloads including row arrays and negative numeric parameter editing
 
