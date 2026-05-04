@@ -41,11 +41,11 @@ export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Pro
   }
   return (
     <div
-      className="max-h-[85vh] space-y-3 overflow-y-auto rounded-[6px] border border-borderColor p-3 pr-2"
+      className="space-y-2.5 rounded-[6px] border border-borderColor p-3 pr-2"
       onFocusCapture={() => setContext({ type: 'user_nodes' })}
       onPointerDownCapture={() => setContext({ type: 'user_nodes' })}
     >
-      <div className="flex flex-wrap items-center justify-end gap-3 border-b border-borderColor pb-3">
+      <div className="flex flex-wrap items-center justify-end gap-2.5 border-b border-borderColor pb-2.5">
         <label className="mr-auto flex items-center gap-2 text-sm text-text-primary">
           <input type="checkbox" checked={draft.active} onChange={(event) => update('active', event.target.checked)} />
           Active
@@ -65,8 +65,12 @@ export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Pro
       <UserNodeIoRows kind="inputs" rows={draft.inputs} onChange={(rows) => update('inputs', rows)} />
       <UserNodeIoRows kind="outputs" rows={draft.outputs} onChange={(rows) => update('outputs', rows)} />
       <UserNodeParamRows rows={draft.params} onChange={(rows) => update('params', rows)} />
-      <UserNodeSourceEditors value={draft} onChange={(value) => onChange({ ...draft, ...value })} />
-      <UserNodeEditorOutputPanel />
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+        <UserNodeSourceEditors value={draft} onChange={(value) => onChange({ ...draft, ...value })} />
+        <div className="xl:sticky xl:top-0">
+          <UserNodeEditorOutputPanel />
+        </div>
+      </div>
       {error && <p className="text-sm text-red-300">{error}</p>}
     </div>
   )

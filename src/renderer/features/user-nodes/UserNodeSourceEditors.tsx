@@ -8,7 +8,7 @@ interface Props {
   onChange: (value: UserNodeSourcePayload) => void
 }
 
-const editorClass = 'h-[min(42vh,480px)] min-h-[260px] w-full'
+const editorClass = 'h-[min(34vh,380px)] min-h-[220px] w-full'
 const tabClass = (active: boolean) =>
   `rounded-[6px] px-3 py-2 text-sm ${active ? 'bg-elevated text-white' : 'text-text-secondary hover:bg-surface'}`
 
@@ -17,7 +17,7 @@ export function UserNodeSourceEditors({ value, onChange }: Props) {
     useShallow((state) => ({ active: state.activeSourceTab, setActive: state.setActiveSourceTab })),
   )
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       <div className="flex items-center gap-2 border-b border-borderColor pb-2">
         <button type="button" onClick={() => setActive('python')} className={tabClass(active === 'python')}>Python</button>
         <button type="button" onClick={() => setActive('wiki')} className={tabClass(active === 'wiki')}>Wiki Markdown</button>

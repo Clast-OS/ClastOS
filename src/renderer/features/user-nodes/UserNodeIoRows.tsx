@@ -2,10 +2,10 @@ import { Plus, Trash2 } from 'lucide-react'
 import type { UserNodeInput, UserNodeOutput } from './types'
 import { emptyInput, emptyOutput, ioTypes, joinList, mapAt, splitList } from './userNodeContractArrays'
 
-const fieldClass = 'h-10 min-w-0 rounded-[6px] border border-borderColor bg-base px-2 text-sm text-white'
-const checkboxClass = 'flex h-10 items-center justify-center gap-2 rounded-[6px] border border-borderColor px-2 text-xs text-text-primary'
-const inputRowClass = 'grid grid-cols-[120px_180px_128px_minmax(0,1fr)_minmax(0,1fr)_72px_40px] items-center gap-2 rounded-[6px] border border-borderColor p-2'
-const outputRowClass = 'grid grid-cols-[120px_180px_128px_120px_minmax(0,1fr)_40px] items-center gap-2 rounded-[6px] border border-borderColor p-2'
+const fieldClass = 'h-9 min-w-0 rounded-[6px] border border-borderColor bg-base px-2 text-[13px] text-white'
+const checkboxClass = 'flex h-9 items-center justify-center gap-1.5 rounded-[6px] border border-borderColor px-2 text-[11px] text-text-primary'
+const inputRowClass = 'grid grid-cols-[120px_180px_128px_minmax(0,1fr)_minmax(0,1fr)_72px_36px] items-center gap-1.5 rounded-[6px] border border-borderColor p-1.5'
+const outputRowClass = 'grid grid-cols-[120px_180px_128px_120px_minmax(0,1fr)_36px] items-center gap-1.5 rounded-[6px] border border-borderColor p-1.5'
 
 interface Props {
   kind: 'inputs' | 'outputs'
@@ -27,10 +27,10 @@ export function UserNodeIoRows({ kind, rows, onChange }: Props) {
     update(index, { requirements: { ...current.requirements, [key]: splitList(value) } })
   }
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-white">{kind === 'inputs' ? 'Inputs' : 'Outputs'}</h3>
-        <button type="button" onClick={add} title={`Add ${kind}`} className="rounded-[6px] border border-borderColor p-2 text-text-secondary hover:bg-elevated"><Plus className="h-4 w-4" /></button>
+        <button type="button" onClick={add} title={`Add ${kind}`} className="rounded-[6px] border border-borderColor p-1.5 text-text-secondary hover:bg-elevated"><Plus className="h-4 w-4" /></button>
       </div>
       {rows.map((row, index) => (
         <div key={index}>
@@ -52,7 +52,7 @@ export function UserNodeIoRows({ kind, rows, onChange }: Props) {
                 <input aria-label="Measurement" value={(row as UserNodeOutput).measurement ?? ''} onChange={(event) => update(index, { measurement: event.target.value })} placeholder="measurement" className={fieldClass} />
               </>
             )}
-            <button type="button" onClick={() => remove(index)} title={`Remove ${kind}`} className="flex h-10 items-center justify-center rounded-[6px] border border-borderColor text-text-secondary hover:bg-elevated"><Trash2 className="h-4 w-4" /></button>
+            <button type="button" onClick={() => remove(index)} title={`Remove ${kind}`} className="flex h-9 items-center justify-center rounded-[6px] border border-borderColor text-text-secondary hover:bg-elevated"><Trash2 className="h-4 w-4" /></button>
           </div>
         </div>
       ))}
