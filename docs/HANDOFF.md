@@ -5,6 +5,9 @@
 
 ## Completed
 
+- Aligned generic user-node `Models` and `Config` properties with the Vshale properties layout shown in the UI reference
+- User-node `Models` now renders a single bordered module card with uppercase module title, Method selector, grouped parameter controls, and Run module button
+- User-node parameter controls now use the same denser label/input styling as Vshale module controls
 - Fixed a renderer crash for legacy cached user-node records that predate `methods[]`
 - User-node properties and registration now treat missing `methods`, `params`, `inputs`, and `outputs` as empty arrays
 - Added renderer regression coverage for a cached user-node contract with `methods: undefined`

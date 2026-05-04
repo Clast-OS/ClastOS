@@ -540,8 +540,8 @@ Tables split into `backend/database/tables/`:
 - **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs emitted outputs, hydrates from cached universes during refresh, and labels readiness for one target or multiple downstream nodes when a shared Scope fans out
 - **components/ReadinessCard.tsx** — Scope readiness/action card with target-aware copy for one downstream consumer or shared fan-out
 - **components/ReadinessCard.test.tsx** — jsdom/server-render coverage for downstream target labels in Scope readiness copy
-- **components/UserNodeWorkflowProperties.tsx** — generic workflow properties panel for user nodes; renders Models when a contract exposes multiple methods and Config groups params by input/scope plus curve-output save settings
-- **components/UserNodeParamControl.tsx** — contract-driven scalar/select/toggle control for user-node workflow parameters
+- **components/UserNodeWorkflowProperties.tsx** — generic workflow properties panel for user nodes; renders Vshale-style Models/Config tabs, module card, grouped params, and curve-output save settings from the contract
+- **components/UserNodeParamControl.tsx** — Vshale-style scalar/select/toggle control for user-node workflow parameters
 - **components/userNodePropertiesModel.ts** — helper for deriving user-node method choices, method params, and input-scoped parameter groups
 - **components/UserNodeWorkflowProperties.test.tsx** — renderer coverage for method tabs, input-grouped params, and curve-output naming defaults
 - **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers used by Scope/Vshale preview filtering

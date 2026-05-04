@@ -37,27 +37,28 @@ export function UserNodeWorkflowProperties(props: Props) {
   const modelParams = paramsForTab(record, selected, 'models')
   const curveName = outputs.find((output) => output.type === 'Curve')?.label ?? record.name
   const datasetOptions = Array.from(new Set(props.wells.flatMap((well) => well.datasets.map((dataset) => dataset.name)))).sort()
+  const title = (record.category === 'User' ? record.name : record.category).toUpperCase()
   return <div className="space-y-3">
     {hasModels && <WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} configLabel="Models" saveLabel="Config" />}
-    {(!hasModels || activeTab === 'save') && <>
+    {(!hasModels || activeTab === 'save') && <div className="space-y-4">
       <ParamGroups groups={groupedParams(configParams, inputs)} params={params} onChange={patchParam} />
       {outputs.some((output) => output.type === 'Curve') && <WorkflowOutputConfigSection value={props.outputConfig} onChange={props.onChangeOutput} datasetOptions={datasetOptions} curveName={String(props.config.curveName ?? curveName)} writeEnabled={props.config.writeEnabled !== false} onChangeCurveName={(value) => patch({ curveName: value })} onChangeWriteEnabled={(value) => patch({ writeEnabled: value })} />}
-    </>}
-    {hasModels && activeTab === 'config' && <div className="space-y-3 rounded-[6px] border border-elevated bg-base p-3">
-      <Header running={running} onRun={() => { setRunning(true); void runWorkflow(props.workflowId).finally(() => setRunning(false)) }} />
-      <label className="space-y-1 text-[11px] text-slate-300"><span>Method</span><select className="w-full rounded-[6px] border border-elevated bg-base px-2 py-2 text-sm text-slate-200" value={selected ?? ''} onChange={(event) => patchMethod(event.target.value, record, params, patch)}>{methods.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label>
+    </div>}
+    {hasModels && activeTab === 'config' && <div className="space-y-4 rounded-[6px] border border-elevated bg-base p-4">
+      <Header title={title} running={running} onRun={() => { setRunning(true); void runWorkflow(props.workflowId).finally(() => setRunning(false)) }} />
+      <label className="space-y-2 text-sm font-medium text-slate-300"><span>Method</span><select className="w-full rounded-[6px] border border-elevated bg-base px-3 py-2 text-sm text-slate-200" value={selected ?? ''} onChange={(event) => patchMethod(event.target.value, record, params, patch)}>{methods.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label>
       <ParamGroups groups={groupedParams(modelParams, inputs)} params={params} onChange={patchParam} empty="No method-specific parameters" />
     </div>}
   </div>
 }
 
-function Header({ running, onRun }: { running: boolean; onRun: () => void }) {
-  return <div className="flex items-center justify-between"><p className="text-xs uppercase tracking-widest text-slate-500">Models</p><button type="button" disabled={running} onClick={onRun} className="flex items-center gap-1 rounded-[6px] bg-accentColor px-3 py-1 text-xs text-white disabled:opacity-60"><Play size={12} />{running ? 'Running' : 'Run module'}</button></div>
+function Header({ title, running, onRun }: { title: string; running: boolean; onRun: () => void }) {
+  return <div className="flex items-center justify-between gap-3"><p className="text-xs uppercase tracking-[0.24em] text-slate-500">{title}</p><button type="button" disabled={running} onClick={onRun} className="flex items-center gap-2 rounded-[6px] bg-accentColor px-4 py-2 text-sm font-medium text-white disabled:opacity-60"><Play size={14} />{running ? 'Running' : 'Run module'}</button></div>
 }
 
 function ParamGroups({ groups, params, onChange, empty }: { groups: Map<string, ReturnType<typeof paramsForTab>>, params: Record<string, unknown>, onChange: (id: string, value: unknown) => void, empty?: string }) {
   if (groups.size === 0) return empty ? <p className="text-xs text-slate-500">{empty}</p> : null
-  return <>{Array.from(groups, ([label, items]) => <div key={label} className="space-y-2 rounded-[6px] border border-elevated bg-base p-3"><p className="text-xs uppercase tracking-widest text-slate-500">{label}</p>{items.map((param) => <UserNodeParamControl key={param.id} param={param} value={params[param.id] ?? param.default ?? null} onChange={(value) => onChange(param.id, value)} />)}</div>)}</>
+  return <>{Array.from(groups, ([label, items]) => <div key={label} className="space-y-3"><p className="text-xs uppercase tracking-[0.24em] text-slate-500">{label}</p><div className="grid grid-cols-2 gap-3">{items.map((param) => <UserNodeParamControl key={param.id} param={param} value={params[param.id] ?? param.default ?? null} onChange={(value) => onChange(param.id, value)} />)}</div></div>)}</>
 }
 
 function paramsObject(config: Record<string, unknown>) {
