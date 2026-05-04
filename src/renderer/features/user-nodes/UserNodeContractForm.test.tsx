@@ -6,7 +6,7 @@ import { emptyUserNodeContract } from './userNodeContractDraft'
 import { userNodeFixture } from './userNodeTestFixture'
 
 const state = { calls: [] as unknown[] }
-type Payload = { id: string; name: string; python_path: string; python_source: string; inputs: { id: string }[]; outputs: { id: string }[]; params: { id: string }[] }
+type Payload = { id: string; name: string; python_path: string; python_source: string; inputs: { id: string }[]; outputs: { id: string }[]; params: { id: string; default?: unknown }[] }
 
 vi.mock('./api', () => ({
   runScopedUserNode: async () => undefined,
@@ -64,11 +64,15 @@ describe('UserNodeContractForm', () => {
     change(labeled(host, 'inputs id'), 'gr')
     change(labeled(host, 'outputs id'), 'vsh')
     change(labeled(host, 'Parameter id'), 'gr_clean')
+    change(labeled(host, 'Default'), '-')
+    expect(labeled(host, 'Default').value).toBe('-')
+    change(labeled(host, 'Default'), '-30')
     await click(host, 'Save contract')
     const payload = state.calls[0] as Payload
     expect({ id: payload.id, name: payload.name, python_path: payload.python_path }).toEqual({ id: 'calc', name: 'Calculator', python_path: 'logic.py' })
     expect(payload.python_source).toContain('def run')
     expect([payload.inputs[0].id, payload.outputs[0].id, payload.params[0].id]).toEqual(['gr', 'vsh', 'gr_clean'])
+    expect(payload.params[0].default).toBe(-30)
     expect(saved.length).toBe(1)
     await act(async () => root.unmount())
   })

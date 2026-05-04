@@ -1,5 +1,5 @@
 import { fetchBackendJson } from '../../lib/backendJson'
-import type { UserNodeContractPayload, UserNodeRecord, UserNodeRunPayload, UserNodeRunResult } from './types'
+import type { UserNodeContractPayload, UserNodeParam, UserNodeRecord, UserNodeRunPayload, UserNodeRunResult } from './types'
 import type { UserNodeSourcePayload } from './userNodeEditorDraft'
 
 export async function listUserNodes(): Promise<UserNodeRecord[]> {
@@ -52,10 +52,23 @@ export async function saveProjectUserNode(
 ): Promise<UserNodeRecord> {
   return fetchBackendJson<UserNodeRecord>('/user-nodes/project-contracts', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, params: payload.params.map(normalizeParam) }),
   })
 }
 
 export async function getUserNodeSource(nodeId: string): Promise<UserNodeSourcePayload> {
   return fetchBackendJson<UserNodeSourcePayload>(`/user-nodes/${nodeId}/source`)
+}
+
+function normalizeParam(param: UserNodeParam): UserNodeParam {
+  const numeric = param.type === 'number'
+    ? { default: numericOrNull(param.default), min: numericOrNull(param.min), max: numericOrNull(param.max) }
+    : { min: numericOrNull(param.min), max: numericOrNull(param.max) }
+  return { ...param, ...numeric }
+}
+
+function numericOrNull(value: unknown): number | null {
+  if (value == null || value === '') return null
+  const next = Number(value)
+  return Number.isFinite(next) ? next : null
 }

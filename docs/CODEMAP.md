@@ -435,8 +435,8 @@ Tables split into `backend/database/tables/`:
 - **test_workflow_scope_multi_requirement.py** — workflow-run coverage for `requirements[]` Scope output feeding GR+RHOB into a user node
 
 ## User Nodes Frontend (src/renderer/features/user-nodes/)
-- **api.ts** — frontend client for list, dry-run, run-and-persist, and project contract save endpoints
-- **types.ts** — renderer mirror of user-node contracts, registry records, and dry-run results
+- **api.ts** — frontend client for list, dry-run, run-and-persist, and project contract save endpoints; normalizes numeric parameter drafts before contract save
+- **types.ts** — renderer mirror of user-node contracts, registry records, dry-run results, and editable numeric parameter drafts
 - **UserNodesSection.tsx** — read-only Settings panel showing discovered nodes, scope, validation state, and Agent visibility
 - **UserNodeCard.tsx** — per-node Settings card with validation state and test-run toggle
 - **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params`/`outputConfig` form for dry-runs and explicit run-and-save execution
@@ -449,9 +449,9 @@ Tables split into `backend/database/tables/`:
 - **UserNodeEditorRunPanel.test.tsx** — jsdom coverage that editor Preview dry-runs and Run & Save persists outputs then refreshes the Project Browser
 - **UserNodeContractForm.tsx** — Settings contract editor shell for metadata, activation, Agent permission, and structured row sections
 - **UserNodeIoRows.tsx** — structured input/output row editor with matching hints and output metadata
-- **UserNodeParamRows.tsx** — structured parameter row editor with defaults, units, min/max, and select options
+- **UserNodeParamRows.tsx** — structured parameter row editor with defaults, units, min/max, select options, and partial negative-number input support
 - **userNodeContractArrays.ts** — small helpers and defaults for contract row editing
-- **UserNodeContractForm.test.tsx** — jsdom coverage for project contract save payloads including row arrays
+- **UserNodeContractForm.test.tsx** — jsdom coverage for project contract save payloads including row arrays and negative numeric parameter editing
 
 ## Project Browser (src/renderer/features/project-browser/)
 - **types.ts** — BrowserNode, WellNode, DatasetNode, CurveNode, ZoneNode types

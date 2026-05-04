@@ -26,7 +26,7 @@ export interface UserNodeParam {
   label: string
   type: UserNodeParamType
   default?: string | number | boolean | null; unit?: string | null
-  min?: number | null; max?: number | null
+  min?: string | number | null; max?: string | number | null
   options: string[]
 }
 
