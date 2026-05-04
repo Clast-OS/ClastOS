@@ -20,4 +20,18 @@ describe('formatUserNodeRunResult', () => {
     expect(text.includes('duration_ms')).toBe(false)
     expect(text.includes('node_id')).toBe(false)
   })
+
+  it('hides structured outputs when nothing was printed', () => {
+    const text = formatUserNodeRunResult({
+      node_id: 'vsh',
+      status: 'done',
+      console: null,
+      outputs: { summary: { ok: true }, curves: [{ name: 'VSH_SP' }] },
+      traceback: null,
+      duration_ms: 12,
+      validation_errors: [],
+      persisted_outputs: [{ curve_id: 'c1' }],
+    })
+    expect(text).toBe('Run completed successfully.')
+  })
 })

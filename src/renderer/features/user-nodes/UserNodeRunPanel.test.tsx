@@ -51,12 +51,12 @@ const clickButton = async (host: HTMLElement, label: string) => {
 }
 
 describe('UserNodeRunPanel', () => {
-  it('runs the user node and renders outputs', async () => {
+  it('runs the user node and shows a quiet success message', async () => {
     state.result = { node_id: 'vsh', status: 'done', outputs: { summary: { ok: true } }, duration_ms: 4, validation_errors: [], persisted_outputs: [] }
     const { host, root } = await renderPanel()
     await clickButton(host, 'Run')
     expect(state.calls).toEqual([['vsh', { context: { unit_system: 'm' }, inputs: {}, params: { gr_min: 10 } }]])
-    expect(host.textContent).toContain('"ok": true')
+    expect(host.textContent).toContain('Run completed successfully.')
     await act(async () => root.unmount())
   })
 
@@ -65,7 +65,7 @@ describe('UserNodeRunPanel', () => {
     const { host, root } = await renderPanel()
     await clickButton(host, 'Run & Save')
     expect(state.persistCalls[0][1].outputConfig).toEqual({ target: 'parent', suffix: '', onConflict: 'overwrite' })
-    expect(host.textContent).toContain('"curve_id": "c1"')
+    expect(host.textContent).toContain('Run completed successfully.')
     await act(async () => root.unmount())
   })
 

@@ -50,7 +50,7 @@ describe('UserNodeEditorRunPanel', () => {
     await act(async () => run?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(state.runs[0][0]).toBe('vsh')
     expect((state.runs[0][1].scope as { resolved: Array<{ curve_id: string }> }).resolved[0].curve_id).toBe('c1')
-    expect(useUserNodeEditorStore.getState().lastRunOutput).toContain('"ok": true')
+    expect(useUserNodeEditorStore.getState().lastRunOutput).toBe('Run completed successfully.')
     const save = button(host, 'Run & Save')
     await act(async () => save?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(state.saves[0][0]).toBe('vsh')
