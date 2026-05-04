@@ -8,6 +8,19 @@ from pathlib import Path
 from typing import Any
 
 
+class _Bindings(dict):
+    def __init__(self, kind: str, values: dict[str, Any]):
+        super().__init__(values)
+        self._kind = kind
+
+    def __missing__(self, key: object):
+        names = ", ".join(sorted(str(item) for item in self)) or "none"
+        raise KeyError(
+            f"User node requested missing {self._kind} `{key}`. "
+            f"Available {self._kind}s: {names}. Check the node contract ids."
+        )
+
+
 def main() -> int:
     module_path, entry = sys.argv[1], sys.argv[2]
     payload = json.loads(sys.stdin.read())
@@ -26,7 +39,11 @@ def _call(path: Path, entry: str, payload: dict[str, Any]) -> Any:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     func = getattr(module, entry)
-    return func(payload.get("context", {}), payload.get("inputs", {}), payload.get("params", {}))
+    return func(
+        payload.get("context", {}),
+        _Bindings("input", payload.get("inputs", {})),
+        _Bindings("param", payload.get("params", {})),
+    )
 
 
 def _jsonable(value: Any) -> Any:

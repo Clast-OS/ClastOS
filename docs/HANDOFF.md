@@ -1,10 +1,12 @@
-# ClastOS Handoff — Multi-Requirement Scope Binding
+# ClastOS Handoff — User Node Missing-Key Diagnostics
 
 **Last agent:** Codex
-**Date:** 2026-04-28
+**Date:** 2026-05-04
 
 ## Completed
 
+- Improved the user-node child worker so top-level `inputs[...]` and `params[...]` misses now raise a targeted message that includes the missing key and the available binding ids
+- Added backend regression coverage for the `inputs["sp"]` failure mode so contract/code mismatches stay easy to diagnose
 - Added a backend user-node contract registry beside the legacy Agent/workflow implementation
 - The registry discovers `.node.json` contracts from `CLASTOS_USER_NODE_LIBRARY` / `~/ClastOS/UserNodes` and the active project `UserNodes/`, with project contracts overriding global contracts by ID
 - Contract discovery computes Python code hashes and validates `run(context, inputs, params)` by AST inspection without importing or executing user code

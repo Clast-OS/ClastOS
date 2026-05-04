@@ -40,6 +40,21 @@ def test_user_node_run_returns_traceback(workflow_client, tmp_path, monkeypatch)
     assert "RuntimeError: boom" in res.json()["traceback"]
 
 
+def test_user_node_run_reports_missing_input_keys(workflow_client, tmp_path, monkeypatch):
+    root = tmp_path / "global_nodes"
+    _write_node(root / "bad", "bad_input", name="Bad Input", body=(
+        "def run(context, inputs, params):\n"
+        "    return {'summary': {'samples': len(inputs['sp']['values'])}}\n"
+    ))
+    monkeypatch.setenv("CLASTOS_USER_NODE_LIBRARY", str(root))
+
+    res = workflow_client.post("/user-nodes/bad_input/run", json={"inputs": {"gr": {"values": [1]}}})
+
+    assert res.status_code == 200
+    assert "missing input `sp`" in res.json()["traceback"]
+    assert "Available inputs: gr" in res.json()["traceback"]
+
+
 def test_user_node_run_rejects_inactive_node(workflow_client, tmp_path, monkeypatch):
     root = tmp_path / "global_nodes"
     _write_node(root / "draft", "draft", name="Draft", active=False)

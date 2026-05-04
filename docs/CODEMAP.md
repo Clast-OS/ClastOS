@@ -422,13 +422,13 @@ Tables split into `backend/database/tables/`:
 - **workflow_payloads.py** — JSON payload builders for scoped Curve data, tabular DataFrame rows, Well/Dataset summaries, and Project context
 - **workflow_scope_rows.py** — extracts and requirement-matches scoped curve rows using measurement, curve-name, and dataset-type hints
 - **subprocess_runner.py** — launches the user Python file through the worker process with JSON-only payloads
-- **worker.py** — child-process module loader that calls `run(context, inputs, params)` and serializes outputs or traceback
+- **worker.py** — child-process module loader that calls `run(context, inputs, params)` and serializes outputs or traceback, now surfacing missing top-level input/param keys with available binding names to speed up contract/code mismatch diagnosis
 - **output_validate.py** — validates typed-dict output shape against declared contract outputs
 - **run_models.py** — request/result models for dry-run execution
 - **save.py** — validates safe node IDs and writes project-scoped `.node.json` contracts
 - **test_user_nodes_contract_save.py** — endpoint coverage for project contract writes and unsafe ID rejection
 - **test_user_nodes_registry.py** — endpoint coverage for global/project override, Agent visibility, and invalid Python entrypoints
-- **test_user_nodes_runner.py** — endpoint coverage for successful dry-runs, traceback capture, and inactive-node rejection
+- **test_user_nodes_runner.py** — endpoint coverage for successful dry-runs, traceback capture, inactive-node rejection, and missing input key diagnostics
 - **test_user_nodes_persist.py** — endpoint coverage for run-and-persist curve writes and missing persistence fields
 - **test_user_node_workflow_bindings.py** — service coverage for multi-input Scope binding into typed user-node payloads
 - **test_workflow_user_nodes.py** — workflow-run coverage for `user_node:{id}` execution from Scope to saved Curve output
