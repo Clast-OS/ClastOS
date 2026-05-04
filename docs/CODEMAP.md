@@ -438,7 +438,7 @@ Tables split into `backend/database/tables/`:
 - **api.ts** — frontend client for list, dry-run, run-and-persist, and project contract save endpoints; normalizes numeric parameter drafts before contract save
 - **types.ts** — renderer mirror of user-node contracts, registry records, dry-run results, and editable numeric parameter drafts
 - **UserNodesSection.tsx** — read-only Settings panel showing discovered nodes, scope, validation state, and Agent visibility
-- **UserNodeCard.tsx** — per-node Settings card with validation state and test-run toggle
+- **UserNodeCard.tsx** — per-node Settings card with validation state and edit entrypoint only; manual JSON test-run access is no longer exposed here
 - **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params`/`outputConfig` form for dry-runs and explicit run-and-save execution
 - **UserNodeJsonBox.tsx** — JSON textarea field used by the dry-run form
 - **userNodeProjectRefresh.ts** — refreshes the Project Browser after successful user-node persisted outputs

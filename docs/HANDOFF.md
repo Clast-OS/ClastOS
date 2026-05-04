@@ -10,6 +10,7 @@
 - Updated the node editor Scope Oracle controls so Preview is secondary and Run & Save is the primary persisted-output action, with coverage that successful saves refresh Project Browser
 - Fixed numeric parameter editing so partial negative values like `-` do not render as `NaN`, while completed values like `-30` save as numbers
 - Flattened the user-node contract editor to a single outer scroll path, reduced embedded editor height, and kept Python Output visible beside the source editor on wide screens
+- Removed the user-facing manual JSON test-run entrypoint from `UserNodeCard`, leaving the newer editor and Scope Oracle flow as the visible path
 - Added backend regression coverage for the `inputs["sp"]` failure mode so contract/code mismatches stay easy to diagnose
 - Added a backend user-node contract registry beside the legacy Agent/workflow implementation
 - The registry discovers `.node.json` contracts from `CLASTOS_USER_NODE_LIBRARY` / `~/ClastOS/UserNodes` and the active project `UserNodes/`, with project contracts overriding global contracts by ID

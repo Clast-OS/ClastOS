@@ -1,7 +1,5 @@
-import { AlertTriangle, CheckCircle2, Pencil, Play } from 'lucide-react'
-import { useState } from 'react'
+import { AlertTriangle, CheckCircle2, Pencil } from 'lucide-react'
 import type { UserNodeRecord } from './types'
-import { UserNodeRunPanel } from './UserNodeRunPanel'
 import { userNodeStatus } from './userNodeStatus'
 
 interface Props {
@@ -10,8 +8,6 @@ interface Props {
 }
 
 export function UserNodeCard({ node, onEdit }: Props) {
-  const [open, setOpen] = useState(false)
-  const canRun = node.valid && node.active
   return (
     <div className="rounded-[6px] border border-borderColor p-3">
       <div className="flex items-start gap-3">
@@ -32,13 +28,7 @@ export function UserNodeCard({ node, onEdit }: Props) {
         <button type="button" onClick={() => onEdit(node)} title="Edit contract" className="rounded-[6px] border border-borderColor p-2 text-text-secondary hover:bg-elevated hover:text-white">
           <Pencil className="h-4 w-4" />
         </button>
-        {canRun && (
-          <button type="button" onClick={() => setOpen((value) => !value)} title="Test run" className="rounded-[6px] border border-borderColor p-2 text-text-secondary hover:bg-elevated hover:text-white">
-            <Play className="h-4 w-4" />
-          </button>
-        )}
       </div>
-      {open && <UserNodeRunPanel node={node} />}
     </div>
   )
 }
