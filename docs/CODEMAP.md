@@ -540,10 +540,10 @@ Tables split into `backend/database/tables/`:
 - **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs emitted outputs, hydrates from cached universes during refresh, and labels readiness for one target or multiple downstream nodes when a shared Scope fans out
 - **components/ReadinessCard.tsx** — Scope readiness/action card with target-aware copy for one downstream consumer or shared fan-out
 - **components/ReadinessCard.test.tsx** — jsdom/server-render coverage for downstream target labels in Scope readiness copy
-- **components/UserNodeWorkflowProperties.tsx** — generic workflow properties panel for user nodes; always renders Vshale-style Models/Config tabs, keeps user params in Models, hides Method when no method is declared, routes declared min/max-style endpoint params plus legacy `gr_min` / `gr_max` contracts to the inline override preview, and keeps Config save/output-only
+- **components/UserNodeWorkflowProperties.tsx** — generic workflow properties panel for user nodes; always renders Vshale-style Models/Config tabs, keeps user params in Models, hides Method when no method is declared, routes declared min/max-style endpoint params plus legacy `gr_min` / `gr_max` contracts to the inline override preview, batches endpoint param updates into one `params` patch so dropdown source changes persist, and keeps Config save/output-only
 - **components/UserNodeParamGroups.tsx** — grouped user-node parameter controls shared by the Models tab
 - **components/UserNodeScopePreview.tsx** — Vshale-style Scope row preview for user-node Models, with well/zone search and declared method/parameter columns
-- **components/UserNodeEndpointPreview.tsx** — endpoint-style user-node scope editor for declared min/max-style params, with 9 source options, filtered row counts, apply/clear bulk actions, undo/redo history, and per-zone propagation stored in `params.endpoint_overrides`
+- **components/UserNodeEndpointPreview.tsx** — endpoint-style user-node scope editor for declared min/max-style params, with 9 source options, filtered row counts, apply/clear bulk actions, undo/redo history, per-zone propagation stored in `params.endpoint_overrides`, and atomic source/manual/value patching for SP-style clean/shale endpoint dropdowns
 - **components/resolveUserNodeEndpointRows.ts** — resolves endpoint-preview rows for user nodes from the declared Curve input requirement, falling back to the legacy Vshale row resolver when no scoped input match is available
 - **components/UserNodeEndpointPreviewRows.tsx** — inline declared-endpoint/method row table for endpoint-style user nodes, reusing the shared endpoint value cell behavior
 - **components/UserNodeMethodOverrideCell.tsx** — dynamic method context-menu cell for endpoint-style user-node row overrides
@@ -551,7 +551,7 @@ Tables split into `backend/database/tables/`:
 - **components/UserNodeParamControl.tsx** — Vshale-style scalar/select/toggle control for user-node workflow parameters, now with endpoint-source labels like `Global P5` / `Default 150`
 - **components/userNodePropertiesModel.ts** — helper for deriving user-node method choices, method params, and input-scoped parameter groups
 - **components/UserNodeWorkflowProperties.test.tsx** — renderer coverage for method tabs, methodless contracts, Models-only params, Scope preview rows, and curve-output naming defaults
-- **components/UserNodeEndpointPreview.test.tsx** — renderer coverage for declared endpoint-param source labels, correct curve-input row resolution, row context-menu propagation affordances, and filtered bulk-apply override state
+- **components/UserNodeEndpointPreview.test.tsx** — renderer coverage for declared endpoint-param source labels, correct curve-input row resolution, row context-menu propagation affordances, filtered bulk-apply override state, and SP clean/shale dropdown persistence into workflow `config.params`
 - **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers used by Scope/Vshale preview filtering
 - **components/scopeQueryTypes.ts** — recovered ScopeQuery interface for wells/datasets/curves/zones
 - **components/useScopeOptions.ts** — project-browser-driven well, dataset, mnemonic, measurement, and zone option narrowing plus local preview counts for Scope, including `zoneNamesByDataset` for zone repopulation

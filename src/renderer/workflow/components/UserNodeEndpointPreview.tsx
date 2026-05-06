@@ -11,7 +11,7 @@ import { UserNodeEndpointPreviewRows } from './UserNodeEndpointPreviewRows'
 import { resolveUserNodeEndpointRows } from './resolveUserNodeEndpointRows'
 import type { UserNodeMethod, UserNodeRecord } from '../../features/user-nodes/types'
 
-interface Props { workflowId: string; nodeId: string; node: UserNodeRecord; descriptor: UserNodeEndpointDescriptor; methods: UserNodeMethod[]; selectedMethod: string | null; values: Record<string, unknown>; onChange: (id: string, value: unknown) => void }
+interface Props { workflowId: string; nodeId: string; node: UserNodeRecord; descriptor: UserNodeEndpointDescriptor; methods: UserNodeMethod[]; selectedMethod: string | null; values: Record<string, unknown>; onChange: (patch: Record<string, unknown>) => void }
 
 export function UserNodeEndpointPreview({ workflowId, nodeId, node, descriptor, methods, selectedMethod, values, onChange }: Props) {
   const wells = useProjectStore((state) => state.wells)
@@ -26,9 +26,9 @@ export function UserNodeEndpointPreview({ workflowId, nodeId, node, descriptor, 
     const next = { ...values, ...patch }
     const current = getUserNodeEndpointConfig(node, selectedMethod, next, descriptor)
     const numeric = endpointNumericParams(current, globalStats, next)
-    Object.entries({ ...patch, ...numeric }).forEach(([id, value]) => onChange(id, value))
+    onChange({ ...patch, ...numeric })
   }
-  const history = useVshaleOverrideHistory(current.endpoint_overrides, (endpoint_overrides) => onChange('endpoint_overrides', endpoint_overrides), `${workflowId}:${nodeId}:endpoint-overrides`)
+  const history = useVshaleOverrideHistory(current.endpoint_overrides, (endpoint_overrides) => onChange({ endpoint_overrides }), `${workflowId}:${nodeId}:endpoint-overrides`)
   const patchRow = (key: string, patch: VshaleRowOverride) => history.apply(mergeRowOverride(current, key, patch))
   const propagate = (key: string, patch: VshaleRowOverride, direction: 'up' | 'down') => {
     const at = filteredRows.findIndex((row) => row.key === key)

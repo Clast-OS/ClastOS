@@ -31,6 +31,7 @@ export function UserNodeWorkflowProperties(props: Props) {
   const params = paramsObject(props.config)
   const selected = methodValue(props.config, record, params)
   const patch = (next: Record<string, unknown>) => updateNodeConfig(props.workflowId, props.nodeId, { ...props.config, ...next })
+  const patchParams = (next: Record<string, unknown>) => patch({ params: { ...params, ...next } })
   const patchParam = (id: string, value: unknown) => patch({ params: { ...params, [id]: value } })
   if (!record) return <p className="text-xs text-slate-500">Loading user node contract...</p>
   const hasMethod = methods.length > 0
@@ -50,7 +51,7 @@ export function UserNodeWorkflowProperties(props: Props) {
       {hasMethod && <label className="space-y-2 text-sm font-medium text-slate-300"><span>Method</span><select className="w-full rounded-[6px] border border-elevated bg-base px-3 py-2 text-sm text-slate-200" value={selected ?? ''} onChange={(event) => patchMethod(event.target.value, record, params, patch)}>{methods.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label>}
       <UserNodeParamGroups groups={groupedParams(modelParams, inputs)} params={params} onChange={patchParam} empty="No method-specific parameters" />
       {endpoint
-        ? <UserNodeEndpointPreview workflowId={props.workflowId} nodeId={props.nodeId} node={record} descriptor={endpoint} methods={methods} selectedMethod={selected} values={params} onChange={patchParam} />
+        ? <UserNodeEndpointPreview workflowId={props.workflowId} nodeId={props.nodeId} node={record} descriptor={endpoint} methods={methods} selectedMethod={selected} values={params} onChange={patchParams} />
         : <UserNodeScopePreview workflowId={props.workflowId} nodeId={props.nodeId} methods={methods} selectedMethod={selected} params={modelParams} values={params} />}
     </div>}
   </div>
