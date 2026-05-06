@@ -10,7 +10,7 @@ interface Props { rows: VshalePreviewRow[]; config: UserNodeEndpointConfig; stat
 export function UserNodeEndpointPreviewRows({ rows, config, stats, globalStats, methods, onRowChange, onPropagate, onPropagateZone }: Props) {
   const grid = { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }
   return <div className="rounded-[6px] border border-elevated bg-base">
-    <div className="grid gap-4 border-b border-elevated px-3 py-2 text-[10px] uppercase tracking-normal text-slate-500" style={grid}>
+    <div className="grid gap-4 border-b border-elevated px-3 py-2 text-[10px] uppercase tracking-normal text-slate-500 items-center" style={grid}>
       <span className="min-w-0 text-left">Well</span><span className="min-w-0 text-left">Zone</span><span className="min-w-0 text-left">{config.min.label}</span><span className="min-w-0 text-left">{config.max.label}</span><span className="min-w-0 text-left">Method</span>
     </div>
     {rows.map((row) => {
@@ -18,7 +18,7 @@ export function UserNodeEndpointPreviewRows({ rows, config, stats, globalStats, 
       const min = { ...config.min, source: (rowOverride?.[config.min.sourceId] as typeof config.min.source | undefined) ?? config.min.source, manual: (rowOverride?.[config.min.manualId] as number | null | undefined) ?? config.min.manual }
       const max = { ...config.max, source: (rowOverride?.[config.max.sourceId] as typeof config.max.source | undefined) ?? config.max.source, manual: (rowOverride?.[config.max.manualId] as number | null | undefined) ?? config.max.manual }
       const method = typeof rowOverride?.method === 'string' ? rowOverride.method : config.method
-      return <div key={row.key} className={`grid gap-4 px-3 py-2 text-[11px] font-semibold text-slate-200 ${rowOverride ? 'border-l border-accentColor bg-base/40' : ''}`} style={grid}>
+      return <div key={row.key} className={`grid gap-4 px-3 py-2 text-[11px] font-semibold text-slate-200 items-center ${rowOverride ? 'border-l border-accentColor bg-base/40' : ''}`} style={grid}>
         <span className="min-w-0 truncate text-left">{row.wellName}</span><span className="min-w-0 truncate text-left">{row.zoneName}</span>
         <VshaleEndpointValueCell rowKey={row.key} kind="min" config={asVshaleConfig(config)} rowOverride={rowOverride} sourceKey={config.min.sourceId} manualKey={config.min.manualId} options={config.min.options} source={min.source} manual={min.manual} stats={stats[row.key] ?? null} globalStats={globalStats} onChange={onRowChange} onPropagate={onPropagate} onPropagateZone={onPropagateZone} />
         <VshaleEndpointValueCell rowKey={row.key} kind="max" config={asVshaleConfig(config)} rowOverride={rowOverride} sourceKey={config.max.sourceId} manualKey={config.max.manualId} options={config.max.options} source={max.source} manual={max.manual} stats={stats[row.key] ?? null} globalStats={globalStats} onChange={onRowChange} onPropagate={onPropagate} onPropagateZone={onPropagateZone} />

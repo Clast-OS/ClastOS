@@ -21,11 +21,11 @@ export function UserNodeScopePreview({ workflowId, nodeId, methods, selectedMeth
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search wells or zones" className="w-full rounded-[6px] border border-elevated bg-base px-2 py-1.5 text-[13px] font-medium text-slate-200" />
       <p className="text-[11px] text-slate-500">{filtered.length} of {rows.length} rows shown</p>
       <div className="rounded-[6px] border border-elevated bg-base">
-        <div className="grid gap-4 border-b border-elevated px-3 py-2 text-[10px] uppercase tracking-normal text-slate-500" style={grid}>
+        <div className="grid gap-4 border-b border-elevated px-3 py-2 text-[10px] uppercase tracking-normal text-slate-500 items-center" style={grid}>
           <span className="min-w-0 text-left">Well</span><span className="min-w-0 text-left">Zone</span>{columns.map((column) => <span key={column.key} className="min-w-0 text-left">{column.label}</span>)}
         </div>
         {filtered.map((row) => (
-          <div key={row.key} className="grid gap-4 px-3 py-2 text-[11px] font-semibold text-slate-200" style={grid}>
+          <div key={row.key} className="grid gap-4 px-3 py-2 text-[11px] font-semibold text-slate-200 items-center" style={grid}>
             <span className="min-w-0 truncate text-left">{row.well}</span><span className="min-w-0 truncate text-left">{row.zone}</span>{columns.map((column) => <span key={column.key} className="min-w-0 truncate text-left">{column.value}</span>)}
           </div>
         ))}

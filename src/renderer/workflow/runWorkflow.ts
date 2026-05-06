@@ -40,33 +40,50 @@ const toSpec = (workflowId: string) => {
   }
 }
 
-export async function runWorkflow(workflowId: string) {
+export async function runWorkflow(workflowId: string, nodeId?: string) {
   const store = useWorkflowStore.getState()
   const spec = toSpec(workflowId)
   if (!spec || spec.nodes.length === 0) return null
   const runnableIds = new Set(spec.nodes.map((node) => node.id))
   const ordered = store.getTopologicalOrder(workflowId).filter((node) => runnableIds.has(node.id))
-  ordered.forEach((node) => store.updateNodeStatus(workflowId, node.id, 'running', null))
+  
+  // Set only the relevant nodes to running.
+  const nodesToUpdate = nodeId 
+    ? ordered.filter((n) => {
+        // Simple dependency pruning to mirror backend logic
+        const isUpstream = (target: string): boolean => {
+          if (target === nodeId) return true
+          return spec.edges.some(e => e.targetNodeId === target && isUpstream(e.sourceNodeId))
+        }
+        return isUpstream(n.id)
+      })
+    : ordered
+
+  nodesToUpdate.forEach((node) => store.updateNodeStatus(workflowId, node.id, 'running', null))
+  
   try {
-    const record = await fetchBackendJson<WorkflowRunRecord>('/workflow/run', { method: 'POST', body: JSON.stringify({ spec }) })
+    const record = await fetchBackendJson<WorkflowRunRecord>('/workflow/run', { method: 'POST', body: JSON.stringify({ spec, node_id: nodeId }) })
     const byId = new Map(record.nodes.map((node) => [node.node_id, node]))
-    ordered.forEach((node) => {
+    
+    // Reset status of all nodes first to clear 'running'
+    ordered.forEach((node) => store.updateNodeStatus(workflowId, node.id, 'idle', null))
+
+    nodesToUpdate.forEach((node) => {
       const item = byId.get(node.id)
-      if (!item || item.status === 'idle') {
-        store.updateNodeStatus(workflowId, node.id, 'idle', null)
-        return
-      }
+      if (!item) return
       if (item.status === 'done') {
         store.applyNodeExecutionResult(workflowId, node.id, item.outputs)
         return
       }
-      store.updateNodeStatus(workflowId, node.id, 'error', item.error?.message ?? 'Workflow run failed')
+      if (item.status === 'error') {
+        store.updateNodeStatus(workflowId, node.id, 'error', item.error?.message ?? 'Workflow run failed')
+      }
     })
     await useProjectStore.getState().refreshProjectBrowser()
     return record
   } catch (error) {
     const message = error instanceof BackendRequestError || error instanceof Error ? error.message : 'Workflow run failed'
-    ordered.forEach((node) => store.updateNodeStatus(workflowId, node.id, 'error', message))
+    nodesToUpdate.forEach((node) => store.updateNodeStatus(workflowId, node.id, 'error', message))
     throw error
   }
 }

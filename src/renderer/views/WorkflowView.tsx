@@ -3,6 +3,7 @@ import {
   addEdge,
   Background,
   BackgroundVariant,
+  ConnectionMode,
   Controls,
   MiniMap,
   ReactFlow,
@@ -10,6 +11,7 @@ import {
   useNodesState,
   type Connection,
   type Edge,
+  type IsValidConnection,
   type Node,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
@@ -110,7 +112,7 @@ export default function WorkflowView(props: PlotComponentProps) {
     target: edge.targetNodeId,
     targetHandle: edge.targetPortId,
     type: 'smoothstep',
-    style: { stroke: 'var(--color-accentColor)', strokeWidth: 2 },
+    style: { stroke: 'var(--color-accent)', strokeWidth: 2 },
   })), [workflow?.edges])
   const [nodes, setNodes, onNodesChange] = useNodesState(rfNodes)
   const [edges, setEdges, onEdgesChange] = useEdgesState(rfEdges)
@@ -125,16 +127,25 @@ export default function WorkflowView(props: PlotComponentProps) {
     updateNodePosition(workflowId, node.id, node.position)
   }, [updateNodePosition, workflowId])
 
+  const isValidConnection = useCallback<IsValidConnection<Edge>>((candidate) => {
+    if (!candidate.source || !candidate.target) return false
+    const sourceNode = workflow?.nodes.find((node) => node.id === candidate.source)
+    const targetNode = workflow?.nodes.find((node) => node.id === candidate.target)
+    if (!sourceNode || !targetNode) return false
+    return validateConnection(
+      sourceNode.type,
+      candidate.sourceHandle ?? '',
+      targetNode.type,
+      candidate.targetHandle ?? '',
+    ).valid
+  }, [workflow?.nodes])
+
   const onConnect = useCallback((connection: Connection) => {
     if (!workflowId || !connection.source || !connection.target) return
-    const sourceNode = workflow?.nodes.find((node) => node.id === connection.source)
-    const targetNode = workflow?.nodes.find((node) => node.id === connection.target)
-    if (!sourceNode || !targetNode) return
-    const validation = validateConnection(sourceNode.type, connection.sourceHandle ?? '', targetNode.type, connection.targetHandle ?? '')
-    if (!validation.valid) return console.warn('[workflow] Invalid connection:', validation.reason)
+    if (!isValidConnection(connection)) return
     const edgeId = storeAddEdge(workflowId, { sourceNodeId: connection.source, sourcePortId: connection.sourceHandle ?? '', targetNodeId: connection.target, targetPortId: connection.targetHandle ?? '' })
-    setEdges((current) => addEdge({ ...connection, id: edgeId, type: 'smoothstep', style: { stroke: 'var(--color-accentColor)', strokeWidth: 2 } }, current))
-  }, [setEdges, storeAddEdge, workflow?.nodes, workflowId])
+    setEdges((current) => addEdge({ ...connection, id: edgeId, type: 'smoothstep', style: { stroke: 'var(--color-accent)', strokeWidth: 2 } }, current))
+  }, [isValidConnection, setEdges, storeAddEdge, workflowId])
 
   const onEdgesDelete = useCallback((deletedEdges: Edge[]) => {
     if (!workflowId) return
@@ -167,7 +178,7 @@ export default function WorkflowView(props: PlotComponentProps) {
       <WorkflowToolbar workflowId={workflowId} />
       <div className="flex flex-1 overflow-hidden">
         <div ref={flowRef} className="flex-1">
-          <ReactFlow nodes={nodes} edges={edges} defaultViewport={{ x: 0, y: 0, zoom: 1 }} onDrop={onDrop} onConnect={onConnect} onDragOver={onDragOver} onEdgesDelete={onEdgesDelete} onEdgesChange={onEdgesChange} onNodesChange={onNodesChange} onNodesDelete={onNodesDelete} onNodeDragStop={onNodeDragStop} nodeTypes={nodeTypes} proOptions={{ hideAttribution: true }}>
+          <ReactFlow nodes={nodes} edges={edges} defaultViewport={{ x: 0, y: 0, zoom: 1 }} connectionMode={ConnectionMode.Loose} isValidConnection={isValidConnection} onDrop={onDrop} onConnect={onConnect} onDragOver={onDragOver} onEdgesDelete={onEdgesDelete} onEdgesChange={onEdgesChange} onNodesChange={onNodesChange} onNodesDelete={onNodesDelete} onNodeDragStop={onNodeDragStop} nodeTypes={nodeTypes} proOptions={{ hideAttribution: true }}>
             <Background variant={BackgroundVariant.Dots} color="var(--color-elevated)" gap={24} size={1} />
             <Controls style={{ background: 'var(--color-surface)', border: '1px solid var(--color-elevated)' }} />
             <MiniMap style={{ background: 'var(--color-base)', border: '1px solid var(--color-elevated)' }} nodeColor="var(--color-elevated)" />

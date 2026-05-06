@@ -54,7 +54,7 @@ export function VshalePropertiesPanel({ workflowId, nodeId, config }: Props) {
         disabled={running}
         onClick={() => {
           setRunning(true)
-          void runWorkflow(workflowId).finally(() => setRunning(false))
+          void runWorkflow(workflowId, nodeId).finally(() => setRunning(false))
         }}
         className="flex items-center gap-1 rounded-[6px] bg-accentColor px-3 py-1 text-xs text-white disabled:cursor-not-allowed disabled:opacity-60"
       >
@@ -73,15 +73,14 @@ export function VshalePropertiesPanel({ workflowId, nodeId, config }: Props) {
       <input type="number" value={current.gr_max_manual ?? ''} disabled={current.gr_max_source !== 'manual'} onChange={(e) => patch({ gr_max_manual: e.target.value ? Number(e.target.value) : null, ...numericFieldPatch('manual', e.target.value ? Number(e.target.value) : null, 'max') })} className="rounded-[6px] border border-elevated bg-base px-2 py-1 text-sm text-slate-200 disabled:opacity-40" />
     </div>}
     <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search wells or zones" className="w-full rounded-[6px] border border-elevated bg-base px-3 py-2 text-sm text-slate-200" />
-    <div className="flex items-center justify-between gap-3">
-      <p className="text-[11px] text-slate-500">Left click `GR Min` or `GR Max` to edit the numeric value. Right click a value or method to choose a computed source inline. Blue rows are overridden.</p>
-      <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-[11px] text-slate-500">{visibleRows.length} of {filteredRows.length} rows shown</p>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <VshaleBulkButtons canApply={filteredKeys.length > 0} canClear={filteredKeys.some((key) => Boolean(current.endpoint_overrides?.[key]))} onApply={() => history.apply(applyOverrideToRows(current, filteredKeys, rowOverrideFromConfig(current)))} onClear={() => history.apply(clearOverridesForRows(current, filteredKeys))} />
         <VshaleHistoryButtons canUndo={history.canUndo} canRedo={history.canRedo} onUndo={history.undo} onRedo={history.redo} />
         {filteredRows.length > 5 && <button type="button" onClick={() => setExpanded((value) => !value)} className="rounded-[6px] border border-elevated px-3 py-1 text-xs text-slate-300">{expanded ? 'Show less' : `Show all (${filteredRows.length})`}</button>}
       </div>
     </div>
-    <p className="text-[11px] text-slate-500">{visibleRows.length} of {filteredRows.length} rows shown</p>
     <div className={expanded ? 'max-h-[360px] overflow-y-auto' : ''}>
       <VshalePreviewRows rows={visibleRows} config={current} stats={byRow} globalStats={globalStats} onRowChange={patchRow} onPropagate={propagateRows} onPropagateZone={propagateZoneRows} />
     </div>

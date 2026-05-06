@@ -9,7 +9,7 @@ import type { WorkflowNodeRegistration } from './types'
  */
 export const VshaleNode: WorkflowNodeRegistration = {
   type: 'vshale',
-  displayName: 'VShale Gama Ray',
+  displayName: 'VShale from Gamma Ray',
   description:
     'Computes Vshale from GR using a configurable equation. Honors scope interval for endpoint selection or output masking.',
   icon: Layers,

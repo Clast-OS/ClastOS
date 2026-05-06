@@ -21,7 +21,7 @@ interface WorkflowNodeData {
 const STATUS_COLORS: Record<NodeStatus, string> = { idle: 'var(--color-text-disabled)', running: 'var(--color-accentColor)', done: 'var(--color-success)', error: 'var(--color-error)', stale: 'var(--color-warning)' }
 const NODE_WIDTH_STEP = 40
 
-export const WorkflowNodeCard = memo(({ data }: NodeProps) => {
+export const WorkflowNodeCard = memo(({ data, isConnectable }: NodeProps) => {
   const workflowData = data as WorkflowNodeData
   const node = useWorkflowStore((state) => state.getNode(workflowData.workflowId, workflowData.nodeId))
   const setNodeExecutionMode = useWorkflowStore((state) => state.setNodeExecutionMode)
@@ -66,6 +66,7 @@ export const WorkflowNodeCard = memo(({ data }: NodeProps) => {
             key={`${registration.type}-${index}`}
             input={registration.inputs[index - inputStart]}
             output={registration.outputs[index - outputStart]}
+            isConnectable={isConnectable}
           />
         ))}
       </div>

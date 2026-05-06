@@ -16,7 +16,7 @@ def get_workflow_manifest():
 def post_workflow_run(req: WorkflowRunRequest):
     try:
         with get_db.locked_connection() as conn:
-            record = run_workflow(conn, req.spec)
+            record = run_workflow(conn, req.spec, node_id=req.node_id)
         return run_store.put(record)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

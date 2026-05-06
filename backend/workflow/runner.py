@@ -7,15 +7,17 @@ from workflow.manifest import get_node_def
 from workflow.run_record import new_run_record
 from workflow.spec import WorkflowSpec
 from workflow.topology import topological_order
-from workflow.validation import validate_spec
 
 
-def run_workflow(conn, spec: WorkflowSpec):
+def run_workflow(conn, spec: WorkflowSpec, node_id: str | None = None):
     validate_spec(spec)
     record = new_run_record(spec)
     nodes = {node.id: node for node in spec.nodes}
     results: dict[str, dict] = {}
-    for node_id in topological_order(spec):
+    order = topological_order(spec)
+    if node_id:
+        order = _prune_order(order, spec, node_id)
+    for node_id in order:
         item = next(row for row in record.nodes if row.node_id == node_id)
         node = nodes[node_id]
         item.started_at = time.time()
@@ -38,6 +40,18 @@ def run_workflow(conn, spec: WorkflowSpec):
         record.status = "done"
     record.finished_at = time.time()
     return record
+
+
+def _prune_order(order: list[str], spec: WorkflowSpec, target_node_id: str) -> list[str]:
+    upstream = {target_node_id}
+    changed = True
+    while changed:
+        changed = False
+        for edge in spec.edges:
+            if edge.target_node_id in upstream and edge.source_node_id not in upstream:
+                upstream.add(edge.source_node_id)
+                changed = True
+    return [node_id for node_id in order if node_id in upstream]
 
 
 def _inputs(spec, node_id: str, results: dict[str, dict]) -> dict:
