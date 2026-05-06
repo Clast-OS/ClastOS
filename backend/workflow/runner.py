@@ -7,6 +7,7 @@ from workflow.manifest import get_node_def
 from workflow.run_record import new_run_record
 from workflow.spec import WorkflowSpec
 from workflow.topology import topological_order
+from workflow.validation import validate_spec
 
 
 def run_workflow(conn, spec: WorkflowSpec, node_id: str | None = None):
