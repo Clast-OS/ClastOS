@@ -3,12 +3,12 @@ import { useProjectStore } from '../../shared/stores/projectStore'
 import { useWorkflowStore } from '../../stores/workflowStore'
 import { VshaleBulkButtons } from './VshaleBulkButtons'
 import { VshaleHistoryButtons } from './VshaleHistoryButtons'
-import { resolveVshaleRows } from './resolveVshaleRows'
 import { useVshaleOverrideHistory } from './useVshaleOverrideHistory'
 import { useVshaleStats } from './useVshaleStats'
 import { applyOverrideToRows, clearOverridesForRows, mergeRowOverride, type EndpointSource, type VshaleRowOverride } from './vshaleConfig'
 import { endpointNumericParams, getUserNodeEndpointConfig, rowOverrideFromUserNodeConfig, type UserNodeEndpointDescriptor } from './userNodeEndpointConfig'
 import { UserNodeEndpointPreviewRows } from './UserNodeEndpointPreviewRows'
+import { resolveUserNodeEndpointRows } from './resolveUserNodeEndpointRows'
 import type { UserNodeMethod, UserNodeRecord } from '../../features/user-nodes/types'
 
 interface Props { workflowId: string; nodeId: string; node: UserNodeRecord; descriptor: UserNodeEndpointDescriptor; methods: UserNodeMethod[]; selectedMethod: string | null; values: Record<string, unknown>; onChange: (id: string, value: unknown) => void }
@@ -18,7 +18,7 @@ export function UserNodeEndpointPreview({ workflowId, nodeId, node, descriptor, 
   const workflow = useWorkflowStore((state) => state.getWorkflow(workflowId))
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query.trim().toLowerCase())
-  const rows = useMemo(() => resolveVshaleRows(workflow, nodeId, wells), [nodeId, wells, workflow])
+  const rows = useMemo(() => resolveUserNodeEndpointRows(workflow, nodeId, wells, node, descriptor), [descriptor, node, nodeId, wells, workflow])
   const filteredRows = useMemo(() => rows.filter((row) => `${row.wellName} ${row.zoneName}`.toLowerCase().includes(deferredQuery)), [deferredQuery, rows])
   const current = getUserNodeEndpointConfig(node, selectedMethod, values, descriptor)
   const { byRow, globalStats } = useVshaleStats(filteredRows)

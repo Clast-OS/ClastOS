@@ -544,13 +544,14 @@ Tables split into `backend/database/tables/`:
 - **components/UserNodeParamGroups.tsx** — grouped user-node parameter controls shared by the Models tab
 - **components/UserNodeScopePreview.tsx** — Vshale-style Scope row preview for user-node Models, with well/zone search and declared method/parameter columns
 - **components/UserNodeEndpointPreview.tsx** — endpoint-style user-node scope editor for declared min/max-style params, with 9 source options, filtered row counts, apply/clear bulk actions, undo/redo history, and per-zone propagation stored in `params.endpoint_overrides`
+- **components/resolveUserNodeEndpointRows.ts** — resolves endpoint-preview rows for user nodes from the declared Curve input requirement, falling back to the legacy Vshale row resolver when no scoped input match is available
 - **components/UserNodeEndpointPreviewRows.tsx** — inline declared-endpoint/method row table for endpoint-style user nodes, reusing the shared endpoint value cell behavior
 - **components/UserNodeMethodOverrideCell.tsx** — dynamic method context-menu cell for endpoint-style user-node row overrides
-- **components/userNodeEndpointConfig.ts** — detects declared min/max-style user-node endpoint params including legacy `gr_min` / `gr_max`, seeds source state from contract defaults, and humanizes endpoint-source option labels
+- **components/userNodeEndpointConfig.ts** — detects declared min/max-style user-node endpoint params including legacy `gr_min` / `gr_max`, captures optional `scope: input:<id>` ownership, seeds source state from contract defaults, and humanizes endpoint-source option labels
 - **components/UserNodeParamControl.tsx** — Vshale-style scalar/select/toggle control for user-node workflow parameters, now with endpoint-source labels like `Global P5` / `Default 150`
 - **components/userNodePropertiesModel.ts** — helper for deriving user-node method choices, method params, and input-scoped parameter groups
 - **components/UserNodeWorkflowProperties.test.tsx** — renderer coverage for method tabs, methodless contracts, Models-only params, Scope preview rows, and curve-output naming defaults
-- **components/UserNodeEndpointPreview.test.tsx** — renderer coverage for declared endpoint-param source labels, row context-menu propagation affordances, and filtered bulk-apply override state
+- **components/UserNodeEndpointPreview.test.tsx** — renderer coverage for declared endpoint-param source labels, correct curve-input row resolution, row context-menu propagation affordances, and filtered bulk-apply override state
 - **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers used by Scope/Vshale preview filtering
 - **components/scopeQueryTypes.ts** — recovered ScopeQuery interface for wells/datasets/curves/zones
 - **components/useScopeOptions.ts** — project-browser-driven well, dataset, mnemonic, measurement, and zone option narrowing plus local preview counts for Scope, including `zoneNamesByDataset` for zone repopulation
