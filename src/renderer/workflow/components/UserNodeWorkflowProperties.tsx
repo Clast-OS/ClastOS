@@ -44,9 +44,9 @@ export function UserNodeWorkflowProperties(props: Props) {
     {activeTab === 'save' && outputs.some((output) => output.type === 'Curve') && <WorkflowOutputConfigSection value={props.outputConfig} onChange={props.onChangeOutput} datasetOptions={datasetOptions} curveName={String(props.config.curveName ?? curveName)} writeEnabled={props.config.writeEnabled !== false} onChangeCurveName={(value) => patch({ curveName: value })} onChangeWriteEnabled={(value) => patch({ writeEnabled: value })} />}
     {activeTab === 'config' && <div className="space-y-4 rounded-[6px] border border-elevated bg-base p-4">
       <Header title={title} running={running} onRun={() => { setRunning(true); void runWorkflow(props.workflowId).finally(() => setRunning(false)) }} />
-      <label className="space-y-2 text-sm font-medium text-slate-300"><span>Method</span><select disabled={!hasMethod} className="w-full rounded-[6px] border border-elevated bg-base px-3 py-2 text-sm text-slate-200 disabled:cursor-not-allowed disabled:opacity-50" value={hasMethod ? selected ?? '' : ''} onChange={(event) => patchMethod(event.target.value, record, params, patch)}>{hasMethod ? methods.map((method) => <option key={method.id} value={method.id}>{method.label}</option>) : <option value="">No method declared</option>}</select></label>
+      {hasMethod && <label className="space-y-2 text-sm font-medium text-slate-300"><span>Method</span><select className="w-full rounded-[6px] border border-elevated bg-base px-3 py-2 text-sm text-slate-200" value={selected ?? ''} onChange={(event) => patchMethod(event.target.value, record, params, patch)}>{methods.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label>}
       <UserNodeParamGroups groups={groupedParams(modelParams, inputs)} params={params} onChange={patchParam} empty="No method-specific parameters" />
-      <UserNodeScopePreview workflowId={props.workflowId} nodeId={props.nodeId} />
+      <UserNodeScopePreview workflowId={props.workflowId} nodeId={props.nodeId} methods={methods} selectedMethod={selected} params={modelParams} values={params} />
     </div>}
   </div>
 }

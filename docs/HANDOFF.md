@@ -23,10 +23,10 @@
 - Added renderer coverage for method tabs, grouped two-curve params, curve-output naming defaults, and legacy cached records
 - Preserved shared Scope fan-out behavior for Vshale; Vshale filters `scope.resolved` to its own input requirement before compute
 - User-node workflow properties now always show `Models` and `Config` tabs for every saved user-created node
-- User-node `Models` tab now shows a disabled `No method declared` picker when the contract has no methods
+- User-node `Models` tab hides Method when the contract has no methods
 - User-node registration now marks Config customization on for cached user-node contracts so the header matches the panel affordance
 - User-node `Config` is now output/save-only; all user parameters stay in `Models`
-- User-node `Models` now includes a Vshale-style Scope preview table with well/zone search
+- User-node `Models` now includes a Vshale-style Scope preview table with well/zone search and columns derived from declared methods/params
 
 ## Verification
 

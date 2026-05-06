@@ -1,28 +1,32 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useWorkflowStore } from '../../stores/workflowStore'
+import type { UserNodeMethod, UserNodeParam } from '../../features/user-nodes/types'
 import type { Workflow } from '../types'
 import type { ScopeV1Contract } from '../contracts/scopeV1'
 
-interface Props { workflowId: string; nodeId: string }
+interface Props { workflowId: string; nodeId: string; methods: UserNodeMethod[]; selectedMethod: string | null; params: UserNodeParam[]; values: Record<string, unknown> }
 interface Row { key: string; well: string; zone: string; dataset: string; curve: string }
+interface Column { key: string; label: string; value: string }
 
-export function UserNodeScopePreview({ workflowId, nodeId }: Props) {
+export function UserNodeScopePreview({ workflowId, nodeId, methods, selectedMethod, params, values }: Props) {
   const workflow = useWorkflowStore((s) => s.getWorkflow(workflowId))
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query.trim().toLowerCase())
   const rows = useMemo(() => scopeRows(workflow, nodeId), [workflow, nodeId])
+  const columns = useMemo(() => modelColumns(methods, selectedMethod, params, values), [methods, params, selectedMethod, values])
+  const grid = { gridTemplateColumns: `1fr 1fr ${columns.map(() => '1fr').join(' ')}` }
   const filtered = useMemo(() => rows.filter((row) => rowText(row).includes(deferredQuery)), [deferredQuery, rows])
   return (
     <div className="space-y-3">
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search wells or zones" className="w-full rounded-[6px] border border-elevated bg-base px-3 py-2 text-sm text-slate-200" />
       <p className="text-[11px] text-slate-500">{filtered.length} of {rows.length} rows shown</p>
       <div className="rounded-[6px] border border-elevated bg-base">
-        <div className="grid grid-cols-[1fr,1fr,1fr,1fr] gap-2 border-b border-elevated px-3 py-2 text-[10px] uppercase tracking-widest text-slate-500">
-          <span>Well</span><span>Zone</span><span>Dataset</span><span>Curve</span>
+        <div className="grid gap-2 border-b border-elevated px-3 py-2 text-[10px] uppercase tracking-widest text-slate-500" style={grid}>
+          <span>Well</span><span>Zone</span>{columns.map((column) => <span key={column.key}>{column.label}</span>)}
         </div>
         {filtered.map((row) => (
-          <div key={row.key} className="grid grid-cols-[1fr,1fr,1fr,1fr] gap-2 px-3 py-2 text-[11px] text-slate-200">
-            <span className="truncate font-semibold">{row.well}</span><span className="truncate">{row.zone}</span><span className="truncate">{row.dataset}</span><span className="truncate">{row.curve}</span>
+          <div key={row.key} className="grid gap-2 px-3 py-2 text-[11px] text-slate-200" style={grid}>
+            <span className="truncate font-semibold">{row.well}</span><span className="truncate">{row.zone}</span>{columns.map((column) => <span key={column.key} className="truncate font-semibold">{column.value}</span>)}
           </div>
         ))}
         {rows.length === 0 && <p className="px-3 py-4 text-[11px] text-slate-500">Connect a Scope node to preview user-node rows.</p>}
@@ -49,4 +53,18 @@ function scopeRows(workflow: Workflow | undefined, nodeId: string): Row[] {
 
 function rowText(row: Row) {
   return `${row.well} ${row.zone} ${row.dataset} ${row.curve}`.toLowerCase()
+}
+
+function modelColumns(methods: UserNodeMethod[], selected: string | null, params: UserNodeParam[], values: Record<string, unknown>): Column[] {
+  const method = methods.find((item) => item.id === selected) ?? methods[0]
+  return [
+    ...(method ? [{ key: 'method', label: 'Method', value: method.label }] : []),
+    ...params.map((param) => ({ key: param.id, label: param.label || param.id, value: valueText(values[param.id] ?? param.default) })),
+  ]
+}
+
+function valueText(value: unknown) {
+  if (value == null || value === '') return '-'
+  if (typeof value === 'boolean') return value ? 'On' : 'Off'
+  return String(value)
 }
