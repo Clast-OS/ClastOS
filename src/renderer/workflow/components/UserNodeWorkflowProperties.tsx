@@ -10,8 +10,10 @@ import type { OutputConfig } from '../types'
 import { WorkflowOutputConfigSection } from '../../plots/workflow/WorkflowOutputConfigSection'
 import { WorkflowPropertiesTabs } from '../../plots/workflow/WorkflowPropertiesTabs'
 import { UserNodeParamGroups } from './UserNodeParamGroups'
+import { UserNodeEndpointPreview } from './UserNodeEndpointPreview'
 import { UserNodeScopePreview } from './UserNodeScopePreview'
 import { defaultMethod, groupedParams, userNodeInputs, userNodeMethodParam, userNodeMethods, userNodeOutputs, userNodeParams } from './userNodePropertiesModel'
+import { hasUserNodeEndpointPreview } from './userNodeEndpointConfig'
 
 interface Props { workflowId: string; nodeId: string; type: string; config: Record<string, unknown>; outputConfig: OutputConfig; wells: Well[]; onChangeOutput: (config: OutputConfig) => void }
 
@@ -32,6 +34,7 @@ export function UserNodeWorkflowProperties(props: Props) {
   const patchParam = (id: string, value: unknown) => patch({ params: { ...params, [id]: value } })
   if (!record) return <p className="text-xs text-slate-500">Loading user node contract...</p>
   const hasMethod = methods.length > 0
+  const hasEndpointPreview = hasUserNodeEndpointPreview(record)
   const inputs = userNodeInputs(record)
   const outputs = userNodeOutputs(record)
   const methodParam = userNodeMethodParam(record)
@@ -46,7 +49,9 @@ export function UserNodeWorkflowProperties(props: Props) {
       <Header title={title} running={running} onRun={() => { setRunning(true); void runWorkflow(props.workflowId).finally(() => setRunning(false)) }} />
       {hasMethod && <label className="space-y-2 text-sm font-medium text-slate-300"><span>Method</span><select className="w-full rounded-[6px] border border-elevated bg-base px-3 py-2 text-sm text-slate-200" value={selected ?? ''} onChange={(event) => patchMethod(event.target.value, record, params, patch)}>{methods.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label>}
       <UserNodeParamGroups groups={groupedParams(modelParams, inputs)} params={params} onChange={patchParam} empty="No method-specific parameters" />
-      <UserNodeScopePreview workflowId={props.workflowId} nodeId={props.nodeId} methods={methods} selectedMethod={selected} params={modelParams} values={params} />
+      {hasEndpointPreview
+        ? <UserNodeEndpointPreview workflowId={props.workflowId} nodeId={props.nodeId} node={record} methods={methods} selectedMethod={selected} values={params} onChange={patchParam} />
+        : <UserNodeScopePreview workflowId={props.workflowId} nodeId={props.nodeId} methods={methods} selectedMethod={selected} params={modelParams} values={params} />}
     </div>}
   </div>
 }

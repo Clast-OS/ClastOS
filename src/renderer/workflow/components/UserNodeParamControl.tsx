@@ -1,4 +1,5 @@
 import type { UserNodeParam } from '../../features/user-nodes/types'
+import { userNodeOptionLabel } from './userNodeEndpointConfig'
 
 interface Props {
   param: UserNodeParam
@@ -17,7 +18,7 @@ export function UserNodeParamControl({ param, value, onChange }: Props) {
         <input type="checkbox" checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} />
       ) : param.type === 'select' ? (
         <select className={cls} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)}>
-          {param.options.map((option) => <option key={option} value={option}>{option}</option>)}
+          {param.options.map((option) => <option key={option} value={option}>{userNodeOptionLabel(option)}</option>)}
         </select>
       ) : (
         <input
