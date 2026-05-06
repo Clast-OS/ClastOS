@@ -650,6 +650,7 @@ Tables split into `backend/database/tables/`:
 - **useCanvasKeyboard** — useCanvasKeyboardActions.ts, useCanvasKeyboardNavigation.ts, useCanvasKeyboardShortcuts.ts
 - **useCanvasEffects** — useCanvasMountEffects.ts, useCanvasUpdateEffects.ts, useCanvasCleanupEffects.ts
 - **loadCanvasData** — loadCanvasCurves.ts, loadCanvasDatahelpers.ts, loadCanvasMetadata.ts
+  - `loadCanvasMetadata.ts` now refreshes a well’s cached `/curves` catalog whenever the active canvas references a `curve_id` missing from the cache, preventing overwritten workflow outputs from being stripped as stale before they render
 - **Curve drop metadata** — fetchDropCurveMetadata.ts, fetchDropCurveMetadata.test.ts
 - **Data errors** — canvasDataErrors.ts
 - **Other hooks** — useBaselineDrag.ts, useCanvasDragDrop.ts, useTrackResize.ts

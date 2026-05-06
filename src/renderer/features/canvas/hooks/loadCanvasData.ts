@@ -22,9 +22,12 @@ interface LoadParams {
 
 export async function loadCanvasData(params: LoadParams) {
     const { activeCanvas, curveRefs, curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, missingCurveIdsRef, removeCurveFromTrack, setError, setCurveDataVersion, signal } = params;
-
     const wellIds = [...new Set(curveRefs.map((r) => r.wellId))];
-    const missingWellIds = await loadCanvasMetadata(wellIds, curveMetadataByWellRef, wellDepthRangeByWellRef, signal);
+    const requiredCurveIdsByWell = curveRefs.reduce<Record<string, string[]>>((acc, ref) => {
+        acc[ref.wellId] = [...(acc[ref.wellId] ?? []), ref.curveId];
+        return acc;
+    }, {});
+    const missingWellIds = await loadCanvasMetadata(wellIds, requiredCurveIdsByWell, curveMetadataByWellRef, wellDepthRangeByWellRef, signal);
 
     if (signal.aborted) return;
 

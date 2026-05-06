@@ -1,14 +1,15 @@
-# ClastOS Handoff — User Node Saved Curves Missing In Canvas
+# ClastOS Handoff — Overwritten Curves Rejected By Canvas Metadata Cache
 
 **Last agent:** Codex
 **Date:** 2026-05-06
 
 ## Completed
 
-- Traced the missing-canvas-curve bug to overwritten user-node outputs changing `curve_id` while existing Well Canvas tracks still pointed at the old id
-- Extended `backend/services/user_nodes/persist.py` so persisted curve responses now include `replaced_curve_id` when `on_conflict=overwrite` deactivates a prior curve version
-- Updated `src/renderer/features/user-nodes/userNodeProjectRefresh.ts` to remap any matching canvas curve refs from `replaced_curve_id` to the new `curve_id` before the project/browser refresh event fires
-- Added renderer coverage for the canvas ref retargeting path and backend coverage proving overwrite persists return the replaced curve id
+- Traced the remaining overwrite plotting bug to `loadCanvasMetadata.ts` reusing stale per-well `/curves` metadata after a node save changed the active `curve_id`
+- Updated `src/renderer/features/canvas/hooks/loadCanvasMetadata.ts` to refetch a well’s curve catalog whenever the canvas asks for a `curve_id` missing from the cached metadata, instead of treating that curve as stale
+- Wired `loadCanvasData.ts` to pass the active canvas’ required `curve_id`s into the metadata loader so the cache refresh is targeted to the actual plotted curves
+- Added renderer coverage in `loadCanvasMetadata.test.ts` proving overwritten curve ids trigger a catalog refetch while already-known ids still reuse the cache
+- The earlier overwrite-remap fix remains in place: persisted node outputs still report `replaced_curve_id`, and `userNodeProjectRefresh.ts` still retargets existing canvas refs before refresh
 
 ## Verification
 
@@ -19,8 +20,8 @@
 
 ## Next
 
-- Re-run a user node with `Run & Save` against a curve that is already displayed on a Well Canvas and confirm the existing canvas track now updates instead of disappearing
-- If saved curves still fail to appear in a brand-new track, inspect the drag/drop color/defaults path next; the overwrite-remap case is now covered
+- Re-run a user node with `Run & Save`, then drag the overwritten curve from the Project Browser into a fresh Well Canvas track and confirm it now renders immediately
+- If a saved curve still appears in the browser but renders blank, inspect the drag/drop fallback color path next; the stale metadata rejection path is now covered
 
 ## Warnings
 
