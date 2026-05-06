@@ -14,19 +14,19 @@ export function UserNodeScopePreview({ workflowId, nodeId, methods, selectedMeth
   const deferredQuery = useDeferredValue(query.trim().toLowerCase())
   const rows = useMemo(() => scopeRows(workflow, nodeId), [workflow, nodeId])
   const columns = useMemo(() => modelColumns(methods, selectedMethod, params, values), [methods, params, selectedMethod, values])
-  const grid = { gridTemplateColumns: `1fr 1fr ${columns.map(() => '1fr').join(' ')}` }
+  const grid = { gridTemplateColumns: `repeat(${2 + columns.length}, minmax(0, 1fr))` }
   const filtered = useMemo(() => rows.filter((row) => rowText(row).includes(deferredQuery)), [deferredQuery, rows])
   return (
     <div className="space-y-3">
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search wells or zones" className="w-full rounded-[6px] border border-elevated bg-base px-2 py-1.5 text-[13px] font-medium text-slate-200" />
       <p className="text-[11px] text-slate-500">{filtered.length} of {rows.length} rows shown</p>
       <div className="rounded-[6px] border border-elevated bg-base">
-        <div className="grid gap-2 border-b border-elevated px-3 py-2 text-[10px] uppercase tracking-normal text-slate-500" style={grid}>
-          <span>Well</span><span>Zone</span>{columns.map((column) => <span key={column.key}>{column.label}</span>)}
+        <div className="grid gap-4 border-b border-elevated px-3 py-2 text-[10px] uppercase tracking-normal text-slate-500" style={grid}>
+          <span className="min-w-0 text-left">Well</span><span className="min-w-0 text-left">Zone</span>{columns.map((column) => <span key={column.key} className="min-w-0 text-left">{column.label}</span>)}
         </div>
         {filtered.map((row) => (
-          <div key={row.key} className="grid gap-2 px-3 py-2 text-[11px] font-semibold text-slate-200" style={grid}>
-            <span className="truncate">{row.well}</span><span className="truncate">{row.zone}</span>{columns.map((column) => <span key={column.key} className="truncate">{column.value}</span>)}
+          <div key={row.key} className="grid gap-4 px-3 py-2 text-[11px] font-semibold text-slate-200" style={grid}>
+            <span className="min-w-0 truncate text-left">{row.well}</span><span className="min-w-0 truncate text-left">{row.zone}</span>{columns.map((column) => <span key={column.key} className="min-w-0 truncate text-left">{column.value}</span>)}
           </div>
         ))}
         {rows.length === 0 && <p className="px-3 py-4 text-[11px] text-slate-500">Connect a Scope node to preview user-node rows.</p>}

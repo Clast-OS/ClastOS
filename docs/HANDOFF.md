@@ -1,21 +1,20 @@
-# ClastOS Handoff — User Node Models Tab Standardization
+# ClastOS Handoff — User Node Preview Row Alignment
 
 **Last agent:** Codex
 **Date:** 2026-05-06
 
 ## Completed
 
-- Standardized the generic user-node Models tab styling so it matches the Vshale-style panel without hardcoding a specific node implementation
-- `UserNodeWorkflowProperties` now derives a short uppercase card title from the record name/category, which turns names like `VShale from SP` into `VSHALE`
-- Removed the extra header letter spacing on the main card and grouped parameter section headers
-- Tightened shared select/search/text input sizing across `UserNodeWorkflowProperties`, `UserNodeParamControl`, `UserNodeScopePreview`, and `UserNodeEndpointPreview`
-- Updated generic user-node parameter and endpoint labels to use the smaller uppercase label treatment
-- Applied bold value styling across the generic user-node preview tables, including the endpoint-method cell
-- Added renderer coverage for the normalized uppercase header title while preserving the existing endpoint persistence coverage
+- Standardized the generic user-node preview row layout so data cells line up with their headers across endpoint-style and scope-style Models tables
+- `UserNodeEndpointPreviewRows` now uses equal-width `repeat(..., minmax(0, 1fr))` columns with a shared gap so the spacing between columns stays uniform
+- `UserNodeScopePreview` now uses the same equal-width grid pattern and explicit left alignment for all headers and values
+- Removed the extra horizontal inset from shared endpoint value and method buttons so row values start on the same left edge as their column headers
+- `UserNodeMethodOverrideCell` now humanizes fallback method ids like `linear` to `Linear` when a user node does not provide a custom `methods[]` label
+- Added renderer coverage proving generic user-node endpoint rows still render the fallback method label in the expected UI format
 
 ## Verification
 
-- `npm run test -- --run src/renderer/workflow/components/UserNodeWorkflowProperties.test.tsx src/renderer/workflow/components/UserNodeEndpointPreview.test.tsx`
+- `npm run test -- --run src/renderer/workflow/components/UserNodeEndpointPreview.test.tsx src/renderer/workflow/components/UserNodeWorkflowProperties.test.tsx`
 - `npm run typecheck --silent`
 - `npm run lint --silent`
 - `npm run test --silent`
@@ -23,8 +22,8 @@
 
 ## Next
 
-- If the live app still shows a mismatch between built-in Vshale and user-node Models tabs, compare any remaining spacing and typography differences inside shared action buttons (`Apply filtered`, `Undo`, `Redo`) rather than the field layout itself
-- Consider extracting these user-node Models tab classes into one small shared style helper if more workflow panels need the same compact uppercase treatment
+- If the live app still shows a visual mismatch, compare any remaining first-column offset caused by the override highlight border versus the non-overridden header row
+- Consider extracting the equal-width grid style into one shared helper if more workflow tables need the same left-aligned compact layout
 
 ## Warnings
 

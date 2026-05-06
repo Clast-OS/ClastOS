@@ -36,10 +36,10 @@ export function VshaleEndpointValueCell({ rowKey, kind, config, rowOverride, sou
     if (!nextDraft.trim() || Number.isNaN(Number(nextDraft))) return setDraft(value == null ? '' : String(value))
     onChange(rowKey, { [sourceId]: 'manual', [manualId]: Number(nextDraft) })
   }
-  return <div onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }) }}>
+  return <div className="min-w-0" onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }) }}>
     {editing
-      ? <input autoFocus type="number" value={draft} onBlur={(e) => commit(e.currentTarget.value)} onChange={(e) => updateDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') commit(e.currentTarget.value); if (e.key === 'Escape') { setEditing(false); setDraft(value == null ? '' : String(value)) } }} className="w-full rounded-[4px] border border-accentColor bg-base px-2 py-1 text-[11px] text-slate-100" />
-      : <button type="button" className="w-full rounded-[4px] px-1 py-1 text-left hover:bg-[#172033]" onClick={() => { setDraft(value == null ? '' : String(value)); setEditing(true) }}><strong>{value == null ? '...' : value.toFixed(1)}</strong></button>}
+      ? <input autoFocus type="number" value={draft} onBlur={(e) => commit(e.currentTarget.value)} onChange={(e) => updateDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') commit(e.currentTarget.value); if (e.key === 'Escape') { setEditing(false); setDraft(value == null ? '' : String(value)) } }} className="w-full rounded-[4px] border border-accentColor bg-base px-0 py-1 text-left text-[11px] text-slate-100" />
+      : <button type="button" className="w-full rounded-[4px] px-0 py-1 text-left hover:bg-[#172033]" onClick={() => { setDraft(value == null ? '' : String(value)); setEditing(true) }}><strong>{value == null ? '...' : value.toFixed(1)}</strong></button>}
     {menu && <VshaleInlineMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={[
       ...(isOverridden ? [{ label: 'Reset to global', onSelect: () => applyPatch({ [sourceId]: undefined, [manualId]: undefined }) }] : []),
       ...choices.map(([option, label]) => ({ label, onSelect: () => applyPatch({ [sourceId]: option, [manualId]: undefined }) })),
