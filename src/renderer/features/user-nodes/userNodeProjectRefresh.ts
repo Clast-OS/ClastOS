@@ -4,5 +4,8 @@ import type { UserNodeRunResult } from './types'
 export function refreshProjectBrowserAfterUserNodePersist(result: UserNodeRunResult): void {
   if (result.status !== 'done') return
   if (result.persisted_outputs.length === 0) return
-  void useProjectStore.getState().refreshProjectBrowser()
+  
+  void useProjectStore.getState().refreshProjectBrowser().then(() => {
+    window.dispatchEvent(new Event('clastos:well-loaded'))
+  })
 }

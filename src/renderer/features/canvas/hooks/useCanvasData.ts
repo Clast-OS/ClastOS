@@ -14,6 +14,13 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
     const [error, setError] = useState<string | null>(null);
     const [curveDataVersion, setCurveDataVersion] = useState(0);
 
+    // Force canvas refresh when wells are reloaded
+    useEffect(() => {
+        const handler = () => setCurveDataVersion((v) => v + 1);
+        window.addEventListener('clastos:well-loaded', handler);
+        return () => window.removeEventListener('clastos:well-loaded', handler);
+    }, []);
+
     const requiredCurveRefs = useMemo(() => {
         if (!activeCanvas) return [] as Array<{ curveId: string; wellId: string }>;
         const refs = new Map<string, { curveId: string; wellId: string }>();
