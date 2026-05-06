@@ -11,7 +11,7 @@ export function UserNodeMethodOverrideCell({ rowKey, method, methods, rowOverrid
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const isOverridden = rowOverride?.method != null
   return <div onContextMenu={(event) => { event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY }) }}>
-    <button type="button" className="w-full rounded-[4px] px-1 py-1 text-left hover:bg-[#172033]">{label(methods, method)}</button>
+    <button type="button" className="w-full rounded-[4px] px-1 py-1 text-left font-semibold hover:bg-[#172033]">{label(methods, method)}</button>
     {menu && <VshaleInlineMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={[
       ...(isOverridden ? [{ label: 'Reset to global method', onSelect: () => onChange(rowKey, { method: undefined }) }] : []),
       ...methods.map((item) => ({ label: item.label, onSelect: () => onChange(rowKey, { method: item.id }) })),

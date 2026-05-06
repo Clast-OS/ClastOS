@@ -17,7 +17,7 @@ export function UserNodeParamGroups({ groups, params, onChange, empty }: Props) 
 function ParamGroup({ label, items, params, onChange }: { label: string; items: UserNodeParam[]; params: Record<string, unknown>; onChange: Props['onChange'] }) {
   return (
     <div className="space-y-3">
-      <p className="text-xs uppercase tracking-[0.24em] text-slate-500">{label}</p>
+      <p className="text-xs uppercase tracking-normal text-slate-500">{label}</p>
       <div className="grid grid-cols-2 gap-3">
         {items.map((param) => <UserNodeParamControl key={param.id} param={param} value={params[param.id] ?? param.default ?? null} onChange={(value) => onChange(param.id, value)} />)}
       </div>

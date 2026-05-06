@@ -1,19 +1,21 @@
-# ClastOS Handoff — SP Endpoint Dropdown Persistence
+# ClastOS Handoff — User Node Models Tab Standardization
 
 **Last agent:** Codex
 **Date:** 2026-05-06
 
 ## Completed
 
-- Fixed the generic user-node endpoint editor so SP-style endpoint dropdown changes are written into `config.params` as one merged patch instead of a series of stale per-key writes
-- This resolves the failure where `SP clean zone` / `SP shale zone` source selections would not persist reliably and their associated numeric values would drift or stay stale
-- `UserNodeEndpointPreview` now emits one atomic patch for source/manual/value updates and for `endpoint_overrides` history writes
-- `UserNodeWorkflowProperties` now applies endpoint preview updates through a batched `params` merge path while leaving single-field param edits unchanged
-- Added renderer regression coverage that exercises SP clean/shale endpoint dropdown changes and asserts the updated source/value state is stored in workflow node `config.params`
+- Standardized the generic user-node Models tab styling so it matches the Vshale-style panel without hardcoding a specific node implementation
+- `UserNodeWorkflowProperties` now derives a short uppercase card title from the record name/category, which turns names like `VShale from SP` into `VSHALE`
+- Removed the extra header letter spacing on the main card and grouped parameter section headers
+- Tightened shared select/search/text input sizing across `UserNodeWorkflowProperties`, `UserNodeParamControl`, `UserNodeScopePreview`, and `UserNodeEndpointPreview`
+- Updated generic user-node parameter and endpoint labels to use the smaller uppercase label treatment
+- Applied bold value styling across the generic user-node preview tables, including the endpoint-method cell
+- Added renderer coverage for the normalized uppercase header title while preserving the existing endpoint persistence coverage
 
 ## Verification
 
-- `npm run test -- --run src/renderer/workflow/components/UserNodeEndpointPreview.test.tsx`
+- `npm run test -- --run src/renderer/workflow/components/UserNodeWorkflowProperties.test.tsx src/renderer/workflow/components/UserNodeEndpointPreview.test.tsx`
 - `npm run typecheck --silent`
 - `npm run lint --silent`
 - `npm run test --silent`
@@ -21,8 +23,8 @@
 
 ## Next
 
-- If the SP user node still shows stale values in the live app, inspect the parent workflow properties router to confirm the selected node `config` prop is always sourced from the latest store snapshot after `updateNodeConfig`
-- Consider consolidating the single-field and batched param update helpers so future endpoint-style controls cannot regress into stale-closure writes
+- If the live app still shows a mismatch between built-in Vshale and user-node Models tabs, compare any remaining spacing and typography differences inside shared action buttons (`Apply filtered`, `Undo`, `Redo`) rather than the field layout itself
+- Consider extracting these user-node Models tab classes into one small shared style helper if more workflow panels need the same compact uppercase treatment
 
 ## Warnings
 

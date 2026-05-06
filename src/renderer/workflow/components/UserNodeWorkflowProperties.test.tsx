@@ -52,6 +52,8 @@ describe('UserNodeWorkflowProperties', () => {
       await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
     })
     expect(host.textContent).toContain('Models')
+    expect(host.textContent).toContain('VSHALE')
+    expect(host.textContent?.includes('VShale from SP')).toBe(false)
     expect(host.textContent).toContain('SP clean zone')
     expect(host.textContent).toContain('L05-06')
     expect(host.textContent).toContain('Method')

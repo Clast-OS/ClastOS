@@ -7,12 +7,12 @@ interface Props {
   onChange: (value: string | number | boolean | null) => void
 }
 
-const cls = 'w-full rounded-[6px] border border-elevated bg-base px-3 py-2 text-sm font-medium text-slate-200'
+const cls = 'w-full rounded-[6px] border border-elevated bg-base px-2 py-1.5 text-[13px] font-medium text-slate-200'
 
 export function UserNodeParamControl({ param, value, onChange }: Props) {
   const label = param.unit ? `${param.label} (${param.unit})` : param.label
   return (
-    <label className="space-y-2 text-sm font-medium text-slate-300">
+    <label className="space-y-1 text-[11px] font-medium uppercase text-slate-300">
       <span>{label}</span>
       {param.type === 'boolean' ? (
         <input type="checkbox" checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} />
