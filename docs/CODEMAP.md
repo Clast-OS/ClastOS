@@ -540,10 +540,12 @@ Tables split into `backend/database/tables/`:
 - **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs emitted outputs, hydrates from cached universes during refresh, and labels readiness for one target or multiple downstream nodes when a shared Scope fans out
 - **components/ReadinessCard.tsx** — Scope readiness/action card with target-aware copy for one downstream consumer or shared fan-out
 - **components/ReadinessCard.test.tsx** — jsdom/server-render coverage for downstream target labels in Scope readiness copy
-- **components/UserNodeWorkflowProperties.tsx** — generic workflow properties panel for user nodes; always renders Vshale-style Models/Config tabs, disables Method when no method is declared, and keeps Config save/output settings contract-driven
+- **components/UserNodeWorkflowProperties.tsx** — generic workflow properties panel for user nodes; always renders Vshale-style Models/Config tabs, keeps user params in Models, disables Method when no method is declared, and keeps Config save/output-only
+- **components/UserNodeParamGroups.tsx** — grouped user-node parameter controls shared by the Models tab
+- **components/UserNodeScopePreview.tsx** — Vshale-style Scope row preview for user-node Models, with well/zone search and resolved dataset/curve rows
 - **components/UserNodeParamControl.tsx** — Vshale-style scalar/select/toggle control for user-node workflow parameters
 - **components/userNodePropertiesModel.ts** — helper for deriving user-node method choices, method params, and input-scoped parameter groups
-- **components/UserNodeWorkflowProperties.test.tsx** — renderer coverage for method tabs, no-method disabled picker, input-grouped params, and curve-output naming defaults
+- **components/UserNodeWorkflowProperties.test.tsx** — renderer coverage for method tabs, no-method disabled picker, Models-only params, Scope preview rows, and curve-output naming defaults
 - **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers used by Scope/Vshale preview filtering
 - **components/scopeQueryTypes.ts** — recovered ScopeQuery interface for wells/datasets/curves/zones
 - **components/useScopeOptions.ts** — project-browser-driven well, dataset, mnemonic, measurement, and zone option narrowing plus local preview counts for Scope, including `zoneNamesByDataset` for zone repopulation

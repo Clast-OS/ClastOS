@@ -64,7 +64,7 @@ export function paramsForTab(
     if (param.id === methodParam?.id) return false
     const belongs = param.method === methodId || methodIds.has(param.id)
     if (tab === 'models') return belongs
-    return !param.method || param.method === methodId
+    return !param.method && !methodIds.has(param.id)
   })
 }
 

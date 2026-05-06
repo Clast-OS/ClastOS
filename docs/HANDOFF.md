@@ -25,9 +25,12 @@
 - User-node workflow properties now always show `Models` and `Config` tabs for every saved user-created node
 - User-node `Models` tab now shows a disabled `No method declared` picker when the contract has no methods
 - User-node registration now marks Config customization on for cached user-node contracts so the header matches the panel affordance
+- User-node `Config` is now output/save-only; all user parameters stay in `Models`
+- User-node `Models` now includes a Vshale-style Scope preview table with well/zone search
 
 ## Verification
 
+- `npm run test -- UserNodeWorkflowProperties.test.tsx`
 - `npm run test -- UserNodeWorkflowProperties.test.tsx userNode.test.ts`
 - `npm run typecheck --silent`
 - `npm run lint --silent`
