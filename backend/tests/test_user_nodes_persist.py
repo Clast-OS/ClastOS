@@ -41,6 +41,22 @@ def test_user_node_persist_requires_depth(workflow_client, tmp_path, monkeypatch
     assert "missing `depth`" in res.json()["validation_errors"][0]
 
 
+def test_user_node_persist_reports_replaced_curve_id(workflow_client, tmp_path, monkeypatch):
+    well_id, dataset_id, source_curve_id = _source_curve()
+    root = tmp_path / "global_nodes"
+    _write_node(root / "vsh", "vshale_user", name="Vshale", body=_curve_body())
+    monkeypatch.setenv("CLASTOS_USER_NODE_LIBRARY", str(root))
+    first = workflow_client.post("/user-nodes/vshale_user/run-and-persist", json={
+        "inputs": {"gr": {"well_id": well_id, "dataset_id": dataset_id, "curve_id": source_curve_id}},
+        "outputConfig": {"target": "parent", "suffix": "_USER", "onConflict": "overwrite"},
+    }).json()["persisted_outputs"][0]["curve_id"]
+    second = workflow_client.post("/user-nodes/vshale_user/run-and-persist", json={
+        "inputs": {"gr": {"well_id": well_id, "dataset_id": dataset_id, "curve_id": source_curve_id}},
+        "outputConfig": {"target": "parent", "suffix": "_USER", "onConflict": "overwrite"},
+    }).json()["persisted_outputs"][0]
+    assert second["replaced_curve_id"] == first
+
+
 def _source_curve():
     return get_db.get_connection().execute(
         "SELECT well_id, dataset_id, curve_id FROM curves WHERE curve_name = 'GAMMA' LIMIT 1"

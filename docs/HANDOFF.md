@@ -1,15 +1,14 @@
-# ClastOS Handoff — Canvas Properties Hook-Order Crash
+# ClastOS Handoff — User Node Saved Curves Missing In Canvas
 
 **Last agent:** Codex
 **Date:** 2026-05-06
 
 ## Completed
 
-- Fixed the `CanvasPropertiesPanel` React crash caused by rendering fewer hooks after the panel switched from a valid curve/track selection into its fallback debug state
-- Moved the fill-action `useMemo` above the fallback early return so the component executes the same hook set on every render
-- Tightened `CanvasPropertiesPanel.tsx` to 79 lines so the touched file now fits the repo’s 80-line rule without changing panel behavior
-- Kept the existing fallback debug panel intact, so unresolved track/curve selections still surface context details instead of silently rendering nothing
-- Added a browser-environment guard in `userNodeProjectRefresh.ts` so renderer tests no longer throw on `window.dispatchEvent` outside jsdom
+- Traced the missing-canvas-curve bug to overwritten user-node outputs changing `curve_id` while existing Well Canvas tracks still pointed at the old id
+- Extended `backend/services/user_nodes/persist.py` so persisted curve responses now include `replaced_curve_id` when `on_conflict=overwrite` deactivates a prior curve version
+- Updated `src/renderer/features/user-nodes/userNodeProjectRefresh.ts` to remap any matching canvas curve refs from `replaced_curve_id` to the new `curve_id` before the project/browser refresh event fires
+- Added renderer coverage for the canvas ref retargeting path and backend coverage proving overwrite persists return the replaced curve id
 
 ## Verification
 
@@ -20,8 +19,8 @@
 
 ## Next
 
-- Re-open a canvas curve or track properties panel in the running app and confirm the crash no longer reproduces when selection is cleared or changes rapidly
-- If another hook-order error appears, inspect the next panel in the properties router for hooks declared after guard returns
+- Re-run a user node with `Run & Save` against a curve that is already displayed on a Well Canvas and confirm the existing canvas track now updates instead of disappearing
+- If saved curves still fail to appear in a brand-new track, inspect the drag/drop color/defaults path next; the overwrite-remap case is now covered
 
 ## Warnings
 

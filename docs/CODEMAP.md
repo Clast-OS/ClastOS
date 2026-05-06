@@ -429,7 +429,7 @@ Tables split into `backend/database/tables/`:
 - **test_user_nodes_contract_save.py** — endpoint coverage for project contract writes and unsafe ID rejection
 - **test_user_nodes_registry.py** — endpoint coverage for global/project override, Agent visibility, and invalid Python entrypoints
 - **test_user_nodes_runner.py** — endpoint coverage for successful dry-runs, traceback capture, inactive-node rejection, and missing input key diagnostics
-- **test_user_nodes_persist.py** — endpoint coverage for run-and-persist curve writes and missing persistence fields
+- **test_user_nodes_persist.py** — endpoint coverage for run-and-persist curve writes, missing persistence fields, and overwrite responses that now report `replaced_curve_id` for canvas remaps
 - **test_user_node_workflow_bindings.py** — service coverage for multi-input Scope binding into typed user-node payloads
 - **test_workflow_user_nodes.py** — workflow-run coverage for `user_node:{id}` execution from Scope to saved Curve output and selected-method params
 - **test_workflow_scope_multi_requirement.py** — workflow-run coverage for `requirements[]` Scope output feeding GR+RHOB into a user node
@@ -443,8 +443,8 @@ Tables split into `backend/database/tables/`:
 - **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params`/`outputConfig` form for dry-runs and explicit run-and-save execution, rendering focused error/print/output sections instead of raw transport JSON
 - **UserNodeJsonBox.tsx** — JSON textarea field used by the dry-run form
 - **formatUserNodeRunResult.ts** — shared formatter that prioritizes traceback line info, captured Python `print(...)` output, validation errors, and summarized curve outputs for user-facing display
-- **userNodeProjectRefresh.ts** — refreshes the Project Browser after successful user-node persisted outputs and only dispatches the `clastos:well-loaded` window event when running in a browser context
-- **userNodeProjectRefresh.test.ts** — coverage for refresh gating on `done` responses with persisted outputs
+- **userNodeProjectRefresh.ts** — refreshes the Project Browser after successful user-node persisted outputs, remaps overwritten canvas curve refs from `replaced_curve_id` to the new `curve_id`, and only dispatches the `clastos:well-loaded` window event when running in a browser context
+- **userNodeProjectRefresh.test.ts** — coverage for refresh gating on `done` responses plus canvas curve-id retargeting for overwritten node outputs
 - **UserNodeRunPanel.test.tsx** — jsdom coverage for dry-run, run-and-save payloads, and traceback rendering
 - **formatUserNodeRunResult.test.ts** — coverage that user-facing output hides transport metadata while preserving traceback and explicit print output
 - **UserNodeRunControls.tsx** — Scope Oracle execution controls with secondary Preview and primary Run & Save actions
