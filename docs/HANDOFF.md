@@ -1,20 +1,18 @@
-# ClastOS Handoff — User Node Preview Row Alignment
+# ClastOS Handoff — Canvas Properties Hook-Order Crash
 
 **Last agent:** Codex
 **Date:** 2026-05-06
 
 ## Completed
 
-- Standardized the generic user-node preview row layout so data cells line up with their headers across endpoint-style and scope-style Models tables
-- `UserNodeEndpointPreviewRows` now uses equal-width `repeat(..., minmax(0, 1fr))` columns with a shared gap so the spacing between columns stays uniform
-- `UserNodeScopePreview` now uses the same equal-width grid pattern and explicit left alignment for all headers and values
-- Removed the extra horizontal inset from shared endpoint value and method buttons so row values start on the same left edge as their column headers
-- `UserNodeMethodOverrideCell` now humanizes fallback method ids like `linear` to `Linear` when a user node does not provide a custom `methods[]` label
-- Added renderer coverage proving generic user-node endpoint rows still render the fallback method label in the expected UI format
+- Fixed the `CanvasPropertiesPanel` React crash caused by rendering fewer hooks after the panel switched from a valid curve/track selection into its fallback debug state
+- Moved the fill-action `useMemo` above the fallback early return so the component executes the same hook set on every render
+- Tightened `CanvasPropertiesPanel.tsx` to 79 lines so the touched file now fits the repo’s 80-line rule without changing panel behavior
+- Kept the existing fallback debug panel intact, so unresolved track/curve selections still surface context details instead of silently rendering nothing
+- Added a browser-environment guard in `userNodeProjectRefresh.ts` so renderer tests no longer throw on `window.dispatchEvent` outside jsdom
 
 ## Verification
 
-- `npm run test -- --run src/renderer/workflow/components/UserNodeEndpointPreview.test.tsx src/renderer/workflow/components/UserNodeWorkflowProperties.test.tsx`
 - `npm run typecheck --silent`
 - `npm run lint --silent`
 - `npm run test --silent`
@@ -22,10 +20,9 @@
 
 ## Next
 
-- If the live app still shows a visual mismatch, compare any remaining first-column offset caused by the override highlight border versus the non-overridden header row
-- Consider extracting the equal-width grid style into one shared helper if more workflow tables need the same left-aligned compact layout
+- Re-open a canvas curve or track properties panel in the running app and confirm the crash no longer reproduces when selection is cleared or changes rapidly
+- If another hook-order error appears, inspect the next panel in the properties router for hooks declared after guard returns
 
 ## Warnings
 
-- The repo still contains unrelated modified files outside this slice (`src/renderer/views/WorkflowView.tsx`, `src/renderer/workflow/components/VshalePropertiesPanel.tsx`, `src/renderer/workflow/components/WorkflowNodeCard.tsx`, `src/renderer/workflow/components/WorkflowNodePortPairRow.tsx`, `src/renderer/workflow/nodes/vshale.ts`); they were left untouched
 - `AGENTS.md` references `docs/ProductBible.md`, but this checkout keeps the spec at `/Users/evaristo_ariza/ClastOS/ProductBible.md`

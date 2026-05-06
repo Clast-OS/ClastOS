@@ -443,7 +443,7 @@ Tables split into `backend/database/tables/`:
 - **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params`/`outputConfig` form for dry-runs and explicit run-and-save execution, rendering focused error/print/output sections instead of raw transport JSON
 - **UserNodeJsonBox.tsx** — JSON textarea field used by the dry-run form
 - **formatUserNodeRunResult.ts** — shared formatter that prioritizes traceback line info, captured Python `print(...)` output, validation errors, and summarized curve outputs for user-facing display
-- **userNodeProjectRefresh.ts** — refreshes the Project Browser after successful user-node persisted outputs
+- **userNodeProjectRefresh.ts** — refreshes the Project Browser after successful user-node persisted outputs and only dispatches the `clastos:well-loaded` window event when running in a browser context
 - **userNodeProjectRefresh.test.ts** — coverage for refresh gating on `done` responses with persisted outputs
 - **UserNodeRunPanel.test.tsx** — jsdom coverage for dry-run, run-and-save payloads, and traceback rendering
 - **formatUserNodeRunResult.test.ts** — coverage that user-facing output hides transport metadata while preserving traceback and explicit print output
@@ -595,6 +595,7 @@ Tables split into `backend/database/tables/`:
 - **Workflow graph view** — src/renderer/views/WorkflowView.tsx:38
 - **Plot registry helpers** — src/renderer/plots/index.tsx:20 (`getPlotsByGroup` excludes `workflow` from Plot menus), src/renderer/plots/index.tsx:29 (`getWorkflowNodes`)
 - **Properties router** — src/renderer/properties/PropertiesRouter.tsx:27 routes `workflow_node` context
+- **Canvas properties panel** — src/renderer/properties/panels/CanvasPropertiesPanel.tsx:8 resolves curve/track selection up front and computes fill handlers before any fallback render so the panel never changes hook count when selection context disappears
 - **Workflow delete sync** — `WorkflowView.tsx` removes deleted React Flow nodes from store in `onNodesDelete`
 - **Workflow canvas sizing** — workflow nodes use persisted pixel width (`widthPx`) with inheritance
 
