@@ -13,7 +13,7 @@ import { UserNodeParamGroups } from './UserNodeParamGroups'
 import { UserNodeEndpointPreview } from './UserNodeEndpointPreview'
 import { UserNodeScopePreview } from './UserNodeScopePreview'
 import { defaultMethod, groupedParams, userNodeInputs, userNodeMethodParam, userNodeMethods, userNodeOutputs, userNodeParams } from './userNodePropertiesModel'
-import { hasUserNodeEndpointPreview } from './userNodeEndpointConfig'
+import { hasUserNodeEndpointPreview, isUserNodeEndpointParam } from './userNodeEndpointConfig'
 
 interface Props { workflowId: string; nodeId: string; type: string; config: Record<string, unknown>; outputConfig: OutputConfig; wells: Well[]; onChangeOutput: (config: OutputConfig) => void }
 
@@ -38,7 +38,7 @@ export function UserNodeWorkflowProperties(props: Props) {
   const inputs = userNodeInputs(record)
   const outputs = userNodeOutputs(record)
   const methodParam = userNodeMethodParam(record)
-  const modelParams = userNodeParams(record).filter((param) => param.id !== methodParam?.id)
+  const modelParams = userNodeParams(record).filter((param) => param.id !== methodParam?.id && (!hasEndpointPreview || !isUserNodeEndpointParam(param.id)))
   const curveName = outputs.find((output) => output.type === 'Curve')?.label ?? record.name
   const datasetOptions = Array.from(new Set(props.wells.flatMap((well) => well.datasets.map((dataset) => dataset.name)))).sort()
   const title = (record.category === 'User' ? record.name : record.category).toUpperCase()

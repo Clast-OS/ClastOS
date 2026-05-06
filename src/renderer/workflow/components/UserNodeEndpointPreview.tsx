@@ -6,8 +6,8 @@ import { VshaleHistoryButtons } from './VshaleHistoryButtons'
 import { resolveVshaleRows } from './resolveVshaleRows'
 import { useVshaleOverrideHistory } from './useVshaleOverrideHistory'
 import { useVshaleStats } from './useVshaleStats'
-import { applyOverrideToRows, clearOverridesForRows, mergeRowOverride, type VshaleRowOverride } from './vshaleConfig'
-import { asVshaleConfig, getUserNodeEndpointConfig, rowOverrideFromUserNodeConfig } from './userNodeEndpointConfig'
+import { applyOverrideToRows, clearOverridesForRows, GR_MAX_OPTIONS, GR_MIN_OPTIONS, mergeRowOverride, type EndpointSource, type VshaleRowOverride } from './vshaleConfig'
+import { asVshaleConfig, endpointNumericParams, getUserNodeEndpointConfig, rowOverrideFromUserNodeConfig } from './userNodeEndpointConfig'
 import { UserNodeEndpointPreviewRows } from './UserNodeEndpointPreviewRows'
 import type { UserNodeMethod, UserNodeRecord } from '../../features/user-nodes/types'
 
@@ -22,6 +22,11 @@ export function UserNodeEndpointPreview({ workflowId, nodeId, node, methods, sel
   const filteredRows = useMemo(() => rows.filter((row) => `${row.wellName} ${row.zoneName}`.toLowerCase().includes(deferredQuery)), [deferredQuery, rows])
   const current = getUserNodeEndpointConfig(node, selectedMethod, values)
   const { byRow, globalStats } = useVshaleStats(filteredRows)
+  const patchSources = (patch: Partial<typeof current>) => {
+    const next = { ...current, ...patch }
+    const numeric = endpointNumericParams(next, globalStats, values)
+    Object.entries({ ...patch, ...numeric }).forEach(([id, value]) => onChange(id, value))
+  }
   const history = useVshaleOverrideHistory(current.endpoint_overrides, (endpoint_overrides) => onChange('endpoint_overrides', endpoint_overrides), `${workflowId}:${nodeId}:endpoint-overrides`)
   const patchRow = (key: string, patch: VshaleRowOverride) => history.apply(mergeRowOverride(asVshaleConfig(current), key, patch))
   const propagate = (key: string, patch: VshaleRowOverride, direction: 'up' | 'down') => {
@@ -35,6 +40,14 @@ export function UserNodeEndpointPreview({ workflowId, nodeId, node, methods, sel
     if (targets.length) history.apply(applyOverrideToRows(asVshaleConfig(current), targets.map((row) => row.key), patch))
   }
   return <div className="space-y-3">
+    <div className="grid grid-cols-2 gap-2">
+      <label className="space-y-1 text-[11px] text-slate-300"><span>GR MIN (CLEAN)</span><select className="w-full rounded-[6px] border border-elevated bg-base px-2 py-1 text-slate-200" value={current.gr_min_source} onChange={(event) => patchSources({ gr_min_source: event.target.value as EndpointSource })}>{GR_MIN_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      <label className="space-y-1 text-[11px] text-slate-300"><span>GR MAX (SHALE)</span><select className="w-full rounded-[6px] border border-elevated bg-base px-2 py-1 text-slate-200" value={current.gr_max_source} onChange={(event) => patchSources({ gr_max_source: event.target.value as EndpointSource })}>{GR_MAX_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+    </div>
+    {(current.gr_min_source === 'manual' || current.gr_max_source === 'manual') && <div className="grid grid-cols-2 gap-2">
+      <input type="number" value={current.gr_min_manual ?? ''} disabled={current.gr_min_source !== 'manual'} onChange={(event) => patchSources({ gr_min_manual: event.target.value ? Number(event.target.value) : null })} className="rounded-[6px] border border-elevated bg-base px-2 py-1 text-sm text-slate-200 disabled:opacity-40" />
+      <input type="number" value={current.gr_max_manual ?? ''} disabled={current.gr_max_source !== 'manual'} onChange={(event) => patchSources({ gr_max_manual: event.target.value ? Number(event.target.value) : null })} className="rounded-[6px] border border-elevated bg-base px-2 py-1 text-sm text-slate-200 disabled:opacity-40" />
+    </div>}
     <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search wells or zones" className="w-full rounded-[6px] border border-elevated bg-base px-3 py-2 text-sm text-slate-200" />
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-[11px] text-slate-500">{filteredRows.length} of {rows.length} rows shown</p>

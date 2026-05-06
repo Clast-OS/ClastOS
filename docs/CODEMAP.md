@@ -540,13 +540,13 @@ Tables split into `backend/database/tables/`:
 - **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs emitted outputs, hydrates from cached universes during refresh, and labels readiness for one target or multiple downstream nodes when a shared Scope fans out
 - **components/ReadinessCard.tsx** — Scope readiness/action card with target-aware copy for one downstream consumer or shared fan-out
 - **components/ReadinessCard.test.tsx** — jsdom/server-render coverage for downstream target labels in Scope readiness copy
-- **components/UserNodeWorkflowProperties.tsx** — generic workflow properties panel for user nodes; always renders Vshale-style Models/Config tabs, keeps user params in Models, hides Method when no method is declared, routes endpoint-style contracts to the inline override preview, and keeps Config save/output-only
+- **components/UserNodeWorkflowProperties.tsx** — generic workflow properties panel for user nodes; always renders Vshale-style Models/Config tabs, keeps user params in Models, hides Method when no method is declared, routes endpoint-style or legacy `gr_min` / `gr_max` contracts to the inline override preview, and keeps Config save/output-only
 - **components/UserNodeParamGroups.tsx** — grouped user-node parameter controls shared by the Models tab
 - **components/UserNodeScopePreview.tsx** — Vshale-style Scope row preview for user-node Models, with well/zone search and declared method/parameter columns
-- **components/UserNodeEndpointPreview.tsx** — endpoint-style user-node scope editor with filtered row counts, apply/clear bulk actions, undo/redo history, and per-zone propagation stored in `params.endpoint_overrides`
+- **components/UserNodeEndpointPreview.tsx** — endpoint-style user-node scope editor with dedicated `GR MIN (CLEAN)` / `GR MAX (SHALE)` dropdowns, filtered row counts, apply/clear bulk actions, undo/redo history, and per-zone propagation stored in `params.endpoint_overrides`
 - **components/UserNodeEndpointPreviewRows.tsx** — inline GR min/max/method row table for endpoint-style user nodes, reusing the Vshale endpoint value cell behavior
 - **components/UserNodeMethodOverrideCell.tsx** — dynamic method context-menu cell for endpoint-style user-node row overrides
-- **components/userNodeEndpointConfig.ts** — detects endpoint-style user-node contracts, normalizes their GR endpoint config, and humanizes endpoint-source option labels
+- **components/userNodeEndpointConfig.ts** — detects endpoint-style user-node contracts including legacy `gr_min` / `gr_max` params, normalizes their GR endpoint config, and humanizes endpoint-source option labels
 - **components/UserNodeParamControl.tsx** — Vshale-style scalar/select/toggle control for user-node workflow parameters, now with endpoint-source labels like `Global P5` / `Default 150`
 - **components/userNodePropertiesModel.ts** — helper for deriving user-node method choices, method params, and input-scoped parameter groups
 - **components/UserNodeWorkflowProperties.test.tsx** — renderer coverage for method tabs, methodless contracts, Models-only params, Scope preview rows, and curve-output naming defaults
