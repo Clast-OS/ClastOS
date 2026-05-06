@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { UserNodeRecord } from '../../features/user-nodes/types'
 import { clearUserNodeCache, rememberUserNode } from '../../features/user-nodes/userNodeRegistryCache'
 import { userNodeFixture } from '../../features/user-nodes/userNodeTestFixture'
@@ -11,7 +11,9 @@ import { UserNodeWorkflowProperties } from './UserNodeWorkflowProperties'
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 describe('UserNodeWorkflowProperties', () => {
-  it('renders method models and grouped config from the user-node contract', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+
+  it('renders method models and grouped config from the user-node contract', async () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
     clearUserNodeCache()
     rememberUserNode({
@@ -23,9 +25,10 @@ describe('UserNodeWorkflowProperties', () => {
         { id: 'rt', label: 'RT', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['deep_resistivity'], curve_names: [], dataset_types: [] } },
       ],
       outputs: [{ id: 'vsh', label: 'VSH_SP', type: 'Curve', unit: 'v/v' }],
-      methods: [{ id: 'linear', label: 'Linear', params: ['sp_clean'] }, { id: 'norm', label: 'Normalized', params: [] }],
+      methods: [{ id: 'linear', label: 'Linear', params: ['sp_clean_zone', 'sp_shale_zone'] }, { id: 'norm', label: 'Normalized', params: [] }],
       params: [
-        { id: 'sp_clean', label: 'SP clean', type: 'number', default: -30, options: [], scope: 'input:sp', method: 'linear' },
+        { id: 'sp_clean_zone', label: 'SP clean zone', type: 'number', default: -30, options: [], scope: 'input:sp', method: 'linear' },
+        { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: 0, options: [], scope: 'input:sp', method: 'linear' },
         { id: 'rt_cutoff', label: 'RT cutoff', type: 'number', default: 20, options: [], scope: 'input:rt' },
       ],
     })
@@ -34,12 +37,22 @@ describe('UserNodeWorkflowProperties', () => {
     const scopeId = state.addNode(workflowId, 'scope', { x: 0, y: 0 })
     const nodeId = state.addNode(workflowId, 'user_node:sp_vsh', { x: 0, y: 0 })
     state.addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: nodeId, targetPortId: 'scope' })
-    state.updateNodeOutputs(workflowId, scopeId, { scope: { resolved: [{ well_id: 'w1', well_name: 'L05-06', dataset_name: 'Main', curve_name: 'SP', zones: [] }] } })
+    const selection = { well_ids: ['w1'], dataset_name_filter: ['Main'], curve_name_filter: ['SP'], interval: { mode: 'full_dataset' as const, zonation_dataset_id: null, zone_ids: [] } }
+    const requirement = { axis: 'measurement' as const, value: 'sp', source: 'user_node_hint' as const }
+    state.updateNodeConfig(workflowId, scopeId, { selection, requirement })
+    state.updateNodeOutputs(workflowId, scopeId, { scope: { contract_version: '1.0', node: 'scope', emitted_at: '2026-05-06T00:00:00.000Z', requirement, selection, resolved: [{ well_id: 'w1', well_name: 'L05-06', dataset_id: 'd1', dataset_name: 'Main', curve_id: 'c1', curve_name: 'SP', measurement: 'sp', point_count: 3, depth_range_md: [1000, 1002], zones: [] }], readiness: { status: 'ready', blockers: [], warnings: [] }, summary: 'ready' } })
+    const fetchMock = globalThis.fetch
+    Object.defineProperty(window, 'electronAPI', { value: { getBackendPort: async () => 8000 }, configurable: true })
+    globalThis.fetch = (async () => new Response(JSON.stringify({ depth: [1000, 1001, 1002], value: [-50, -20, 0] }), { status: 200 })) as typeof fetch
     const host = document.createElement('div')
+    document.body.appendChild(host)
     const root = createRoot(host)
-    act(() => root.render(<UserNodeWorkflowProperties workflowId={workflowId} nodeId={nodeId} type="user_node:sp_vsh" config={{}} outputConfig={{ target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }} wells={[]} onChangeOutput={() => {}} />))
+    await act(async () => {
+      root.render(<UserNodeWorkflowProperties workflowId={workflowId} nodeId={nodeId} type="user_node:sp_vsh" config={{}} outputConfig={{ target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }} wells={[]} onChangeOutput={() => {}} />)
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+    })
     expect(host.textContent).toContain('Models')
-    expect(host.textContent).toContain('SP clean')
+    expect(host.textContent).toContain('SP clean zone')
     expect(host.textContent).toContain('L05-06')
     expect(host.textContent).toContain('Method')
     expect(host.textContent).toContain('-30')
@@ -49,6 +62,7 @@ describe('UserNodeWorkflowProperties', () => {
     expect(host.textContent?.includes('RT cutoff')).toBe(false)
     expect(host.textContent?.includes('SP clean')).toBe(false)
     expect((host.querySelector('input[placeholder="Vsh_GR"]') as HTMLInputElement | null)?.value).toBe('VSH_SP')
+    globalThis.fetch = fetchMock
     act(() => root.unmount())
   })
 

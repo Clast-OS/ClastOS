@@ -1,7 +1,7 @@
 import type { ScopeQuery } from './scopeQueryTypes'
 
 export type EndpointSource = 'p5' | 'p95' | 'min_value' | 'max_value' | 'mean' | 'median' | 'default_10' | 'default_150' | 'global_p5' | 'global_p95' | 'manual'
-export interface VshaleRowOverride { method?: string; gr_min_source?: EndpointSource; gr_max_source?: EndpointSource; gr_min_manual?: number | null; gr_max_manual?: number | null }
+export interface VshaleRowOverride { [key: string]: string | number | null | undefined; method?: string; gr_min_source?: EndpointSource; gr_max_source?: EndpointSource; gr_min_manual?: number | null; gr_max_manual?: number | null }
 export interface VshaleConfig { method: string; gr_min_source: EndpointSource; gr_max_source: EndpointSource; gr_min_manual: number | null; gr_max_manual: number | null; zone_clipping: string; endpoint_overrides?: Record<string, VshaleRowOverride> }
 export interface VshalePreviewRow { key: string; wellId: string; wellName: string; zoneName: string; topMd: number | null; baseMd: number | null; grCurveId: string; grCurveName: string }
 export const METHOD_OPTIONS = [['linear', 'Linear'], ['larionov_old', 'Larionov (older rocks)'], ['larionov_young', 'Larionov (younger rocks)'], ['clavier', 'Clavier'], ['steiber', 'Stieber']] as const
@@ -30,7 +30,7 @@ export function numericFieldPatch(source: EndpointSource, manual: number | null,
   const fixed = key === 'min' ? (source === 'default_10' ? 10 : source === 'manual' ? manual : null) : (source === 'default_150' ? 150 : source === 'manual' ? manual : null)
   return key === 'min' ? { gr_min: fixed } : { gr_max: fixed }
 }
-export function mergeRowOverride(config: VshaleConfig, rowKey: string, patch: VshaleRowOverride) {
+export function mergeRowOverride(config: { endpoint_overrides?: Record<string, VshaleRowOverride> }, rowKey: string, patch: VshaleRowOverride) {
   const current = { ...(config.endpoint_overrides?.[rowKey] ?? {}), ...patch }
   Object.keys(current).forEach((key) => current[key as keyof VshaleRowOverride] === undefined && delete current[key as keyof VshaleRowOverride])
   const next = { ...(config.endpoint_overrides ?? {}) }
@@ -47,10 +47,10 @@ export function rowOverrideFromConfig(config: VshaleConfig): VshaleRowOverride {
     gr_max_manual: config.gr_max_source === 'manual' ? config.gr_max_manual : undefined,
   }
 }
-export function applyOverrideToRows(config: VshaleConfig, rowKeys: string[], patch: VshaleRowOverride) {
+export function applyOverrideToRows(config: { endpoint_overrides?: Record<string, VshaleRowOverride> }, rowKeys: string[], patch: VshaleRowOverride) {
   return rowKeys.reduce<Record<string, VshaleRowOverride>>((overrides, rowKey) => mergeRowOverride({ ...config, endpoint_overrides: overrides }, rowKey, patch), config.endpoint_overrides ?? {})
 }
-export function clearOverridesForRows(config: VshaleConfig, rowKeys: string[]) {
+export function clearOverridesForRows(config: { endpoint_overrides?: Record<string, VshaleRowOverride> }, rowKeys: string[]) {
   const next = { ...(config.endpoint_overrides ?? {}) }
   rowKeys.forEach((rowKey) => delete next[rowKey])
   return next
