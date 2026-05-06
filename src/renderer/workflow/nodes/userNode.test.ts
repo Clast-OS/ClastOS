@@ -14,6 +14,7 @@ describe('user workflow node registration', () => {
     expect(node?.displayName).toBe('VShale from SP')
     expect(node?.inputs[0].type).toBe('scope')
     expect(node?.outputs[0].type).toBe('run_summary')
+    expect(node?.customization.config).toBe(true)
     expect(getDefaultNodeConfig(type).userNodeId).toBe('vshale_user')
     expect(getDefaultNodeConfig(type).nodeLabel).toBe('VShale from SP')
   })

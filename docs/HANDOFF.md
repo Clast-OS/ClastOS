@@ -1,7 +1,7 @@
 # ClastOS Handoff — User Node Properties
 
 **Last agent:** Codex
-**Date:** 2026-05-04
+**Date:** 2026-05-06
 
 ## Completed
 
@@ -22,9 +22,13 @@
 - Added backend coverage for selected-method params reaching Python
 - Added renderer coverage for method tabs, grouped two-curve params, curve-output naming defaults, and legacy cached records
 - Preserved shared Scope fan-out behavior for Vshale; Vshale filters `scope.resolved` to its own input requirement before compute
+- User-node workflow properties now always show `Models` and `Config` tabs for every saved user-created node
+- User-node `Models` tab now shows a disabled `No method declared` picker when the contract has no methods
+- User-node registration now marks Config customization on for cached user-node contracts so the header matches the panel affordance
 
 ## Verification
 
+- `npm run test -- UserNodeWorkflowProperties.test.tsx userNode.test.ts`
 - `npm run typecheck --silent`
 - `npm run lint --silent`
 - `npm run test --silent`

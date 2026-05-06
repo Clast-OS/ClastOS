@@ -1,6 +1,6 @@
 import { FileCode2 } from 'lucide-react'
 import { getCachedUserNode } from '../../features/user-nodes/userNodeRegistryCache'
-import { userNodeMethods, userNodeOutputs, userNodeParams } from '../components/userNodePropertiesModel'
+import { userNodeOutputs } from '../components/userNodePropertiesModel'
 import { defaultUserNodeLabel } from './userNodeLabel'
 import type { WorkflowNodeRegistration } from './types'
 
@@ -15,7 +15,6 @@ export function userNodeRegistration(type: string): WorkflowNodeRegistration | u
   const record = getCachedUserNode(nodeId)
   const label = defaultUserNodeLabel(type)
   const hasCurveOutput = record ? userNodeOutputs(record).some((output) => output.type === 'Curve') : false
-  const hasConfig = Boolean(record && (userNodeParams(record).length > 0 || userNodeMethods(record).length > 1))
   return {
     type,
     displayName: label,
@@ -32,7 +31,7 @@ export function userNodeRegistration(type: string): WorkflowNodeRegistration | u
     defaultConfig: { userNodeId: nodeId, nodeLabel: label },
     configFields: [],
     inputBindings: {},
-    customization: { config: hasConfig, inputBinding: false, outputNaming: hasCurveOutput },
+    customization: { config: Boolean(record), inputBinding: false, outputNaming: hasCurveOutput },
     defaultCanvasTemplate: null,
   }
 }

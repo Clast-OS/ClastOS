@@ -30,7 +30,7 @@ export function UserNodeWorkflowProperties(props: Props) {
   const patch = (next: Record<string, unknown>) => updateNodeConfig(props.workflowId, props.nodeId, { ...props.config, ...next })
   const patchParam = (id: string, value: unknown) => patch({ params: { ...params, [id]: value } })
   if (!record) return <p className="text-xs text-slate-500">Loading user node contract...</p>
-  const hasModels = methods.length > 1
+  const hasMethod = methods.length > 0
   const inputs = userNodeInputs(record)
   const outputs = userNodeOutputs(record)
   const configParams = paramsForTab(record, selected, 'config')
@@ -39,14 +39,14 @@ export function UserNodeWorkflowProperties(props: Props) {
   const datasetOptions = Array.from(new Set(props.wells.flatMap((well) => well.datasets.map((dataset) => dataset.name)))).sort()
   const title = (record.category === 'User' ? record.name : record.category).toUpperCase()
   return <div className="space-y-3">
-    {hasModels && <WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} configLabel="Models" saveLabel="Config" />}
-    {(!hasModels || activeTab === 'save') && <div className="space-y-4">
+    <WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} configLabel="Models" saveLabel="Config" />
+    {activeTab === 'save' && <div className="space-y-4">
       <ParamGroups groups={groupedParams(configParams, inputs)} params={params} onChange={patchParam} />
       {outputs.some((output) => output.type === 'Curve') && <WorkflowOutputConfigSection value={props.outputConfig} onChange={props.onChangeOutput} datasetOptions={datasetOptions} curveName={String(props.config.curveName ?? curveName)} writeEnabled={props.config.writeEnabled !== false} onChangeCurveName={(value) => patch({ curveName: value })} onChangeWriteEnabled={(value) => patch({ writeEnabled: value })} />}
     </div>}
-    {hasModels && activeTab === 'config' && <div className="space-y-4 rounded-[6px] border border-elevated bg-base p-4">
+    {activeTab === 'config' && <div className="space-y-4 rounded-[6px] border border-elevated bg-base p-4">
       <Header title={title} running={running} onRun={() => { setRunning(true); void runWorkflow(props.workflowId).finally(() => setRunning(false)) }} />
-      <label className="space-y-2 text-sm font-medium text-slate-300"><span>Method</span><select className="w-full rounded-[6px] border border-elevated bg-base px-3 py-2 text-sm text-slate-200" value={selected ?? ''} onChange={(event) => patchMethod(event.target.value, record, params, patch)}>{methods.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label>
+      <label className="space-y-2 text-sm font-medium text-slate-300"><span>Method</span><select disabled={!hasMethod} className="w-full rounded-[6px] border border-elevated bg-base px-3 py-2 text-sm text-slate-200 disabled:cursor-not-allowed disabled:opacity-50" value={hasMethod ? selected ?? '' : ''} onChange={(event) => patchMethod(event.target.value, record, params, patch)}>{hasMethod ? methods.map((method) => <option key={method.id} value={method.id}>{method.label}</option>) : <option value="">No method declared</option>}</select></label>
       <ParamGroups groups={groupedParams(modelParams, inputs)} params={params} onChange={patchParam} empty="No method-specific parameters" />
     </div>}
   </div>
