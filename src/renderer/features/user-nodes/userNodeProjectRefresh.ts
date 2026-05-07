@@ -19,10 +19,7 @@ function remapCanvasCurves(outputs: Record<string, unknown>[]) {
 export function refreshProjectBrowserAfterPersistedCurves(outputs: Record<string, unknown>[]): boolean {
   if (outputs.length === 0) return false
   remapCanvasCurves(outputs)
-  void useProjectStore.getState().refreshProjectBrowser().then(() => {
-    if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return
-    window.dispatchEvent(new Event('clastos:well-loaded'))
-  })
+  void useProjectStore.getState().refreshProjectBrowser()
   return true
 }
 

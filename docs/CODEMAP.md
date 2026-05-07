@@ -652,9 +652,10 @@ Tables split into `backend/database/tables/`:
 - **useCanvasEffects** — useCanvasMountEffects.ts, useCanvasUpdateEffects.ts, useCanvasCleanupEffects.ts
 - **loadCanvasData** — loadCanvasCurves.ts, loadCanvasDatahelpers.ts, loadCanvasMetadata.ts
   - `loadCanvasMetadata.ts` now refreshes a well’s cached `/curves` catalog whenever the active canvas references a `curve_id` missing from the cache, preventing overwritten workflow outputs from being stripped as stale before they render
+  - `loadCanvasData.ts` also exports `resetCanvasDataCache()`, and `useCanvasData.ts` now uses a dedicated reload token so `clastos:well-loaded` invalidates cached curve payloads and reruns the data-loading effect instead of only repainting stale in-memory traces
 - **Curve drop metadata** — fetchDropCurveMetadata.ts, fetchDropCurveMetadata.test.ts
 - **Data errors** — canvasDataErrors.ts
-- **Other hooks** — useBaselineDrag.ts, useCanvasDragDrop.ts, useTrackResize.ts
+- **Other hooks** — useBaselineDrag.ts, useCanvasData.ts, useCanvasData.test.tsx, useCanvasDragDrop.ts, useTrackResize.ts
 
 ## Canvas Views (src/renderer/views/)
 - **WellCanvasView.tsx** — Plot entry (~15 lines); composes bootstrap + session hooks

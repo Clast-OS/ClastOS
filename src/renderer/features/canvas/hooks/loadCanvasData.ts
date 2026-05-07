@@ -20,6 +20,18 @@ interface LoadParams {
     signal: AbortSignal;
 }
 
+export function resetCanvasDataCache(
+    curveDataMapRef: React.MutableRefObject<Map<string, CurveData>>,
+    curveMetadataByWellRef: React.MutableRefObject<Record<string, import('./canvasDataTypes').CurveMetadata[]>>,
+    wellDepthRangeByWellRef: React.MutableRefObject<Record<string, { depthFrom: number; depthTo: number }>>,
+    missingCurveIdsRef: React.MutableRefObject<Set<string>>,
+) {
+    curveDataMapRef.current = new Map();
+    curveMetadataByWellRef.current = {};
+    wellDepthRangeByWellRef.current = {};
+    missingCurveIdsRef.current.clear();
+}
+
 export async function loadCanvasData(params: LoadParams) {
     const { activeCanvas, curveRefs, curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, missingCurveIdsRef, removeCurveFromTrack, setError, setCurveDataVersion, signal } = params;
     const wellIds = [...new Set(curveRefs.map((r) => r.wellId))];

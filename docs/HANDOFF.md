@@ -1,16 +1,16 @@
-# ClastOS Handoff — Workflow Reruns Now Refresh Canvas Curves
+# ClastOS Handoff — Well Canvas Auto-Refresh Reloads Curve Data
 
 **Last agent:** Codex
-**Date:** 2026-05-06
+**Date:** 2026-05-07
 
 ## Completed
 
-- Extended the shared workflow curve-output service so overwrite saves now surface `replaced_curve_id` for workflow reruns, not just the user-node persist API
-- Updated `runWorkflow.ts` to collect persisted curve outputs from successful workflow node reruns and route them through the same project/canvas refresh helper used by user-node Run & Save
-- Generalized `userNodeProjectRefresh.ts` so the persisted-curve refresh/remap path can be reused by both standalone user-node runs and workflow reruns
-- Added backend coverage proving workflow overwrite runs return `replaced_curve_id`
-- Added renderer coverage proving a workflow rerun remaps an already-plotted overwritten curve before the refresh event fan-out
-- The earlier stale-metadata fix remains in place: `loadCanvasMetadata.ts` still refreshes a well’s `/curves` catalog whenever the active canvas references a missing cached `curve_id`
+- Fixed the remaining Well Canvas stale-refresh path in `src/renderer/features/canvas/hooks/useCanvasData.ts`
+- `clastos:well-loaded` now clears cached curve payloads, cached metadata, cached depth ranges, and cached missing-curve ids before triggering a dedicated reload token
+- The canvas data-loading effect now depends on that reload token, so a workflow or node rerun refetches curve data even when the canvas structure and `curve_id` references do not change
+- Extracted cache invalidation into `src/renderer/features/canvas/hooks/loadCanvasData.ts` via `resetCanvasDataCache()`
+- Removed the extra manual `clastos:well-loaded` dispatch from `src/renderer/features/user-nodes/userNodeProjectRefresh.ts` because `refreshProjectBrowser()` already emits that event
+- Added `src/renderer/features/canvas/hooks/useCanvasData.test.tsx` to prove a well refresh event reloads cached plotted curves
 
 ## Verification
 
@@ -21,9 +21,10 @@
 
 ## Next
 
-- Re-run a workflow node that overwrites a curve already plotted on Well Canvas and confirm the displayed trace updates without needing to re-open the canvas or drag the curve again
-- If a workflow rerun still leaves stale values on screen, inspect whether any canvas rendering path is memoizing curve data by `instanceId` instead of the refreshed `curve_id`
+- Re-run a node or workflow that overwrites a curve already plotted on Well Canvas and confirm the visible trace updates immediately without reopening the canvas
+- If the user still sees stale visuals after this change, inspect whether the Pixi engine retains derived render state between `setCanvas()` calls
 
 ## Warnings
 
 - `AGENTS.md` references `docs/ProductBible.md`, but this checkout keeps the spec at `/Users/evaristo_ariza/ClastOS/ProductBible.md`
+- Full backend pytest passed with existing deprecation and thread-warning noise unrelated to this change
