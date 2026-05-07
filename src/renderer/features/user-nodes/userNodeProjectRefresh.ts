@@ -16,12 +16,17 @@ function remapCanvasCurves(outputs: Record<string, unknown>[]) {
   }))))
 }
 
-export function refreshProjectBrowserAfterUserNodePersist(result: UserNodeRunResult): void {
-  if (result.status !== 'done') return
-  if (result.persisted_outputs.length === 0) return
-  remapCanvasCurves(result.persisted_outputs)
+export function refreshProjectBrowserAfterPersistedCurves(outputs: Record<string, unknown>[]): boolean {
+  if (outputs.length === 0) return false
+  remapCanvasCurves(outputs)
   void useProjectStore.getState().refreshProjectBrowser().then(() => {
-    if (typeof window === 'undefined') return
+    if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return
     window.dispatchEvent(new Event('clastos:well-loaded'))
   })
+  return true
+}
+
+export function refreshProjectBrowserAfterUserNodePersist(result: UserNodeRunResult): void {
+  if (result.status !== 'done') return
+  refreshProjectBrowserAfterPersistedCurves(result.persisted_outputs)
 }

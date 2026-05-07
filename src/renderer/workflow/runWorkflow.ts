@@ -5,17 +5,14 @@ import { useWorkflowStore } from '../stores/workflowStore'
 import type { OutputConfig } from './types'
 import { getDefaultNodeConfig } from './nodes'
 import { isUserNodeType } from './nodes/userNode'
+import { refreshProjectBrowserAfterWorkflowRun } from './workflowPersistRefresh'
 
 interface WorkflowRunNodeRecord { node_id: string; status: 'idle' | 'done' | 'error'; outputs: Record<string, unknown>; error?: { message?: string } | null }
-interface WorkflowRunRecord { status: 'done' | 'error'; nodes: WorkflowRunNodeRecord[] }
-
+interface WorkflowRunRecord { nodes: WorkflowRunNodeRecord[] }
 const isBackendRunnableType = (type: string) => type === 'scope' || type === 'vshale' || isUserNodeType(type)
 const DEFAULT_OUTPUT_CONFIG = { target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' } as const
-
 const normalizeNodeConfig = (type: string, config: Record<string, unknown>) => ({ ...getDefaultNodeConfig(type), ...config })
-
 const normalizeOutputConfig = (config: OutputConfig | undefined) => ({ ...DEFAULT_OUTPUT_CONFIG, ...(config ?? {}) })
-
 const toSpec = (workflowId: string) => {
   const workflow = useWorkflowStore.getState().getWorkflow(workflowId)
   if (!workflow) return null
@@ -46,28 +43,15 @@ export async function runWorkflow(workflowId: string, nodeId?: string) {
   if (!spec || spec.nodes.length === 0) return null
   const runnableIds = new Set(spec.nodes.map((node) => node.id))
   const ordered = store.getTopologicalOrder(workflowId).filter((node) => runnableIds.has(node.id))
-  
-  // Set only the relevant nodes to running.
-  const nodesToUpdate = nodeId 
-    ? ordered.filter((n) => {
-        // Simple dependency pruning to mirror backend logic
-        const isUpstream = (target: string): boolean => {
-          if (target === nodeId) return true
-          return spec.edges.some(e => e.targetNodeId === target && isUpstream(e.sourceNodeId))
-        }
-        return isUpstream(n.id)
-      })
-    : ordered
-
+  const nodesToUpdate = nodeId ? ordered.filter((n) => {
+    const isUpstream = (target: string): boolean => target === nodeId || spec.edges.some((e) => e.targetNodeId === target && isUpstream(e.sourceNodeId))
+    return isUpstream(n.id)
+  }) : ordered
   nodesToUpdate.forEach((node) => store.updateNodeStatus(workflowId, node.id, 'running', null))
-  
   try {
     const record = await fetchBackendJson<WorkflowRunRecord>('/workflow/run', { method: 'POST', body: JSON.stringify({ spec, node_id: nodeId }) })
     const byId = new Map(record.nodes.map((node) => [node.node_id, node]))
-    
-    // Reset status of all nodes first to clear 'running'
     ordered.forEach((node) => store.updateNodeStatus(workflowId, node.id, 'idle', null))
-
     nodesToUpdate.forEach((node) => {
       const item = byId.get(node.id)
       if (!item) return
@@ -79,7 +63,7 @@ export async function runWorkflow(workflowId: string, nodeId?: string) {
         store.updateNodeStatus(workflowId, node.id, 'error', item.error?.message ?? 'Workflow run failed')
       }
     })
-    await useProjectStore.getState().refreshProjectBrowser()
+    if (!refreshProjectBrowserAfterWorkflowRun(record.nodes)) await useProjectStore.getState().refreshProjectBrowser()
     return record
   } catch (error) {
     const message = error instanceof BackendRequestError || error instanceof Error ? error.message : 'Workflow run failed'

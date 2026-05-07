@@ -34,4 +34,4 @@ def save_curve_output(conn, curve: dict, config: dict, output_config: dict) -> d
         ],
     )
     bulk_insert_curve_data(conn, curve_id, np.asarray(curve["depth"], dtype=float), values, flags, curve["unit"])
-    return {"curve_out": {**curve, "curve_id": curve_id, "curve_name": curve_name}}
+    return {"curve_out": {**curve, "curve_id": curve_id, "curve_name": curve_name, "replaced_curve_id": parent_curve_id if output_config.get("on_conflict") == "overwrite" else None}}

@@ -60,17 +60,11 @@ def _persist_curve(conn, item: dict[str, Any], output_config: dict[str, Any], cu
     }
     config = {"curveName": curve_name or item["name"], "writeEnabled": True}
     saved = save_curve_output(conn, curve, config, output_config)["curve_out"]
-    replaced_curve_id = None
-    if output_config.get("on_conflict") == "overwrite":
-        replaced_curve_id = conn.execute(
-            "SELECT parent_curve_id FROM curves WHERE curve_id = ?",
-            [saved["curve_id"]],
-        ).fetchone()
     return {
         "type": "Curve",
         "curve_id": saved["curve_id"],
         "curve_name": saved["curve_name"],
         "well_id": saved["well_id"],
         "dataset_id": saved["dataset_id"],
-        "replaced_curve_id": replaced_curve_id[0] if replaced_curve_id else None,
+        "replaced_curve_id": saved.get("replaced_curve_id"),
     }

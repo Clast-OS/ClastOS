@@ -1,15 +1,16 @@
-# ClastOS Handoff — Overwritten Curves Rejected By Canvas Metadata Cache
+# ClastOS Handoff — Workflow Reruns Now Refresh Canvas Curves
 
 **Last agent:** Codex
 **Date:** 2026-05-06
 
 ## Completed
 
-- Traced the remaining overwrite plotting bug to `loadCanvasMetadata.ts` reusing stale per-well `/curves` metadata after a node save changed the active `curve_id`
-- Updated `src/renderer/features/canvas/hooks/loadCanvasMetadata.ts` to refetch a well’s curve catalog whenever the canvas asks for a `curve_id` missing from the cached metadata, instead of treating that curve as stale
-- Wired `loadCanvasData.ts` to pass the active canvas’ required `curve_id`s into the metadata loader so the cache refresh is targeted to the actual plotted curves
-- Added renderer coverage in `loadCanvasMetadata.test.ts` proving overwritten curve ids trigger a catalog refetch while already-known ids still reuse the cache
-- The earlier overwrite-remap fix remains in place: persisted node outputs still report `replaced_curve_id`, and `userNodeProjectRefresh.ts` still retargets existing canvas refs before refresh
+- Extended the shared workflow curve-output service so overwrite saves now surface `replaced_curve_id` for workflow reruns, not just the user-node persist API
+- Updated `runWorkflow.ts` to collect persisted curve outputs from successful workflow node reruns and route them through the same project/canvas refresh helper used by user-node Run & Save
+- Generalized `userNodeProjectRefresh.ts` so the persisted-curve refresh/remap path can be reused by both standalone user-node runs and workflow reruns
+- Added backend coverage proving workflow overwrite runs return `replaced_curve_id`
+- Added renderer coverage proving a workflow rerun remaps an already-plotted overwritten curve before the refresh event fan-out
+- The earlier stale-metadata fix remains in place: `loadCanvasMetadata.ts` still refreshes a well’s `/curves` catalog whenever the active canvas references a missing cached `curve_id`
 
 ## Verification
 
@@ -20,8 +21,8 @@
 
 ## Next
 
-- Re-run a user node with `Run & Save`, then drag the overwritten curve from the Project Browser into a fresh Well Canvas track and confirm it now renders immediately
-- If a saved curve still appears in the browser but renders blank, inspect the drag/drop fallback color path next; the stale metadata rejection path is now covered
+- Re-run a workflow node that overwrites a curve already plotted on Well Canvas and confirm the displayed trace updates without needing to re-open the canvas or drag the curve again
+- If a workflow rerun still leaves stale values on screen, inspect whether any canvas rendering path is memoizing curve data by `instanceId` instead of the refreshed `curve_id`
 
 ## Warnings
 

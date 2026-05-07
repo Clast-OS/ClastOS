@@ -443,7 +443,7 @@ Tables split into `backend/database/tables/`:
 - **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params`/`outputConfig` form for dry-runs and explicit run-and-save execution, rendering focused error/print/output sections instead of raw transport JSON
 - **UserNodeJsonBox.tsx** — JSON textarea field used by the dry-run form
 - **formatUserNodeRunResult.ts** — shared formatter that prioritizes traceback line info, captured Python `print(...)` output, validation errors, and summarized curve outputs for user-facing display
-- **userNodeProjectRefresh.ts** — refreshes the Project Browser after successful user-node persisted outputs, remaps overwritten canvas curve refs from `replaced_curve_id` to the new `curve_id`, and only dispatches the `clastos:well-loaded` window event when running in a browser context
+- **userNodeProjectRefresh.ts** — refreshes the Project Browser after successful persisted curve outputs, remaps overwritten canvas curve refs from `replaced_curve_id` to the new `curve_id`, and only dispatches the `clastos:well-loaded` window event when running in a browser context
 - **userNodeProjectRefresh.test.ts** — coverage for refresh gating on `done` responses plus canvas curve-id retargeting for overwritten node outputs
 - **UserNodeRunPanel.test.tsx** — jsdom coverage for dry-run, run-and-save payloads, and traceback rendering
 - **formatUserNodeRunResult.test.ts** — coverage that user-facing output hides transport metadata while preserving traceback and explicit print output
@@ -481,8 +481,9 @@ Tables split into `backend/database/tables/`:
 - **runtimeError.ts** — execution error types
 - **runtimeValueCasts.ts** — value casting utilities
 - **runWorkflowNode.ts** — single-node execution dispatcher
-- **runWorkflow.ts** — sends backend-runnable workflow specs, including `user_node:{id}` nodes, to `/workflow/run`
+- **runWorkflow.ts** — sends backend-runnable workflow specs, including `user_node:{id}` nodes, to `/workflow/run`; now triggers persisted-curve project/canvas refresh via `workflowPersistRefresh.ts` after successful reruns
 - **runWorkflowUserNode.test.ts** — coverage that renderer workflow runs include `user_node:{id}` specs
+- **runWorkflowPersistRefresh.test.ts** — jsdom regression proving workflow reruns remap plotted overwritten curves before the refresh event fan-out
 - **workflowRunnerClient.ts** — HTTP client for workflow runner
 - **workflowSpecAdapter.ts** — React Flow to WorkflowSpec adapter
 - **workflowCurveCache.ts** — curve caching for node config
@@ -792,7 +793,7 @@ Tables split into `backend/database/tables/`:
 - backend/services/unit_conversion.py — unit conversion utilities
 - backend/services/project_datasets.py — project dataset CRUD
 - backend/services/project_browser_zones.py — zone data for browser tree
-- backend/services/workflow_curve_output.py — save workflow curves
+- backend/services/workflow_curve_output.py — save workflow curves; overwrite saves now return `replaced_curve_id` so the renderer can retarget plotted curves on rerun
 - backend/services/workflow_curve_series.py — curve series assembly
 - backend/services/workflow_output_dataset.py — workflow output datasets
 - backend/services/workflow_vshale_multi.py — multi-well Vshale
