@@ -2,7 +2,6 @@ from database.connection import get_db
 from tests.test_user_nodes_registry import _write_node
 from tests.workflow_fixtures import workflow_client  # noqa: F401
 
-
 def test_user_node_scoped_run_binds_curve_payload(workflow_client, tmp_path, monkeypatch):
     root = tmp_path / "global_nodes"
     _write_node(root / "vsh", "vshale_user", name="Vshale", body=(
@@ -25,6 +24,15 @@ def test_user_node_scoped_run_binds_curve_payload(workflow_client, tmp_path, mon
         "gr_min": 12,
     }
 
+def test_user_node_scoped_run_honors_row_endpoint_overrides(workflow_client, tmp_path, monkeypatch):
+    root = tmp_path / "global_nodes"
+    _write_node(root / "vsh", "vshale_user", name="Vshale", body="def run(context, inputs, params):\n    return {'summary': {'gr_min': params['gr_min'], 'method': params.get('method')}}\n")
+    monkeypatch.setenv("CLASTOS_USER_NODE_LIBRARY", str(root))
+    row = _gamma_scope_row()
+    key = f'{row["well_id"]}:full'
+    res = workflow_client.post("/user-nodes/vshale_user/run-scoped", json={"scope": {"resolved": [row]}, "params": {"gr_min": 12, "method": "clavier", "endpoint_overrides": {key: {"gr_min_source": "manual", "gr_min_manual": 40.0, "method": "linear"}}}})
+    assert res.status_code == 200
+    assert res.json()["outputs"]["summary"] == {"gr_min": 40.0, "method": "linear"}
 
 def test_user_node_scoped_run_can_persist_outputs(workflow_client, tmp_path, monkeypatch):
     root = tmp_path / "global_nodes"
@@ -48,7 +56,6 @@ def test_user_node_scoped_run_can_persist_outputs(workflow_client, tmp_path, mon
     assert saved["curve_name"] == "VSH_SCOPE"
     curves = workflow_client.get("/curves", params={"well_id": saved["well_id"]}).json()
     assert any(curve["curve_name"] == "VSH_SCOPE" for curve in curves)
-
 
 def _gamma_scope_row() -> dict:
     with get_db.locked_connection() as conn:

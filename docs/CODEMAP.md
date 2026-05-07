@@ -417,7 +417,7 @@ Tables split into `backend/database/tables/`:
 - **registry.py** — discovers global/project contracts and applies project-over-global ID precedence
 - **run.py** — validates active/valid status and orchestrates dry-run execution for one user node
 - **persist.py** — runs validated user nodes and persists Curve outputs through the existing workflow curve-output service, honoring workflow curve-name and write-enable config
-- **workflow_input.py** — builds workflow run requests for user nodes, combining context, typed input bindings, whitespace-normalized params, selected method, and timeout
+- **workflow_input.py** — builds workflow run requests for user nodes, combining context, typed input bindings, whitespace-normalized params, selected method, scoped endpoint row overrides, and timeout
 - **workflow_bindings.py** — maps Scope `resolved` rows into declared user-node inputs, including Curve, DataFrame, Well, Dataset, Project, and whitespace-normalized input ids
 - **workflow_payloads.py** — JSON payload builders for scoped Curve data, tabular DataFrame rows, Well/Dataset summaries, and Project context
 - **workflow_scope_rows.py** — extracts and requirement-matches scoped curve rows using measurement, curve-name, and dataset-type hints
