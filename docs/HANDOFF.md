@@ -1,13 +1,13 @@
-# ClastOS Handoff — User-Node Workflow Row Overrides Reach Runtime Params
+# ClastOS Handoff — User-Node Workflow Uses Preview-Row Endpoint Values
 
 **Last agent:** Codex
 **Date:** 2026-05-07
 
 ## Completed
 
-- Fixed `backend/services/user_nodes/workflow_input.py` so workflow-backed user nodes resolve row-level `endpoint_overrides` into the actual numeric params passed to Python runtime code
-- Scoped runs now also merge row-level method overrides before execution, matching what the endpoint preview table shows in the renderer
-- Added backend regression coverage in `backend/tests/test_user_nodes_scoped_run.py` for the “table override exists but runtime still uses old param value” path
+- Fixed `backend/services/user_nodes/workflow_input.py` so workflow-backed user nodes resolve numeric endpoint params from the same scoped row slice shown in the preview table, not from the higher-level source selector alone
+- Row-level `endpoint_overrides` still merge before execution, and endpoint source options such as `max_value` now resolve against the row interval the table is showing
+- Added backend regression coverage in `backend/tests/test_user_nodes_scoped_run.py` for both row-override execution and zone-sliced endpoint-source execution
 
 ## Verification
 
@@ -15,12 +15,12 @@
 - `python -m pytest backend/tests/ -v -q`
 - `npm run typecheck --silent`
 - `npm run lint --silent`
-- `npm run test --silent`
+- `npm run test --silent` still fails in the existing canvas hook path noted below
 
 ## Next
 
-- Re-run the affected user-created workflow node from the properties table and verify the saved output now reflects the edited row endpoints and row method
-- If a node uses `global_p5` / `global_p95` across multiple scoped rows, confirm whether the desired behavior is per-row-local stats or whole-scope stats so the backend resolution rule can be tightened further
+- Re-run the affected user-created workflow node from the properties table and verify the runtime now uses the numeric values shown in the row table
+- If a node uses `global_p5` / `global_p95` across multiple preview rows, confirm whether the intended source is whole-table aggregation or the currently resolved row slice
 
 ## Warnings
 

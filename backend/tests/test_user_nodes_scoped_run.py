@@ -1,7 +1,6 @@
 from database.connection import get_db
 from tests.test_user_nodes_registry import _write_node
 from tests.workflow_fixtures import workflow_client  # noqa: F401
-
 def test_user_node_scoped_run_binds_curve_payload(workflow_client, tmp_path, monkeypatch):
     root = tmp_path / "global_nodes"
     _write_node(root / "vsh", "vshale_user", name="Vshale", body=(
@@ -23,7 +22,6 @@ def test_user_node_scoped_run_binds_curve_payload(workflow_client, tmp_path, mon
         "curve": "GAMMA",
         "gr_min": 12,
     }
-
 def test_user_node_scoped_run_honors_row_endpoint_overrides(workflow_client, tmp_path, monkeypatch):
     root = tmp_path / "global_nodes"
     _write_node(root / "vsh", "vshale_user", name="Vshale", body="def run(context, inputs, params):\n    return {'summary': {'gr_min': params['gr_min'], 'method': params.get('method')}}\n")
@@ -33,7 +31,14 @@ def test_user_node_scoped_run_honors_row_endpoint_overrides(workflow_client, tmp
     res = workflow_client.post("/user-nodes/vshale_user/run-scoped", json={"scope": {"resolved": [row]}, "params": {"gr_min": 12, "method": "clavier", "endpoint_overrides": {key: {"gr_min_source": "manual", "gr_min_manual": 40.0, "method": "linear"}}}})
     assert res.status_code == 200
     assert res.json()["outputs"]["summary"] == {"gr_min": 40.0, "method": "linear"}
-
+def test_user_node_scoped_run_uses_row_stats_for_endpoint_sources(workflow_client, tmp_path, monkeypatch):
+    root = tmp_path / "global_nodes"
+    _write_node(root / "vsh", "vshale_user", name="Vshale", body="def run(context, inputs, params):\n    return {'summary': {'gr_min': params['gr_min']}}\n")
+    monkeypatch.setenv("CLASTOS_USER_NODE_LIBRARY", str(root))
+    row = _gamma_scope_row(); row["zones"] = [{"zone_id": "z1", "zone_name": "Middle", "top_md": 1000.5, "base_md": 1001.5}]
+    res = workflow_client.post("/user-nodes/vshale_user/run-scoped", json={"scope": {"resolved": [row]}, "params": {"gr_min_source": "max_value"}})
+    assert res.status_code == 200
+    assert res.json()["outputs"]["summary"] == {"gr_min": 75.0}
 def test_user_node_scoped_run_can_persist_outputs(workflow_client, tmp_path, monkeypatch):
     root = tmp_path / "global_nodes"
     _write_node(root / "vsh", "vshale_user", name="Vshale", body=(
@@ -56,7 +61,6 @@ def test_user_node_scoped_run_can_persist_outputs(workflow_client, tmp_path, mon
     assert saved["curve_name"] == "VSH_SCOPE"
     curves = workflow_client.get("/curves", params={"well_id": saved["well_id"]}).json()
     assert any(curve["curve_name"] == "VSH_SCOPE" for curve in curves)
-
 def _gamma_scope_row() -> dict:
     with get_db.locked_connection() as conn:
         row = conn.execute(
@@ -64,13 +68,4 @@ def _gamma_scope_row() -> dict:
             "d.dataset_type FROM curves c JOIN wells w ON c.well_id = w.well_id "
             "JOIN datasets d ON c.dataset_id = d.dataset_id WHERE c.curve_name = 'GAMMA' LIMIT 1"
         ).fetchone()
-    return {
-        "curve_id": row[0],
-        "curve_name": "GAMMA",
-        "measurement": "gamma_ray",
-        "well_id": row[1],
-        "well_name": row[2],
-        "dataset_id": row[3],
-        "dataset_name": row[4],
-        "dataset_type": row[5],
-    }
+    return {"curve_id": row[0], "curve_name": "GAMMA", "measurement": "gamma_ray", "well_id": row[1], "well_name": row[2], "dataset_id": row[3], "dataset_name": row[4], "dataset_type": row[5]}
