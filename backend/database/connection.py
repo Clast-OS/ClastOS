@@ -26,23 +26,17 @@ class DuckDBConnectionManager:
             self._db_path = db_path
             if self._connection is not None:
                 try:
-                    print("[DB] Closing existing connection...")
                     self._connection.close()
                 except Exception as e:
-                    print(f"[DB] Warning: Failed to close old connection: {e}")
-
+                    print(f"[DB] Warning closing old connection: {e}")
             try:
-                print("[DB] Calling duckdb.connect()...")
                 self._connection = open_project_database(self._db_path, force=force)
-                print("[DB] ✓ Connection established.")
-                print("[DB] Initializing schema...")
+                print("[DB] Connection established, initializing schema...")
                 init_schema(self._connection)
-                print("[DB] ✓ Schema initialized.")
             except Exception as e:
-                print(f"[DB] ✕ ERROR during initialization: {type(e).__name__}: {e}")
+                print(f"[DB] ERROR during initialization: {type(e).__name__}: {e}")
                 self._connection = None
                 raise e
-
             if db_path != ':memory:':
                 try:
                     import os
@@ -59,6 +53,11 @@ class DuckDBConnectionManager:
             if self._connection is None:
                 self.initialize(self._db_path)
             return self._connection  # type: ignore
+
+    def get_read_only_connection(self) -> duckdb.DuckDBPyConnection:
+        if self._db_path == ':memory:':
+            return self.get_connection()
+        return duckdb.connect(self._db_path, read_only=True)
 
     def close(self) -> None:
         with self._lock:

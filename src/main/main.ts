@@ -5,6 +5,32 @@ import { createBackendManager } from './backendManager';
 import { devBackendPath, resolvePythonExecutable } from './pythonResolver';
 import type { ElectronStore } from './backendManagerTypes';
 
+let eventPollInterval: ReturnType<typeof setInterval> | null = null;
+
+const startEventPolling = () => {
+    if (eventPollInterval) return;
+    const poll = async () => {
+        if (!backendManager || !mainWindow) return;
+        try {
+            const port = backendManager.getPort();
+            const res = await fetch(`http://127.0.0.1:${port}/events/drain`);
+            if (!res.ok) return;
+            const events: { type: string; payload: unknown }[] = await res.json();
+            for (const evt of events) {
+                mainWindow.webContents.send('clastos:event', evt.type, evt.payload);
+            }
+        } catch { /* backend not ready or connection dropped */ }
+    };
+    eventPollInterval = setInterval(poll, 250);
+};
+
+const stopEventPolling = () => {
+    if (eventPollInterval) {
+        clearInterval(eventPollInterval);
+        eventPollInterval = null;
+    }
+};
+
 // electron-store v11 requires projectName at runtime but it's missing from types
 type StoreOptions = ConstructorParameters<typeof Store>[0]
 const storeOptions: StoreOptions & { projectName?: string } = {
@@ -99,6 +125,7 @@ app.whenReady().then(async () => {
         const backendPath = app.isPackaged ? '' : devBackendPath();
         backendManager = createBackendManager(pythonExecutable, backendPath, store);
         await backendManager.start();
+        startEventPolling();
         createMainWindow();
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -107,6 +134,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
+    stopEventPolling();
     if (process.platform !== 'darwin') {
         if (backendManager) {
             backendManager.stop();

@@ -1,32 +1,21 @@
+import asyncio
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from database.connection import get_db
 from database.pwls_sync import sync_pwls_in_background
+from services.db_orchestrator import get_orchestrator
+from services.janitor_scheduler import start_janitor
 from api import (
-    agent,
-    auth,
-    canvases,
-    crossplot,
-    curves,
-    formation_tops_compat,
-    import_commit as import_commit_api,
-    inventory as inventory_api,
-    loading,
-    project_items,
-    project_trash,
-    projects,
-    scope as scope_api,
-    user_nodes,
-    vault,
-    workflow_runner,
-    workflow_scope_oracle,
-    zones_datasets,
-    zones_edit,
+    agent, auth, canvases, crossplot, curves, events,
+    formation_tops_compat, import_commit as import_commit_api,
+    inventory as inventory_api, loading, project_items, project_trash,
+    projects, scope as scope_api, user_nodes, vault,
+    workflow_runner, workflow_scope_oracle, zones_datasets, zones_edit,
 )
 
 app = FastAPI(title="ClastOS Backend")
 
-# Robust CORS for Electron (supports both development and production origins)
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex='https?://.*',
@@ -54,16 +43,24 @@ app.include_router(inventory_api.router)
 app.include_router(import_commit_api.router)
 app.include_router(zones_datasets.router)
 app.include_router(zones_edit.router)
+app.include_router(events.router)
+
 
 @app.on_event("startup")
 def startup_event() -> None:
-    # Default to an in-memory db until a project is loaded
     get_db.initialize(':memory:')
     sync_pwls_in_background(get_db.get_connection())
+    orchestrator = get_orchestrator()
+    asyncio.create_task(orchestrator.start())
+    start_janitor(orchestrator)
+
 
 @app.on_event("shutdown")
-def shutdown_event() -> None:
+async def shutdown_event() -> None:
+    orchestrator = get_orchestrator()
+    await orchestrator.stop()
     get_db.close()
+
 
 @app.get("/health")
 def health_check() -> dict[str, str]:

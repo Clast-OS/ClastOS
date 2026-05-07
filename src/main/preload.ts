@@ -19,4 +19,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
         ipcRenderer.on('system:resume', callback)
         return () => ipcRenderer.removeListener('system:resume', callback)
     },
+    /** Subscribe to ClastOS backend events. Returns unsub fn. */
+    onClastOSEvent: (callback: (type: string, payload: unknown) => void) => {
+        const handler = (_event: Electron.IpcRendererEvent, type: string, payload: unknown) => callback(type, payload);
+        ipcRenderer.on('clastos:event', handler)
+        return () => ipcRenderer.removeListener('clastos:event', handler)
+    },
 });

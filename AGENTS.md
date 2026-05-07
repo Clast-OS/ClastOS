@@ -311,7 +311,10 @@ exempt from the 80-line rule.
 - audit_log is append-only. Never UPDATE or DELETE it.
 - All IDs are UUIDs. Never integer auto-increment.
 - Every user-created table has is_active (soft delete).
-  Never hard delete from the database.
+  Production data (lifecycle_stage='production') must never be hard-deleted.
+  Test/temporary data (lifecycle_stage='test' or 'trash') may be hard-deleted
+  by the janitor service after retention policy expiry.
+  Janitor-deleted rows must be logged to audit_log before removal.
 
 ---
 

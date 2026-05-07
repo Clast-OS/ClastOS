@@ -20,6 +20,8 @@ declare global {
             agentDeleteSecret: (profileId: string) => Promise<void>;
             /** Subscribe to OS resume / screen-unlock events. Returns an unsubscribe fn. */
             onSystemResume: (callback: () => void) => () => void;
+            /** Subscribe to ClastOS backend events. Returns an unsubscribe fn. */
+            onClastOSEvent: (callback: (type: string, payload: unknown) => void) => () => void;
         };
     }
 }

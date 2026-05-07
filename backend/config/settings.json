@@ -1,0 +1,6 @@
+{
+  "janitor": {
+    "test_data_retention_hours": 24,
+    "run_interval_minutes": 60
+  }
+}
