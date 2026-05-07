@@ -36,6 +36,21 @@ describe('refreshProjectBrowserAfterUserNodePersist', () => {
     expect(updateCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i1', { curveId: 'new', curveName: 'VSH' })
   })
 
+  it('retargets every retired duplicate curve id', () => {
+    const updateCurveProperties = vi.fn()
+    useProjectStore.setState({ refreshProjectBrowser: vi.fn(async () => undefined) })
+    useCanvasStore.setState({
+      canvases: [{ canvasId: 'canvas', panels: [{ panelId: 'panel', tracks: [{ trackId: 'track', curves: [
+        { instanceId: 'i1', curveId: 'old-a', curveName: 'VSH', wellId: 'well' },
+        { instanceId: 'i2', curveId: 'old-b', curveName: 'VSH', wellId: 'well' },
+      ] }] }] }],
+      updateCurveProperties,
+    } as Partial<ReturnType<typeof useCanvasStore.getState>>)
+    refreshProjectBrowserAfterUserNodePersist(result([{ curve_id: 'new', curve_name: 'VSH', well_id: 'well', replaced_curve_ids: ['old-a', 'old-b'] }]))
+    expect(updateCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i1', { curveId: 'new', curveName: 'VSH' })
+    expect(updateCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i2', { curveId: 'new', curveName: 'VSH' })
+  })
+
   it('ignores dry results without persisted outputs', () => {
     let calls = 0
     const refreshProjectBrowser = async () => { calls += 1 }

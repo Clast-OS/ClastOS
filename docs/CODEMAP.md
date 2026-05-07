@@ -416,7 +416,7 @@ Tables split into `backend/database/tables/`:
 - **python_check.py** — AST-only check for `run(context, inputs, params)`
 - **registry.py** — discovers global/project contracts and applies project-over-global ID precedence
 - **run.py** — validates active/valid status and orchestrates dry-run execution for one user node
-- **persist.py** — runs validated user nodes and persists Curve outputs through the existing workflow curve-output service, honoring workflow curve-name and write-enable config
+- **persist.py** — runs validated user nodes and persists Curve outputs through the existing workflow curve-output service, honoring workflow curve-name, write-enable config, and multi-ID replacement metadata
 - **workflow_input.py** — builds workflow run requests for user nodes, combining context, typed input bindings, whitespace-normalized params, selected method, scoped endpoint row overrides, row-sliced endpoint stat resolution, and timeout
 - **workflow_bindings.py** — maps Scope `resolved` rows into declared user-node inputs, including Curve, DataFrame, Well, Dataset, Project, and whitespace-normalized input ids
 - **workflow_payloads.py** — JSON payload builders for scoped Curve data, tabular DataFrame rows, Well/Dataset summaries, and Project context
@@ -429,7 +429,7 @@ Tables split into `backend/database/tables/`:
 - **test_user_nodes_contract_save.py** — endpoint coverage for project contract writes and unsafe ID rejection
 - **test_user_nodes_registry.py** — endpoint coverage for global/project override, Agent visibility, and invalid Python entrypoints
 - **test_user_nodes_runner.py** — endpoint coverage for successful dry-runs, traceback capture, inactive-node rejection, and missing input key diagnostics
-- **test_user_nodes_persist.py** — endpoint coverage for run-and-persist curve writes, missing persistence fields, and overwrite responses that now report `replaced_curve_id` for canvas remaps
+- **test_user_nodes_persist.py** — endpoint coverage for run-and-persist curve writes, missing persistence fields, and overwrite responses that report replacement ids for canvas remaps
 - **test_user_node_workflow_bindings.py** — service coverage for multi-input Scope binding into typed user-node payloads
 - **test_workflow_user_nodes.py** — workflow-run coverage for `user_node:{id}` execution from Scope to saved Curve output and selected-method params
 - **test_workflow_scope_multi_requirement.py** — workflow-run coverage for `requirements[]` Scope output feeding GR+RHOB into a user node
@@ -443,8 +443,8 @@ Tables split into `backend/database/tables/`:
 - **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params`/`outputConfig` form for dry-runs and explicit run-and-save execution, rendering focused error/print/output sections instead of raw transport JSON
 - **UserNodeJsonBox.tsx** — JSON textarea field used by the dry-run form
 - **formatUserNodeRunResult.ts** — shared formatter that prioritizes traceback line info, captured Python `print(...)` output, validation errors, and summarized curve outputs for user-facing display
-- **userNodeProjectRefresh.ts** — refreshes the Project Browser after successful persisted curve outputs, remaps overwritten canvas curve refs from `replaced_curve_id` to the new `curve_id`, and only dispatches the `clastos:well-loaded` window event when running in a browser context
-- **userNodeProjectRefresh.test.ts** — coverage for refresh gating on `done` responses plus canvas curve-id retargeting for overwritten node outputs
+- **userNodeProjectRefresh.ts** — refreshes the Project Browser after successful persisted curve outputs and remaps overwritten canvas curve refs from single or multiple replacement ids to the new `curve_id`
+- **userNodeProjectRefresh.test.ts** — coverage for refresh gating on `done` responses plus single and duplicate canvas curve-id retargeting for overwritten node outputs
 - **UserNodeRunPanel.test.tsx** — jsdom coverage for dry-run, run-and-save payloads, and traceback rendering
 - **formatUserNodeRunResult.test.ts** — coverage that user-facing output hides transport metadata while preserving traceback and explicit print output
 - **UserNodeRunControls.tsx** — Scope Oracle execution controls with secondary Preview and primary Run & Save actions
@@ -743,7 +743,7 @@ Tables split into `backend/database/tables/`:
   - `specs.py` — Vshale workflow-spec builder for operator-driven single-well runs
   - `runner.py` — executes one operator-built Vshale spec and converts the workflow record into a per-well operator result
   - `service.py` — public `calculate_vshale(...)` entrypoint that batches wells and aggregates final status
-- **workflow_curve_output.py** — M1 workflow curve persistence into datasets/curves/curve_data
+- **workflow_curve_output/** — M1 workflow curve persistence into datasets/curves/curve_data; overwrite conflict handling now deactivates all active same-well/same-name duplicates before inserting the new active curve
 - **dataset_naming.py** — shared dataset-name allocator; suffixes are now based only on project-browser-visible sibling datasets so soft-deleted or empty active `Vsh_Results` rows do not force `_2` / `_3`
 - **commit_helpers.py** — shared curve bulk-insert and project/user context helpers
 - **tests/test_dataset_naming.py** — regression coverage for visible-only dataset suffix allocation
@@ -794,7 +794,7 @@ Tables split into `backend/database/tables/`:
 - backend/services/unit_conversion.py — unit conversion utilities
 - backend/services/project_datasets.py — project dataset CRUD
 - backend/services/project_browser_zones.py — zone data for browser tree
-- backend/services/workflow_curve_output.py — save workflow curves; overwrite saves now return `replaced_curve_id` so the renderer can retarget plotted curves on rerun
+- backend/services/workflow_curve_output/ — save workflow curves; overwrite saves now return replacement ids so the renderer can retarget plotted curves on rerun, including duplicate retired ids
 - backend/services/workflow_curve_series.py — curve series assembly
 - backend/services/workflow_output_dataset.py — workflow output datasets
 - backend/services/workflow_vshale_multi.py — multi-well Vshale

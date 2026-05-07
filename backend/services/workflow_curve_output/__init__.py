@@ -16,8 +16,8 @@ def save_curve_output(conn, curve: dict, config: dict, output_config: dict) -> d
         return {"curve": curve}
     project_id, user_id = get_commit_context(conn)
     dataset_id = resolve_dataset_id(conn, curve, output_config, user_id)
-    curve_name = resolve_curve_name(conn, dataset_id, config, output_config)
-    parent_curve_id, version_number = resolve_curve_lineage(conn, dataset_id, curve_name, output_config)
+    curve_name = resolve_curve_name(conn, curve["well_id"], dataset_id, config, output_config)
+    parent_curve_id, version_number, replaced = resolve_curve_lineage(conn, curve["well_id"], curve_name, output_config)
     curve_id = str(uuid.uuid4())
     values = np.asarray(curve["value"], dtype=float)
     flags = np.where(np.isfinite(values), 0, 3).astype(int)
@@ -34,4 +34,5 @@ def save_curve_output(conn, curve: dict, config: dict, output_config: dict) -> d
         ],
     )
     bulk_insert_curve_data(conn, curve_id, np.asarray(curve["depth"], dtype=float), values, flags, curve["unit"])
-    return {"curve_out": {**curve, "curve_id": curve_id, "curve_name": curve_name, "replaced_curve_id": parent_curve_id if output_config.get("on_conflict") == "overwrite" else None}}
+    replaced_id = parent_curve_id if output_config.get("on_conflict") == "overwrite" else None
+    return {"curve_out": {**curve, "curve_id": curve_id, "curve_name": curve_name, "replaced_curve_id": replaced_id, "replaced_curve_ids": replaced if replaced_id else []}}
