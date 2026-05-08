@@ -1,0 +1,346 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <title>Code coverage report for renderer/features/project-browser/components/CurveNode.tsx</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../../../../prettify.css" />
+    <link rel="stylesheet" href="../../../../base.css" />
+    <link rel="shortcut icon" type="image/x-icon" href="../../../../favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style type='text/css'>
+        .coverage-summary .sorter {
+            background-image: url(../../../../sort-arrow-sprite.png);
+        }
+    </style>
+</head>
+    
+<body>
+<div class='wrapper'>
+    <div class='pad1'>
+        <h1><a href="../../../../index.html">All files</a> / <a href="index.html">renderer/features/project-browser/components</a> CurveNode.tsx</h1>
+        <div class='clearfix'>
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">5% </span>
+                <span class="quiet">Statements</span>
+                <span class='fraction'>1/20</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">0% </span>
+                <span class="quiet">Branches</span>
+                <span class='fraction'>0/32</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">0% </span>
+                <span class="quiet">Functions</span>
+                <span class='fraction'>0/9</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">5.26% </span>
+                <span class="quiet">Lines</span>
+                <span class='fraction'>1/19</span>
+            </div>
+        
+            
+        </div>
+        <p class="quiet">
+            Press <em>n</em> or <em>j</em> to go to the next uncovered block, <em>b</em>, <em>p</em> or <em>k</em> for the previous block.
+        </p>
+        <template id="filterTemplate">
+            <div class="quiet">
+                Filter:
+                <input type="search" id="fileSearch">
+            </div>
+        </template>
+    </div>
+    <div class='status-line low'></div>
+    <pre><table class="coverage">
+<tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
+<a name='L2'></a><a href='#L2'>2</a>
+<a name='L3'></a><a href='#L3'>3</a>
+<a name='L4'></a><a href='#L4'>4</a>
+<a name='L5'></a><a href='#L5'>5</a>
+<a name='L6'></a><a href='#L6'>6</a>
+<a name='L7'></a><a href='#L7'>7</a>
+<a name='L8'></a><a href='#L8'>8</a>
+<a name='L9'></a><a href='#L9'>9</a>
+<a name='L10'></a><a href='#L10'>10</a>
+<a name='L11'></a><a href='#L11'>11</a>
+<a name='L12'></a><a href='#L12'>12</a>
+<a name='L13'></a><a href='#L13'>13</a>
+<a name='L14'></a><a href='#L14'>14</a>
+<a name='L15'></a><a href='#L15'>15</a>
+<a name='L16'></a><a href='#L16'>16</a>
+<a name='L17'></a><a href='#L17'>17</a>
+<a name='L18'></a><a href='#L18'>18</a>
+<a name='L19'></a><a href='#L19'>19</a>
+<a name='L20'></a><a href='#L20'>20</a>
+<a name='L21'></a><a href='#L21'>21</a>
+<a name='L22'></a><a href='#L22'>22</a>
+<a name='L23'></a><a href='#L23'>23</a>
+<a name='L24'></a><a href='#L24'>24</a>
+<a name='L25'></a><a href='#L25'>25</a>
+<a name='L26'></a><a href='#L26'>26</a>
+<a name='L27'></a><a href='#L27'>27</a>
+<a name='L28'></a><a href='#L28'>28</a>
+<a name='L29'></a><a href='#L29'>29</a>
+<a name='L30'></a><a href='#L30'>30</a>
+<a name='L31'></a><a href='#L31'>31</a>
+<a name='L32'></a><a href='#L32'>32</a>
+<a name='L33'></a><a href='#L33'>33</a>
+<a name='L34'></a><a href='#L34'>34</a>
+<a name='L35'></a><a href='#L35'>35</a>
+<a name='L36'></a><a href='#L36'>36</a>
+<a name='L37'></a><a href='#L37'>37</a>
+<a name='L38'></a><a href='#L38'>38</a>
+<a name='L39'></a><a href='#L39'>39</a>
+<a name='L40'></a><a href='#L40'>40</a>
+<a name='L41'></a><a href='#L41'>41</a>
+<a name='L42'></a><a href='#L42'>42</a>
+<a name='L43'></a><a href='#L43'>43</a>
+<a name='L44'></a><a href='#L44'>44</a>
+<a name='L45'></a><a href='#L45'>45</a>
+<a name='L46'></a><a href='#L46'>46</a>
+<a name='L47'></a><a href='#L47'>47</a>
+<a name='L48'></a><a href='#L48'>48</a>
+<a name='L49'></a><a href='#L49'>49</a>
+<a name='L50'></a><a href='#L50'>50</a>
+<a name='L51'></a><a href='#L51'>51</a>
+<a name='L52'></a><a href='#L52'>52</a>
+<a name='L53'></a><a href='#L53'>53</a>
+<a name='L54'></a><a href='#L54'>54</a>
+<a name='L55'></a><a href='#L55'>55</a>
+<a name='L56'></a><a href='#L56'>56</a>
+<a name='L57'></a><a href='#L57'>57</a>
+<a name='L58'></a><a href='#L58'>58</a>
+<a name='L59'></a><a href='#L59'>59</a>
+<a name='L60'></a><a href='#L60'>60</a>
+<a name='L61'></a><a href='#L61'>61</a>
+<a name='L62'></a><a href='#L62'>62</a>
+<a name='L63'></a><a href='#L63'>63</a>
+<a name='L64'></a><a href='#L64'>64</a>
+<a name='L65'></a><a href='#L65'>65</a>
+<a name='L66'></a><a href='#L66'>66</a>
+<a name='L67'></a><a href='#L67'>67</a>
+<a name='L68'></a><a href='#L68'>68</a>
+<a name='L69'></a><a href='#L69'>69</a>
+<a name='L70'></a><a href='#L70'>70</a>
+<a name='L71'></a><a href='#L71'>71</a>
+<a name='L72'></a><a href='#L72'>72</a>
+<a name='L73'></a><a href='#L73'>73</a>
+<a name='L74'></a><a href='#L74'>74</a>
+<a name='L75'></a><a href='#L75'>75</a>
+<a name='L76'></a><a href='#L76'>76</a>
+<a name='L77'></a><a href='#L77'>77</a>
+<a name='L78'></a><a href='#L78'>78</a>
+<a name='L79'></a><a href='#L79'>79</a>
+<a name='L80'></a><a href='#L80'>80</a>
+<a name='L81'></a><a href='#L81'>81</a>
+<a name='L82'></a><a href='#L82'>82</a>
+<a name='L83'></a><a href='#L83'>83</a>
+<a name='L84'></a><a href='#L84'>84</a>
+<a name='L85'></a><a href='#L85'>85</a>
+<a name='L86'></a><a href='#L86'>86</a>
+<a name='L87'></a><a href='#L87'>87</a>
+<a name='L88'></a><a href='#L88'>88</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">// INVARIANT: CurveNode MUST be a separate file, never defined inside another component.
+// Inner function components get new references on re-render, causing React to
+// unmount/remount the DOM element, which silently cancels native drag operations.
+// See: HANDOFF.md drag-drop regression history.
+&nbsp;
+import React, { useEffect } from 'react';
+import { ChevronDown, ChevronRight, Type } from 'lucide-react';
+import type { Curve, Dataset, Well } from '../types';
+import { FormationTopRow } from './FormationTopRow';
+&nbsp;
+interface FormationTopNode {
+    depth: number;
+    value: string;
+    curveId: string;
+}
+&nbsp;
+type ContextMenuNode = Curve | FormationTopNode;
+&nbsp;
+interface CurveNodeProps {
+    curve: Curve;
+    dataset: Dataset;
+    well: Well;
+    selectedNode: string | null;
+    expandedNodes: Record&lt;string, boolean&gt;;
+    formationTops: Record&lt;string, { depth: number; value: string }[]&gt;;
+    projectUnit: string;
+    onDragStart: (event: React.DragEvent&lt;HTMLDivElement&gt;, well: Well, curve: Curve) =&gt; void;
+    onInspect: (curve: Curve, dataset: Dataset, well: Well, nodeId: string) =&gt; void;
+    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone', node: ContextMenuNode | { name: string; id: string; datasetId: string; top_md: number | null; base_md: number | null }, nodeId: string) =&gt; void;
+    onToggleNode: (id: string, e: React.MouseEvent) =&gt; void;
+    onSelectNode: (id: string) =&gt; void;
+    fetchFormationTops: (wellId: string, curveId: string) =&gt; void;
+}
+&nbsp;
+const <span class="fstat-no" title="function not covered" >CurveNode: React.FC&lt;CurveNodeProps&gt; = ({</span>
+    curve, dataset, well,
+    selectedNode, expandedNodes, formationTops, projectUnit,
+    onDragStart, onInspect, onContextMenu, onToggleNode, onSelectNode, fetchFormationTops,
+}) =&gt; {
+    const id = <span class="cstat-no" title="statement not covered" >`curve-${dataset.id}-${curve.name}`;</span>
+    const isSelected = <span class="cstat-no" title="statement not covered" >selectedNode === id;</span>
+    const isDepth = <span class="cstat-no" title="statement not covered" >curve.name.toUpperCase() === 'DEPT' || curve.name.toUpperCase() === 'DEPTH';</span>
+    const isText = <span class="cstat-no" title="statement not covered" >curve.curve_type === 'text';</span>
+    const color = <span class="cstat-no" title="statement not covered" >isText ? 'var(--color-agent)' : 'var(--color-success)';</span>
+    const isExpanded = <span class="cstat-no" title="statement not covered" >expandedNodes[id];</span>
+    const tops = <span class="cstat-no" title="statement not covered" >formationTops[curve.curve_id] || [];</span>
+&nbsp;
+<span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >    useEffect(() =&gt; {</span></span>
+<span class="cstat-no" title="statement not covered" >        if (isExpanded &amp;&amp; isText &amp;&amp; curve.name === 'TOPS' &amp;&amp; !tops.length) {</span>
+<span class="cstat-no" title="statement not covered" >            fetchFormationTops(well.well_id, curve.curve_id);</span>
+        }
+    }, [isExpanded, isText, curve.name, curve.curve_id, well.well_id, fetchFormationTops, tops.length]);
+&nbsp;
+<span class="cstat-no" title="statement not covered" >    return (</span>
+        &lt;&gt;
+            &lt;div
+                id={id}
+                draggable={!isDepth}
+<span class="fstat-no" title="function not covered" >                onDragStart={(e</span>vent) =&gt; <span class="cstat-no" title="statement not covered" >onDragStart(event, well, curve)}</span>
+<span class="fstat-no" title="function not covered" >                onClick={() =&gt; <span class="cstat-no" title="statement not covered" >o</span>nInspect(curve, dataset, well, id)}</span>
+<span class="fstat-no" title="function not covered" >                onContextMenu={(e</span>) =&gt; <span class="cstat-no" title="statement not covered" >onContextMenu(e, 'curve', curve, id)}</span>
+                className={`flex items-center h-[28px] select-none group transition-colors ${isDepth ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'} ${isSelected ? 'bg-elevated' : 'hover:bg-surface'}`}
+                style={{ paddingLeft: '40px', paddingRight: '8px' }}
+            &gt;
+                {isSelected &amp;&amp; &lt;div className="absolute left-0 w-[2px] h-[28px] bg-accentColor" /&gt;}
+                &lt;div <span class="fstat-no" title="function not covered" >onClick={(e</span>) =&gt; { <span class="cstat-no" title="statement not covered" >e.stopPropagation(); <span class="cstat-no" title="statement not covered" >o</span>nToggleNode(id, e); }} c</span>lassName="mr-1 text-text-disabled hover:text-text-secondary cursor-pointer"&gt;
+                    {isText ? (isExpanded ? &lt;ChevronDown size={10} /&gt; : &lt;ChevronRight size={10} /&gt;) : null}
+                &lt;/div&gt;
+                {isText ? &lt;Type size={12} className="mr-2 text-agent flex-shrink-0" /&gt; : &lt;div className="w-2 h-2 rounded-full mr-2 flex-shrink-0" style={{ backgroundColor: isDepth ? 'transparent' : color, border: isDepth ? `1px solid ${color}` : 'none' }} /&gt;}
+                &lt;span className={`font-jetbrains text-[11px] truncate ${isDepth ? 'text-text-disabled' : 'text-[#C9D1D9]'}`}&gt;{curve.name}&lt;/span&gt;
+            &lt;/div&gt;
+            {isExpanded &amp;&amp; tops.<span class="fstat-no" title="function not covered" >map((t</span>op) =&gt; (
+<span class="cstat-no" title="statement not covered" >                &lt;FormationTopRow</span>
+                    key={`top-${curve.curve_id}-${top.depth}`}
+                    depth={top.depth}
+                    value={top.value}
+                    projectUnit={projectUnit}
+                    isSelected={selectedNode === `top-${curve.curve_id}-${top.depth}`}
+<span class="fstat-no" title="function not covered" >                    onSelect={() =&gt; <span class="cstat-no" title="statement not covered" >o</span>nSelectNode(`top-${curve.curve_id}-${top.depth}`)}</span>
+<span class="fstat-no" title="function not covered" >                    onContextMenu={(e</span>: React.MouseEvent) =&gt; <span class="cstat-no" title="statement not covered" >onContextMenu(e, 'top', { ...top, curveId: curve.curve_id }, `top-${curve.curve_id}-${top.depth}`)}</span>
+                /&gt;
+            ))}
+        &lt;/&gt;
+    );
+};
+&nbsp;
+export default React.memo(CurveNode);
+&nbsp;</pre></td></tr></table></pre>
+
+                <div class='push'></div><!-- for sticky footer -->
+            </div><!-- /wrapper -->
+            <div class='footer quiet pad2 space-top1 center small'>
+                Code coverage generated by
+                <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
+                at 2026-05-08T15:31:52.014Z
+            </div>
+        <script src="../../../../prettify.js"></script>
+        <script>
+            window.onload = function () {
+                prettyPrint();
+            };
+        </script>
+        <script src="../../../../sorter.js"></script>
+        <script src="../../../../block-navigation.js"></script>
+    </body>
+</html>
+    

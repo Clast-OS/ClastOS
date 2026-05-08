@@ -8,6 +8,8 @@
   },
   "scripts": {
     "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "lint": "eslint src/renderer",
     "start": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && concurrently \"vite\" \"wait-on tcp:5173 && ./node_modules/.bin/electron .\"",
     "build": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && vite build",
@@ -32,11 +34,21 @@
       {
         "from": "dist-python/",
         "to": "backend/",
-        "filter": ["**/*"]
+        "filter": [
+          "**/*"
+        ]
       }
     ],
     "mac": {
-      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
       "category": "public.app-category.productivity",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
@@ -44,7 +56,14 @@
       "entitlementsInherit": "build/entitlements.mac.plist"
     },
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }]
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -89,12 +108,17 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
     "@types/lodash": "^4.17.24",
     "@types/node": "^25.3.3",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@types/react-window": "^2.0.0",
-    "@vitejs/plugin-react": "^4.7.0",
+    "@vitejs/plugin-react": "^6.0.1",
+    "@vitest/coverage-v8": "^4.1.5",
     "autoprefixer": "^10.4.27",
     "concurrently": "^7.6.0",
     "electron": "^40.7.0",
@@ -102,14 +126,15 @@
     "eslint": "^10.1.0",
     "jsdom": "^24.1.3",
     "lint-staged": "^16.4.0",
+    "msw": "^2.14.5",
     "postcss": "^8.5.8",
     "simple-git-hooks": "^2.13.1",
     "tailwindcss": "^3.4.19",
-    "tsx": "^3.14.0",
+    "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.57.2",
-    "vite": "^4.5.14",
-    "vitest": "^0.34.6",
+    "vite": "^8.0.11",
+    "vitest": "^4.1.5",
     "wait-on": "^7.2.0"
   }
 }

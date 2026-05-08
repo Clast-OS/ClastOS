@@ -1,0 +1,130 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <title>Code coverage report for renderer/features/crossplot/components/panels/AxesPanel.tsx</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../../../../../prettify.css" />
+    <link rel="stylesheet" href="../../../../../base.css" />
+    <link rel="shortcut icon" type="image/x-icon" href="../../../../../favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style type='text/css'>
+        .coverage-summary .sorter {
+            background-image: url(../../../../../sort-arrow-sprite.png);
+        }
+    </style>
+</head>
+    
+<body>
+<div class='wrapper'>
+    <div class='pad1'>
+        <h1><a href="../../../../../index.html">All files</a> / <a href="index.html">renderer/features/crossplot/components/panels</a> AxesPanel.tsx</h1>
+        <div class='clearfix'>
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">58.82% </span>
+                <span class="quiet">Statements</span>
+                <span class='fraction'>10/17</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">53.84% </span>
+                <span class="quiet">Branches</span>
+                <span class='fraction'>7/13</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">66.66% </span>
+                <span class="quiet">Functions</span>
+                <span class='fraction'>4/6</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Lines</span>
+                <span class='fraction'>6/6</span>
+            </div>
+        
+            
+        </div>
+        <p class="quiet">
+            Press <em>n</em> or <em>j</em> to go to the next uncovered block, <em>b</em>, <em>p</em> or <em>k</em> for the previous block.
+        </p>
+        <template id="filterTemplate">
+            <div class="quiet">
+                Filter:
+                <input type="search" id="fileSearch">
+            </div>
+        </template>
+    </div>
+    <div class='status-line medium'></div>
+    <pre><table class="coverage">
+<tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
+<a name='L2'></a><a href='#L2'>2</a>
+<a name='L3'></a><a href='#L3'>3</a>
+<a name='L4'></a><a href='#L4'>4</a>
+<a name='L5'></a><a href='#L5'>5</a>
+<a name='L6'></a><a href='#L6'>6</a>
+<a name='L7'></a><a href='#L7'>7</a>
+<a name='L8'></a><a href='#L8'>8</a>
+<a name='L9'></a><a href='#L9'>9</a>
+<a name='L10'></a><a href='#L10'>10</a>
+<a name='L11'></a><a href='#L11'>11</a>
+<a name='L12'></a><a href='#L12'>12</a>
+<a name='L13'></a><a href='#L13'>13</a>
+<a name='L14'></a><a href='#L14'>14</a>
+<a name='L15'></a><a href='#L15'>15</a>
+<a name='L16'></a><a href='#L16'>16</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import { useShallow } from 'zustand/react/shallow';
+import { useCrossplotStore } from '../../crossplotStore';
+import { PanelSection } from './PanelSection';
+import { axisDefaults } from './axisDefaults';
+import { AxisRow } from './AxisRow';
+import { ColorAxisSection } from './ColorAxisSection';
+&nbsp;
+export function AxesPanel() {
+  const { activeChartId, charts, crossplotData, updateChart } = useCrossplotStore(useShallow((s) =&gt; ({ activeChartId: s.activeChartId, charts: s.charts, crossplotData: s.crossplotData, updateChart: s.updateChart })));
+  const chart = charts.find((item) =&gt; item.chartId === activeChartId), data = activeChartId ? crossplotData.get(activeChartId) : <span class="branch-1 cbranch-no" title="branch not covered" >null;</span>
+  <span class="missing-if-branch" title="if path not taken" >I</span>if (!chart || !activeChartId) <span class="cstat-no" title="statement not covered" >return null;</span>
+  const resolveCurveSelect = (<span class="fstat-no" title="function not covered" >axis: 'x' | 'y') =&gt; (m</span>atch: { curve_id: string; curve_name: string; quantity_type?: string | null }) =&gt; { const <span class="cstat-no" title="statement not covered" >defaults = axisDefaults(axis, match.quantity_type),</span> axisConfig = <span class="cstat-no" title="statement not covered" >{ curveId: match.curve_id, curveName: match.curve_name }; <span class="cstat-no" title="statement not covered" >u</span>pdateChart(activeChartId, { ...(axis === 'x' ? { xCurve: axisConfig, xLog: defaults.log, xReversed: defaults.reversed } : {}), ...(axis === 'y' ? { yCurve: axisConfig, yLog: defaults.log, yReversed: defaults.reversed } : {}) }); <span class="cstat-no" title="statement not covered" >v</span>oid useCrossplotStore.getState().fetchData(activeChartId); };</span>
+  const <span class="fstat-no" title="function not covered" >handleColorCurveSelect = (m</span>atch: { curve_id: string; curve_name: string }) =&gt; { <span class="cstat-no" title="statement not covered" >updateChart(activeChartId, { colorCurve: { curveId: match.curve_id, curveName: match.curve_name }, colorBy: 'curve' }); <span class="cstat-no" title="statement not covered" >v</span>oid useCrossplotStore.getState().fetchData(activeChartId); };</span>
+  return &lt;PanelSection title="Axes Configuration"&gt;&lt;div className="space-y-4"&gt;&lt;AxisRow activeChartId={activeChartId} axis="x" chart={chart} onSelect={resolveCurveSelect('x')} range={data?.x_range} updateChart={updateChart} /&gt;&lt;div className="h-px bg-slate-800/50" /&gt;&lt;AxisRow activeChartId={activeChartId} axis="y" chart={chart} onSelect={resolveCurveSelect('y')} range={data?.y_range} updateChart={updateChart} /&gt;&lt;div className="h-px bg-slate-800/50" /&gt;&lt;ColorAxisSection activeChartId={activeChartId} chart={chart} onSelect={handleColorCurveSelect} valueLabel={data?.wells[0]?.color_curve?.curve_name || chart.colorCurve?.curveName || ''} updateChart={updateChart} /&gt;&lt;/div&gt;&lt;/PanelSection&gt;;
+}
+&nbsp;</pre></td></tr></table></pre>
+
+                <div class='push'></div><!-- for sticky footer -->
+            </div><!-- /wrapper -->
+            <div class='footer quiet pad2 space-top1 center small'>
+                Code coverage generated by
+                <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
+                at 2026-05-08T15:31:52.014Z
+            </div>
+        <script src="../../../../../prettify.js"></script>
+        <script>
+            window.onload = function () {
+                prettyPrint();
+            };
+        </script>
+        <script src="../../../../../sorter.js"></script>
+        <script src="../../../../../block-navigation.js"></script>
+    </body>
+</html>
+    

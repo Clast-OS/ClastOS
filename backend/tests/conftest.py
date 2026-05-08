@@ -122,6 +122,8 @@ def crossplot_client(seeded_crossplot_project: dict) -> TestClient:
         yield test_client
 
 
+from tests.factories import UserFactory, ProjectFactory
+
 @pytest.fixture
 def seeded_canvas_project(tmp_path: Path) -> dict[str, Any]:
     project_path = tmp_path / "canvas_project"
@@ -130,12 +132,12 @@ def seeded_canvas_project(tmp_path: Path) -> dict[str, Any]:
     conn = duckdb.connect(str(db_path))
     init_schema(conn, lightweight=True)
     get_db.initialize(str(db_path))
-    user_id = str(uuid.uuid4())
-    project_id = str(uuid.uuid4())
-    conn.execute("INSERT INTO users (user_id, username, machine_name, role) VALUES (?, 'tester', 'machine', 'admin')", [user_id])
-    conn.execute("INSERT INTO projects (project_id, project_name, coordinate_system, depth_reference, unit_system, created_by, software_version) VALUES (?, 'Canvas Project', 'EPSG:4326', 'KB', 'm', ?, '0.1.0')", [project_id, user_id])
-    set_active_project(project_id, str(project_path), "Canvas Project")
-    yield {"db_path": str(db_path), "project_id": project_id, "project_path": str(project_path)}
+
+    user = UserFactory.create(conn, username='tester', machine_name='machine')
+    project = ProjectFactory.create(conn, project_name='Canvas Project', created_by=user['user_id'])
+
+    set_active_project(project['project_id'], str(project_path), "Canvas Project")
+    yield {"db_path": str(db_path), "project_id": project['project_id'], "project_path": str(project_path)}
     conn.close()
     get_db.close()
 

@@ -1,0 +1,106 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <title>Code coverage report for renderer/features/crossplot/components/panels/AxisRow.tsx</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../../../../../prettify.css" />
+    <link rel="stylesheet" href="../../../../../base.css" />
+    <link rel="shortcut icon" type="image/x-icon" href="../../../../../favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style type='text/css'>
+        .coverage-summary .sorter {
+            background-image: url(../../../../../sort-arrow-sprite.png);
+        }
+    </style>
+</head>
+    
+<body>
+<div class='wrapper'>
+    <div class='pad1'>
+        <h1><a href="../../../../../index.html">All files</a> / <a href="index.html">renderer/features/crossplot/components/panels</a> AxisRow.tsx</h1>
+        <div class='clearfix'>
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">28.57% </span>
+                <span class="quiet">Statements</span>
+                <span class='fraction'>2/7</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">57.14% </span>
+                <span class="quiet">Branches</span>
+                <span class='fraction'>16/28</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">16.66% </span>
+                <span class="quiet">Functions</span>
+                <span class='fraction'>1/6</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Lines</span>
+                <span class='fraction'>2/2</span>
+            </div>
+        
+            
+        </div>
+        <p class="quiet">
+            Press <em>n</em> or <em>j</em> to go to the next uncovered block, <em>b</em>, <em>p</em> or <em>k</em> for the previous block.
+        </p>
+        <template id="filterTemplate">
+            <div class="quiet">
+                Filter:
+                <input type="search" id="fileSearch">
+            </div>
+        </template>
+    </div>
+    <div class='status-line low'></div>
+    <pre><table class="coverage">
+<tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
+<a name='L2'></a><a href='#L2'>2</a>
+<a name='L3'></a><a href='#L3'>3</a>
+<a name='L4'></a><a href='#L4'>4</a>
+<a name='L5'></a><a href='#L5'>5</a>
+<a name='L6'></a><a href='#L6'>6</a>
+<a name='L7'></a><a href='#L7'>7</a>
+<a name='L8'></a><a href='#L8'>8</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import { CurveSearchSelect } from '../CurveSearchSelect';
+import type { ResolveCurveMatch } from '../CurveSearchSelect.types';
+&nbsp;
+export function AxisRow(props: { activeChartId: string; axis: 'x' | 'y'; chart: { datasets: { wellId: string }[]; xCurve: { curveName: string } | null; xLog: boolean; xMax: number | null; xMin: number | null; xReversed: boolean; yCurve: { curveName: string } | null; yLog: boolean; yMax: number | null; yMin: number | null; yReversed: boolean; }; onSelect: (match: ResolveCurveMatch) =&gt; void; range: { max: number | null; min: number | null } | undefined; updateChart: (chartId: string, updates: Record&lt;string, boolean | number | null | { curveId: string; curveName: string }&gt;) =&gt; void; }) {
+  const key = props.axis === 'x' ? { curve: props.chart.xCurve, log: props.chart.xLog, max: props.chart.xMax, min: props.chart.xMin, reversed: props.chart.xReversed } : { curve: props.chart.yCurve, log: props.chart.yLog, max: props.chart.yMax, min: props.chart.yMin, reversed: props.chart.yReversed };
+  return &lt;div className="space-y-1.5 focus-within:ring-1 focus-within:ring-slate-700 p-1.5 -m-1.5 rounded-lg transition-all"&gt;&lt;div className="flex items-center justify-between"&gt;&lt;label className="text-xs font-semibold text-slate-300"&gt;{props.axis.toUpperCase()}-Axis&lt;/label&gt;&lt;span className="text-[10px] text-slate-500 font-mono"&gt;{key.min != null || props.range?.min != <span class="branch-0 cbranch-no" title="branch not covered" >null ? (props.range?.min ?? key.min)?.toFixed(2) </span>: '–'} – {key.max != null || props.range?.max != <span class="branch-0 cbranch-no" title="branch not covered" >null ? (props.range?.max ?? key.max)?.toFixed(2) </span>: '–'}&lt;/span&gt;&lt;/div&gt;&lt;CurveSearchSelect wellIds={props.chart.datasets.<span class="fstat-no" title="function not covered" >map((d</span>ataset) =&gt; <span class="cstat-no" title="statement not covered" >dataset.wellId)}</span> valueLabel={key.curve?.curveName || ''} placeholder="Search curve or alias..." onSelect={props.onSelect} /&gt;&lt;div className="flex items-center justify-between text-[10px] text-slate-400"&gt;&lt;div className="flex gap-2"&gt;&lt;label className="flex items-center gap-1 cursor-pointer hover:text-slate-300 transition-colors"&gt;&lt;input type="checkbox" checked={key.log} <span class="fstat-no" title="function not covered" >onChange={(e</span>vent) =&gt; <span class="cstat-no" title="statement not covered" >props.updateChart(props.activeChartId, { [`${props.axis}Log`]: event.target.checked })}</span> className="rounded bg-slate-800 border-slate-700 cursor-pointer" /&gt; Log&lt;/label&gt;&lt;label className="flex items-center gap-1 cursor-pointer hover:text-slate-300 transition-colors"&gt;&lt;input type="checkbox" checked={key.reversed} <span class="fstat-no" title="function not covered" >onChange={(e</span>vent) =&gt; <span class="cstat-no" title="statement not covered" >props.updateChart(props.activeChartId, { [`${props.axis}Reversed`]: event.target.checked })}</span> className="rounded bg-slate-800 border-slate-700 cursor-pointer" /&gt; Reverse&lt;/label&gt;&lt;/div&gt;&lt;div className="flex gap-1 items-center"&gt;&lt;input type="number" step="0.01" value={key.min ?? ''} <span class="fstat-no" title="function not covered" >onChange={(e</span>vent) =&gt; <span class="cstat-no" title="statement not covered" >props.updateChart(props.activeChartId, { [`${props.axis}Min`]: event.target.value ? Number(event.target.value) : null })}</span> placeholder={props.range?.min != null ? <span class="branch-0 cbranch-no" title="branch not covered" >props.range.min.toFixed(2) </span>: '–'} className="w-14 bg-base border border-slate-700 rounded p-1 font-mono text-center" /&gt;&lt;span className="text-slate-600"&gt;to&lt;/span&gt;&lt;input type="number" step="0.01" value={key.max ?? ''} <span class="fstat-no" title="function not covered" >onChange={(e</span>vent) =&gt; <span class="cstat-no" title="statement not covered" >props.updateChart(props.activeChartId, { [`${props.axis}Max`]: event.target.value ? Number(event.target.value) : null })}</span> placeholder={props.range?.max != null ? <span class="branch-0 cbranch-no" title="branch not covered" >props.range.max.toFixed(2) </span>: '–'} className="w-14 bg-base border border-slate-700 rounded p-1 font-mono text-center" /&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;;
+}
+&nbsp;</pre></td></tr></table></pre>
+
+                <div class='push'></div><!-- for sticky footer -->
+            </div><!-- /wrapper -->
+            <div class='footer quiet pad2 space-top1 center small'>
+                Code coverage generated by
+                <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
+                at 2026-05-08T15:31:52.014Z
+            </div>
+        <script src="../../../../../prettify.js"></script>
+        <script>
+            window.onload = function () {
+                prettyPrint();
+            };
+        </script>
+        <script src="../../../../../sorter.js"></script>
+        <script src="../../../../../block-navigation.js"></script>
+    </body>
+</html>
+    
