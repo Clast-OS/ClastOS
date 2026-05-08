@@ -762,7 +762,7 @@ Tables split into `backend/database/tables/`:
 
 ## Backend App/Test Harness
 - **backend/main.py** — FastAPI startup/shutdown; pytest runs now skip PWLS background sync and the janitor loop when `CLASTOS_DISABLE_BACKGROUND_TASKS=1` so repeated `TestClient` sessions do not pay irrelevant background-task overhead
-- **backend/tests/conftest.py** — shared backend fixtures; `las_parser_db` is no longer `autouse`, so only LAS parser tests pay the schema+alias/null-registry setup cost
+- **backend/tests/conftest.py** — shared backend fixtures; `las_parser_db` is no longer `autouse`, curves/crossplot seeds now use `lightweight=True`, and read-only curves/crossplot clients are reused at module scope to reduce repeated project/bootstrap cost
 - **backend/tests/test_main_startup.py** — regression coverage for disabling background startup tasks in tests
 
 ## IPC Channels

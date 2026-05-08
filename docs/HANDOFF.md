@@ -1,25 +1,25 @@
-# ClastOS Handoff — Backend Suite Setup Time Cut Roughly In Half
+# ClastOS Handoff — Backend Suite Setup Time Reduced Again
 
 **Last agent:** Codex
 **Date:** 2026-05-08
 
 ## Completed
 
-- Fixed the backend test-infrastructure slowdown that made the suite feel hung even when individual tests passed
-- Updated [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py:1) so pytest runs skip PWLS background sync and the janitor loop via `CLASTOS_DISABLE_BACKGROUND_TASKS=1`
-- Updated [backend/tests/conftest.py](/Users/evaristo_ariza/ClastOS/backend/tests/conftest.py:1) so `las_parser_db` is opt-in instead of `autouse`, and attached it only to the LAS parser test modules that actually need alias/null-registry seeding
-- Added [backend/tests/test_main_startup.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_main_startup.py:1) to lock down the background-task startup guard
-- Measured backend suite runtime improvement from about `8m50s` to about `4m30s` on the same machine (`240 passed, 1 skipped` both times)
+- Kept the earlier background-task and `las_parser_db` wins in place, then reduced backend setup time further by switching more test databases to `init_schema(..., lightweight=True)`
+- Updated [backend/tests/conftest.py](/Users/evaristo_ariza/ClastOS/backend/tests/conftest.py:1) so the read-only curves and crossplot fixtures use lighter schemas, and added a reusable module-scoped `crossplot_client`
+- Updated [backend/tests/workflow_fixtures.py](/Users/evaristo_ariza/ClastOS/backend/tests/workflow_fixtures.py:1) to seed the workflow test project with `lightweight=True`
+- Refactored the crossplot endpoint test modules to reuse the shared client fixture instead of constructing a new `TestClient(app)` in every test
+- Switched the zones restart/edit and loading-pipeline analyze/commit setup databases to `lightweight=True`
+- Measured backend suite runtime improvement from about `4m30s` down to about `3m52s` on the same machine (`240 passed, 1 skipped`)
 
 ## Verification
 
-- `cd backend && python -m pytest tests/test_main_startup.py tests/test_project_open_no_pwls_sync.py -q`
-- `cd backend && python -m pytest tests/test_las_parser_basic.py tests/test_las_parser_nulls.py tests/test_las_parser_edge_cases.py tests/test_las_parser_units.py -q`
+- `cd backend && python -m pytest tests/test_crossplot_data_single_well.py tests/test_crossplot_data_multi_well.py tests/test_crossplot_trendlines_classical.py tests/test_crossplot_trendlines_ml.py tests/test_curves_api_data.py tests/test_curves_api_metadata.py tests/test_curves_api_admin.py tests/test_zones_api.py tests/test_loading_pipeline_analyze.py tests/test_loading_pipeline_commit.py -q`
 - `cd backend && python -m pytest tests/ -q --durations=25`
 
 ## Next
 
-- If the suite still needs to come down further, the next hotspots are the repeated `TestClient`/DuckDB setup fixtures around curves/canvas/workflow tests, which still show up at roughly `2.0s–2.4s` setup per test in the durations report
+- If the suite still needs to come down further, the next hotspots are the remaining workflow/canvas setup fixtures and the zones restart test, which still dominate the `--durations` report at roughly `2.0s+` setup or `3.4s` call time
 
 ## Warnings
 

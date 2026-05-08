@@ -19,7 +19,7 @@ def workflow_client(tmp_path: Path):
     path.mkdir()
     db_path = path / "project.duckdb"
     conn = duckdb.connect(str(db_path))
-    init_schema(conn)
+    init_schema(conn, lightweight=True)
     user_id, project_id = str(uuid.uuid4()), str(uuid.uuid4())
     well1, well2 = str(uuid.uuid4()), str(uuid.uuid4())
     ds1, ds2 = str(uuid.uuid4()), str(uuid.uuid4())

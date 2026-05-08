@@ -19,14 +19,13 @@ from main import app
 from tests.crossplot_fixtures import build_curve_ids, insert_all_curves, insert_all_curve_data, insert_aliases
 
 
-@pytest.fixture
-def seeded_crossplot_project(tmp_path: Path) -> dict[str, Any]:
-    project_path = tmp_path / "crossplot_project"
-    project_path.mkdir()
+@pytest.fixture(scope="module")
+def seeded_crossplot_project(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    project_path = tmp_path_factory.mktemp("crossplot_project")
     db_path = project_path / "project.duckdb"
 
     conn = duckdb.connect(str(db_path))
-    init_schema(conn)
+    init_schema(conn, lightweight=True)
     get_db.initialize(str(db_path))
 
     user_id = str(uuid.uuid4())
@@ -56,21 +55,23 @@ def seeded_crossplot_project(tmp_path: Path) -> dict[str, Any]:
 
     set_active_project(project_id, str(project_path), "Crossplot Project")
 
-    return {
-        "project_id": project_id, "well_id": well_id, "well2_id": well2_id,
+    yield {
+        "project_id": project_id, "project_path": str(project_path),
+        "well_id": well_id, "well2_id": well2_id,
         "dataset_id": dataset_id, "dataset2_id": dataset2_id,
         "curve_ids": curve_ids, "user_id": user_id,
     }
+    conn.close()
+    get_db.close()
 
 
-@pytest.fixture
-def seeded_curves_project(tmp_path: Path) -> dict[str, Any]:
-    project_path = tmp_path / "curve_project"
-    project_path.mkdir()
+@pytest.fixture(scope="module")
+def seeded_curves_project(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    project_path = tmp_path_factory.mktemp("curve_project")
     db_path = project_path / "project.duckdb"
 
     conn = duckdb.connect(str(db_path))
-    init_schema(conn)
+    init_schema(conn, lightweight=True)
     get_db.initialize(str(db_path))
 
     user_id = str(uuid.uuid4())
@@ -105,11 +106,19 @@ def seeded_curves_project(tmp_path: Path) -> dict[str, Any]:
     get_db.close()
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def curves_client(seeded_curves_project: dict) -> TestClient:
     with TestClient(app) as test_client:
         get_db.initialize(seeded_curves_project["db_path"])
         set_active_project(seeded_curves_project["project_id"], seeded_curves_project["project_path"], "Curve Project")
+        yield test_client
+
+
+@pytest.fixture(scope="module")
+def crossplot_client(seeded_crossplot_project: dict) -> TestClient:
+    with TestClient(app) as test_client:
+        get_db.initialize(str(Path(seeded_crossplot_project["project_path"]) / "project.duckdb"))
+        set_active_project(seeded_crossplot_project["project_id"], seeded_crossplot_project["project_path"], "Crossplot Project")
         yield test_client
 
 
@@ -119,7 +128,7 @@ def seeded_canvas_project(tmp_path: Path) -> dict[str, Any]:
     project_path.mkdir()
     db_path = project_path / "project.duckdb"
     conn = duckdb.connect(str(db_path))
-    init_schema(conn)
+    init_schema(conn, lightweight=True)
     get_db.initialize(str(db_path))
     user_id = str(uuid.uuid4())
     project_id = str(uuid.uuid4())
@@ -144,7 +153,7 @@ def las_parser_db():
     """Fixture for LAS parser tests: seeds aliases and null registry."""
     get_db.initialize(':memory:')
     conn = get_db.get_connection()
-    init_schema(conn)
+    init_schema(conn, lightweight=True)
     conn.execute("INSERT INTO users (user_id, username, machine_name, role) VALUES ('u1', 'test', 'mach', 'admin')")
     conn.execute("INSERT INTO aliases (alias_id, original_name, standard_mnemonic, pwls_property_id, pwls_tool_class, confidence, source) VALUES ('a1', 'GAMMA', 'GR', '123', 'nuclear', 'high', 'pwls')")
     yield
@@ -156,7 +165,7 @@ def display_defaults_conn():
     """Fixture for display defaults tests."""
     import duckdb
     connection = duckdb.connect(":memory:")
-    init_schema(connection)
+    init_schema(connection, lightweight=True)
     user_id = str(uuid.uuid4())
     project_id = str(uuid.uuid4())
     well_id = str(uuid.uuid4())

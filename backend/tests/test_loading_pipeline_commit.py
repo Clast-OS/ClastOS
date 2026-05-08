@@ -17,7 +17,7 @@ def test_project(tmp_path):
     import duckdb
     from database.schema import init_schema
     conn = duckdb.connect(db_path)
-    init_schema(conn)
+    init_schema(conn, lightweight=True)
     get_db.initialize(db_path)
     user_id = str(uuid.uuid4())
     conn.execute("INSERT INTO users (user_id, username, machine_name, role) VALUES (?, 'tester', 'test-machine', 'admin')", [user_id])

@@ -14,7 +14,7 @@ def test_zone_edit_keeps_journal_json_serializable(tmp_path):
     project_path.mkdir()
     db_path = project_path / "project.duckdb"
     conn = duckdb.connect(str(db_path))
-    init_schema(conn)
+    init_schema(conn, lightweight=True)
     get_db.initialize(str(db_path))
     user_id = str(uuid.uuid4())
     project_id = str(uuid.uuid4())
@@ -60,7 +60,7 @@ def test_zone_dataset_persists_after_connection_restart(tmp_path):
     project_path.mkdir()
     db_path = project_path / "project.duckdb"
     conn = duckdb.connect(str(db_path))
-    init_schema(conn)
+    init_schema(conn, lightweight=True)
     user_id = str(uuid.uuid4())
     project_id = str(uuid.uuid4())
     well_id = str(uuid.uuid4())
