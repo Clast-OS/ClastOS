@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { vi } from 'vitest'
 import { render, screen, act } from '../../../test-utils'
 import userEvent from '@testing-library/user-event'

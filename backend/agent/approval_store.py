@@ -25,5 +25,9 @@ class ApprovalStore:
         with self._lock:
             self._pending.pop(approval_id, None)
 
+    def clear(self) -> None:
+        with self._lock:
+            self._pending.clear()
+
 
 approval_store = ApprovalStore()

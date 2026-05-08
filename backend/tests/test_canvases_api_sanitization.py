@@ -4,8 +4,8 @@ import uuid
 from database.connection import get_db
 
 
-def test_get_canvases_sanitizes_stale_curve_references(canvas_client, seeded_canvas_project):
-    conn = get_db.get_connection()
+def test_get_canvases_sanitizes_stale_curve_references(canvas_client, seeded_canvas_project, canvas_db_transaction):
+    conn = canvas_db_transaction
     well_id = str(uuid.uuid4())
     dataset_id = str(uuid.uuid4())
     curve_id = str(uuid.uuid4())
@@ -27,8 +27,8 @@ def test_get_canvases_sanitizes_stale_curve_references(canvas_client, seeded_can
     assert [curve["curveId"] for curve in curves] == [curve_id]
 
 
-def test_get_canvases_keeps_zone_tracks_without_curves(canvas_client, seeded_canvas_project):
-    conn = get_db.get_connection()
+def test_get_canvases_keeps_zone_tracks_without_curves(canvas_client, seeded_canvas_project, canvas_db_transaction):
+    conn = canvas_db_transaction
     canvas_id = str(uuid.uuid4())
     user_id = conn.execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
     well_id = str(uuid.uuid4())
@@ -53,8 +53,8 @@ def test_get_canvases_keeps_zone_tracks_without_curves(canvas_client, seeded_can
     assert tracks[0]["zoneDatasetName"] == "zonation_1"
 
 
-def test_get_canvases_clears_stale_zone_dataset_links(canvas_client, seeded_canvas_project):
-    conn = get_db.get_connection()
+def test_get_canvases_clears_stale_zone_dataset_links(canvas_client, seeded_canvas_project, canvas_db_transaction):
+    conn = canvas_db_transaction
     canvas_id = str(uuid.uuid4())
     stale_zone_id = str(uuid.uuid4())
     conn.execute(

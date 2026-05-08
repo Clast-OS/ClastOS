@@ -263,5 +263,11 @@ class AgentThreadStore:
         except Exception:
             pass
 
+    def clear(self) -> None:
+        with self._lock:
+            thread_ids = list(self._threads.keys())
+        for thread_id in thread_ids:
+            self.delete_thread(thread_id)
+
 
 thread_store = AgentThreadStore()
