@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { vi, beforeAll, afterEach, afterAll } from 'vitest'
+import { vi } from 'vitest'
 import { server } from './mocks/server'
 
 // Establish API mocking before all tests.
@@ -15,7 +15,7 @@ afterAll(() => server.close())
 // Mock matchMedia if needed
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
-  value: vi.fn().mockImplementation(query => ({
+  value: vi.fn((query: string) => ({
     matches: false,
     media: query,
     onchange: null,

@@ -7,7 +7,12 @@
     "doc": "docs"
   },
   "scripts": {
-    "test": "vitest run",
+    "test": "npm run test:frontend",
+    "test:frontend": "vitest run",
+    "test:backend": "cd backend && python -m pytest tests/ -q",
+    "test:backend:serial": "cd backend && python -m pytest tests/ -q -n 0",
+    "test:backend:coverage": "cd backend && python -m pytest tests/ -q -n 0 --cov=. --cov-report=term-missing",
+    "test:full": "concurrently --kill-others-on-fail \"npm run test:frontend\" \"npm run test:backend\"",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src/renderer",
