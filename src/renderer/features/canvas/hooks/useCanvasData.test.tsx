@@ -19,7 +19,7 @@ vi.mock('./loadCanvasData', () => {
 
 const activeCanvas = { canvasId: 'canvas-1', panels: [{ panelId: 'panel-1', tracks: [{ trackId: 'track-1', curves: [{ curveId: 'curve-1', wellId: 'well-1', instanceId: 'inst-1' }] }] }] }
 let latest: ReturnType<typeof useCanvasData> | null = null
-type MockedLoadCanvasData = typeof loadCanvasData & { mockReset: () => void; mock: { calls: unknown[][] } }
+type MockedLoadCanvasData = typeof loadCanvasData & { mockClear: () => void; mock: { calls: unknown[][] } }
 const mockedLoadCanvasData = loadCanvasData as MockedLoadCanvasData
 const flush = async () => { await Promise.resolve(); await Promise.resolve() }
 
@@ -32,7 +32,7 @@ describe('useCanvasData', () => {
   afterEach(() => {
     latest = null
     document.body.innerHTML = ''
-    mockedLoadCanvasData.mockReset()
+    mockedLoadCanvasData.mockClear()
   })
 
   it('reloads cached curves after a well refresh event', async () => {
@@ -44,7 +44,21 @@ describe('useCanvasData', () => {
     latest?.curveDataMapRef.current.set('curve-1', {} as never)
     await act(async () => { window.dispatchEvent(new Event('clastos:well-loaded')); await flush() })
     expect(mockedLoadCanvasData.mock.calls.length).toBe(2)
-    expect(latest?.curveDataMapRef.current.has('curve-1')).toBe(false)
+    expect(latest?.curveDataMapRef.current.has('curve-1')).toBe(true)
+    await act(async () => root.unmount())
+  })
+
+  it('aliases replaced curve ids before the refreshed payload arrives', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => { root.render(<Harness />); await flush() })
+    latest?.curveDataMapRef.current.set('curve-1', { curveId: 'curve-1', curveName: 'Old' } as never)
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent('clastos:curve-remapped', { detail: { replacedCurves: [{ curve_id: 'curve-2', curve_name: 'New', replaced_curve_id: 'curve-1' }] } }))
+      await flush()
+    })
+    expect(latest?.curveDataMapRef.current.get('curve-2')).toHaveProperty('curveName', 'New')
     await act(async () => root.unmount())
   })
 })

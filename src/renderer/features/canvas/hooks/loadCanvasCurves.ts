@@ -8,6 +8,7 @@ export async function loadCanvasCurves(
     validKeys: Set<string>,
     curveDataMapRef: React.MutableRefObject<Map<string, CurveData>>,
     missingCurveIdsRef: React.MutableRefObject<Set<string>>,
+    forceReload: boolean,
     signal: AbortSignal,
 ) {
     const missingWellSet = new Set(missingWellIds);
@@ -17,7 +18,7 @@ export async function loadCanvasCurves(
     const missing404: string[] = [];
 
     await Promise.all(toLoad.map(async ({ curveId }) => {
-        if (curveDataMapRef.current.has(curveId) || missingCurveIdsRef.current.has(curveId)) return;
+        if (!forceReload && (curveDataMapRef.current.has(curveId) || missingCurveIdsRef.current.has(curveId))) return;
         try {
             const p = await fetchBackendJson<CurveDataResponse>(
                 `/curve-data/${curveId}?max_points=20000`,

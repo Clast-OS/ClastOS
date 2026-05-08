@@ -1,5 +1,8 @@
 """LAS parser tests: edge cases, missing sections, wrap handling."""
+import pytest
 from loaders.las_parser import LASParser
+
+pytestmark = pytest.mark.usefixtures("las_parser_db")
 
 
 def test_parse_missing_well_section():

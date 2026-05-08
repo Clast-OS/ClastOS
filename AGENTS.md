@@ -28,9 +28,7 @@ Do these steps in order. Do not skip any.
 
 5. Only then write code
 
-##Do NOT use find, ls, or cat to explore the codebase.
-##CODEMAP.md tells you where everything is.
-##if a file is not in CODEMAP, ask before touching it.
+## Do NOT use find, ls, or cat to explore the codebase.
 
 ---
 
@@ -149,8 +147,6 @@ Package managers:
     /vault/                     <- immutable file store
   /docs/
     ProductBible.md
-    CODEMAP.md                  <- updated by every agent on handoff
-    HANDOFF.md                  <- updated by every agent on handoff
     /api_contracts/             <- endpoint contracts (backend to frontend)
 ```
 

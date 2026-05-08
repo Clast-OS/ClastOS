@@ -1,5 +1,8 @@
 """LAS parser tests: basic parsing and version detection."""
+import pytest
 from loaders.las_parser import LASParser
+
+pytestmark = pytest.mark.usefixtures("las_parser_db")
 
 
 def test_parse_minimal_las():

@@ -1,4 +1,5 @@
 import asyncio
+import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -46,19 +47,25 @@ app.include_router(zones_edit.router)
 app.include_router(events.router)
 
 
+def _background_tasks_enabled() -> bool:
+    return os.getenv("CLASTOS_DISABLE_BACKGROUND_TASKS") != "1"
+
+
 @app.on_event("startup")
 def startup_event() -> None:
     get_db.initialize(':memory:')
-    sync_pwls_in_background(get_db.get_connection())
-    orchestrator = get_orchestrator()
-    asyncio.create_task(orchestrator.start())
-    start_janitor(orchestrator)
+    if _background_tasks_enabled():
+        sync_pwls_in_background(get_db.get_connection())
+        orchestrator = get_orchestrator()
+        asyncio.create_task(orchestrator.start())
+        start_janitor(orchestrator)
 
 
 @app.on_event("shutdown")
 async def shutdown_event() -> None:
-    orchestrator = get_orchestrator()
-    await orchestrator.stop()
+    if _background_tasks_enabled():
+        orchestrator = get_orchestrator()
+        await orchestrator.stop()
     get_db.close()
 
 

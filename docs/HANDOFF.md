@@ -1,22 +1,25 @@
-# ClastOS Handoff — Frontend Canvas Test Fixtures Match Store Types
+# ClastOS Handoff — Backend Suite Setup Time Cut Roughly In Half
 
 **Last agent:** Codex
 **Date:** 2026-05-08
 
 ## Completed
 
-- Fixed the strict typing failures in [src/renderer/features/user-nodes/userNodeProjectRefresh.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/user-nodes/userNodeProjectRefresh.test.ts:1) and [src/renderer/workflow/runWorkflowPersistRefresh.test.ts](/Users/evaristo_ariza/ClastOS/src/renderer/workflow/runWorkflowPersistRefresh.test.ts:1)
-- Replaced underspecified inline canvas mocks with typed `CanvasDocument`/`CurveOnTrack` helpers so the tests satisfy the current `CanvasState` shape without unsafe `Partial<...>` casts hiding missing fields
-- Kept the behavioral assertions unchanged: both suites still verify curve-id remapping before project-browser refresh after persisted workflow/user-node outputs
+- Fixed the backend test-infrastructure slowdown that made the suite feel hung even when individual tests passed
+- Updated [backend/main.py](/Users/evaristo_ariza/ClastOS/backend/main.py:1) so pytest runs skip PWLS background sync and the janitor loop via `CLASTOS_DISABLE_BACKGROUND_TASKS=1`
+- Updated [backend/tests/conftest.py](/Users/evaristo_ariza/ClastOS/backend/tests/conftest.py:1) so `las_parser_db` is opt-in instead of `autouse`, and attached it only to the LAS parser test modules that actually need alias/null-registry seeding
+- Added [backend/tests/test_main_startup.py](/Users/evaristo_ariza/ClastOS/backend/tests/test_main_startup.py:1) to lock down the background-task startup guard
+- Measured backend suite runtime improvement from about `8m50s` to about `4m30s` on the same machine (`240 passed, 1 skipped` both times)
 
 ## Verification
 
-- `npm run typecheck --silent`
-- `npm run test --silent -- src/renderer/features/user-nodes/userNodeProjectRefresh.test.ts src/renderer/workflow/runWorkflowPersistRefresh.test.ts`
+- `cd backend && python -m pytest tests/test_main_startup.py tests/test_project_open_no_pwls_sync.py -q`
+- `cd backend && python -m pytest tests/test_las_parser_basic.py tests/test_las_parser_nulls.py tests/test_las_parser_edge_cases.py tests/test_las_parser_units.py -q`
+- `cd backend && python -m pytest tests/ -q --durations=25`
 
 ## Next
 
-- If needed, normalize other canvas-store test fixtures to this same typed-helper pattern before tightening more store/model contracts
+- If the suite still needs to come down further, the next hotspots are the repeated `TestClient`/DuckDB setup fixtures around curves/canvas/workflow tests, which still show up at roughly `2.0s–2.4s` setup per test in the durations report
 
 ## Warnings
 

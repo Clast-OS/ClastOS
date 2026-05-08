@@ -1,4 +1,5 @@
 """Shared fixtures for test suite."""
+import os
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -11,6 +12,9 @@ from fastapi.testclient import TestClient
 from database.connection import get_db
 from database.connection_project import set_active_project
 from database.schema import init_schema
+
+os.environ.setdefault("CLASTOS_DISABLE_BACKGROUND_TASKS", "1")
+
 from main import app
 from tests.crossplot_fixtures import build_curve_ids, insert_all_curves, insert_all_curve_data, insert_aliases
 
@@ -135,9 +139,9 @@ def canvas_client(seeded_canvas_project: dict) -> TestClient:
         yield test_client
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def las_parser_db():
-    """Auto-used fixture for LAS parser tests: seeds aliases and null registry."""
+    """Fixture for LAS parser tests: seeds aliases and null registry."""
     get_db.initialize(':memory:')
     conn = get_db.get_connection()
     init_schema(conn)
