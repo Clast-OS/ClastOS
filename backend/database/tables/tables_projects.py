@@ -16,3 +16,8 @@ def create_projects_table(conn):
             notes TEXT
         )
     """)
+    conn.execute("ALTER TABLE projects ADD COLUMN IF NOT EXISTS created_date TIMESTAMP")
+    conn.execute("ALTER TABLE projects ADD COLUMN IF NOT EXISTS last_modified TIMESTAMP")
+    conn.execute("ALTER TABLE projects ADD COLUMN IF NOT EXISTS notes TEXT")
+    conn.execute("UPDATE projects SET created_date = COALESCE(created_date, CURRENT_TIMESTAMP)")
+    conn.execute("UPDATE projects SET last_modified = COALESCE(last_modified, created_date, CURRENT_TIMESTAMP)")
