@@ -730,6 +730,7 @@ Tables split into `backend/database/tables/`:
 - Each method file exports `compute(igr: np.ndarray) -> np.ndarray`
 
 ## Backend Services (backend/services/)
+- **db_orchestrator.py** — async singleton queue for serialized DB tasks; now recreates its queue/worker per event loop so repeated FastAPI `TestClient` startup/shutdown cycles do not fail teardown with cross-loop `asyncio.Queue` binding errors
 - **curve_metadata.py** — well/dataset/curve metadata queries
 - **curve_data.py** — curve data and depth-range queries
 - **workflow_scope.py** — M1 scope resolution against wells, datasets, aliases, and formation_tops
