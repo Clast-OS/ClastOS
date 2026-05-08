@@ -325,10 +325,14 @@ def lookup_fingerprint(req: FingerprintLookupRequest) -> Dict[str, Any]:
 
 
 try:
-    import multipart  # type: ignore  # noqa: F401
+    import python_multipart as multipart  # type: ignore  # noqa: F401
     _HAS_MULTIPART = True
 except Exception:
-    _HAS_MULTIPART = False
+    try:
+        import multipart  # type: ignore  # noqa: F401
+        _HAS_MULTIPART = True
+    except Exception:
+        _HAS_MULTIPART = False
 
 
 if _HAS_MULTIPART:

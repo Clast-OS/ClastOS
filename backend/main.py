@@ -1,5 +1,6 @@
 import asyncio
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,7 +16,26 @@ from api import (
     workflow_runner, workflow_scope_oracle, zones_datasets, zones_edit,
 )
 
-app = FastAPI(title="ClastOS Backend")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
+    get_db.initialize(':memory:')
+    if _background_tasks_enabled():
+        sync_pwls_in_background(get_db.get_connection())
+        orchestrator = get_orchestrator()
+        asyncio.create_task(orchestrator.start())
+        start_janitor(orchestrator)
+
+    yield
+
+    # Shutdown
+    if _background_tasks_enabled():
+        orchestrator = get_orchestrator()
+        await orchestrator.stop()
+    get_db.close()
+
+
+app = FastAPI(title="ClastOS Backend", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -49,24 +69,6 @@ app.include_router(events.router)
 
 def _background_tasks_enabled() -> bool:
     return os.getenv("CLASTOS_DISABLE_BACKGROUND_TASKS") != "1"
-
-
-@app.on_event("startup")
-def startup_event() -> None:
-    get_db.initialize(':memory:')
-    if _background_tasks_enabled():
-        sync_pwls_in_background(get_db.get_connection())
-        orchestrator = get_orchestrator()
-        asyncio.create_task(orchestrator.start())
-        start_janitor(orchestrator)
-
-
-@app.on_event("shutdown")
-async def shutdown_event() -> None:
-    if _background_tasks_enabled():
-        orchestrator = get_orchestrator()
-        await orchestrator.stop()
-    get_db.close()
 
 
 @app.get("/health")

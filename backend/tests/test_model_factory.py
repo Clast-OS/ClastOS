@@ -4,13 +4,13 @@ from agent.model_factory import build_model
 
 
 @pytest.mark.parametrize(("kind", "model_name", "provider_name", "url_suffix"), [
-    ("openai_compatible", "OpenAIModel", "OpenAIProvider", "/v1/"),
-    ("openrouter", "OpenAIModel", "OpenAIProvider", "/api/v1/"),
+    ("openai_compatible", "OpenAIChatModel", "OpenAIProvider", "/v1/"),
+    ("openrouter", "OpenAIChatModel", "OpenAIProvider", "/api/v1/"),
     ("anthropic", "AnthropicModel", "AnthropicProvider", "/v1/"),
     ("google_ai_studio", "GoogleModel", "GoogleProvider", "/v1beta"),
-    ("ollama", "OpenAIModel", "OpenAIProvider", "/v1/"),
-    ("qwen_model_studio", "OpenAIModel", "OpenAIProvider", "/compatible-mode/v1/"),
-    ("vllm", "OpenAIModel", "OpenAIProvider", "/v1/"),
+    ("ollama", "OpenAIChatModel", "OpenAIProvider", "/v1/"),
+    ("qwen_model_studio", "OpenAIChatModel", "OpenAIProvider", "/compatible-mode/v1/"),
+    ("vllm", "OpenAIChatModel", "OpenAIProvider", "/v1/"),
 ])
 def test_build_model_maps_provider_kinds(kind, model_name, provider_name, url_suffix):
     model = build_model({"provider_kind": kind, "model": "demo-model", "api_key": "secret"})

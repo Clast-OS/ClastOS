@@ -21,7 +21,7 @@ async def scope_oracle(body: OracleRequestBody):
         
     try:
         conn = get_db.get_connection()
-        universe = build_universe(conn, body.project_id, body.requirement.dict())
+        universe = build_universe(conn, body.project_id, body.requirement.model_dump())
         return universe
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

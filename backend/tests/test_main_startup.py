@@ -14,5 +14,11 @@ def test_startup_skips_background_tasks_when_disabled(monkeypatch):
             calls["stop"] += 1
 
     monkeypatch.setattr(main, "get_orchestrator", lambda: _Orchestrator())
-    main.startup_event()
+    
+    async def run_test():
+        async with main.lifespan(None):
+            pass
+            
+    import asyncio
+    asyncio.run(run_test())
     assert calls == {"pwls": 0, "janitor": 0, "stop": 0}
