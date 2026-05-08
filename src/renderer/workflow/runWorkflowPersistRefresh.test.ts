@@ -1,9 +1,24 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
+import type { CanvasDocument, CurveOnTrack } from '../features/canvas-engine/models'
 import { useCanvasStore } from '../stores/canvasStore'
+import type { CanvasState } from '../stores/canvasStore'
 import { useProjectStore } from '../shared/stores/projectStore'
 import { useWorkflowStore } from '../stores/workflowStore'
 import { runWorkflow } from './runWorkflow'
+
+const canvas = (curve: CurveOnTrack): CanvasDocument => ({
+  canvasId: 'canvas',
+  name: 'Canvas',
+  panels: [{
+    panelId: 'panel', name: 'Panel', depthTrack: { width: 80 },
+    tracks: [{ trackId: 'track', width: 160, curves: [curve] }],
+    viewport: { depthFrom: 1000, depthTo: 1100 }, linkedToMaster: true,
+  }],
+  masterViewport: { depthFrom: 1000, depthTo: 1100 },
+  createdAt: '2026-05-08T00:00:00Z',
+  updatedAt: '2026-05-08T00:00:00Z',
+})
 
 describe('runWorkflow persisted curve refresh', () => {
   it('remaps plotted curves when a workflow rerun overwrites them', async () => {
@@ -11,7 +26,14 @@ describe('runWorkflow persisted curve refresh', () => {
     const refreshProjectBrowser = vi.fn(async () => undefined)
     const updateCurveProperties = vi.fn()
     useProjectStore.setState({ wells: [], refreshProjectBrowser })
-    useCanvasStore.setState({ canvases: [{ canvasId: 'canvas', panels: [{ panelId: 'panel', tracks: [{ trackId: 'track', curves: [{ instanceId: 'i1', curveId: 'old', curveName: 'VSH_R', wellId: 'well-1' }] }] }] }], updateCurveProperties } as Partial<ReturnType<typeof useCanvasStore.getState>>)
+    useCanvasStore.setState({
+      canvases: [canvas({
+        instanceId: 'i1', curveId: 'old', curveName: 'VSH_R', wellId: 'well-1',
+        wellName: 'Well 1', color: '#10B981', lineWidth: 2, opacity: 1,
+        scaleMin: 0, scaleMax: 100, scaleType: 'linear', scaleReversed: false, visible: true,
+      })],
+      updateCurveProperties,
+    } satisfies Partial<CanvasState>)
     Object.defineProperty(globalThis, 'window', { value: { electronAPI: { getBackendPort: async () => 56706 } }, configurable: true })
     const state = useWorkflowStore.getState()
     const workflowId = state.createWorkflow('Workflow')

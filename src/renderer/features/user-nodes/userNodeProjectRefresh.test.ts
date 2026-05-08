@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { CanvasDocument, CurveOnTrack } from '../../features/canvas-engine/models'
 import { useProjectStore } from '../../shared/stores/projectStore'
 import { useCanvasStore } from '../../stores/canvasStore'
+import type { CanvasState } from '../../stores/canvasStore'
 import type { UserNodeRunResult } from './types'
 import { refreshProjectBrowserAfterUserNodePersist } from './userNodeProjectRefresh'
 
@@ -16,6 +18,27 @@ const result = (
   persisted_outputs: persisted,
 })
 
+const curve = (
+  instanceId: string,
+  curveId: string,
+): CurveOnTrack => ({
+  instanceId, curveId, curveName: 'VSH', wellId: 'well', wellName: 'Well 1',
+  color: '#10B981', lineWidth: 2, opacity: 1, scaleMin: 0, scaleMax: 100,
+  scaleType: 'linear', scaleReversed: false, visible: true,
+})
+
+const canvas = (curves: CurveOnTrack[]): CanvasDocument => ({
+  canvasId: 'canvas',
+  name: 'Canvas',
+  panels: [{
+    panelId: 'panel', name: 'Panel', depthTrack: { width: 80 },
+    tracks: [{ trackId: 'track', width: 160, curves }], viewport: { depthFrom: 1000, depthTo: 1100 }, linkedToMaster: true,
+  }],
+  masterViewport: { depthFrom: 1000, depthTo: 1100 },
+  createdAt: '2026-05-08T00:00:00Z',
+  updatedAt: '2026-05-08T00:00:00Z',
+})
+
 describe('refreshProjectBrowserAfterUserNodePersist', () => {
   it('refreshes when a user node persisted outputs', () => {
     const refreshProjectBrowser = vi.fn(async () => undefined)
@@ -28,10 +51,7 @@ describe('refreshProjectBrowserAfterUserNodePersist', () => {
     const refreshProjectBrowser = vi.fn(async () => undefined)
     const updateCurveProperties = vi.fn()
     useProjectStore.setState({ refreshProjectBrowser })
-    useCanvasStore.setState({
-      canvases: [{ canvasId: 'canvas', panels: [{ panelId: 'panel', tracks: [{ trackId: 'track', curves: [{ instanceId: 'i1', curveId: 'old', curveName: 'VSH', wellId: 'well' }] }] }] }],
-      updateCurveProperties,
-    } as Partial<ReturnType<typeof useCanvasStore.getState>>)
+    useCanvasStore.setState({ canvases: [canvas([curve('i1', 'old')])], updateCurveProperties } satisfies Partial<CanvasState>)
     refreshProjectBrowserAfterUserNodePersist(result([{ curve_id: 'new', curve_name: 'VSH', well_id: 'well', replaced_curve_id: 'old' }]))
     expect(updateCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i1', { curveId: 'new', curveName: 'VSH' })
   })
@@ -40,12 +60,9 @@ describe('refreshProjectBrowserAfterUserNodePersist', () => {
     const updateCurveProperties = vi.fn()
     useProjectStore.setState({ refreshProjectBrowser: vi.fn(async () => undefined) })
     useCanvasStore.setState({
-      canvases: [{ canvasId: 'canvas', panels: [{ panelId: 'panel', tracks: [{ trackId: 'track', curves: [
-        { instanceId: 'i1', curveId: 'old-a', curveName: 'VSH', wellId: 'well' },
-        { instanceId: 'i2', curveId: 'old-b', curveName: 'VSH', wellId: 'well' },
-      ] }] }] }],
+      canvases: [canvas([curve('i1', 'old-a'), curve('i2', 'old-b')])],
       updateCurveProperties,
-    } as Partial<ReturnType<typeof useCanvasStore.getState>>)
+    } satisfies Partial<CanvasState>)
     refreshProjectBrowserAfterUserNodePersist(result([{ curve_id: 'new', curve_name: 'VSH', well_id: 'well', replaced_curve_ids: ['old-a', 'old-b'] }]))
     expect(updateCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i1', { curveId: 'new', curveName: 'VSH' })
     expect(updateCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i2', { curveId: 'new', curveName: 'VSH' })
