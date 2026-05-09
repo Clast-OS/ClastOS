@@ -24,7 +24,7 @@ describe('runWorkflow persisted curve refresh', () => {
   it('remaps plotted curves when a workflow rerun overwrites them', async () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
     const refreshProjectBrowser = vi.fn(async () => undefined)
-    const updateCurveProperties = vi.fn()
+    const retargetCurveProperties = vi.fn()
     useProjectStore.setState({ wells: [], refreshProjectBrowser })
     useCanvasStore.setState({
       canvases: [canvas({
@@ -32,7 +32,7 @@ describe('runWorkflow persisted curve refresh', () => {
         wellName: 'Well 1', color: '#10B981', lineWidth: 2, opacity: 1,
         scaleMin: 0, scaleMax: 100, scaleType: 'linear', scaleReversed: false, visible: true,
       })],
-      updateCurveProperties,
+      retargetCurveProperties,
     } satisfies Partial<CanvasState>)
     Object.defineProperty(globalThis, 'window', { value: { electronAPI: { getBackendPort: async () => 56706 } }, configurable: true })
     const state = useWorkflowStore.getState()
@@ -44,7 +44,7 @@ describe('runWorkflow persisted curve refresh', () => {
     globalThis.fetch = (async () => new Response(JSON.stringify({ nodes: [{ node_id: scopeId, status: 'done', outputs: {} }, { node_id: vshaleId, status: 'done', outputs: { result: { curve_id: 'new', curve_name: 'VSH_R', well_id: 'well-1', replaced_curve_id: 'old' } } }] }), { status: 200 })) as typeof fetch
     try {
       await runWorkflow(workflowId)
-      expect(updateCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i1', { curveId: 'new', curveName: 'VSH_R' })
+      expect(retargetCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i1', { curveId: 'new', curveName: 'VSH_R' })
     } finally {
       globalThis.fetch = originalFetch
     }

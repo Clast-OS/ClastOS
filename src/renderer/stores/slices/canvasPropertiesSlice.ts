@@ -4,7 +4,7 @@ import type { CanvasState } from './canvasStore.types';
 import { markDirty, updateCanvasDocument, withUpdatedTimestamp } from './canvasHelpers';
 
 export type PropertiesSlice = Pick<CanvasState,
-    'updateCurveProperties' | 'updateTrackProperties' | 'updatePanelViewport' | 'updatePrimaryViewport'
+    'updateCurveProperties' | 'retargetCurveProperties' | 'updateTrackProperties' | 'updatePanelViewport' | 'updatePrimaryViewport'
 >;
 
 export const createPropertiesSlice: StateCreator<CanvasState, [], [], PropertiesSlice> = (set, get) => ({
@@ -21,6 +21,21 @@ export const createPropertiesSlice: StateCreator<CanvasState, [], [], Properties
             })),
         }));
         markDirty(canvasId);
+    },
+
+    retargetCurveProperties: (canvasId, panelId, trackId, instanceId, updates) => {
+        set((state) => ({
+            canvases: updateCanvasDocument(state.canvases, canvasId, (canvas) => withUpdatedTimestamp({
+                ...canvas,
+                panels: canvas.panels.map((panel) => panel.panelId === panelId
+                    ? { ...panel, tracks: panel.tracks.map((track) => track.trackId === trackId
+                        ? { ...track, curves: track.curves.map((curve) => curve.instanceId === instanceId
+                            ? { ...curve, ...updates } : curve) }
+                        : track) }
+                    : panel),
+            })),
+        }));
+        markDirty(canvasId, { silent: true });
     },
 
     updateTrackProperties: (canvasId, panelId, trackId, updates: Partial<Track>) => {

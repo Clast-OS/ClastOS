@@ -14,11 +14,11 @@ function remapCanvasCurves(outputs: Record<string, unknown>[]) {
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     window.dispatchEvent(new CustomEvent('clastos:curve-remapped', { detail: { replacedCurves: next } }))
   }
-  const { canvases, updateCurveProperties } = useCanvasStore.getState()
+  const { canvases, retargetCurveProperties } = useCanvasStore.getState()
   canvases.forEach((canvas) => canvas.panels.forEach((panel) => panel.tracks.forEach((track) => track.curves.forEach((curve) => {
     const saved = next.find((item) => item.well_id === curve.wellId && item.replaced_curve_id === curve.curveId)
     if (!saved) return
-    updateCurveProperties(canvas.canvasId, panel.panelId, track.trackId, curve.instanceId, {
+    retargetCurveProperties(canvas.canvasId, panel.panelId, track.trackId, curve.instanceId, {
       curveId: saved.curve_id as string,
       curveName: typeof saved.curve_name === 'string' ? saved.curve_name : curve.curveName,
     })

@@ -49,23 +49,23 @@ describe('refreshProjectBrowserAfterUserNodePersist', () => {
 
   it('retargets matching canvas curves before refresh', () => {
     const refreshProjectBrowser = vi.fn(async () => undefined)
-    const updateCurveProperties = vi.fn()
+    const retargetCurveProperties = vi.fn()
     useProjectStore.setState({ refreshProjectBrowser })
-    useCanvasStore.setState({ canvases: [canvas([curve('i1', 'old')])], updateCurveProperties } satisfies Partial<CanvasState>)
+    useCanvasStore.setState({ canvases: [canvas([curve('i1', 'old')])], retargetCurveProperties } satisfies Partial<CanvasState>)
     refreshProjectBrowserAfterUserNodePersist(result([{ curve_id: 'new', curve_name: 'VSH', well_id: 'well', replaced_curve_id: 'old' }]))
-    expect(updateCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i1', { curveId: 'new', curveName: 'VSH' })
+    expect(retargetCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i1', { curveId: 'new', curveName: 'VSH' })
   })
 
   it('retargets every retired duplicate curve id', () => {
-    const updateCurveProperties = vi.fn()
+    const retargetCurveProperties = vi.fn()
     useProjectStore.setState({ refreshProjectBrowser: vi.fn(async () => undefined) })
     useCanvasStore.setState({
       canvases: [canvas([curve('i1', 'old-a'), curve('i2', 'old-b')])],
-      updateCurveProperties,
+      retargetCurveProperties,
     } satisfies Partial<CanvasState>)
     refreshProjectBrowserAfterUserNodePersist(result([{ curve_id: 'new', curve_name: 'VSH', well_id: 'well', replaced_curve_ids: ['old-a', 'old-b'] }]))
-    expect(updateCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i1', { curveId: 'new', curveName: 'VSH' })
-    expect(updateCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i2', { curveId: 'new', curveName: 'VSH' })
+    expect(retargetCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i1', { curveId: 'new', curveName: 'VSH' })
+    expect(retargetCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i2', { curveId: 'new', curveName: 'VSH' })
   })
 
   it('ignores dry results without persisted outputs', () => {
