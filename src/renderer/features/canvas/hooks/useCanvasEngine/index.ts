@@ -5,6 +5,7 @@ import { useEngineSelectionEffects } from './engineSelectionEffects';
 
 export function useCanvasEngine(params: UseCanvasEngineParams) {
     const {
+        engineRef,
         containerRef, pendingAdditiveSelectRef, setCursorPosition, activeTheme,
         activeWellId, activeCanvas, activeDepthRange, curveDataMapRef,
         curveDataVersion, selectedTrackId, selectedCurveInstanceId,
@@ -12,7 +13,7 @@ export function useCanvasEngine(params: UseCanvasEngineParams) {
         selectedDepths, selectionColor, activeCanvasId, cursorDepth,
     } = params;
 
-    const { engineRef, engineReady } = useEngineInit(containerRef, pendingAdditiveSelectRef, setCursorPosition, activeCanvasId);
+    const { engineReady } = useEngineInit(engineRef, containerRef, pendingAdditiveSelectRef, setCursorPosition, activeCanvasId);
 
     useEngineSyncEffects({
         engineRef, engineReady, activeTheme, activeWellId, activeCanvas, activeDepthRange,

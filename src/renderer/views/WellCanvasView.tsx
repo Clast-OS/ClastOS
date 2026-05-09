@@ -1,13 +1,29 @@
-import type { FC } from 'react';
+import { useEffect, useState, type FC } from 'react';
+import type { TabNode } from 'flexlayout-react';
 import type { PlotComponentProps } from '../plots/types';
 import { useWellCanvasBootstrap } from './useWellCanvasBootstrap';
 import { useWellCanvasSession } from './useWellCanvasSession';
 import { WellCanvasEmptyState } from './WellCanvasEmptyState';
 import { WellCanvasMainLayout } from './WellCanvasMainLayout';
 
-const WellCanvasView: FC<PlotComponentProps & { isVisible?: boolean }> = ({ documentId, config, onConfigChange, isVisible = true }) => {
+const WellCanvasView: FC<PlotComponentProps & { isVisible?: boolean; layoutNode?: TabNode }> = ({ documentId, config, onConfigChange, isVisible = true, layoutNode }) => {
     const boot = useWellCanvasBootstrap({ documentId, config, onConfigChange });
-    const session = useWellCanvasSession(boot, isVisible);
+    const [visible, setVisible] = useState(isVisible);
+    useEffect(() => setVisible(isVisible), [isVisible]);
+    useEffect(() => {
+        if (!layoutNode) return;
+        layoutNode.setEventListener('visibility', ({ visible: nextVisible }: { visible: boolean }) => setVisible(nextVisible));
+        layoutNode.setEventListener('resize', () => {
+            requestAnimationFrame(() => {
+                if (layoutNode.isVisible()) boot.engineRef.current?.setRenderingEnabled(true);
+            });
+        });
+        return () => {
+            layoutNode.removeEventListener('visibility');
+            layoutNode.removeEventListener('resize');
+        };
+    }, [boot.engineRef, layoutNode]);
+    const session = useWellCanvasSession(boot, visible);
     if (!boot.canvasId) return <WellCanvasEmptyState {...session.emptyDropProps} />;
     return <WellCanvasMainLayout viewport={session.viewport} overlay={session.overlay} />;
 };
