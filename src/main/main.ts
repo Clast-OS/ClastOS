@@ -15,7 +15,7 @@ const startEventPolling = () => {
             const port = backendManager.getPort();
             const res = await fetch(`http://127.0.0.1:${port}/events/drain`);
             if (!res.ok) return;
-            const events: { type: string; payload: unknown }[] = await res.json();
+            const events = (await res.json()) as { type: string; payload: unknown }[];
             for (const evt of events) {
                 mainWindow.webContents.send('clastos:event', evt.type, evt.payload);
             }
