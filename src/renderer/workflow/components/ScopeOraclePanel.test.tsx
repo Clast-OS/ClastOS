@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { describe, expect, it, vi } from 'vitest'
+import { useProjectStore } from '../../shared/stores/projectStore'
+import { useWorkflowStore } from '../../stores/workflowStore'
+import type { OracleUniverse } from '../contracts/scopeV1'
+import { ScopeOraclePanel } from './ScopeOraclePanel'
+import { clearScopeOracleUniverseCache, writeScopeOracleUniverse } from './useScopeOracleEffects'
+
+vi.mock('../../lib/fetchBackend', () => ({ fetchBackend: vi.fn(() => new Promise(() => {})) }))
+vi.mock('../../features/user-nodes/api', () => ({ listUserNodes: vi.fn(async () => []) }))
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+describe('ScopeOraclePanel', () => {
+  it('reseeds stale filters when the inferred requirement changes', async () => {
+    const universe: OracleUniverse = {
+      requirement: { axis: 'measurement', value: 'gamma_ray' },
+      fetched_at: '2026-05-09T00:00:00.000Z',
+      wells: ['A', 'B', 'C', 'D'].map((name, index) => ({ well_id: `well-${index}`, well_name: name, field: 'Field', operator: 'Operator', satisfies_requirement: true, matching_curve_count: 1 })),
+      dataset_groups: [
+        { dataset_name: 'Raw LAS', dataset_type: 'las', well_count: 2, satisfies_requirement: true, instances: [{ dataset_id: 'dataset-0', well_id: 'well-0' }, { dataset_id: 'dataset-1', well_id: 'well-1' }] },
+        { dataset_name: 'Processed', dataset_type: 'las', well_count: 2, satisfies_requirement: true, instances: [{ dataset_id: 'dataset-2', well_id: 'well-2' }, { dataset_id: 'dataset-3', well_id: 'well-3' }] },
+      ],
+      curve_groups: [
+        { curve_name: 'GR', measurement: 'gamma_ray', instance_count: 2, well_count: 2, satisfies_requirement: true, instances: [{ curve_id: 'curve-0', well_id: 'well-0', dataset_id: 'dataset-0', dataset_name: 'Raw LAS', point_count: 10, depth_min_md: 1000, depth_max_md: 1100 }, { curve_id: 'curve-1', well_id: 'well-1', dataset_id: 'dataset-1', dataset_name: 'Raw LAS', point_count: 10, depth_min_md: 1000, depth_max_md: 1100 }] },
+        { curve_name: 'CGR', measurement: 'gamma_ray', instance_count: 2, well_count: 2, satisfies_requirement: true, instances: [{ curve_id: 'curve-2', well_id: 'well-2', dataset_id: 'dataset-2', dataset_name: 'Processed', point_count: 10, depth_min_md: 1000, depth_max_md: 1100 }, { curve_id: 'curve-3', well_id: 'well-3', dataset_id: 'dataset-3', dataset_name: 'Processed', point_count: 10, depth_min_md: 1000, depth_max_md: 1100 }] },
+      ],
+      zones: [],
+      stats: { total_wells: 4, matching_wells: 4, total_dataset_groups: 2, matching_dataset_groups: 2, total_curve_groups: 2, matching_curve_groups: 2, total_zones: 0, zones_with_overlap: 0 },
+    }
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    useProjectStore.setState({ wells: [], activeProject: { project_id: 'project-1', project_name: 'Project', location: '/tmp/project', coordinate_system: 'EPSG:4326', unit_system: 'm' } })
+    clearScopeOracleUniverseCache()
+    writeScopeOracleUniverse('project-1', { axis: 'measurement', value: 'gamma_ray', source: 'vshale_hint' }, universe)
+    const workflowId = useWorkflowStore.getState().createWorkflow('Workflow')
+    useWorkflowStore.getState().setActiveWorkflow(workflowId)
+    const scopeId = useWorkflowStore.getState().addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const vshaleId = useWorkflowStore.getState().addNode(workflowId, 'vshale', { x: 120, y: 0 })
+    useWorkflowStore.getState().addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: vshaleId, targetPortId: 'scope' })
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    document.body.appendChild(host)
+    await act(async () => {
+      root.render(<ScopeOraclePanel workflowId={workflowId} nodeId={scopeId} config={{ selection: { well_ids: ['well-0', 'well-1'], dataset_name_filter: ['Raw LAS'], curve_name_filter: ['GR'], interval: { mode: 'full_dataset', zonation_dataset_id: null, zone_ids: [] } } }} />)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(host.textContent).toContain('A')
+    expect(host.textContent).toContain('B')
+    expect(host.textContent).toContain('C')
+    expect(host.textContent).toContain('D')
+    act(() => root.unmount())
+    document.body.innerHTML = ''
+    clearScopeOracleUniverseCache()
+  })
+})

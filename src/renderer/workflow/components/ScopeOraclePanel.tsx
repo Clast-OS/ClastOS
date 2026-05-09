@@ -137,6 +137,21 @@ function matchingRequirementIndex(curveName: string, measurement: string, requir
   return index >= 0 ? index : 0;
 }
 
+function requirementKey(projectId: string | null | undefined, requirements: ScopeRequirement[], requirement: ScopeRequirement | null) {
+  const activeRequirements = requirements.length > 0 ? requirements : requirement ? [requirement] : [];
+  if (!projectId || activeRequirements.length === 0) return null;
+  return `${projectId}:${activeRequirements.map((item) => `${item.axis}:${item.value}`).join('|')}`;
+}
+
+function seedSelection(universe: OracleUniverse): ScopeSelection {
+  return {
+    well_ids: universe.wells.filter((item) => item.satisfies_requirement).map((item) => item.well_id),
+    dataset_name_filter: universe.dataset_groups.filter((item) => item.satisfies_requirement).map((item) => item.dataset_name),
+    curve_name_filter: universe.curve_groups.filter((item) => item.satisfies_requirement).map((item) => item.curve_name),
+    interval: { mode: 'full_dataset', zonation_dataset_id: null, zone_ids: [] },
+  };
+}
+
 export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const updateNodeOutputs = useWorkflowStore((state) => state.updateNodeOutputs);
   const updateNodeConfig = useWorkflowStore((state) => state.updateNodeConfig);
@@ -159,6 +174,8 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const [isPassing, setIsPassing] = useState(false);
   const lastSyncedSignature = useRef<string | null>(null);
   const lastUniverseKey = useRef<string | null>(null);
+  const lastRequirementKey = useRef<string | null>(requirementKey(activeProjectId, initialRequirements, initialRequirement));
+  const pendingSeedKey = useRef<string | null>(null);
 
   // Clear stale zonation dataset if its well is no longer selected
   const reconcileSelection = useCallback(
@@ -208,14 +225,23 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
     handleRequirementChange, handleRequirementsChange, setUniverse, handleSelectionChange
   );
 
+  const activeRequirementKey = useMemo(
+    () => requirementKey(activeProjectId, requirements, requirement),
+    [activeProjectId, requirement, requirements]
+  );
+
   useEffect(() => {
-    const universeKey = activeProjectId && requirements.length > 0
-      ? `${activeProjectId}:${requirements.map((req) => `${req.axis}:${req.value}`).join('|')}`
-      : null;
+    const universeKey = activeRequirementKey;
     if (lastUniverseKey.current === universeKey) return;
     lastUniverseKey.current = universeKey;
     setUniverse(readScopeOracleUniverse(activeProjectId, requirement));
-  }, [activeProjectId, requirement, requirements]);
+  }, [activeProjectId, activeRequirementKey, requirement]);
+
+  useEffect(() => {
+    if (lastRequirementKey.current === activeRequirementKey) return;
+    lastRequirementKey.current = activeRequirementKey;
+    pendingSeedKey.current = activeRequirementKey;
+  }, [activeRequirementKey]);
 
   const refreshUniverse = useCallback(async () => {
     const activeRequirements = requirements.length > 0 ? requirements : requirement ? [requirement] : [];
@@ -252,26 +278,19 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
     });
   }, [nodeId, updateNodeOutputs, workflowId]);
 
-  // Auto-seed when universe arrives (only if nothing saved yet)
+  // Auto-seed on first load, and reseed when the requirement itself changes.
   useEffect(() => {
-    if (
-      universe &&
-      selection.well_ids.length === 0 &&
-      selection.curve_name_filter.length === 0 &&
-      selection.dataset_name_filter.length === 0
-    ) {
-      handleSelectionChange({
-        well_ids: universe.wells.filter(w => w.satisfies_requirement).map(w => w.well_id),
-        dataset_name_filter: universe.dataset_groups
-          .filter(g => g.satisfies_requirement)
-          .map(g => g.dataset_name),
-        curve_name_filter: universe.curve_groups
-          .filter(g => g.satisfies_requirement)
-          .map(g => g.curve_name),
-        interval: { mode: 'full_dataset', zonation_dataset_id: null, zone_ids: [] },
-      });
+    if (!universe) return;
+    const hasSelection = (
+      selection.well_ids.length > 0 ||
+      selection.curve_name_filter.length > 0 ||
+      selection.dataset_name_filter.length > 0
+    );
+    if (!hasSelection || pendingSeedKey.current === activeRequirementKey) {
+      pendingSeedKey.current = null;
+      handleSelectionChange(seedSelection(universe));
     }
-  }, [universe]);
+  }, [activeRequirementKey, handleSelectionChange, selection, universe]);
 
   useEffect(() => {
     if (pendingSignature === lastSyncedSignature.current) return;
