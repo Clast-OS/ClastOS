@@ -8,6 +8,7 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
     const curveMetadataByWellRef = useRef<Record<string, CurveMetadata[]>>({});
     const wellDepthRangeByWellRef = useRef<Record<string, { depthFrom: number; depthTo: number }>>({});
     const missingCurveIdsRef = useRef<Set<string>>(new Set());
+    const pendingReloadCurveIdsRef = useRef<Set<string>>(new Set());
     const forceReloadRef = useRef(false);
     const projectPathRef = useRef(currentProjectPath);
     const [loading, setLoading] = useState(false);
@@ -18,15 +19,22 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
     useEffect(() => {
         const remap = (event: Event) => Array.isArray((event as CustomEvent).detail?.replacedCurves) && (event as CustomEvent).detail.replacedCurves.forEach((item: Record<string, unknown>) => {
             const curveId = typeof item.curve_id === 'string' ? item.curve_id : null, replacedId = typeof item.replaced_curve_id === 'string' ? item.replaced_curve_id : null, prev = replacedId ? curveDataMapRef.current.get(replacedId) : null;
-            if (!curveId || !replacedId || !prev) return;
-            curveDataMapRef.current.set(curveId, { ...prev, curveId, curveName: typeof item.curve_name === 'string' ? item.curve_name : prev.curveName });
+            if (!curveId || !replacedId) return;
+            if (prev) {
+                curveDataMapRef.current.set(curveId, { ...prev, curveId, curveName: typeof item.curve_name === 'string' ? item.curve_name : prev.curveName });
+            }
             missingCurveIdsRef.current.delete(curveId);
+            pendingReloadCurveIdsRef.current.add(curveId);
+            forceReloadRef.current = true;
+            setCurveDataVersion((v) => v + 1);
+            setReloadToken((v) => v + 1);
         });
         const reset = () => {
             forceReloadRef.current = true;
             curveMetadataByWellRef.current = {};
             wellDepthRangeByWellRef.current = {};
             missingCurveIdsRef.current.clear();
+            pendingReloadCurveIdsRef.current.clear();
             setError(null);
             setReloadToken((v) => v + 1);
         };
@@ -48,6 +56,7 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
         if (projectPathRef.current === currentProjectPath) return;
         projectPathRef.current = currentProjectPath;
         resetCanvasDataCache(curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, missingCurveIdsRef);
+        pendingReloadCurveIdsRef.current.clear();
         setLoading(false); setError(null); setReloadToken((v) => v + 1);
     }, [currentProjectPath]);
 
@@ -56,6 +65,7 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
         if (requiredCurveRefs.length === 0) {
             curveDataMapRef.current = new Map();
             missingCurveIdsRef.current.clear();
+            pendingReloadCurveIdsRef.current.clear();
             setCurveDataVersion((v) => v + 1);
             return;
         }
@@ -64,7 +74,7 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
         const needsNetwork = forceReload || requiredCurveRefs.some(({ curveId }) => !curveDataMapRef.current.has(curveId));
         const controller = new AbortController();
         if (needsNetwork) { setLoading(true); setError(null); }
-        loadCanvasData({ activeCanvasId, curveRefs: requiredCurveRefs, activeCanvas, curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, missingCurveIdsRef, removeCurveFromTrack, setError, setCurveDataVersion, forceReload, signal: controller.signal })
+        loadCanvasData({ activeCanvasId, curveRefs: requiredCurveRefs, activeCanvas, curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, missingCurveIdsRef, pendingReloadCurveIdsRef, removeCurveFromTrack, setError, setCurveDataVersion, forceReload, signal: controller.signal })
             .catch((err: unknown) => {
                 if (err instanceof Error && err.name === 'AbortError') return;
                 setError(err instanceof Error ? err.message : 'Failed to load Well Canvas data');

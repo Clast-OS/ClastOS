@@ -14,6 +14,7 @@ interface LoadParams {
     curveMetadataByWellRef: React.MutableRefObject<Record<string, import('./canvasDataTypes').CurveMetadata[]>>;
     wellDepthRangeByWellRef: React.MutableRefObject<Record<string, { depthFrom: number; depthTo: number }>>;
     missingCurveIdsRef: React.MutableRefObject<Set<string>>;
+    pendingReloadCurveIdsRef: React.MutableRefObject<Set<string>>;
     removeCurveFromTrack: (canvasId: string, panelId: string, trackId: string, instanceId: string) => void;
     setError: (msg: string) => void;
     setCurveDataVersion: React.Dispatch<React.SetStateAction<number>>;
@@ -34,7 +35,7 @@ export function resetCanvasDataCache(
 }
 
 export async function loadCanvasData(params: LoadParams) {
-    const { activeCanvas, curveRefs, curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, missingCurveIdsRef, removeCurveFromTrack, setError, setCurveDataVersion, forceReload, signal } = params;
+    const { activeCanvas, curveRefs, curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, missingCurveIdsRef, pendingReloadCurveIdsRef, removeCurveFromTrack, setError, setCurveDataVersion, forceReload, signal } = params;
     const wellIds = [...new Set(curveRefs.map((r) => r.wellId))];
     const requiredCurveIdsByWell = curveRefs.reduce<Record<string, string[]>>((acc, ref) => {
         acc[ref.wellId] = [...(acc[ref.wellId] ?? []), ref.curveId];
@@ -58,7 +59,7 @@ export async function loadCanvasData(params: LoadParams) {
 
     if (signal.aborted) return;
 
-    const missing404 = await loadCanvasCurves(curveRefs, missingWellIds, validKeys, curveDataMapRef, missingCurveIdsRef, forceReload, signal);
+    const missing404 = await loadCanvasCurves(curveRefs, missingWellIds, validKeys, curveDataMapRef, missingCurveIdsRef, pendingReloadCurveIdsRef, forceReload, signal);
 
     if (signal.aborted) return;
 

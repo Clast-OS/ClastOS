@@ -53,12 +53,15 @@ describe('useCanvasData', () => {
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => { root.render(<Harness />); await flush() })
+    const initialVersion = latest?.curveDataVersion ?? 0
     latest?.curveDataMapRef.current.set('curve-1', { curveId: 'curve-1', curveName: 'Old' } as never)
     await act(async () => {
       window.dispatchEvent(new CustomEvent('clastos:curve-remapped', { detail: { replacedCurves: [{ curve_id: 'curve-2', curve_name: 'New', replaced_curve_id: 'curve-1' }] } }))
       await flush()
     })
     expect(latest?.curveDataMapRef.current.get('curve-2')).toHaveProperty('curveName', 'New')
+    expect(latest?.curveDataVersion === initialVersion).toBe(false)
+    expect(mockedLoadCanvasData.mock.calls.length).toBe(2)
     await act(async () => root.unmount())
   })
 })

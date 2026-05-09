@@ -8,6 +8,7 @@ export async function loadCanvasCurves(
     validKeys: Set<string>,
     curveDataMapRef: React.MutableRefObject<Map<string, CurveData>>,
     missingCurveIdsRef: React.MutableRefObject<Set<string>>,
+    pendingReloadCurveIdsRef: React.MutableRefObject<Set<string>>,
     forceReload: boolean,
     signal: AbortSignal,
 ) {
@@ -18,7 +19,8 @@ export async function loadCanvasCurves(
     const missing404: string[] = [];
 
     await Promise.all(toLoad.map(async ({ curveId }) => {
-        if (!forceReload && (curveDataMapRef.current.has(curveId) || missingCurveIdsRef.current.has(curveId))) return;
+        const pendingReload = pendingReloadCurveIdsRef.current.has(curveId);
+        if (!forceReload && !pendingReload && (curveDataMapRef.current.has(curveId) || missingCurveIdsRef.current.has(curveId))) return;
         try {
             const p = await fetchBackendJson<CurveDataResponse>(
                 `/curve-data/${curveId}?max_points=20000`,
@@ -38,9 +40,11 @@ export async function loadCanvasCurves(
                 nullCount: p.null_count,
                 pointCount: p.point_count,
             });
+            pendingReloadCurveIdsRef.current.delete(curveId);
         } catch (err) {
             if (err instanceof BackendRequestError && err.status === 404) {
                 missingCurveIdsRef.current.add(curveId);
+                pendingReloadCurveIdsRef.current.delete(curveId);
                 missing404.push(curveId);
             } else {
                 throw err;
