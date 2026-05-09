@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Play } from 'lucide-react'
 import { listUserNodes } from '../../features/user-nodes/api'
 import { getCachedUserNode } from '../../features/user-nodes/userNodeRegistryCache'
@@ -23,16 +23,54 @@ export function UserNodeWorkflowProperties(props: Props) {
   const [activeTab, setActiveTab] = useState<'config' | 'save'>('config')
   const updateNodeConfig = useWorkflowStore((s) => s.updateNodeConfig)
   const [running, setRunning] = useState(false)
+  const autoRun = props.config.autoRun === true
+  const autoRunTimer = useRef<number | null>(null)
+  const runningRef = useRef(false)
+  const pendingAutoRun = useRef(false)
   useEffect(() => {
     if (record) return
     void listUserNodes().then((nodes) => setRecord(nodes.find((node) => node.id === userNodeId) ?? null))
   }, [record, userNodeId])
+  useEffect(() => {
+    if (autoRun || autoRunTimer.current == null) return
+    window.clearTimeout(autoRunTimer.current)
+    autoRunTimer.current = null
+  }, [autoRun])
+  useEffect(() => () => {
+    if (autoRunTimer.current != null) window.clearTimeout(autoRunTimer.current)
+  }, [])
   const methods = useMemo(() => record ? userNodeMethods(record) : [], [record])
   const params = paramsObject(props.config)
   const selected = methodValue(props.config, record, params)
-  const patch = (next: Record<string, unknown>) => updateNodeConfig(props.workflowId, props.nodeId, { ...props.config, ...next })
-  const patchParams = (next: Record<string, unknown>) => patch({ params: { ...params, ...next } })
-  const patchParam = (id: string, value: unknown) => patch({ params: { ...params, [id]: value } })
+  const runNode = useCallback(() => {
+    if (runningRef.current) {
+      pendingAutoRun.current = true
+      return
+    }
+    runningRef.current = true
+    setRunning(true)
+    void runWorkflow(props.workflowId, props.nodeId).finally(() => {
+      runningRef.current = false
+      setRunning(false)
+      if (!pendingAutoRun.current) return
+      pendingAutoRun.current = false
+      window.setTimeout(runNode, 0)
+    })
+  }, [props.nodeId, props.workflowId])
+  const scheduleAutoRun = useCallback(() => {
+    if (!autoRun) return
+    if (autoRunTimer.current != null) window.clearTimeout(autoRunTimer.current)
+    autoRunTimer.current = window.setTimeout(() => {
+      autoRunTimer.current = null
+      runNode()
+    }, 250)
+  }, [autoRun, runNode])
+  const patch = useCallback((next: Record<string, unknown>, shouldAutoRun = false) => {
+    updateNodeConfig(props.workflowId, props.nodeId, { ...props.config, ...next })
+    if (shouldAutoRun) scheduleAutoRun()
+  }, [props.config, props.nodeId, props.workflowId, scheduleAutoRun, updateNodeConfig])
+  const patchParams = useCallback((next: Record<string, unknown>) => patch({ params: { ...params, ...next } }, true), [params, patch])
+  const patchParam = useCallback((id: string, value: unknown) => patch({ params: { ...params, [id]: value } }, true), [params, patch])
   if (!record) return <p className="text-xs text-slate-500">Loading user node contract...</p>
   const hasMethod = methods.length > 0
   const endpoint = getUserNodeEndpointDescriptor(record)
@@ -47,7 +85,7 @@ export function UserNodeWorkflowProperties(props: Props) {
     <WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} configLabel="Models" saveLabel="Config" />
     {activeTab === 'save' && outputs.some((output) => output.type === 'Curve') && <WorkflowOutputConfigSection value={props.outputConfig} onChange={props.onChangeOutput} datasetOptions={datasetOptions} curveName={String(props.config.curveName ?? curveName)} writeEnabled={props.config.writeEnabled !== false} onChangeCurveName={(value) => patch({ curveName: value })} onChangeWriteEnabled={(value) => patch({ writeEnabled: value })} />}
     {activeTab === 'config' && <div className="space-y-4 rounded-[6px] border border-elevated bg-base p-4">
-      <Header title={title} running={running} onRun={() => { setRunning(true); void runWorkflow(props.workflowId, props.nodeId).finally(() => setRunning(false)) }} />
+      <Header title={title} autoRun={autoRun} running={running} onRun={runNode} onToggleAutoRun={(value) => patch({ autoRun: value })} />
       {hasMethod && <label className="space-y-1 text-[11px] font-medium uppercase text-slate-300"><span>Method</span><select className="w-full rounded-[6px] border border-elevated bg-base px-2 py-1.5 text-[13px] font-medium text-slate-200" value={selected ?? ''} onChange={(event) => patchMethod(event.target.value, record, params, patch)}>{methods.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label>}
       <UserNodeParamGroups groups={groupedParams(modelParams, inputs)} params={params} onChange={patchParam} empty="No method-specific parameters" />
       {endpoint
@@ -57,8 +95,8 @@ export function UserNodeWorkflowProperties(props: Props) {
   </div>
 }
 
-function Header({ title, running, onRun }: { title: string; running: boolean; onRun: () => void }) {
-  return <div className="flex items-center justify-between gap-3"><p className="text-xs uppercase tracking-normal text-slate-500">{title}</p><button type="button" disabled={running} onClick={onRun} className="flex items-center gap-2 rounded-[6px] bg-accentColor px-4 py-2 text-sm font-medium text-white disabled:opacity-60"><Play size={14} />{running ? 'Running' : 'Run module'}</button></div>
+function Header({ title, autoRun, running, onRun, onToggleAutoRun }: { title: string; autoRun: boolean; running: boolean; onRun: () => void; onToggleAutoRun: (value: boolean) => void }) {
+  return <div className="flex items-center justify-between gap-3"><p className="text-xs uppercase tracking-normal text-slate-500">{title}</p><div className="flex items-center gap-3"><label className="flex items-center gap-2 text-xs font-medium text-slate-300"><input type="checkbox" checked={autoRun} onChange={(event) => onToggleAutoRun(event.target.checked)} className="rounded border border-elevated bg-base" />Auto-run</label><button type="button" disabled={running} onClick={onRun} className="flex items-center gap-2 rounded-[6px] bg-accentColor px-4 py-2 text-sm font-medium text-white disabled:opacity-60"><Play size={14} />{running ? 'Running' : 'Run module'}</button></div></div>
 }
 
 function paramsObject(config: Record<string, unknown>) {
@@ -72,9 +110,9 @@ function methodValue(config: Record<string, unknown>, record: UserNodeRecord | n
   return record ? defaultMethod(record) : null
 }
 
-function patchMethod(value: string, record: UserNodeRecord, params: Record<string, unknown>, patch: (next: Record<string, unknown>) => void) {
+function patchMethod(value: string, record: UserNodeRecord, params: Record<string, unknown>, patch: (next: Record<string, unknown>, shouldAutoRun?: boolean) => void) {
   const param = userNodeMethodParam(record)
-  patch({ method: value, params: { ...params, ...(param ? { [param.id]: value } : { method: value }) } })
+  patch({ method: value, params: { ...params, ...(param ? { [param.id]: value } : { method: value }) } }, true)
 }
 
 function panelTitle(record: UserNodeRecord) {

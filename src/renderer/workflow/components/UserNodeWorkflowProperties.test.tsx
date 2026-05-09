@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UserNodeRecord } from '../../features/user-nodes/types'
 import { clearUserNodeCache, rememberUserNode } from '../../features/user-nodes/userNodeRegistryCache'
 import { userNodeFixture } from '../../features/user-nodes/userNodeTestFixture'
@@ -10,8 +10,18 @@ import { UserNodeWorkflowProperties } from './UserNodeWorkflowProperties'
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
+const runCalls: Array<[string, string | undefined]> = []
+
+vi.mock('../runWorkflow', () => ({
+  runWorkflow: async (workflowId: string, nodeId?: string) => { runCalls.push([workflowId, nodeId]) },
+}))
+
 describe('UserNodeWorkflowProperties', () => {
-  afterEach(() => { document.body.innerHTML = '' })
+  afterEach(() => {
+    document.body.innerHTML = ''
+    runCalls.length = 0
+    vi.useRealTimers()
+  })
 
   it('renders method models and grouped config from the user-node contract', async () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
@@ -82,6 +92,59 @@ describe('UserNodeWorkflowProperties', () => {
     expect(host.textContent).toContain('Shared parameters')
     act(() => Array.from(host.querySelectorAll('button')).find((button) => button.textContent === 'Config')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(host.textContent?.includes('Shared parameters')).toBe(false)
+    act(() => root.unmount())
+  })
+
+  it('autoruns after parameter changes when enabled', async () => {
+    vi.useFakeTimers()
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    clearUserNodeCache()
+    rememberUserNode(userNodeFixture)
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    const nodeId = state.addNode(workflowId, 'user_node:vsh', { x: 0, y: 0 })
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(<UserNodeWorkflowProperties workflowId={workflowId} nodeId={nodeId} type="user_node:vsh" config={{ autoRun: true }} outputConfig={{ target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }} wells={[]} onChangeOutput={() => {}} />)
+      await Promise.resolve()
+    })
+    const input = host.querySelector('input[type="number"]') as HTMLInputElement | null
+    expect(input?.value).toBe('10')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(input, '12')
+      input!.dispatchEvent(new Event('input', { bubbles: true }))
+      vi.advanceTimersByTime(300)
+      await Promise.resolve()
+    })
+    expect(JSON.stringify(runCalls)).toContain(JSON.stringify([workflowId, nodeId]))
+    act(() => root.unmount())
+  })
+
+  it('keeps parameter changes manual when autorun is disabled', async () => {
+    vi.useFakeTimers()
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    clearUserNodeCache()
+    rememberUserNode(userNodeFixture)
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    const nodeId = state.addNode(workflowId, 'user_node:vsh', { x: 0, y: 0 })
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(<UserNodeWorkflowProperties workflowId={workflowId} nodeId={nodeId} type="user_node:vsh" config={{}} outputConfig={{ target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }} wells={[]} onChangeOutput={() => {}} />)
+      await Promise.resolve()
+    })
+    const input = host.querySelector('input[type="number"]') as HTMLInputElement | null
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(input, '14')
+      input!.dispatchEvent(new Event('input', { bubbles: true }))
+      vi.advanceTimersByTime(300)
+      await Promise.resolve()
+    })
+    expect(runCalls.length).toBe(0)
     act(() => root.unmount())
   })
 })
