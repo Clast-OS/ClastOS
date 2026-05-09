@@ -5,9 +5,12 @@ import { getNodeByType } from '../nodes';
 import type { OracleUniverse, ScopeRequirement, ScopeSelection } from '../contracts/scopeV1';
 import { fetchBackend } from '../../lib/fetchBackend';
 import { listUserNodes } from '../../features/user-nodes/api';
+import { getCachedUserNode } from '../../features/user-nodes/userNodeRegistryCache';
 import type { UserNodeRecord } from '../../features/user-nodes/types';
 import { downstreamRequirements } from './scopeRequirementHints';
 import { mergeUniverses } from './scopeUniverseMerge';
+import { isUserNodeType } from '../nodes/userNode';
+import type { WorkflowEdge, WorkflowNode } from '../types';
 
 const oracleUniverseCache = new Map<string, OracleUniverse>();
 
@@ -53,14 +56,23 @@ export function useScopeOracleEffects(
   const edges = useWorkflowStore((s) => s.getActiveWorkflow()?.edges || []);
   const nodes = useWorkflowStore((s) => s.getActiveWorkflow()?.nodes || []);
   const activeProjectId = useProjectStore((s) => s.activeProject?.project_id);
-  const [userNodes, setUserNodes] = useState<UserNodeRecord[]>([]);
+  const [userNodes, setUserNodes] = useState<UserNodeRecord[]>(() => cachedUserNodes(edges, nodes, nodeId));
+  const [userNodesLoaded, setUserNodesLoaded] = useState(false);
 
   // 1. Edge Connection Effect — auto-hydrate requirement from all downstream nodes' scopeHints
   useEffect(() => {
+    const cached = cachedUserNodes(edges, nodes, nodeId);
+    if (cached.length === 0) return;
+    setUserNodes((current) => mergeUserNodes(current, cached));
+  }, [edges, nodeId, nodes]);
+
+  useEffect(() => {
     let alive = true;
     listUserNodes().then((items) => {
-      if (alive) setUserNodes(items.filter((item) => item.active && item.valid));
-    }).catch(() => { if (alive) setUserNodes([]); });
+      if (!alive) return;
+      setUserNodes(items.filter((item) => item.active && item.valid));
+      setUserNodesLoaded(true);
+    }).catch(() => { if (alive) setUserNodesLoaded(true); });
     return () => { alive = false; };
   }, []);
 
@@ -75,11 +87,12 @@ export function useScopeOracleEffects(
     }
 
     const inferred = downstreamRequirements(edges, nodes, nodeId, userNodes, getNodeByType);
+    if (!userNodesLoaded && preservesPendingUserNodeRequirements(outgoingEdges, nodes, requirements, inferred, userNodes)) return;
     if (inferred.length === 0 || sameRequirements(requirements, inferred)) return;
 
     setRequirement(inferred[0]);
     setRequirements(inferred);
-  }, [edges, nodes, nodeId, requirement, requirements, setRequirement, setRequirements, userNodes]);
+  }, [edges, nodes, nodeId, requirement, requirements, setRequirement, setRequirements, userNodes, userNodesLoaded]);
 
   // 2. Universe Fetch Effect
   useEffect(() => {
@@ -133,3 +146,33 @@ function sameRequirements(left: ScopeRequirement[], right: ScopeRequirement[]) {
 }
 
 const key = (item: ScopeRequirement) => `${item.axis}:${item.value}`;
+
+function cachedUserNodes(edges: WorkflowEdge[], nodes: WorkflowNode[], nodeId: string) {
+  return edges
+    .filter((item) => item.sourceNodeId === nodeId)
+    .map((edge) => nodes.find((item) => item.id === edge.targetNodeId)?.type)
+    .filter((type): type is string => typeof type === 'string' && isUserNodeType(type))
+    .map((type) => getCachedUserNode(type.slice('user_node:'.length)))
+    .filter((item): item is UserNodeRecord => Boolean(item));
+}
+
+function mergeUserNodes(current: UserNodeRecord[], cached: UserNodeRecord[]) {
+  return Array.from(new Map([...current, ...cached].map((item) => [item.id, item])).values());
+}
+
+function preservesPendingUserNodeRequirements(
+  edges: WorkflowEdge[],
+  nodes: WorkflowNode[],
+  current: ScopeRequirement[],
+  inferred: ScopeRequirement[],
+  userNodes: UserNodeRecord[],
+) {
+  if (!current.some((item) => item.source === 'user_node_hint')) return false;
+  const unresolvedUserNode = edges.some((edge) => {
+    const target = nodes.find((item) => item.id === edge.targetNodeId);
+    if (!target || !isUserNodeType(target.type)) return false;
+    return !userNodes.some((item) => item.id === target.type.slice('user_node:'.length));
+  });
+  const inferredKeys = new Set(inferred.map(key));
+  return unresolvedUserNode && current.some((item) => item.source === 'user_node_hint' && !inferredKeys.has(key(item)));
+}

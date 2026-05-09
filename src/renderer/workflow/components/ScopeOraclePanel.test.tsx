@@ -2,6 +2,9 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
+import { listUserNodes } from '../../features/user-nodes/api'
+import { clearUserNodeCache, rememberUserNode } from '../../features/user-nodes/userNodeRegistryCache'
+import { userNodeFixture } from '../../features/user-nodes/userNodeTestFixture'
 import { useProjectStore } from '../../shared/stores/projectStore'
 import { useWorkflowStore } from '../../stores/workflowStore'
 import type { OracleUniverse } from '../contracts/scopeV1'
@@ -10,6 +13,11 @@ import { clearScopeOracleUniverseCache, writeScopeOracleUniverse } from './useSc
 
 vi.mock('../../lib/fetchBackend', () => ({ fetchBackend: vi.fn(() => new Promise(() => {})) }))
 vi.mock('../../features/user-nodes/api', () => ({ listUserNodes: vi.fn(async () => []) }))
+
+const listUserNodesMock = listUserNodes as unknown as {
+  mockImplementation: (impl: () => Promise<unknown>) => void
+  mockResolvedValue: (value: unknown) => void
+}
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -125,5 +133,50 @@ describe('ScopeOraclePanel', () => {
     act(() => root.unmount())
     document.body.innerHTML = ''
     clearScopeOracleUniverseCache()
+  })
+
+  it('keeps cached SP requirements stable while user-node registry is still loading', async () => {
+    listUserNodesMock.mockImplementation(() => new Promise(() => {}))
+    clearUserNodeCache()
+    rememberUserNode({
+      ...userNodeFixture,
+      id: 'sp_vsh',
+      name: 'VShale from SP',
+      inputs: [{ id: 'sp', label: 'SP', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['sp'], curve_names: [], dataset_types: [] } }],
+    })
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    useProjectStore.setState({ wells: [], activeProject: { project_id: 'project-1', project_name: 'Project', location: '/tmp/project', coordinate_system: 'EPSG:4326', unit_system: 'm' } })
+    clearScopeOracleUniverseCache()
+    writeScopeOracleUniverse('project-1', { axis: 'measurement', value: 'gamma_ray', source: 'vshale_hint' }, universe)
+    writeScopeOracleUniverse('project-1', { axis: 'measurement', value: 'sp', source: 'user_node_hint' }, spUniverse)
+    const workflowId = useWorkflowStore.getState().createWorkflow('Workflow')
+    useWorkflowStore.getState().setActiveWorkflow(workflowId)
+    const scopeId = useWorkflowStore.getState().addNode(workflowId, 'scope', { x: 0, y: 0 }, {
+      requirement: { axis: 'measurement', value: 'gamma_ray', source: 'vshale_hint' },
+      requirements: [
+        { axis: 'measurement', value: 'gamma_ray', source: 'vshale_hint' },
+        { axis: 'measurement', value: 'sp', source: 'user_node_hint' },
+      ],
+      selection: { well_ids: ['well-0'], dataset_name_filter: ['Raw LAS'], curve_name_filter: ['GR', 'SP'], interval: { mode: 'full_dataset', zonation_dataset_id: null, zone_ids: [] } },
+    })
+    const vshaleId = useWorkflowStore.getState().addNode(workflowId, 'vshale', { x: 120, y: 0 })
+    const spId = useWorkflowStore.getState().addNode(workflowId, 'user_node:sp_vsh', { x: 240, y: 0 })
+    useWorkflowStore.getState().addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: vshaleId, targetPortId: 'scope' })
+    useWorkflowStore.getState().addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: spId, targetPortId: 'scope' })
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    document.body.appendChild(host)
+    await act(async () => {
+      root.render(<ScopeOraclePanel workflowId={workflowId} nodeId={scopeId} config={useWorkflowStore.getState().getNode(workflowId, scopeId)?.config ?? {}} />)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(host.textContent).toContain('SP')
+    expect(host.textContent).toContain('GR')
+    act(() => root.unmount())
+    document.body.innerHTML = ''
+    clearScopeOracleUniverseCache()
+    clearUserNodeCache()
+    listUserNodesMock.mockResolvedValue([])
   })
 })
