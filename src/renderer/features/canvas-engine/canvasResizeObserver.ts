@@ -18,6 +18,7 @@ export function scheduleCanvasResize(state: CanvasEngineInternals) {
         if (w <= 0 || h <= 0 || !state.renderingEnabled) return;
         state.app.renderer.resize(w, h);
         engineRender(state);
+        state.app.render();
         state.isDirty = false;
     });
 }

@@ -18,8 +18,9 @@ describe('scheduleCanvasResize', () => {
             return frame;
         }) as typeof requestAnimationFrame;
         const resize = vi.fn();
+        const render = vi.fn();
         const state = {
-            app: { renderer: { resize } },
+            app: { renderer: { resize }, render },
             container: { clientWidth: 640, clientHeight: 480 },
             renderingEnabled: true,
             resizeTimerId: null,
@@ -36,6 +37,7 @@ describe('scheduleCanvasResize', () => {
 
         expect(resize).toHaveBeenCalledWith(640, 480);
         expect(engineRender).toHaveBeenCalledWith(state);
+        expect(render.mock.calls.length).toBe(1);
         expect(state.isDirty).toBe(false);
         globalThis.cancelAnimationFrame = originalCancel;
         globalThis.requestAnimationFrame = originalRequest;
