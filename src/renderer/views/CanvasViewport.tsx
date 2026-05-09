@@ -38,7 +38,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         onKeyDown={onKeyDown}
         onMouseDown={onMouseDown}
     >
-        <div ref={scrollRef} className="absolute inset-0 overflow-x-auto overflow-y-hidden" style={{ scrollbarGutter: 'stable' }}>
+        <div ref={scrollRef} className="absolute inset-0 overflow-x-scroll overflow-y-hidden">
             <div className="relative h-full" style={{ width: '100%', minWidth: `${canvasMinWidth}px` }}>
                 <div ref={containerRef} className="absolute inset-0" />
                 {zonesOverlay}
