@@ -138,9 +138,25 @@ function matchingRequirementIndex(curveName: string, measurement: string, requir
 }
 
 function requirementKey(projectId: string | null | undefined, requirements: ScopeRequirement[], requirement: ScopeRequirement | null) {
-  const activeRequirements = requirements.length > 0 ? requirements : requirement ? [requirement] : [];
+  const activeRequirements = resolvedRequirements(requirements, requirement);
   if (!projectId || activeRequirements.length === 0) return null;
   return `${projectId}:${activeRequirements.map((item) => `${item.axis}:${item.value}`).join('|')}`;
+}
+
+function resolvedRequirements(requirements: ScopeRequirement[], requirement: ScopeRequirement | null) {
+  return requirements.length > 0 ? requirements : requirement ? [requirement] : [];
+}
+
+function readCachedUniverse(
+  projectId: string | null | undefined,
+  requirements: ScopeRequirement[],
+  requirement: ScopeRequirement | null,
+) {
+  return mergeUniverses(
+    resolvedRequirements(requirements, requirement)
+      .map((item) => readScopeOracleUniverse(projectId, item))
+      .filter(Boolean) as OracleUniverse[]
+  );
 }
 
 function seedSelection(universe: OracleUniverse): ScopeSelection {
@@ -174,7 +190,7 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   );
   const [requirements, setRequirements] = useState<ScopeRequirement[]>(initialRequirements);
   const [universe, setUniverse] = useState<OracleUniverse | null>(
-    () => readScopeOracleUniverse(activeProjectId, initialRequirement)
+    () => readCachedUniverse(activeProjectId, initialRequirements, initialRequirement)
   );
   const [selection, setSelection] = useState<ScopeSelection>(
     coerceSelection(config.selection)
@@ -249,8 +265,8 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
     const universeKey = activeRequirementKey;
     if (lastUniverseKey.current === universeKey) return;
     lastUniverseKey.current = universeKey;
-    setUniverse(readScopeOracleUniverse(activeProjectId, requirement));
-  }, [activeProjectId, activeRequirementKey, requirement]);
+    setUniverse(readCachedUniverse(activeProjectId, requirements, requirement));
+  }, [activeProjectId, activeRequirementKey, requirement, requirements]);
 
   useEffect(() => {
     if (lastRequirementKey.current === activeRequirementKey) return;
@@ -259,7 +275,7 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   }, [activeRequirementKey]);
 
   const refreshUniverse = useCallback(async () => {
-    const activeRequirements = requirements.length > 0 ? requirements : requirement ? [requirement] : [];
+    const activeRequirements = resolvedRequirements(requirements, requirement);
     if (!activeProjectId || activeRequirements.length === 0) return;
     try {
       const universes = await Promise.all(activeRequirements.map(async (req) => {
