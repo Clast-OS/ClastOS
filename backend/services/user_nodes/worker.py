@@ -22,25 +22,37 @@ class _Bindings(dict):
         )
 
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "--server":
+        return _serve(Path(sys.argv[2]), sys.argv[3])
     module_path, entry = sys.argv[1], sys.argv[2]
-    payload = json.loads(sys.stdin.read())
+    _write(_invoke(Path(module_path), entry, json.loads(sys.stdin.read())))
+    return 0
+
+def _serve(module_path: Path, entry: str) -> int:
+    for line in sys.stdin:
+        text = line.strip()
+        if not text:
+            continue
+        _write(_invoke(module_path, entry, json.loads(text)), newline=True)
+    return 0
+
+def _invoke(module_path: Path, entry: str, payload: dict[str, Any]) -> dict[str, Any]:
     stdout = io.StringIO()
     stderr = io.StringIO()
     try:
         with redirect_stdout(stdout), redirect_stderr(stderr):
-            result = _call(Path(module_path), entry, payload)
-        _write({
+            result = _call(module_path, entry, payload)
+        return {
             "status": "done",
             "outputs": _jsonable(result),
             "console": _console(stdout, stderr),
-        })
+        }
     except Exception:
-        _write({
+        return {
             "status": "error",
             "console": _console(stdout, stderr),
             "traceback": traceback.format_exc(),
-        })
-    return 0
+        }
 
 def _call(path: Path, entry: str, payload: dict[str, Any]) -> Any:
     spec = importlib.util.spec_from_file_location("clastos_user_node", str(path))
@@ -72,8 +84,11 @@ def _console(stdout: io.StringIO, stderr: io.StringIO) -> str | None:
     text = "\n".join(part.strip() for part in (stdout.getvalue(), stderr.getvalue()) if part.strip())
     return text or None
 
-def _write(payload: dict[str, Any]) -> None:
+def _write(payload: dict[str, Any], newline: bool = False) -> None:
     sys.__stdout__.write(json.dumps(payload))
+    if newline:
+        sys.__stdout__.write("\n")
+    sys.__stdout__.flush()
 
 if __name__ == "__main__":
     raise SystemExit(main())
