@@ -6,6 +6,7 @@ from workflow.errors import NodeRuntimeError
 from workflow.manifest import get_node_def
 from workflow.run_record import new_run_record
 from workflow.spec import WorkflowSpec
+from workflow.target_scope import filter_scope_for_target
 from workflow.topology import topological_order
 from workflow.validation import validate_spec
 
@@ -24,7 +25,7 @@ def run_workflow(conn, spec: WorkflowSpec, node_id: str | None = None):
         item.started_at = time.time()
         item.skill_snapshot = node.skill or get_node_def(node.type).default_skill
         try:
-            inputs = _inputs(spec, node_id, results)
+            inputs = _inputs(spec, node, results)
             item.outputs = get_node_def(node.type).execute(conn, node.config, inputs, node.output_config.model_dump())
             results[node_id] = item.outputs
             item.status = "done"
@@ -55,12 +56,14 @@ def _prune_order(order: list[str], spec: WorkflowSpec, target_node_id: str) -> l
     return [node_id for node_id in order if node_id in upstream]
 
 
-def _inputs(spec, node_id: str, results: dict[str, dict]) -> dict:
+def _inputs(spec, node, results: dict[str, dict]) -> dict:
     payload: dict[str, object] = {}
     for edge in spec.edges:
-        if edge.target_node_id != node_id:
+        if edge.target_node_id != node.id:
             continue
         value = results[edge.source_node_id][edge.source_port_id]
+        if edge.source_port_id == "scope" and edge.target_port_id == "scope":
+            value = filter_scope_for_target(value, node)
         payload[edge.target_port_id] = _coerce(value, edge.source_port_id, edge.target_port_id)
     return payload
 

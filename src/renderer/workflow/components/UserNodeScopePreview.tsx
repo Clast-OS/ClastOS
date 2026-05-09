@@ -3,6 +3,7 @@ import { useWorkflowStore } from '../../stores/workflowStore'
 import type { UserNodeMethod, UserNodeParam } from '../../features/user-nodes/types'
 import type { Workflow } from '../types'
 import type { ScopeV1Contract } from '../contracts/scopeV1'
+import { filterScopeContract } from './targetScopeContract'
 
 interface Props { workflowId: string; nodeId: string; methods: UserNodeMethod[]; selectedMethod: string | null; params: UserNodeParam[]; values: Record<string, unknown> }
 interface Row { key: string; well: string; zone: string; dataset: string; curve: string }
@@ -36,9 +37,10 @@ export function UserNodeScopePreview({ workflowId, nodeId, methods, selectedMeth
 }
 
 function scopeRows(workflow: Workflow | undefined, nodeId: string): Row[] {
-  const sourceId = workflow?.edges.find((edge) => edge.targetNodeId === nodeId)?.sourceNodeId
-  const scope = workflow?.nodes.find((node) => node.id === sourceId && node.type === 'scope')
-  const contract = scope?.outputs?.scope as ScopeV1Contract | undefined
+  const edge = workflow?.edges.find((item) => item.targetNodeId === nodeId)
+  const scope = workflow?.nodes.find((node) => node.id === edge?.sourceNodeId && node.type === 'scope')
+  const target = workflow?.nodes.find((node) => node.id === nodeId)
+  const contract = filterScopeContract(scope?.outputs?.scope as ScopeV1Contract | undefined, String(target?.type ?? ''), target?.config ?? {})
   return contract?.resolved?.flatMap((item, index) => {
     const zones = item.zones?.length ? item.zones : [{ zone_id: 'full', zone_name: 'Full interval' }]
     return zones.map((zone) => ({

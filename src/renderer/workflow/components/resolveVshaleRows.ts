@@ -4,6 +4,7 @@ import type { ScopeQuery } from './scopeQueryTypes'
 import { hasPick, hasText, matchesCurveFilters } from './scopeOptionMatchers'
 import type { VshalePreviewRow } from './vshaleConfig'
 import type { ScopeV1Contract } from '../contracts/scopeV1'
+import { filterScopeContract } from './targetScopeContract'
 
 const curveOk = (curve: Curve) => ['gamma_ray', 'gr', 'sgr', 'cgr', 'gamma', 'gamma ray'].includes((curve.measurement ?? curve.standard_mnemonic ?? curve.name).toLowerCase())
 const pickCurve = (datasets: Dataset[]) => datasets.filter((d) => d.source !== 'zone').flatMap((d) => d.curves.map((curve) => ({ dataset: d, curve }))).find(({ curve }) => curveOk(curve))
@@ -76,7 +77,8 @@ export function resolveVshaleRows(workflow: Workflow | undefined, nodeId: string
   // Oracle contract path: scope node has emitted a ScopeV1Contract
   const oracleContract = scopeNode.outputs?.scope as ScopeV1Contract | undefined
   if (oracleContract?.resolved?.length && contractMatchesScopeConfig(oracleContract, scopeNode)) {
-    return rowsFromOracle(oracleContract)
+    const scoped = filterScopeContract(oracleContract, 'vshale', scopeNode.config)
+    return scoped?.resolved?.length ? rowsFromOracle(scoped) : []
   }
 
   // Legacy path: old query-based scope config

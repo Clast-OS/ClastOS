@@ -146,6 +146,27 @@ describe('VshalePreviewRows', () => {
     expect(resolveVshaleRows(workflow, 'vshale_1', wells)).toEqual([])
   })
 
+  it('filters mixed scope contracts to gamma-ray rows for the Vshale node', () => {
+    const selection: ScopeSelection = { well_ids: ['well_1'], dataset_name_filter: ['Main'], curve_name_filter: ['GR', 'SP'], interval: { mode: 'full_dataset', zonation_dataset_id: null, zone_ids: [] } }
+    const requirement: ScopeRequirement = { axis: 'measurement', value: 'gamma_ray', source: 'vshale_hint' }
+    const workflow: Workflow = {
+      id: 'workflow_1',
+      name: 'Workflow',
+      nodes: [
+        { id: 'scope_1', type: 'scope', position: { x: 0, y: 0 }, widthPx: 360, config: { selection, requirement, requirements: [requirement, { axis: 'measurement', value: 'sp', source: 'user_node_hint' }] }, executionMode: 'eager', status: 'done', error: null, outputs: { scope: { contract_version: '1.1', node: 'scope', emitted_at: '2026-04-17T00:00:00.000Z', requirement, requirements: [requirement, { axis: 'measurement', value: 'sp', source: 'user_node_hint' }], selection, resolved: [{ well_id: 'well_1', well_name: 'Well 1', dataset_id: 'dataset_1', dataset_name: 'Main', curve_id: 'curve_gr', curve_name: 'GR', measurement: 'gamma_ray', point_count: 10, depth_range_md: [1000, 1100], requirement, requirement_index: 0, zones: [] }, { well_id: 'well_1', well_name: 'Well 1', dataset_id: 'dataset_1', dataset_name: 'Main', curve_id: 'curve_sp', curve_name: 'SP', measurement: 'sp', point_count: 10, depth_range_md: [1000, 1100], requirement: { axis: 'measurement', value: 'sp', source: 'user_node_hint' }, requirement_index: 1, zones: [] }] } }, outputConfig: { target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }, canvasState: 'none', canvasId: null, lastExecutedAt: null },
+        { id: 'vshale_1', type: 'vshale', position: { x: 1, y: 0 }, widthPx: 360, config: {}, executionMode: 'eager', status: 'idle', error: null, outputs: {}, outputConfig: { target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }, canvasState: 'none', canvasId: null, lastExecutedAt: null },
+      ],
+      edges: [{ id: 'edge_1', sourceNodeId: 'scope_1', sourcePortId: 'scope', targetNodeId: 'vshale_1', targetPortId: 'scope' }],
+      lastNodeWidthPx: 360,
+      globalExecutionMode: 'eager',
+      createdAt: 0,
+      modifiedAt: 0,
+    }
+    expect(resolveVshaleRows(workflow, 'vshale_1', [])).toEqual([
+      { key: 'well_1:full', wellId: 'well_1', wellName: 'Well 1', zoneName: 'Full interval', topMd: null, baseMd: null, grCurveId: 'curve_gr', grCurveName: 'GR' },
+    ])
+  })
+
   it('propagates GR endpoint values to rows in other wells with the same zone name', () => {
     const host = document.createElement('div')
     const root = createRoot(host)
