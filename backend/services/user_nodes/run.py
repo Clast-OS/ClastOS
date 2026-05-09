@@ -5,7 +5,7 @@ import time
 from .output_validate import validate_outputs
 from .registry import get_user_node
 from .run_models import UserNodeRunInput, UserNodeRunResult
-from .subprocess_runner import run_python
+from .subprocess_runner import run_python, warm_python
 
 
 def run_user_node(node_id: str, request: UserNodeRunInput) -> UserNodeRunResult:
@@ -33,6 +33,15 @@ def run_user_node(node_id: str, request: UserNodeRunInput) -> UserNodeRunResult:
                              outputs=outputs if isinstance(outputs, dict) else None,
                              console=result.get("console"),
                              duration_ms=duration_ms, validation_errors=errors)
+
+
+def warm_user_node(node_id: str) -> dict[str, str]:
+    node = get_user_node(node_id)
+    if node is None:
+        raise ValueError("User node not found.")
+    _assert_runnable(node)
+    warm_python(node.python_path, node.python_entry)
+    return {"status": "done"}
 
 
 def _assert_runnable(node) -> None:

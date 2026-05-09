@@ -9,6 +9,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
 
+_loaded: dict[tuple[str, str], tuple[int, Any]] = {}
+
 class _Bindings(dict):
     def __init__(self, kind: str, values: dict[str, Any]):
         super().__init__({str(k).strip(): v for k, v in values.items()})
@@ -41,6 +43,9 @@ def _invoke(module_path: Path, entry: str, payload: dict[str, Any]) -> dict[str,
     stderr = io.StringIO()
     try:
         with redirect_stdout(stdout), redirect_stderr(stderr):
+            if payload.get("__worker_command") == "warm":
+                _load_func(module_path, entry)
+                return {"status": "done", "outputs": {"warmed": True}, "console": _console(stdout, stderr)}
             result = _call(module_path, entry, payload)
         return {
             "status": "done",
@@ -55,17 +60,29 @@ def _invoke(module_path: Path, entry: str, payload: dict[str, Any]) -> dict[str,
         }
 
 def _call(path: Path, entry: str, payload: dict[str, Any]) -> Any:
-    spec = importlib.util.spec_from_file_location("clastos_user_node", str(path))
-    if spec is None or spec.loader is None:
-        raise RuntimeError("Could not load user node module.")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    func = getattr(module, entry)
+    func = _load_func(path, entry)
     return func(
         payload.get("context", {}),
         _Bindings("input", payload.get("inputs", {})),
         _Bindings("param", payload.get("params", {})),
     )
+
+def _load_func(path: Path, entry: str):
+    resolved = path.resolve()
+    stamp = resolved.stat().st_mtime_ns
+    key = (str(resolved), entry)
+    cached = _loaded.get(key)
+    if cached and cached[0] == stamp:
+        return cached[1]
+    spec = importlib.util.spec_from_file_location(f"clastos_user_node_{abs(hash((key, stamp)))}", str(resolved))
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Could not load user node module.")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    func = getattr(module, entry)
+    _loaded[key] = (stamp, func)
+    return func
 
 def _jsonable(value: Any) -> Any:
     if isinstance(value, dict):

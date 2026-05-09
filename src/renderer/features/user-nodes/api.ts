@@ -19,6 +19,13 @@ export async function runUserNode(
   })
 }
 
+export async function warmUserNode(nodeId: string): Promise<void> {
+  await fetchBackendJson(`/user-nodes/${nodeId}/warm`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  })
+}
+
 export async function runAndPersistUserNode(
   nodeId: string,
   payload: UserNodeRunPayload,

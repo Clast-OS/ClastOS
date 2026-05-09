@@ -83,6 +83,14 @@ def run_python(
     return _get_worker(python_path, entry).run(payload, timeout_seconds)
 
 
+def warm_python(
+    python_path: str,
+    entry: str,
+    timeout_seconds: float = 2.0,
+) -> dict[str, Any]:
+    return _get_worker(python_path, entry).run({"__worker_command": "warm"}, timeout_seconds)
+
+
 def close_python_workers() -> None:
     with _workers_lock:
         workers = list(_workers.values())

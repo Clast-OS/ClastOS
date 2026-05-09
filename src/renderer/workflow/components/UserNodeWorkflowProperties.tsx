@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Play } from 'lucide-react'
-import { listUserNodes } from '../../features/user-nodes/api'
+import { listUserNodes, warmUserNode } from '../../features/user-nodes/api'
 import { getCachedUserNode } from '../../features/user-nodes/userNodeRegistryCache'
 import type { UserNodeRecord } from '../../features/user-nodes/types'
 import type { Well } from '../../features/project-browser/types'
@@ -27,9 +27,15 @@ export function UserNodeWorkflowProperties(props: Props) {
   const autoRunTimer = useRef<number | null>(null)
   const runningRef = useRef(false)
   const pendingAutoRun = useRef(false)
+  const warmedNodeId = useRef<string | null>(null)
   useEffect(() => {
     if (record) return
     void listUserNodes().then((nodes) => setRecord(nodes.find((node) => node.id === userNodeId) ?? null))
+  }, [record, userNodeId])
+  useEffect(() => {
+    if (!record || warmedNodeId.current === userNodeId) return
+    warmedNodeId.current = userNodeId
+    void warmUserNode(userNodeId).catch(() => undefined)
   }, [record, userNodeId])
   useEffect(() => {
     if (autoRun || autoRunTimer.current == null) return
