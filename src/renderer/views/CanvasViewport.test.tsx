@@ -30,7 +30,9 @@ describe('CanvasViewport', () => {
                 />,
             );
         });
+        const scroller = host.querySelector('.absolute.inset-0.overflow-x-auto') as HTMLDivElement | null;
         const wrapper = host.querySelector('.relative.h-full') as HTMLDivElement | null;
+        expect(scroller?.style.scrollbarGutter).toBe('stable');
         expect(wrapper?.style.width).toBe('100%');
         expect(wrapper?.style.minWidth).toBe('320px');
         act(() => root.unmount());
