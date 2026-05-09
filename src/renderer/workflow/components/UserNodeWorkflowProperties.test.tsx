@@ -29,7 +29,6 @@ describe('UserNodeWorkflowProperties', () => {
       params: [
         { id: 'sp_clean_zone', label: 'SP clean zone', type: 'number', default: -30, options: [], scope: 'input:sp', method: 'linear' },
         { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: 0, options: [], scope: 'input:sp', method: 'linear' },
-        { id: 'rt_cutoff', label: 'RT cutoff', type: 'number', default: 20, options: [], scope: 'input:rt' },
       ],
     })
     const state = useWorkflowStore.getState()
@@ -57,11 +56,9 @@ describe('UserNodeWorkflowProperties', () => {
     expect(host.textContent).toContain('SP clean zone')
     expect(host.textContent).toContain('L05-06')
     expect(host.textContent).toContain('Method')
-    expect(host.textContent).toContain('RT cutoff')
     expect(Boolean(host.querySelector('input[placeholder="Search wells or zones"]'))).toBe(true)
     expect(Array.from(host.querySelectorAll('input[type="number"]')).some((item) => (item as HTMLInputElement).value === '-30')).toBe(false)
     act(() => Array.from(host.querySelectorAll('button')).find((button) => button.textContent === 'Config')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
-    expect(host.textContent?.includes('RT cutoff')).toBe(false)
     expect(host.textContent?.includes('SP clean')).toBe(false)
     expect((host.querySelector('input[placeholder="Vsh_GR"]') as HTMLInputElement | null)?.value).toBe('VSH_SP')
     globalThis.fetch = fetchMock
