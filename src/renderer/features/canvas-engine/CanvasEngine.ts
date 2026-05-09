@@ -44,6 +44,7 @@ export class CanvasEngine {
             theme: null,
             isDirty: true,
             resizeObserver: null,
+            resizeTimerId: null,
             resizeFrameId: null,
         };
         this.state.app.ticker.add(() => {

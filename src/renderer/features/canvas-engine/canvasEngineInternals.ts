@@ -35,6 +35,7 @@ export interface CanvasEngineInternals {
     theme: CanvasTheme | null;
     isDirty: boolean;
     resizeObserver: ResizeObserver | null;
+    resizeTimerId: ReturnType<typeof setTimeout> | null;
     resizeFrameId: number | null;
 }
 
@@ -50,6 +51,7 @@ export function engineGetTrackAtX(state: CanvasEngineInternals, x: number) {
 
 export function engineDestroy(state: CanvasEngineInternals) {
     state.resizeObserver?.disconnect();
+    if (state.resizeTimerId !== null) clearTimeout(state.resizeTimerId);
     if (state.resizeFrameId !== null) cancelAnimationFrame(state.resizeFrameId);
     state.app.destroy(true, { children: true });
 }
