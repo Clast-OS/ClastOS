@@ -25,7 +25,6 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
             }
             missingCurveIdsRef.current.delete(curveId);
             pendingReloadCurveIdsRef.current.add(curveId);
-            forceReloadRef.current = true;
             setCurveDataVersion((v) => v + 1);
             setReloadToken((v) => v + 1);
         });
@@ -71,15 +70,15 @@ export function useCanvasData({ activeCanvasId, activeCanvas, currentProjectPath
         }
         const forceReload = forceReloadRef.current;
         forceReloadRef.current = false;
-        const needsNetwork = forceReload || requiredCurveRefs.some(({ curveId }) => !curveDataMapRef.current.has(curveId));
         const controller = new AbortController();
-        if (needsNetwork) { setLoading(true); setError(null); }
+        const showLoading = forceReload || requiredCurveRefs.some(({ curveId }) => !curveDataMapRef.current.has(curveId));
+        if (showLoading) { setLoading(true); setError(null); }
         loadCanvasData({ activeCanvasId, curveRefs: requiredCurveRefs, activeCanvas, curveDataMapRef, curveMetadataByWellRef, wellDepthRangeByWellRef, missingCurveIdsRef, pendingReloadCurveIdsRef, removeCurveFromTrack, setError, setCurveDataVersion, forceReload, signal: controller.signal })
             .catch((err: unknown) => {
                 if (err instanceof Error && err.name === 'AbortError') return;
                 setError(err instanceof Error ? err.message : 'Failed to load Well Canvas data');
             })
-            .finally(() => { if (needsNetwork) setLoading(false); });
+            .finally(() => { if (showLoading) setLoading(false); });
         return () => controller.abort();
     }, [activeCanvasId, activeCanvas, requiredCurveKey, canvasCurveFingerprint, reloadToken]);
 

@@ -62,6 +62,7 @@ describe('useCanvasData', () => {
     expect(latest?.curveDataMapRef.current.get('curve-2')).toHaveProperty('curveName', 'New')
     expect(latest?.curveDataVersion === initialVersion).toBe(false)
     expect(mockedLoadCanvasData.mock.calls.length).toBe(2)
+    expect(latest?.loading).toBe(false)
     await act(async () => root.unmount())
   })
 })
