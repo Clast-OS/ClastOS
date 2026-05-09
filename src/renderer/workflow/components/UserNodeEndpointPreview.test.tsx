@@ -95,6 +95,7 @@ describe('UserNodeEndpointPreview', () => {
     params = useWorkflowStore.getState().getWorkflow(workflowId)?.nodes.find((item) => item.id === nodeId)?.config.params as Record<string, unknown>
     expect(params.sp_shale_zone_source).toBe('manual')
     expect(params.sp_shale_zone).toBe(-8.1)
+    expect(Boolean(host.querySelector('input[type="number"]'))).toBe(false)
     globalThis.fetch = fetchMock
     act(() => root.unmount())
     document.body.innerHTML = ''
