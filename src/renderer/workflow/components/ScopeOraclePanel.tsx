@@ -152,6 +152,14 @@ function seedSelection(universe: OracleUniverse): ScopeSelection {
   };
 }
 
+function selectionKey(selection: ScopeSelection) {
+  return JSON.stringify(selection);
+}
+
+function sameSelection(left: ScopeSelection, right: ScopeSelection) {
+  return selectionKey(left) === selectionKey(right);
+}
+
 export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const updateNodeOutputs = useWorkflowStore((state) => state.updateNodeOutputs);
   const updateNodeConfig = useWorkflowStore((state) => state.updateNodeConfig);
@@ -176,6 +184,11 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const lastUniverseKey = useRef<string | null>(null);
   const lastRequirementKey = useRef<string | null>(requirementKey(activeProjectId, initialRequirements, initialRequirement));
   const pendingSeedKey = useRef<string | null>(null);
+  const selectionRef = useRef(selection);
+
+  useEffect(() => {
+    selectionRef.current = selection;
+  }, [selection]);
 
   // Clear stale zonation dataset if its well is no longer selected
   const reconcileSelection = useCallback(
@@ -195,6 +208,8 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
 
   const handleSelectionChange = useCallback((newSelection: ScopeSelection) => {
     const reconciled = reconcileSelection(newSelection);
+    if (sameSelection(selectionRef.current, reconciled)) return;
+    selectionRef.current = reconciled;
     setSelection(reconciled);
     updateNodeConfig(workflowId, nodeId, { ...config, selection: reconciled });
   }, [workflowId, nodeId, config, updateNodeConfig, reconcileSelection]);
@@ -281,6 +296,7 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   // Auto-seed on first load, and reseed when the requirement itself changes.
   useEffect(() => {
     if (!universe) return;
+    const seededSelection = seedSelection(universe);
     const hasSelection = (
       selection.well_ids.length > 0 ||
       selection.curve_name_filter.length > 0 ||
@@ -288,7 +304,7 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
     );
     if (!hasSelection || pendingSeedKey.current === activeRequirementKey) {
       pendingSeedKey.current = null;
-      handleSelectionChange(seedSelection(universe));
+      if (!sameSelection(selection, seededSelection)) handleSelectionChange(seededSelection);
     }
   }, [activeRequirementKey, handleSelectionChange, selection, universe]);
 
