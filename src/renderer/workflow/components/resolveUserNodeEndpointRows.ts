@@ -25,5 +25,5 @@ export function resolveUserNodeEndpointRows(workflow: Workflow | undefined, node
   const input = targetInput(node, descriptor)
   if (!scopeNode || !contract?.resolved?.length || !sameConfig(contract, scopeNode) || !input) return resolveVshaleRows(workflow, nodeId, wells)
   const resolved = contract.resolved.filter((row) => matches(input, row))
-  return resolved.length ? rows(resolved) : resolveVshaleRows(workflow, nodeId, wells)
+  return rows(resolved)
 }

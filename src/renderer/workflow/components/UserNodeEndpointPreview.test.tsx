@@ -129,4 +129,34 @@ describe('UserNodeEndpointPreview', () => {
     act(() => root.unmount())
     document.body.innerHTML = ''
   })
+
+  it('does not fall back to gamma rows when the scope contract has no SP matches', async () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null }); clearUserNodeCache()
+    useProjectStore.setState({ wells: [], refreshProjectBrowser: async () => undefined })
+    rememberUserNode({ ...userNodeFixture, id: 'sp_user', inputs: [{ id: 'sp', label: 'SP', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['sp'], curve_names: [], dataset_types: [] } }], methods: [{ id: 'linear', label: 'Linear', params: [] }], params: [{ id: 'sp_clean_zone', label: 'SP clean zone', type: 'number', default: -50, options: [], scope: 'input:sp' }, { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: -18.8, options: [], scope: 'input:sp' }] })
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    const scopeId = state.addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const nodeId = state.addNode(workflowId, 'user_node:sp_user', { x: 0, y: 0 })
+    state.addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: nodeId, targetPortId: 'scope' })
+    const selection = { well_ids: ['w1'], dataset_name_filter: ['Main'], curve_name_filter: ['GR'], interval: { mode: 'full_dataset' as const, zonation_dataset_id: null, zone_ids: [] } }
+    const requirement = { axis: 'measurement' as const, value: 'gamma_ray', source: 'vshale_hint' as const }
+    state.updateNodeConfig(workflowId, scopeId, { selection, requirement })
+    state.updateNodeOutputs(workflowId, scopeId, { scope: { contract_version: '1.0', node: 'scope', emitted_at: '2026-05-06T00:00:00.000Z', requirement, selection, resolved: [{ well_id: 'w1', well_name: 'L05-06', dataset_id: 'd1', dataset_name: 'Main', curve_id: 'c1', curve_name: 'GR', measurement: 'gamma_ray', point_count: 3, depth_range_md: [1000, 1002], zones: [] }], readiness: { status: 'ready', blockers: [], warnings: [] }, summary: 'ready' } })
+    const fetchMock = globalThis.fetch
+    Object.defineProperty(window, 'electronAPI', { value: { getBackendPort: async () => 8000 }, configurable: true })
+    globalThis.fetch = (async () => new Response(JSON.stringify({ depth: [], value: [] }), { status: 200 })) as typeof fetch
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    document.body.appendChild(host)
+    await act(async () => {
+      root.render(<UserNodeWorkflowProperties workflowId={workflowId} nodeId={nodeId} type="user_node:sp_user" config={nodeConfig(workflowId, nodeId)} outputConfig={{ target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }} wells={useProjectStore.getState().wells} onChangeOutput={() => {}} />)
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+    })
+    expect(host.textContent).toContain('0 of 0 rows shown')
+    expect(host.textContent?.includes('L05-06')).toBe(false)
+    globalThis.fetch = fetchMock
+    act(() => root.unmount())
+    document.body.innerHTML = ''
+  })
 })
