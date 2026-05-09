@@ -10,7 +10,12 @@ export function useEngineInit(
     instanceCanvasId: string | null,
 ) {
     const engineRef = useRef<CanvasEngine | null>(null);
+    const canvasIdRef = useRef(instanceCanvasId);
     const [engineReady, setEngineReady] = useState(false);
+
+    useEffect(() => {
+        canvasIdRef.current = instanceCanvasId;
+    }, [instanceCanvasId]);
 
     useEffect(() => {
         if (!containerRef.current) return;
@@ -27,11 +32,10 @@ export function useEngineInit(
                 return;
             }
 
-            const canvasId = instanceCanvasId;
-
             const engine = new CanvasEngine(container, {
                 onCurveSelect: (instanceId: string | null, subItem: 'curve' | 'shading' | null | undefined, additive?: boolean) => {
                     const state = useCanvasStore.getState();
+                    const canvasId = canvasIdRef.current;
                     // Shading header clicks only open the shading panel — never touch curve selection state
                     if (subItem === 'shading' && instanceId) {
                         state.openPropertiesPanel();
@@ -63,6 +67,7 @@ export function useEngineInit(
                 },
                 onTrackSelect: (trackId: string | null) => {
                     const state = useCanvasStore.getState();
+                    const canvasId = canvasIdRef.current;
                     state.selectTrack(trackId);
                     if (trackId) {
                         state.openPropertiesPanel();
@@ -82,6 +87,7 @@ export function useEngineInit(
                 },
                 onViewportChange: (panelId: string, viewport: { depthFrom: number; depthTo: number }) => {
                     const state = useCanvasStore.getState();
+                    const canvasId = canvasIdRef.current;
                     if (canvasId) state.updatePanelViewport(canvasId, panelId, viewport);
                 },
                 onCursorDepthChange: (depth: number | null) => useCanvasStore.getState().setCursorDepth(depth),
@@ -98,7 +104,7 @@ export function useEngineInit(
             engineRef.current = null;
             setEngineReady(false);
         };
-    }, [containerRef, instanceCanvasId, pendingAdditiveSelectRef, setCursorPosition]);
+    }, [containerRef, pendingAdditiveSelectRef, setCursorPosition]);
 
     return { engineRef, engineReady };
 }

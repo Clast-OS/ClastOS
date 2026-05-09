@@ -5,17 +5,16 @@ import { engineRender } from './CanvasEngineEvents';
 vi.mock('./CanvasEngineEvents', () => ({ engineRender: vi.fn() }));
 
 describe('scheduleCanvasResize', () => {
-    it('waits for resize to settle before resizing the WebGL buffer', () => {
+    it('coalesces resize work into the latest animation frame', () => {
         let frame = 0;
-        let run: FrameRequestCallback | null = null;
+        const callbacks = new Map<number, FrameRequestCallback>();
         const originalCancel = globalThis.cancelAnimationFrame;
         const originalRequest = globalThis.requestAnimationFrame;
         const cancel = vi.fn();
-        vi.useFakeTimers();
         globalThis.cancelAnimationFrame = cancel as typeof cancelAnimationFrame;
         globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
-            run = cb;
             frame += 1;
+            callbacks.set(frame, cb);
             return frame;
         }) as typeof requestAnimationFrame;
         const resize = vi.fn();
@@ -31,16 +30,14 @@ describe('scheduleCanvasResize', () => {
         scheduleCanvasResize(state);
         scheduleCanvasResize(state);
         expect(resize).not.toHaveBeenCalled();
-        vi.advanceTimersByTime(119);
-        expect(resize).not.toHaveBeenCalled();
-        vi.advanceTimersByTime(1);
-        if (run) (run as (time: number) => void)(16);
+        expect(cancel).toHaveBeenCalledWith(1);
+        const latest = callbacks.get(2);
+        latest?.(16);
 
         expect(resize).toHaveBeenCalledWith(640, 480);
         expect(engineRender).toHaveBeenCalledWith(state);
         expect(state.isDirty).toBe(false);
         globalThis.cancelAnimationFrame = originalCancel;
         globalThis.requestAnimationFrame = originalRequest;
-        vi.useRealTimers();
     });
 });
