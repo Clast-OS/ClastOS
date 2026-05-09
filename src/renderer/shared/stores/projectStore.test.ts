@@ -39,4 +39,26 @@ describe('projectStore.refreshProjectBrowser', () => {
     expect(loaded).toHaveBeenCalledOnce()
     window.removeEventListener('clastos:well-loaded', loaded)
   })
+
+  it('can refresh project browser state without invalidating the canvas', async () => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({
+      project_id: 'project-1',
+      wells: [{ well_id: 'well-1', well_name: 'Well-A', datasets: [] }],
+    }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })) as typeof fetch
+    ;(window as any).electronAPI = {
+      getBackendPort: async () => 8000,
+    }
+    const loaded = vi.fn()
+    const refreshed = vi.fn()
+    window.addEventListener('clastos:well-loaded', loaded)
+    window.addEventListener('clastos:project-browser-refreshed', refreshed)
+    await useProjectStore.getState().refreshProjectBrowser({ invalidateCanvas: false })
+    expect(refreshed).toHaveBeenCalledOnce()
+    expect(loaded).not.toHaveBeenCalled()
+    window.removeEventListener('clastos:well-loaded', loaded)
+    window.removeEventListener('clastos:project-browser-refreshed', refreshed)
+  })
 })

@@ -44,7 +44,7 @@ describe('refreshProjectBrowserAfterUserNodePersist', () => {
     const refreshProjectBrowser = vi.fn(async () => undefined)
     useProjectStore.setState({ refreshProjectBrowser })
     refreshProjectBrowserAfterUserNodePersist(result([{ curve_id: 'c1' }]))
-    expect(refreshProjectBrowser).toHaveBeenCalledOnce()
+    expect(refreshProjectBrowser).toHaveBeenCalledWith({ invalidateCanvas: false })
   })
 
   it('retargets matching canvas curves before refresh', () => {

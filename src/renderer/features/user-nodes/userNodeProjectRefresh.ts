@@ -28,7 +28,7 @@ function remapCanvasCurves(outputs: Record<string, unknown>[]) {
 export function refreshProjectBrowserAfterPersistedCurves(outputs: Record<string, unknown>[]): boolean {
   if (outputs.length === 0) return false
   remapCanvasCurves(outputs)
-  void useProjectStore.getState().refreshProjectBrowser()
+  void useProjectStore.getState().refreshProjectBrowser({ invalidateCanvas: false })
   return true
 }
 

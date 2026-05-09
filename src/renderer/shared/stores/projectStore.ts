@@ -11,6 +11,10 @@ interface Project {
     unit_system: 'ft' | 'm';
 }
 
+interface ProjectRefreshOptions {
+    invalidateCanvas?: boolean;
+}
+
 interface ProjectState {
     activeProject: Project | null;
     currentProject: Project | null;
@@ -26,7 +30,7 @@ interface ProjectState {
     wells: Well[];
     setWells: (wells: Well[]) => void;
     refreshWells: () => Promise<void>;
-    refreshProjectBrowser: () => Promise<void>;
+    refreshProjectBrowser: (options?: ProjectRefreshOptions) => Promise<void>;
 
     // UI Shell State
     activeTool: 'select' | 'zoom' | 'pan' | 'export';
@@ -93,7 +97,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     refreshWells: async () => {
         await get().refreshProjectBrowser();
     },
-    refreshProjectBrowser: async () => {
+    refreshProjectBrowser: async (options) => {
         try {
             const data = await fetchBackendJson<{ wells?: Well[]; project_id?: string | null }>('/projects/wells');
             set((state) => {
@@ -115,7 +119,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
                     isProjectOpen: nextProject ? true : state.isProjectOpen,
                 };
             });
-            window.dispatchEvent(new Event('clastos:well-loaded'));
+            window.dispatchEvent(new Event('clastos:project-browser-refreshed'));
+            if (options?.invalidateCanvas !== false) {
+                window.dispatchEvent(new Event('clastos:well-loaded'));
+            }
         } catch (err) {
             set({ wells: [] });
         }

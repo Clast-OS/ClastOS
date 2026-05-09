@@ -294,8 +294,12 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
 
   useEffect(() => {
     const handleProjectRefresh = () => { void refreshUniverse(); };
+    window.addEventListener('clastos:project-browser-refreshed', handleProjectRefresh);
     window.addEventListener('clastos:well-loaded', handleProjectRefresh);
-    return () => window.removeEventListener('clastos:well-loaded', handleProjectRefresh);
+    return () => {
+      window.removeEventListener('clastos:project-browser-refreshed', handleProjectRefresh);
+      window.removeEventListener('clastos:well-loaded', handleProjectRefresh);
+    };
   }, [refreshUniverse]);
 
   const emitOutputs = useCallback((outputs: ScopeOracleOutputs | null) => {
