@@ -123,6 +123,7 @@ describe('UserNodeWorkflowProperties', () => {
   })
 
   it('runs select changes immediately when autorun is enabled', async () => {
+    vi.useFakeTimers()
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
     clearUserNodeCache()
     rememberUserNode({
@@ -145,6 +146,7 @@ describe('UserNodeWorkflowProperties', () => {
       if (!select) return
       Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')?.set?.call(select, 'larionov')
       select.dispatchEvent(new Event('change', { bubbles: true }))
+      vi.advanceTimersByTime(1)
       await Promise.resolve()
     })
     expect(JSON.stringify(runCalls)).toContain(JSON.stringify([workflowId, nodeId]))

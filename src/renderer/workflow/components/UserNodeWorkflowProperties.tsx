@@ -68,15 +68,10 @@ export function UserNodeWorkflowProperties(props: Props) {
   const scheduleAutoRun = useCallback((mode: AutoRunMode) => {
     if (!autoRun) return
     if (autoRunTimer.current != null) window.clearTimeout(autoRunTimer.current)
-    if (mode === 'immediate') {
-      autoRunTimer.current = null
-      runNode()
-      return
-    }
     autoRunTimer.current = window.setTimeout(() => {
       autoRunTimer.current = null
       runNode()
-    }, AUTO_RUN_DEBOUNCE_MS)
+    }, mode === 'immediate' ? 0 : AUTO_RUN_DEBOUNCE_MS)
   }, [autoRun, runNode])
   const patch = useCallback((next: Record<string, unknown>, autoRunMode?: AutoRunMode) => {
     updateNodeConfig(props.workflowId, props.nodeId, { ...props.config, ...next })
