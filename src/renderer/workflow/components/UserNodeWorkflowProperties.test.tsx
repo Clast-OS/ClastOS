@@ -115,7 +115,36 @@ describe('UserNodeWorkflowProperties', () => {
     await act(async () => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(input, '12')
       input!.dispatchEvent(new Event('input', { bubbles: true }))
-      vi.advanceTimersByTime(300)
+      vi.advanceTimersByTime(100)
+      await Promise.resolve()
+    })
+    expect(JSON.stringify(runCalls)).toContain(JSON.stringify([workflowId, nodeId]))
+    act(() => root.unmount())
+  })
+
+  it('runs select changes immediately when autorun is enabled', async () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    clearUserNodeCache()
+    rememberUserNode({
+      ...userNodeFixture,
+      id: 'select_vsh',
+      params: [{ id: 'model', label: 'Model', type: 'select', default: 'linear', options: ['linear', 'larionov'] }],
+    })
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    const nodeId = state.addNode(workflowId, 'user_node:select_vsh', { x: 0, y: 0 })
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(<UserNodeWorkflowProperties workflowId={workflowId} nodeId={nodeId} type="user_node:select_vsh" config={{ autoRun: true }} outputConfig={{ target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }} wells={[]} onChangeOutput={() => {}} />)
+      await Promise.resolve()
+    })
+    const select = host.querySelector('select') as HTMLSelectElement | null
+    await act(async () => {
+      if (!select) return
+      Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')?.set?.call(select, 'larionov')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
       await Promise.resolve()
     })
     expect(JSON.stringify(runCalls)).toContain(JSON.stringify([workflowId, nodeId]))
@@ -141,7 +170,7 @@ describe('UserNodeWorkflowProperties', () => {
     await act(async () => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(input, '14')
       input!.dispatchEvent(new Event('input', { bubbles: true }))
-      vi.advanceTimersByTime(300)
+      vi.advanceTimersByTime(100)
       await Promise.resolve()
     })
     expect(runCalls.length).toBe(0)

@@ -28,8 +28,6 @@ export function VshaleEndpointValueCell({ rowKey, kind, config, rowOverride, sou
   }
   const updateDraft = (nextDraft: string) => {
     setDraft(nextDraft)
-    if (!nextDraft.trim() || Number.isNaN(Number(nextDraft))) return
-    onChange(rowKey, { [sourceId]: 'manual', [manualId]: Number(nextDraft) })
   }
   const commit = (nextDraft = draft) => {
     setEditing(false)

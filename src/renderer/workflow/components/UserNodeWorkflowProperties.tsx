@@ -16,6 +16,8 @@ import { defaultMethod, groupedParams, userNodeInputs, userNodeMethodParam, user
 import { getUserNodeEndpointDescriptor } from './userNodeEndpointConfig'
 
 interface Props { workflowId: string; nodeId: string; type: string; config: Record<string, unknown>; outputConfig: OutputConfig; wells: Well[]; onChangeOutput: (config: OutputConfig) => void }
+type AutoRunMode = 'debounced' | 'immediate'
+const AUTO_RUN_DEBOUNCE_MS = 90
 
 export function UserNodeWorkflowProperties(props: Props) {
   const userNodeId = props.type.slice('user_node:'.length)
@@ -63,20 +65,25 @@ export function UserNodeWorkflowProperties(props: Props) {
       window.setTimeout(runNode, 0)
     })
   }, [props.nodeId, props.workflowId])
-  const scheduleAutoRun = useCallback(() => {
+  const scheduleAutoRun = useCallback((mode: AutoRunMode) => {
     if (!autoRun) return
     if (autoRunTimer.current != null) window.clearTimeout(autoRunTimer.current)
+    if (mode === 'immediate') {
+      autoRunTimer.current = null
+      runNode()
+      return
+    }
     autoRunTimer.current = window.setTimeout(() => {
       autoRunTimer.current = null
       runNode()
-    }, 250)
+    }, AUTO_RUN_DEBOUNCE_MS)
   }, [autoRun, runNode])
-  const patch = useCallback((next: Record<string, unknown>, shouldAutoRun = false) => {
+  const patch = useCallback((next: Record<string, unknown>, autoRunMode?: AutoRunMode) => {
     updateNodeConfig(props.workflowId, props.nodeId, { ...props.config, ...next })
-    if (shouldAutoRun) scheduleAutoRun()
+    if (autoRunMode) scheduleAutoRun(autoRunMode)
   }, [props.config, props.nodeId, props.workflowId, scheduleAutoRun, updateNodeConfig])
-  const patchParams = useCallback((next: Record<string, unknown>) => patch({ params: { ...params, ...next } }, true), [params, patch])
-  const patchParam = useCallback((id: string, value: unknown) => patch({ params: { ...params, [id]: value } }, true), [params, patch])
+  const patchParams = useCallback((next: Record<string, unknown>) => patch({ params: { ...params, ...next } }, 'immediate'), [params, patch])
+  const patchParam = useCallback((id: string, value: unknown, autoRunMode: AutoRunMode) => patch({ params: { ...params, [id]: value } }, autoRunMode), [params, patch])
   if (!record) return <p className="text-xs text-slate-500">Loading user node contract...</p>
   const hasMethod = methods.length > 0
   const endpoint = getUserNodeEndpointDescriptor(record)
@@ -116,9 +123,9 @@ function methodValue(config: Record<string, unknown>, record: UserNodeRecord | n
   return record ? defaultMethod(record) : null
 }
 
-function patchMethod(value: string, record: UserNodeRecord, params: Record<string, unknown>, patch: (next: Record<string, unknown>, shouldAutoRun?: boolean) => void) {
+function patchMethod(value: string, record: UserNodeRecord, params: Record<string, unknown>, patch: (next: Record<string, unknown>, autoRunMode?: AutoRunMode) => void) {
   const param = userNodeMethodParam(record)
-  patch({ method: value, params: { ...params, ...(param ? { [param.id]: value } : { method: value }) } }, true)
+  patch({ method: value, params: { ...params, ...(param ? { [param.id]: value } : { method: value }) } }, 'immediate')
 }
 
 function panelTitle(record: UserNodeRecord) {
