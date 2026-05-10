@@ -42,6 +42,8 @@ class UserNodeScopedRunInput(BaseModel):
 
 class UserNodeScopedPersistInput(UserNodeScopedRunInput):
     model_config = ConfigDict(populate_by_name=True)
+    curve_name: str | None = Field(default=None, validation_alias=AliasChoices("curveName", "curve_name"))
+    write_enabled: bool = Field(default=True, validation_alias=AliasChoices("writeEnabled", "write_enabled"))
     output_config: OutputConfigSpec = Field(
         default_factory=OutputConfigSpec,
         validation_alias=AliasChoices("outputConfig", "output_config"),

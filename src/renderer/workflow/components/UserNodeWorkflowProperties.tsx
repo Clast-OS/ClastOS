@@ -6,6 +6,7 @@ import type { UserNodeRecord } from '../../features/user-nodes/types'
 import type { Well } from '../../features/project-browser/types'
 import { useWorkflowStore } from '../../stores/workflowStore'
 import { runWorkflow } from '../runWorkflow'
+import { runUserNodeFromScope } from '../runUserNodeFromScope'
 import type { OutputConfig } from '../types'
 import { WorkflowOutputConfigSection } from '../../plots/workflow/WorkflowOutputConfigSection'
 import { WorkflowPropertiesTabs } from '../../plots/workflow/WorkflowPropertiesTabs'
@@ -50,6 +51,10 @@ export function UserNodeWorkflowProperties(props: Props) {
   const methods = useMemo(() => record ? userNodeMethods(record) : [], [record])
   const params = paramsObject(props.config)
   const selected = methodValue(props.config, record, params)
+  const executeNode = useCallback(async () => {
+    if (await runUserNodeFromScope(props.workflowId, props.nodeId)) return
+    await runWorkflow(props.workflowId, props.nodeId)
+  }, [props.nodeId, props.workflowId])
   const runNode = useCallback(() => {
     if (runningRef.current) {
       pendingAutoRun.current = true
@@ -57,14 +62,14 @@ export function UserNodeWorkflowProperties(props: Props) {
     }
     runningRef.current = true
     setRunning(true)
-    void runWorkflow(props.workflowId, props.nodeId).finally(() => {
+    void executeNode().finally(() => {
       runningRef.current = false
       setRunning(false)
       if (!pendingAutoRun.current) return
       pendingAutoRun.current = false
       window.setTimeout(runNode, 0)
     })
-  }, [props.nodeId, props.workflowId])
+  }, [executeNode])
   const scheduleAutoRun = useCallback((mode: AutoRunMode) => {
     if (!autoRun) return
     if (autoRunTimer.current != null) window.clearTimeout(autoRunTimer.current)
