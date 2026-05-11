@@ -65,9 +65,13 @@ export const useUserNodeEditorStore = create<UserNodeEditorState>()(
     }),
     {
       name: 'clastos-user-node-editor-v1',
+      version: 2,
       storage: createJSONStorage(() => electronStorage),
+      migrate: (state) => ({
+        ...(state as Partial<UserNodeEditorState>),
+        draft: null,
+      }),
       partialize: (state) => ({
-        draft: state.draft,
         activePropertiesTab: state.activePropertiesTab,
         activeSourceTab: state.activeSourceTab,
       }),

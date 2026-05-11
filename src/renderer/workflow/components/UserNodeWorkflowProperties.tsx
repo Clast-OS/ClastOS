@@ -32,9 +32,15 @@ export function UserNodeWorkflowProperties(props: Props) {
   const pendingAutoRun = useRef(false)
   const warmedNodeId = useRef<string | null>(null)
   useEffect(() => {
-    if (record) return
-    void listUserNodes().then((nodes) => setRecord(nodes.find((node) => node.id === userNodeId) ?? null))
-  }, [record, userNodeId])
+    let alive = true
+    void listUserNodes()
+      .then((nodes) => {
+        if (!alive) return
+        setRecord(nodes.find((node) => node.id === userNodeId) ?? null)
+      })
+      .catch(() => undefined)
+    return () => { alive = false }
+  }, [userNodeId])
   useEffect(() => {
     if (!record || warmedNodeId.current === userNodeId) return
     warmedNodeId.current = userNodeId
@@ -84,6 +90,15 @@ export function UserNodeWorkflowProperties(props: Props) {
   }, [props.config, props.nodeId, props.workflowId, scheduleAutoRun, updateNodeConfig])
   const patchParams = useCallback((next: Record<string, unknown>) => patch({ params: { ...params, ...next } }, 'immediate'), [params, patch])
   const patchParam = useCallback((id: string, value: unknown, autoRunMode: AutoRunMode) => patch({ params: { ...params, [id]: value } }, autoRunMode), [params, patch])
+  useEffect(() => {
+    if (!record) return
+    const next = sanitizeParams(record, params)
+    if (sameParams(next, params)) return
+    updateNodeConfig(props.workflowId, props.nodeId, {
+      ...props.config,
+      params: next,
+    })
+  }, [params, props.config, props.nodeId, props.workflowId, record, updateNodeConfig])
   if (!record) return <p className="text-xs text-slate-500">Loading user node contract...</p>
   const hasMethod = methods.length > 0
   const endpoint = getUserNodeEndpointDescriptor(record)
@@ -131,4 +146,16 @@ function patchMethod(value: string, record: UserNodeRecord, params: Record<strin
 function panelTitle(record: UserNodeRecord) {
   const base = record.category === 'User' ? record.name : record.category
   return base.split(/\s+from\s+/i)[0]?.trim().toUpperCase() || 'USER NODE'
+}
+
+function sanitizeParams(record: UserNodeRecord, params: Record<string, unknown>) {
+  const endpoint = getUserNodeEndpointDescriptor(record)
+  const allowed = new Set([...userNodeParams(record).map((param) => param.id), ...Array.from(endpoint?.hiddenIds ?? []), 'endpoint_overrides'])
+  return Object.fromEntries(Object.entries(params).filter(([key]) => allowed.has(key)))
+}
+
+function sameParams(left: Record<string, unknown>, right: Record<string, unknown>) {
+  const leftKeys = Object.keys(left)
+  const rightKeys = Object.keys(right)
+  return leftKeys.length === rightKeys.length && leftKeys.every((key) => left[key] === right[key])
 }

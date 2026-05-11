@@ -11,14 +11,21 @@ import { UserNodeWorkflowProperties } from './UserNodeWorkflowProperties'
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const runCalls: Array<[string, string | undefined]> = []
+const apiState = { nodes: [] as UserNodeRecord[] }
 
 vi.mock('../runWorkflow', () => ({
   runWorkflow: async (workflowId: string, nodeId?: string) => { runCalls.push([workflowId, nodeId]) },
 }))
 
+vi.mock('../../features/user-nodes/api', () => ({
+  listUserNodes: async () => apiState.nodes,
+  warmUserNode: async () => undefined,
+}))
+
 describe('UserNodeWorkflowProperties', () => {
   afterEach(() => {
     document.body.innerHTML = ''
+    apiState.nodes = []
     runCalls.length = 0
     vi.useRealTimers()
   })
@@ -41,6 +48,21 @@ describe('UserNodeWorkflowProperties', () => {
         { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: 0, options: [], scope: 'input:sp', method: 'linear' },
       ],
     })
+    apiState.nodes = [{
+      ...userNodeFixture,
+      id: 'sp_vsh',
+      name: 'VShale from SP',
+      inputs: [
+        { id: 'sp', label: 'SP', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['sp'], curve_names: [], dataset_types: [] } },
+        { id: 'rt', label: 'RT', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['deep_resistivity'], curve_names: [], dataset_types: [] } },
+      ],
+      outputs: [{ id: 'vsh', label: 'VSH_SP', type: 'Curve', unit: 'v/v' }],
+      methods: [{ id: 'linear', label: 'Linear', params: ['sp_clean_zone', 'sp_shale_zone'] }, { id: 'norm', label: 'Normalized', params: [] }],
+      params: [
+        { id: 'sp_clean_zone', label: 'SP clean zone', type: 'number', default: -30, options: [], scope: 'input:sp', method: 'linear' },
+        { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: 0, options: [], scope: 'input:sp', method: 'linear' },
+      ],
+    }]
     const state = useWorkflowStore.getState()
     const workflowId = state.createWorkflow('Workflow')
     const scopeId = state.addNode(workflowId, 'scope', { x: 0, y: 0 })
@@ -80,6 +102,7 @@ describe('UserNodeWorkflowProperties', () => {
     clearUserNodeCache()
     const legacy = { ...userNodeFixture, id: 'legacy', methods: undefined } as unknown as UserNodeRecord
     rememberUserNode(legacy)
+    apiState.nodes = [legacy]
     const state = useWorkflowStore.getState()
     const workflowId = state.createWorkflow('Workflow')
     const nodeId = state.addNode(workflowId, 'user_node:legacy', { x: 0, y: 0 })
@@ -100,6 +123,7 @@ describe('UserNodeWorkflowProperties', () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
     clearUserNodeCache()
     rememberUserNode(userNodeFixture)
+    apiState.nodes = [userNodeFixture]
     const state = useWorkflowStore.getState()
     const workflowId = state.createWorkflow('Workflow')
     const nodeId = state.addNode(workflowId, 'user_node:vsh', { x: 0, y: 0 })
@@ -131,6 +155,11 @@ describe('UserNodeWorkflowProperties', () => {
       id: 'select_vsh',
       params: [{ id: 'model', label: 'Model', type: 'select', default: 'linear', options: ['linear', 'larionov'] }],
     })
+    apiState.nodes = [{
+      ...userNodeFixture,
+      id: 'select_vsh',
+      params: [{ id: 'model', label: 'Model', type: 'select', default: 'linear', options: ['linear', 'larionov'] }],
+    }]
     const state = useWorkflowStore.getState()
     const workflowId = state.createWorkflow('Workflow')
     const nodeId = state.addNode(workflowId, 'user_node:select_vsh', { x: 0, y: 0 })
@@ -158,6 +187,7 @@ describe('UserNodeWorkflowProperties', () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
     clearUserNodeCache()
     rememberUserNode(userNodeFixture)
+    apiState.nodes = [userNodeFixture]
     const state = useWorkflowStore.getState()
     const workflowId = state.createWorkflow('Workflow')
     const nodeId = state.addNode(workflowId, 'user_node:vsh', { x: 0, y: 0 })
@@ -176,6 +206,36 @@ describe('UserNodeWorkflowProperties', () => {
       await Promise.resolve()
     })
     expect(runCalls.length).toBe(0)
+    act(() => root.unmount())
+  })
+
+  it('refreshes stale cached contracts and removes undeclared params from config', async () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    clearUserNodeCache()
+    rememberUserNode({
+      ...userNodeFixture,
+      id: 'vsh',
+      params: [
+        { id: 'nphi_matrix', label: 'NPHI Matrix', type: 'number', default: 0, options: [] },
+        { id: 'rhob_matrix', label: 'RHOB Matrix', type: 'number', default: 2.65, options: [] },
+      ],
+    })
+    apiState.nodes = [userNodeFixture]
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    const nodeId = state.addNode(workflowId, 'user_node:vsh', { x: 0, y: 0 }, {
+      params: { gr_min: 10, nphi_matrix: 0, rhob_matrix: 2.65 },
+    })
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(<UserNodeWorkflowProperties workflowId={workflowId} nodeId={nodeId} type="user_node:vsh" config={useWorkflowStore.getState().getNode(workflowId, nodeId)?.config ?? {}} outputConfig={{ target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }} wells={[]} onChangeOutput={() => {}} />)
+      await Promise.resolve(); await Promise.resolve()
+    })
+    expect(host.textContent?.includes('NPHI Matrix')).toBe(false)
+    expect(host.textContent).toContain('GR Min')
+    expect(useWorkflowStore.getState().getNode(workflowId, nodeId)?.config.params).toEqual({ gr_min: 10 })
     act(() => root.unmount())
   })
 })
