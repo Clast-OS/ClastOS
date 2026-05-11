@@ -24,6 +24,7 @@ export function UserNodeParamControl({ param, value, onChange }: Props) {
         <input
           className={cls}
           type={param.type === 'number' ? 'number' : 'text'}
+          step={param.type === 'number' ? 'any' : undefined}
           min={param.min == null ? undefined : Number(param.min)}
           max={param.max == null ? undefined : Number(param.max)}
           value={value == null ? '' : String(value)}
