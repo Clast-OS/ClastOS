@@ -30,7 +30,7 @@ describe('UserNodeWorkflowProperties', () => {
     vi.useRealTimers()
   })
 
-  it('renders method models and grouped config from the user-node contract', async () => {
+  it('renders user-node parameters in the preview table', async () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
     clearUserNodeCache()
     rememberUserNode({
@@ -88,8 +88,8 @@ describe('UserNodeWorkflowProperties', () => {
     expect(host.textContent).toContain('SP clean zone')
     expect(host.textContent).toContain('L05-06')
     expect(host.textContent).toContain('Method')
+    expect(host.textContent?.includes('Shared parameters')).toBe(false)
     expect(Boolean(host.querySelector('input[placeholder="Search wells or zones"]'))).toBe(true)
-    expect(Array.from(host.querySelectorAll('input[type="number"]')).some((item) => (item as HTMLInputElement).value === '-30')).toBe(false)
     act(() => Array.from(host.querySelectorAll('button')).find((button) => button.textContent === 'Config')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(host.textContent?.includes('SP clean')).toBe(false)
     expect((host.querySelector('input[placeholder="Vsh_GR"]') as HTMLInputElement | null)?.value).toBe('VSH_SP')
@@ -112,7 +112,7 @@ describe('UserNodeWorkflowProperties', () => {
     expect(host.textContent).toContain('Models')
     expect(host.textContent).toContain('Config')
     expect(host.textContent?.includes('No method declared')).toBe(false)
-    expect(host.textContent).toContain('Shared parameters')
+    expect(host.textContent?.includes('Shared parameters')).toBe(false)
     act(() => Array.from(host.querySelectorAll('button')).find((button) => button.textContent === 'Config')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(host.textContent?.includes('Shared parameters')).toBe(false)
     act(() => root.unmount())
