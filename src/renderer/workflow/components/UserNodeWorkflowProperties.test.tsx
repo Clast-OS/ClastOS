@@ -44,8 +44,8 @@ describe('UserNodeWorkflowProperties', () => {
       outputs: [{ id: 'vsh', label: 'VSH_SP', type: 'Curve', unit: 'v/v' }],
       methods: [{ id: 'linear', label: 'Linear', params: ['sp_clean_zone', 'sp_shale_zone'] }, { id: 'norm', label: 'Normalized', params: [] }],
       params: [
-        { id: 'sp_clean_zone', label: 'SP clean zone', type: 'number', default: -30, options: [], scope: 'input:sp', method: 'linear' },
-        { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: 0, options: [], scope: 'input:sp', method: 'linear' },
+        { id: 'sp_clean_zone', label: 'SP clean zone', type: 'number', default: -30, options: [], scope: 'input:sp', method: 'linear', endpoint: 'min' },
+        { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: 0, options: [], scope: 'input:sp', method: 'linear', endpoint: 'max' },
       ],
     })
     apiState.nodes = [{
@@ -59,8 +59,8 @@ describe('UserNodeWorkflowProperties', () => {
       outputs: [{ id: 'vsh', label: 'VSH_SP', type: 'Curve', unit: 'v/v' }],
       methods: [{ id: 'linear', label: 'Linear', params: ['sp_clean_zone', 'sp_shale_zone'] }, { id: 'norm', label: 'Normalized', params: [] }],
       params: [
-        { id: 'sp_clean_zone', label: 'SP clean zone', type: 'number', default: -30, options: [], scope: 'input:sp', method: 'linear' },
-        { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: 0, options: [], scope: 'input:sp', method: 'linear' },
+        { id: 'sp_clean_zone', label: 'SP clean zone', type: 'number', default: -30, options: [], scope: 'input:sp', method: 'linear', endpoint: 'min' },
+        { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: 0, options: [], scope: 'input:sp', method: 'linear', endpoint: 'max' },
       ],
     }]
     const state = useWorkflowStore.getState()

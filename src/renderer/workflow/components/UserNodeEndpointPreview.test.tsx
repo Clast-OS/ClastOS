@@ -17,7 +17,7 @@ describe('UserNodeEndpointPreview', () => {
   it('renders declared endpoint params and applies row overrides for user nodes', async () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null }); clearUserNodeCache()
     useProjectStore.setState({ wells: [], refreshProjectBrowser: async () => undefined })
-    rememberUserNode({ ...userNodeFixture, id: 'sp_user', inputs: [{ id: 'sp', label: 'SP', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['sp'], curve_names: [], dataset_types: [] } }, { id: 'rt', label: 'RT', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['deep_resistivity'], curve_names: [], dataset_types: [] } }], methods: [{ id: 'linear', label: 'Linear', params: [] }, { id: 'norm', label: 'Normalized', params: [] }], params: [{ id: 'sp_clean_zone', label: 'SP CLEAN ZONE', type: 'number', default: -50, options: [], scope: 'input:sp' }, { id: 'sp_shale_zone', label: 'SP SHALE ZONE', type: 'number', default: 0, options: [], scope: 'input:sp' }] })
+    rememberUserNode({ ...userNodeFixture, id: 'sp_user', inputs: [{ id: 'sp', label: 'SP', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['sp'], curve_names: [], dataset_types: [] } }, { id: 'rt', label: 'RT', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['deep_resistivity'], curve_names: [], dataset_types: [] } }], methods: [{ id: 'linear', label: 'Linear', params: [] }, { id: 'norm', label: 'Normalized', params: [] }], params: [{ id: 'sp_clean_zone', label: 'SP CLEAN ZONE', type: 'number', default: -50, options: [], scope: 'input:sp', endpoint: 'min' }, { id: 'sp_shale_zone', label: 'SP SHALE ZONE', type: 'number', default: 0, options: [], scope: 'input:sp', endpoint: 'max' }] })
     const state = useWorkflowStore.getState()
     const workflowId = state.createWorkflow('Workflow')
     const scopeId = state.addNode(workflowId, 'scope', { x: 0, y: 0 })
@@ -60,7 +60,7 @@ describe('UserNodeEndpointPreview', () => {
   it('persists endpoint source changes and manual values for SP controls', async () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null }); clearUserNodeCache()
     useProjectStore.setState({ wells: [], refreshProjectBrowser: async () => undefined })
-    rememberUserNode({ ...userNodeFixture, id: 'sp_user', inputs: [{ id: 'sp', label: 'SP', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['sp'], curve_names: [], dataset_types: [] } }], methods: [{ id: 'linear', label: 'Linear', params: [] }], params: [{ id: 'sp_clean_zone', label: 'SP clean zone', type: 'number', default: -50, options: [], scope: 'input:sp' }, { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: -8.1, options: [], scope: 'input:sp' }] })
+    rememberUserNode({ ...userNodeFixture, id: 'sp_user', inputs: [{ id: 'sp', label: 'SP', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['sp'], curve_names: [], dataset_types: [] } }], methods: [{ id: 'linear', label: 'Linear', params: [] }], params: [{ id: 'sp_clean_zone', label: 'SP clean zone', type: 'number', default: -50, options: [], scope: 'input:sp', endpoint: 'min' }, { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: -8.1, options: [], scope: 'input:sp', endpoint: 'max' }] })
     const state = useWorkflowStore.getState()
     const workflowId = state.createWorkflow('Workflow')
     const scopeId = state.addNode(workflowId, 'scope', { x: 0, y: 0 })
@@ -104,7 +104,7 @@ describe('UserNodeEndpointPreview', () => {
   it('humanizes fallback method labels for generic user-node rows', async () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null }); clearUserNodeCache()
     useProjectStore.setState({ wells: [], refreshProjectBrowser: async () => undefined })
-    rememberUserNode({ ...userNodeFixture, id: 'sp_user', inputs: [{ id: 'sp', label: 'SP', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['sp'], curve_names: [], dataset_types: [] } }], methods: [], params: [{ id: 'sp_clean_zone', label: 'SP clean zone', type: 'number', default: -50, options: [], scope: 'input:sp' }, { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: -18.8, options: [], scope: 'input:sp' }] })
+    rememberUserNode({ ...userNodeFixture, id: 'sp_user', inputs: [{ id: 'sp', label: 'SP', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['sp'], curve_names: [], dataset_types: [] } }], methods: [], params: [{ id: 'sp_clean_zone', label: 'SP clean zone', type: 'number', default: -50, options: [], scope: 'input:sp', endpoint: 'min' }, { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: -18.8, options: [], scope: 'input:sp', endpoint: 'max' }] })
     const state = useWorkflowStore.getState()
     const workflowId = state.createWorkflow('Workflow')
     const scopeId = state.addNode(workflowId, 'scope', { x: 0, y: 0 })
@@ -133,7 +133,7 @@ describe('UserNodeEndpointPreview', () => {
   it('does not fall back to gamma rows when the scope contract has no SP matches', async () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null }); clearUserNodeCache()
     useProjectStore.setState({ wells: [], refreshProjectBrowser: async () => undefined })
-    rememberUserNode({ ...userNodeFixture, id: 'sp_user', inputs: [{ id: 'sp', label: 'SP', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['sp'], curve_names: [], dataset_types: [] } }], methods: [{ id: 'linear', label: 'Linear', params: [] }], params: [{ id: 'sp_clean_zone', label: 'SP clean zone', type: 'number', default: -50, options: [], scope: 'input:sp' }, { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: -18.8, options: [], scope: 'input:sp' }] })
+    rememberUserNode({ ...userNodeFixture, id: 'sp_user', inputs: [{ id: 'sp', label: 'SP', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['sp'], curve_names: [], dataset_types: [] } }], methods: [{ id: 'linear', label: 'Linear', params: [] }], params: [{ id: 'sp_clean_zone', label: 'SP clean zone', type: 'number', default: -50, options: [], scope: 'input:sp', endpoint: 'min' }, { id: 'sp_shale_zone', label: 'SP shale zone', type: 'number', default: -18.8, options: [], scope: 'input:sp', endpoint: 'max' }] })
     const state = useWorkflowStore.getState()
     const workflowId = state.createWorkflow('Workflow')
     const scopeId = state.addNode(workflowId, 'scope', { x: 0, y: 0 })

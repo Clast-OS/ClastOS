@@ -29,6 +29,7 @@ export interface UserNodeParam {
   min?: string | number | null; max?: string | number | null
   options: string[]
   scope?: string | null; method?: string | null
+  endpoint?: 'min' | 'max' | null
 }
 
 export interface UserNodeMethod {

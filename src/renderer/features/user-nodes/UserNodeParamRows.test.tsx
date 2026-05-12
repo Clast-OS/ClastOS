@@ -24,6 +24,13 @@ describe('UserNodeParamRows', () => {
     })
     expect(input?.value).toBe('2.65')
     expect(rows[0]?.default).toBe(2.65)
+    const endpoint = host.querySelector('select[aria-label="Endpoint"]') as HTMLSelectElement | null
+    act(() => {
+      if (!endpoint) return
+      endpoint.value = 'min'
+      endpoint.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(rows[0]?.endpoint).toBe('min')
     act(() => root.unmount())
   })
 })

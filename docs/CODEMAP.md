@@ -409,7 +409,7 @@ Tables split into `backend/database/tables/`:
   - Covers the exported `run_in_thread(...)` / `resume_in_thread(...)` bridge pausing on approval, resuming via persisted history, and falling back to the stored thread approval id even after the transient approval map/profile cache is cleared
 
 ## User Node Registry (backend/services/user_nodes/)
-- **models.py** — UI-defined user-node contract models: inputs, outputs, params, optional methods/param scopes, Python path, Wiki link, active state, and Agent execution permission
+- **models.py** — UI-defined user-node contract models: inputs, outputs, params, explicit endpoint roles, optional methods/param scopes, Python path, Wiki link, active state, and Agent execution permission
 - **record.py** — normalized registry record returned to API consumers, including methods, scope, code hash, validation errors, and `agent_visible`
 - **paths.py** — resolves the global library from `CLASTOS_USER_NODE_LIBRARY` or `~/ClastOS/UserNodes`, plus active project `UserNodes/`
 - **load.py** — parses `.node.json` contracts and validates linked Python files without executing them
@@ -437,7 +437,7 @@ Tables split into `backend/database/tables/`:
 ## User Nodes Frontend (src/renderer/features/user-nodes/)
 - **api.ts** — frontend client for list, dry-run, run-and-persist, and project contract save endpoints; normalizes numeric parameter drafts before contract save
 - **userNodeRegistryCache.ts** — in-memory cache of discovered/saved user-node contracts so workflow registration and canvas labels can resolve the saved editor name synchronously by id
-- **types.ts** — renderer mirror of user-node contracts, methods, scoped params, registry records, dry-run results, and editable numeric parameter drafts
+- **types.ts** — renderer mirror of user-node contracts, methods, scoped params, explicit endpoint roles, registry records, dry-run results, and editable numeric parameter drafts
 - **UserNodesSection.tsx** — read-only Settings panel showing discovered nodes, scope, validation state, and Agent visibility
 - **UserNodeCard.tsx** — per-node Settings card with validation state and edit entrypoint only; manual JSON test-run access is no longer exposed here
 - **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params`/`outputConfig` form for dry-runs and explicit run-and-save execution, rendering focused error/print/output sections instead of raw transport JSON
@@ -452,7 +452,7 @@ Tables split into `backend/database/tables/`:
 - **UserNodeEditorRunPanel.test.tsx** — jsdom coverage that editor Preview dry-runs and Run & Save persists outputs then refreshes the Project Browser
 - **UserNodeContractForm.tsx** — Settings contract editor shell for metadata, activation, Agent permission, and structured row sections; now relies on the parent properties panel for scrolling instead of creating a nested scroll container, and stacks Python Output directly beneath the source editors
 - **UserNodeIoRows.tsx** — structured input/output row editor with matching hints, tighter row density, and smaller action chrome
-- **UserNodeParamRows.tsx** — structured parameter row editor with defaults, units, min/max, select options, partial negative-number input support, and tighter row density
+- **UserNodeParamRows.tsx** — structured parameter row editor with defaults, units, min/max, select options, explicit endpoint role selection, partial negative-number input support, and tighter row density
 - **UserNodeSourceEditors.tsx** — source tabs plus Monaco sizing for Python/Wiki editors; height trimmed so the stacked output panel stays visible without crowding the editor
 - **UserNodeRunOutput.tsx** — scrollable output renderer with a viewport-capped height for the editor output panel
 - **userNodeContractArrays.ts** — small helpers and defaults for contract row editing
@@ -541,14 +541,14 @@ Tables split into `backend/database/tables/`:
 - **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs emitted outputs, hydrates from cached universes during refresh, and labels readiness for one target or multiple downstream nodes when a shared Scope fans out
 - **components/ReadinessCard.tsx** — Scope readiness/action card with target-aware copy for one downstream consumer or shared fan-out
 - **components/ReadinessCard.test.tsx** — jsdom/server-render coverage for downstream target labels in Scope readiness copy
-- **components/UserNodeWorkflowProperties.tsx** — generic workflow properties panel for user nodes; always renders Vshale-style Models/Config tabs, keeps user params in Models, normalizes the card header to a short uppercase title (for example `VShale from SP` → `VSHALE`), routes declared min/max-style endpoint params plus legacy `gr_min` / `gr_max` contracts to the inline override preview, batches endpoint param updates into one `params` patch so dropdown source changes persist, and keeps Config save/output-only
+- **components/UserNodeWorkflowProperties.tsx** — generic workflow properties panel for user nodes; always renders Vshale-style Models/Config tabs, keeps user params in Models, normalizes the card header to a short uppercase title (for example `VShale from SP` → `VSHALE`), routes explicitly declared endpoint params to the inline override preview, batches endpoint param updates into one `params` patch so dropdown source changes persist, and keeps Config save/output-only
 - **components/UserNodeParamGroups.tsx** — grouped user-node parameter controls shared by the Models tab, with the same uppercase low-tracking section header style as the main card
 - **components/UserNodeScopePreview.tsx** — Vshale-style Scope row preview for user-node Models, with tighter search input spacing, equal-width `minmax(0,1fr)` columns, low-tracking uppercase headers, left-aligned bold data cells, and uniform column gaps
 - **components/UserNodeEndpointPreview.tsx** — endpoint-style user-node scope editor for declared min/max-style params, with 9 source options, tighter control sizing, filtered row counts, apply/clear bulk actions, undo/redo history, per-zone propagation stored in `params.endpoint_overrides`, and atomic source/manual/value patching for SP-style clean/shale endpoint dropdowns
 - **components/resolveUserNodeEndpointRows.ts** — resolves endpoint-preview rows for user nodes from the declared Curve input requirement, falling back to the legacy Vshale row resolver when no scoped input match is available
 - **components/UserNodeEndpointPreviewRows.tsx** — inline declared-endpoint/method row table for endpoint-style user nodes, reusing the shared endpoint value cell behavior with equal-width `minmax(0,1fr)` columns, low-tracking headers, left-aligned bold row values, and uniform column spacing
 - **components/UserNodeMethodOverrideCell.tsx** — dynamic method context-menu cell for endpoint-style user-node row overrides, styled to match the bold table-value treatment and humanizing fallback ids like `linear` to `Linear`
-- **components/userNodeEndpointConfig.ts** — detects declared min/max-style user-node endpoint params including legacy `gr_min` / `gr_max`, captures optional `scope: input:<id>` ownership, seeds source state from contract defaults, and humanizes endpoint-source option labels
+- **components/userNodeEndpointConfig.ts** — detects explicit `endpoint: min|max` user-node params without name guessing, captures optional `scope: input:<id>` ownership, seeds source state from contract defaults, and humanizes endpoint-source option labels
 - **components/UserNodeParamControl.tsx** — Vshale-style scalar/select/toggle control for user-node workflow parameters, now with uppercase compact labels, tighter input sizing, and endpoint-source labels like `Global P5` / `Default 150`
 - **components/userNodePropertiesModel.ts** — helper for deriving user-node method choices, method params, and input-scoped parameter groups
 - **components/UserNodeWorkflowProperties.test.tsx** — renderer coverage for method tabs, methodless contracts, normalized uppercase card titles, Models-only params, Scope preview rows, and curve-output naming defaults

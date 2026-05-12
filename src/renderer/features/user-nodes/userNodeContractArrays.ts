@@ -32,6 +32,7 @@ export const emptyParam = (): UserNodeParam => ({
   min: null,
   max: null,
   options: [],
+  endpoint: null,
 })
 
 export const mapAt = <T>(items: T[], index: number, patch: Partial<T>) =>

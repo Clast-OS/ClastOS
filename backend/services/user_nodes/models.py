@@ -44,6 +44,7 @@ class NodeParam(BaseModel):
     options: list[str] = Field(default_factory=list)
     scope: str | None = None
     method: str | None = None
+    endpoint: Literal["min", "max"] | None = None
 
 
 class NodeMethod(BaseModel):
