@@ -118,8 +118,7 @@ describe('UserNodeWorkflowProperties', () => {
     act(() => root.unmount())
   })
 
-  it('autoruns after parameter changes when enabled', async () => {
-    vi.useFakeTimers()
+  it('uses the standard table for generic user-node parameters', async () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
     clearUserNodeCache()
     rememberUserNode(userNodeFixture)
@@ -131,18 +130,14 @@ describe('UserNodeWorkflowProperties', () => {
     document.body.appendChild(host)
     const root = createRoot(host)
     await act(async () => {
-      root.render(<UserNodeWorkflowProperties workflowId={workflowId} nodeId={nodeId} type="user_node:vsh" config={{ autoRun: true }} outputConfig={{ target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }} wells={[]} onChangeOutput={() => {}} />)
+      root.render(<UserNodeWorkflowProperties workflowId={workflowId} nodeId={nodeId} type="user_node:vsh" config={{}} outputConfig={{ target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }} wells={[]} onChangeOutput={() => {}} />)
       await Promise.resolve()
     })
-    const input = host.querySelector('input[type="number"]') as HTMLInputElement | null
-    expect(input?.value).toBe('10')
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(input, '12')
-      input!.dispatchEvent(new Event('input', { bubbles: true }))
-      vi.advanceTimersByTime(100)
-      await Promise.resolve()
-    })
-    expect(JSON.stringify(runCalls)).toContain(JSON.stringify([workflowId, nodeId]))
+    expect(host.textContent).toContain('GR Min')
+    expect(host.textContent).toContain('10')
+    expect(host.textContent).toContain('Default')
+    expect(host.textContent?.includes('Shared parameters')).toBe(false)
+    expect(Boolean(host.querySelector('input[type="number"]'))).toBe(false)
     act(() => root.unmount())
   })
 
@@ -179,33 +174,6 @@ describe('UserNodeWorkflowProperties', () => {
       await Promise.resolve()
     })
     expect(JSON.stringify(runCalls)).toContain(JSON.stringify([workflowId, nodeId]))
-    act(() => root.unmount())
-  })
-
-  it('keeps parameter changes manual when autorun is disabled', async () => {
-    vi.useFakeTimers()
-    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
-    clearUserNodeCache()
-    rememberUserNode(userNodeFixture)
-    apiState.nodes = [userNodeFixture]
-    const state = useWorkflowStore.getState()
-    const workflowId = state.createWorkflow('Workflow')
-    const nodeId = state.addNode(workflowId, 'user_node:vsh', { x: 0, y: 0 })
-    const host = document.createElement('div')
-    document.body.appendChild(host)
-    const root = createRoot(host)
-    await act(async () => {
-      root.render(<UserNodeWorkflowProperties workflowId={workflowId} nodeId={nodeId} type="user_node:vsh" config={{}} outputConfig={{ target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }} wells={[]} onChangeOutput={() => {}} />)
-      await Promise.resolve()
-    })
-    const input = host.querySelector('input[type="number"]') as HTMLInputElement | null
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(input, '14')
-      input!.dispatchEvent(new Event('input', { bubbles: true }))
-      vi.advanceTimersByTime(100)
-      await Promise.resolve()
-    })
-    expect(runCalls.length).toBe(0)
     act(() => root.unmount())
   })
 

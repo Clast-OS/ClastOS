@@ -30,10 +30,12 @@ def test_open_project_surfaces_sanitized_wal_failure(tmp_path, monkeypatch):
     project.mkdir()
     (project / "project.duckdb").write_text("")
     get_db.close()
+    previous_path = get_db._db_path
     monkeypatch.setattr(
         "database.connection.open_project_database",
         lambda _path, force=False: (_ for _ in ()).throw(RuntimeError(WAL_ERROR)),
     )
     with pytest.raises(RuntimeError, match="WAL recovery failed"):
         open_project(str(project))
+    assert get_db._db_path == previous_path
     get_db.close()

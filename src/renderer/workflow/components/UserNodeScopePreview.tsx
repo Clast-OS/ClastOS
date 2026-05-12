@@ -4,20 +4,17 @@ import type { UserNodeMethod, UserNodeParam } from '../../features/user-nodes/ty
 import type { Workflow } from '../types'
 import type { ScopeV1Contract } from '../contracts/scopeV1'
 import { filterScopeContract } from './targetScopeContract'
-import { UserNodeScopeCell } from './UserNodeScopeCell'
 
-interface Props { workflowId: string; nodeId: string; methods: UserNodeMethod[]; selectedMethod: string | null; params: UserNodeParam[]; values: Record<string, unknown>; onChange: (id: string, value: unknown, mode: 'debounced' | 'immediate') => void }
+interface Props { workflowId: string; nodeId: string; methods: UserNodeMethod[]; selectedMethod: string | null; params: UserNodeParam[]; values: Record<string, unknown> }
 interface Row { key: string; well: string; zone: string; dataset: string; curve: string }
-interface MethodColumn { key: string; label: string; kind: 'method'; value: string }
-interface ParamColumn { key: string; label: string; kind: 'param'; param: UserNodeParam }
-type Column = MethodColumn | ParamColumn
+interface Column { key: string; label: string; value: string }
 
-export function UserNodeScopePreview({ workflowId, nodeId, methods, selectedMethod, params, values, onChange }: Props) {
+export function UserNodeScopePreview({ workflowId, nodeId, methods, selectedMethod, params, values }: Props) {
   const workflow = useWorkflowStore((s) => s.getWorkflow(workflowId))
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query.trim().toLowerCase())
   const rows = useMemo(() => scopeRows(workflow, nodeId), [workflow, nodeId])
-  const columns = useMemo(() => modelColumns(methods, selectedMethod, params), [methods, params, selectedMethod])
+  const columns = useMemo(() => modelColumns(methods, selectedMethod, params, values), [methods, params, selectedMethod, values])
   const grid = { gridTemplateColumns: `repeat(${2 + columns.length}, minmax(0, 1fr))` }
   const filtered = useMemo(() => rows.filter((row) => rowText(row).includes(deferredQuery)), [deferredQuery, rows])
   return (
@@ -30,7 +27,7 @@ export function UserNodeScopePreview({ workflowId, nodeId, methods, selectedMeth
         </div>
         {filtered.map((row) => (
           <div key={row.key} className="grid gap-4 px-3 py-2 text-[11px] font-semibold text-slate-200 items-center" style={grid}>
-            <span className="min-w-0 truncate text-left">{row.well}</span><span className="min-w-0 truncate text-left">{row.zone}</span>{columns.map((column) => <Cell key={column.key} column={column} values={values} onChange={onChange} />)}
+            <span className="min-w-0 truncate text-left">{row.well}</span><span className="min-w-0 truncate text-left">{row.zone}</span>{columns.map((column) => <span key={column.key} className="min-w-0 truncate text-left">{column.value}</span>)}
           </div>
         ))}
       </div>
@@ -60,15 +57,16 @@ function rowText(row: Row) {
   return `${row.well} ${row.zone} ${row.dataset} ${row.curve}`.toLowerCase()
 }
 
-function modelColumns(methods: UserNodeMethod[], selected: string | null, params: UserNodeParam[]): Column[] {
+function modelColumns(methods: UserNodeMethod[], selected: string | null, params: UserNodeParam[], values: Record<string, unknown>): Column[] {
   const method = methods.find((item) => item.id === selected) ?? methods[0]
   return [
-    ...(method ? [{ key: 'method', label: 'Method', kind: 'method', value: method.label } satisfies MethodColumn] : []),
-    ...params.map((param) => ({ key: param.id, label: param.label || param.id, kind: 'param', param } satisfies ParamColumn)),
+    ...(method ? [{ key: 'method', label: 'Method', value: method.label }] : []),
+    ...params.map((param) => ({ key: param.id, label: param.label || param.id, value: valueText(values[param.id] ?? param.default) })),
   ]
 }
 
-function Cell({ column, values, onChange }: { column: Column; values: Record<string, unknown>; onChange: Props['onChange'] }) {
-  if (column.kind === 'method') return <span className="min-w-0 truncate text-left">{column.value}</span>
-  return <UserNodeScopeCell param={column.param} value={values[column.param.id] ?? column.param.default ?? null} onChange={(value, mode) => onChange(column.param.id, value, mode)} />
+function valueText(value: unknown) {
+  if (value == null || value === '') return '-'
+  if (typeof value === 'boolean') return value ? 'On' : 'Off'
+  return String(value)
 }

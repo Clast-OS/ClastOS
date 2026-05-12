@@ -88,7 +88,6 @@ export function UserNodeWorkflowProperties(props: Props) {
     if (autoRunMode) scheduleAutoRun(autoRunMode)
   }, [props.config, props.nodeId, props.workflowId, scheduleAutoRun, updateNodeConfig])
   const patchParams = useCallback((next: Record<string, unknown>) => patch({ params: { ...params, ...next } }, 'immediate'), [params, patch])
-  const patchParam = useCallback((id: string, value: unknown, autoRunMode: AutoRunMode) => patch({ params: { ...params, [id]: value } }, autoRunMode), [params, patch])
   useEffect(() => {
     if (!record) return
     const next = sanitizeParams(record, params)
@@ -115,7 +114,7 @@ export function UserNodeWorkflowProperties(props: Props) {
       {hasMethod && <label className="space-y-1 text-[11px] font-medium uppercase text-slate-300"><span>Method</span><select className="w-full rounded-[6px] border border-elevated bg-base px-2 py-1.5 text-[13px] font-medium text-slate-200" value={selected ?? ''} onChange={(event) => patchMethod(event.target.value, record, params, patch)}>{methods.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label>}
       {endpoint
         ? <UserNodeEndpointPreview workflowId={props.workflowId} nodeId={props.nodeId} node={record} descriptor={endpoint} methods={methods} selectedMethod={selected} values={params} onChange={patchParams} />
-        : <UserNodeScopePreview workflowId={props.workflowId} nodeId={props.nodeId} methods={methods} selectedMethod={selected} params={modelParams} values={params} onChange={patchParam} />}
+        : <UserNodeScopePreview workflowId={props.workflowId} nodeId={props.nodeId} methods={methods} selectedMethod={selected} params={modelParams} values={params} />}
     </div>}
   </div>
 }
