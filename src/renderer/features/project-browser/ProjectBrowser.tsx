@@ -6,7 +6,7 @@ import { useAppStore } from '../../shared/stores/appStore';
 import { useWorkspaceStore } from '../../stores/workspaceStore';
 import { useWorkflowStore } from '../../stores/workflowStore';
 import { fetchBackend } from '../../lib/fetchBackend';
-import { fetchSavedWorkflow } from '../../workflow/workflowLibrary';
+import { openSavedWorkflow } from '../../workflow/openSavedWorkflow';
 import WellNode from './components/WellNode';
 import SavedWorkflowSection from './components/SavedWorkflowSection';
 import ProjectContextMenu from './components/ProjectContextMenu';
@@ -85,16 +85,22 @@ const ProjectBrowser: React.FC = () => {
     const { handleOpenWell, handleCurveDragStart, handleDatasetDragStart, handleWellDragStart, handleCanvasDragStart, toggleNode, toggleNodeById, handleNodeClick, handleContextMenu, fetchFormationTops, canvasesForWell } = useProjectBrowserOpenActions(projectUnit, setActiveWell, openWellCanvasForWell, setCurrentView, setContextMenu, setSelectedNode, setDeleteConfirm, setExpandedNodes, setFormationTops, canvases, saveStatusByCanvasId);
     const { handleCurveInspect, handleDatasetInspect, handleWellInspect } = useProjectBrowserInspectActions(projectUnit, setActiveWell, setCurrentView, inspectProjectCurve, inspectProjectDataset, inspectProjectWell, activeProject);
     const handleOpenWorkflow = useCallback(async (workflow: SavedWorkflow) => {
-        const saved = await fetchSavedWorkflow(workflow.workflow_id);
-        upsertWorkflow(saved);
-        setActiveWorkflow(saved.id);
-        setSelectedNode(`workflow-${workflow.workflow_id}`);
-        setCurrentView('workflow');
-        openPlotInWorkspace('workflow', {
-            name: workflow.name,
-            config: { workflowId: workflow.workflow_id },
-        });
-    }, [openPlotInWorkspace, setActiveWorkflow, setCurrentView, upsertWorkflow]);
+        try {
+            const status = await openSavedWorkflow(workflow, {
+                openPlotInWorkspace,
+                refreshProjectBrowser,
+                setActiveWorkflow,
+                setCurrentView,
+                setSelectedNode,
+                upsertWorkflow,
+            });
+            if (status === 'missing') {
+                window.alert('That saved workflow could not be found. The workflow list has been refreshed.');
+            }
+        } catch (error) {
+            window.alert(error instanceof Error ? error.message : 'Failed to open saved workflow.');
+        }
+    }, [openPlotInWorkspace, refreshProjectBrowser, setActiveWorkflow, setCurrentView, upsertWorkflow]);
     const workflowsExpanded = expandedNodes['workflow-folder'] ?? true;
 
     return (
