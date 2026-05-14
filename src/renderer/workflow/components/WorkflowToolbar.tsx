@@ -44,6 +44,9 @@ export function WorkflowToolbar({ workflowId }: Props) {
           setSaving(true)
           void saveWorkflowDocument(workflow)
             .then(() => refreshProjectBrowser({ invalidateCanvas: false }))
+            .catch((error: unknown) => {
+              window.alert(error instanceof Error ? error.message : 'Failed to save workflow.')
+            })
             .finally(() => setSaving(false))
         }}
         className="flex items-center gap-1 rounded-[6px] border border-elevated px-3 py-1 text-xs text-white transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"

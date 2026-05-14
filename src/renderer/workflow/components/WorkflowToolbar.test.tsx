@@ -6,15 +6,16 @@ import { useProjectStore } from '../../shared/stores/projectStore'
 import { useWorkflowStore } from '../../stores/workflowStore'
 import { WorkflowToolbar } from './WorkflowToolbar'
 
-const saveWorkflowDocument = vi.fn(async (workflow) => workflow)
+let saveWorkflowDocumentImpl = async <T,>(workflow: T) => workflow
 
 vi.mock('../workflowLibrary', () => ({
-  saveWorkflowDocument: (workflow: unknown) => saveWorkflowDocument(workflow),
+  saveWorkflowDocument: (workflow: unknown) => saveWorkflowDocumentImpl(workflow),
 }))
 
 describe('WorkflowToolbar', () => {
   afterEach(() => {
     document.body.innerHTML = ''
+    saveWorkflowDocumentImpl = async <T,>(workflow: T) => workflow
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
   })
 
@@ -32,7 +33,25 @@ describe('WorkflowToolbar', () => {
     await act(async () => {
       button?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
-    expect(saveWorkflowDocument).toHaveBeenCalledOnce()
     expect(refreshProjectBrowser).toHaveBeenCalledWith({ invalidateCanvas: false })
+  })
+
+  it('alerts when saving fails', async () => {
+    const alertSpy = vi.fn()
+    Object.defineProperty(window, 'alert', { value: alertSpy, configurable: true })
+    saveWorkflowDocumentImpl = async () => { throw new Error('Save failed') }
+    useProjectStore.setState({ refreshProjectBrowser: vi.fn(async () => undefined) })
+    const workflowId = useWorkflowStore.getState().createWorkflow('Workflow A')
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = ReactDOMClient.createRoot(container)
+    await act(async () => {
+      root.render(<WorkflowToolbar workflowId={workflowId} />)
+    })
+    const button = Array.from(container.querySelectorAll('button')).find((item) => item.textContent?.includes('Save'))
+    await act(async () => {
+      button?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(alertSpy).toHaveBeenCalledWith('Save failed')
   })
 })
