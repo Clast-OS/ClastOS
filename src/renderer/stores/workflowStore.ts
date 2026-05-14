@@ -48,6 +48,16 @@ const filterRemovedNodes = (workflow: Workflow): Workflow => {
   const edges = workflow.edges.filter((edge) => nodeIds.has(edge.sourceNodeId) && nodeIds.has(edge.targetNodeId))
   return { ...workflow, nodes, edges, globalExecutionMode: getGlobalMode(nodes) }
 }
+const normalizeWorkflow = (workflow: Workflow): Workflow => filterRemovedNodes({
+  ...workflow,
+  lastNodeWidthPx: workflow.lastNodeWidthPx ?? DEFAULT_NODE_WIDTH_PX,
+  nodes: workflow.nodes.map((node) => ({
+    ...node,
+    config: normalizeNodeConfig(node.type, node.config),
+    outputConfig: { ...DEFAULT_OUTPUT_CONFIG, ...(node.outputConfig ?? {}) },
+    widthPx: clampNodeWidth(node.widthPx ?? DEFAULT_NODE_WIDTH_PX),
+  })),
+})
 
 interface WorkflowStore {
   workflows: Workflow[]
@@ -55,6 +65,7 @@ interface WorkflowStore {
   createWorkflow: (name: string) => string
   deleteWorkflow: (id: string) => void
   renameWorkflow: (id: string, name: string) => void
+  upsertWorkflow: (workflow: Workflow) => void
   setActiveWorkflow: (id: string | null) => void
   addNode: (
     workflowId: string,
@@ -196,6 +207,17 @@ export const useWorkflowStore = create<WorkflowStore>()(
         set((state) => ({
           workflows: updateWorkflow(state.workflows, id, (workflow) => touch(workflow, { name })),
         })),
+
+      upsertWorkflow: (workflow) =>
+        set((state) => {
+          const next = normalizeWorkflow(workflow)
+          const exists = state.workflows.some((entry) => entry.id === next.id)
+          return {
+            workflows: exists
+              ? state.workflows.map((entry) => (entry.id === next.id ? next : entry))
+              : [...state.workflows, next],
+          }
+        }),
 
       setActiveWorkflow: (id) => set({ activeWorkflowId: id }),
 

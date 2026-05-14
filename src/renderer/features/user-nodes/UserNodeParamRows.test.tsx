@@ -10,7 +10,7 @@ describe('UserNodeParamRows', () => {
     const host = document.createElement('div')
     const root = createRoot(host)
     let rows: UserNodeParam[] = [{ id: 'rhob_ma', label: 'RHOB matrix', type: 'number', default: null, unit: null, min: null, max: null, options: [] }]
-    const render = () => root.render(<UserNodeParamRows rows={rows} onChange={(next) => { rows = next; render() }} />)
+    const render = () => root.render(<UserNodeParamRows rows={rows} inputs={[{ id: 'nphi', label: 'NPHI', type: 'Curve', required: true, multiple: false, requirements: { dataset_types: [], measurements: ['neutron_porosity'], curve_names: [] } }]} onChange={(next) => { rows = next; render() }} />)
     act(render)
     const input = host.querySelector('input[aria-label="Default"]') as HTMLInputElement | null
     act(() => {
@@ -24,13 +24,14 @@ describe('UserNodeParamRows', () => {
     })
     expect(input?.value).toBe('2.65')
     expect(rows[0]?.default).toBe(2.65)
-    const endpoint = host.querySelector('select[aria-label="Endpoint"]') as HTMLSelectElement | null
+    const endpoint = host.querySelector('select[aria-label="Endpoint link"]') as HTMLSelectElement | null
     act(() => {
       if (!endpoint) return
-      endpoint.value = 'min'
+      endpoint.value = 'input:nphi'
       endpoint.dispatchEvent(new Event('change', { bubbles: true }))
     })
     expect(rows[0]?.endpoint).toBe('min')
+    expect(rows[0]?.scope).toBe('input:nphi')
     act(() => root.unmount())
   })
 })

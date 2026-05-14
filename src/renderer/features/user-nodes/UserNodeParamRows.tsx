@@ -1,12 +1,14 @@
 import { Plus, Trash2 } from 'lucide-react'
-import type { UserNodeParam } from './types'
+import type { UserNodeInput, UserNodeParam } from './types'
 import { emptyParam, joinList, mapAt, paramTypes, splitList } from './userNodeContractArrays'
 
 const fieldClass = 'h-9 min-w-0 rounded-[6px] border border-borderColor bg-base px-2 text-[13px] text-white'
-const rowClass = 'grid grid-cols-[120px_180px_112px_96px_72px_72px_72px_minmax(0,1fr)_116px_36px] items-center gap-1.5 rounded-[6px] border border-borderColor p-1.5'
+const endpointClass = 'h-9 min-w-0 rounded-[6px] border border-borderColor bg-base px-2 text-[12px] text-white'
+const rowClass = 'grid grid-cols-[112px_164px_104px_88px_64px_64px_64px_minmax(0,1fr)_168px_36px] items-center gap-1.5 rounded-[6px] border border-borderColor p-1.5'
 
 interface Props {
   rows: UserNodeParam[]
+  inputs: UserNodeInput[]
   onChange: (rows: UserNodeParam[]) => void
 }
 
@@ -26,10 +28,11 @@ const asDefault = (row: UserNodeParam, value: string): string | number | boolean
   return value
 }
 
-export function UserNodeParamRows({ rows, onChange }: Props) {
+export function UserNodeParamRows({ rows, inputs, onChange }: Props) {
   const add = () => onChange([...rows, emptyParam()])
   const remove = (index: number) => onChange(rows.filter((_, idx) => idx !== index))
   const update = (index: number, patch: Partial<UserNodeParam>) => onChange(mapAt(rows, index, patch))
+  const curveInputs = inputs.filter((input) => input.type === 'Curve')
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
@@ -52,10 +55,9 @@ export function UserNodeParamRows({ rows, onChange }: Props) {
             <input aria-label="Minimum" inputMode="decimal" value={valueText(row.min)} onChange={(event) => update(index, { min: asNumber(event.target.value) })} placeholder="min" className={fieldClass} />
             <input aria-label="Maximum" inputMode="decimal" value={valueText(row.max)} onChange={(event) => update(index, { max: asNumber(event.target.value) })} placeholder="max" className={fieldClass} />
             <input aria-label="Options" value={joinList(row.options)} onChange={(event) => update(index, { options: splitList(event.target.value) })} placeholder="options" className={fieldClass} />
-            <select aria-label="Endpoint" value={row.endpoint ?? ''} disabled={row.type !== 'number'} onChange={(event) => update(index, { endpoint: event.target.value === 'min' || event.target.value === 'max' ? event.target.value : null })} className={fieldClass}>
+            <select aria-label="Endpoint link" value={endpointValue(row, curveInputs)} disabled={row.type !== 'number'} onChange={(event) => update(index, endpointPatch(row, event.target.value, curveInputs))} className={endpointClass}>
               <option value="">not endpoint</option>
-              <option value="min">endpoint min</option>
-              <option value="max">endpoint max</option>
+              {curveInputs.map((input) => <option key={input.id} value={`input:${input.id}`}>{input.label || input.id}</option>)}
             </select>
             <button type="button" onClick={() => remove(index)} title="Remove parameter" className="flex h-9 items-center justify-center rounded-[6px] border border-borderColor text-text-secondary hover:bg-elevated"><Trash2 className="h-4 w-4" /></button>
           </div>
@@ -63,4 +65,22 @@ export function UserNodeParamRows({ rows, onChange }: Props) {
       ))}
     </div>
   )
+}
+
+function endpointValue(row: UserNodeParam, curveInputs: UserNodeInput[]) {
+  if (!row.endpoint) return ''
+  return row.scope ?? (curveInputs[0] ? `input:${curveInputs[0].id}` : '')
+}
+
+function endpointPatch(row: UserNodeParam, value: string, curveInputs: UserNodeInput[]): Partial<UserNodeParam> {
+  if (!value) return { endpoint: null, scope: null }
+  const fallbackScope = curveInputs[0] ? `input:${curveInputs[0].id}` : null
+  return { endpoint: inferEndpoint(row), scope: value || fallbackScope }
+}
+
+function inferEndpoint(row: UserNodeParam) {
+  if (row.endpoint === 'min' || row.endpoint === 'max') return row.endpoint
+  const text = `${row.id} ${row.label}`.toLowerCase()
+  if (/(max|shale|high|upper|top)/.test(text)) return 'max'
+  return 'min'
 }

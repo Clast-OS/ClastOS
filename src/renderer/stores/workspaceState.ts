@@ -25,7 +25,10 @@ export interface WorkspaceState {
   setPropertiesWidth: (w: number) => void
   toggleExplorer: () => void
   toggleProperties: () => void
-  openPlotInWorkspace: (plotType: string, workspaceId?: string) => void
+  openPlotInWorkspace: (
+    plotType: string,
+    options?: { name?: string; config?: unknown }
+  ) => void
 }
 
 export const DEFAULT_PANE_ID = 'pane-default'

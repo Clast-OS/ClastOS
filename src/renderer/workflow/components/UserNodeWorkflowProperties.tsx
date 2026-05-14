@@ -114,7 +114,7 @@ export function UserNodeWorkflowProperties(props: Props) {
       {hasMethod && <label className="space-y-1 text-[11px] font-medium uppercase text-slate-300"><span>Method</span><select className="w-full rounded-[6px] border border-elevated bg-base px-2 py-1.5 text-[13px] font-medium text-slate-200" value={selected ?? ''} onChange={(event) => patchMethod(event.target.value, record, params, patch)}>{methods.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label>}
       {endpoint
         ? <UserNodeEndpointPreview workflowId={props.workflowId} nodeId={props.nodeId} node={record} descriptor={endpoint} methods={methods} selectedMethod={selected} values={params} onChange={patchParams} />
-        : <UserNodeScopePreview workflowId={props.workflowId} nodeId={props.nodeId} methods={methods} selectedMethod={selected} params={modelParams} values={params} />}
+        : <UserNodeScopePreview workflowId={props.workflowId} nodeId={props.nodeId} node={record} methods={methods} selectedMethod={selected} params={modelParams} values={params} onChange={patchParams} />}
     </div>}
   </div>
 }
@@ -146,7 +146,8 @@ function panelTitle(record: UserNodeRecord) {
 
 function sanitizeParams(record: UserNodeRecord, params: Record<string, unknown>) {
   const endpoint = getUserNodeEndpointDescriptor(record)
-  const allowed = new Set([...userNodeParams(record).map((param) => param.id), ...Array.from(endpoint?.hiddenIds ?? []), 'endpoint_overrides'])
+  const numericIds = userNodeParams(record).flatMap((param) => param.type === 'number' ? [`${param.id}_source`, `${param.id}_manual`] : [])
+  const allowed = new Set([...userNodeParams(record).map((param) => param.id), ...numericIds, ...Array.from(endpoint?.hiddenIds ?? []), 'endpoint_overrides'])
   return Object.fromEntries(Object.entries(params).filter(([key]) => allowed.has(key)))
 }
 

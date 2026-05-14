@@ -32,6 +32,7 @@ export const emptyParam = (): UserNodeParam => ({
   min: null,
   max: null,
   options: [],
+  scope: null,
   endpoint: null,
 })
 

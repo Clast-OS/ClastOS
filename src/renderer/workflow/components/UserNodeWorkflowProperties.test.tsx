@@ -141,6 +141,61 @@ describe('UserNodeWorkflowProperties', () => {
     act(() => root.unmount())
   })
 
+  it('restores bulk actions and row overrides for generic numeric model params', async () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    clearUserNodeCache()
+    rememberUserNode({
+      ...userNodeFixture,
+      id: 'matrix_user',
+      inputs: [{ id: 'nphi', label: 'NPHI', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['neutron_porosity'], curve_names: [], dataset_types: [] } }],
+      params: [
+        { id: 'nphi_matrix', label: 'NPHI Matrix', type: 'number', default: 0, options: [], scope: 'input:nphi' },
+        { id: 'rhob_matrix', label: 'RHOB Matrix', type: 'number', default: 2.65, options: [], scope: 'input:nphi' },
+      ],
+    })
+    apiState.nodes = [{
+      ...userNodeFixture,
+      id: 'matrix_user',
+      inputs: [{ id: 'nphi', label: 'NPHI', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['neutron_porosity'], curve_names: [], dataset_types: [] } }],
+      params: [
+        { id: 'nphi_matrix', label: 'NPHI Matrix', type: 'number', default: 0, options: [], scope: 'input:nphi' },
+        { id: 'rhob_matrix', label: 'RHOB Matrix', type: 'number', default: 2.65, options: [], scope: 'input:nphi' },
+      ],
+    }]
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    const scopeId = state.addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const nodeId = state.addNode(workflowId, 'user_node:matrix_user', { x: 0, y: 0 })
+    state.addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: nodeId, targetPortId: 'scope' })
+    const selection = { well_ids: ['w1'], dataset_name_filter: ['Main'], curve_name_filter: ['NPHI'], interval: { mode: 'full_dataset' as const, zonation_dataset_id: null, zone_ids: [] } }
+    const requirement = { axis: 'measurement' as const, value: 'neutron_porosity', source: 'user_node_hint' as const }
+    state.updateNodeConfig(workflowId, scopeId, { selection, requirement })
+    state.updateNodeOutputs(workflowId, scopeId, { scope: { contract_version: '1.0', node: 'scope', emitted_at: '2026-05-06T00:00:00.000Z', requirement, selection, resolved: [{ well_id: 'w1', well_name: 'L05-06', dataset_id: 'd1', dataset_name: 'Main', curve_id: 'c1', curve_name: 'NPHI', measurement: 'neutron_porosity', point_count: 3, depth_range_md: [1000, 1002], zones: [] }], readiness: { status: 'ready', blockers: [], warnings: [] }, summary: 'ready' } })
+    const fetchMock = globalThis.fetch
+    Object.defineProperty(window, 'electronAPI', { value: { getBackendPort: async () => 8000 }, configurable: true })
+    globalThis.fetch = (async () => new Response(JSON.stringify({ depth: [1000, 1001, 1002], value: [0, 0.2, 0.35] }), { status: 200 })) as typeof fetch
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(<UserNodeWorkflowProperties workflowId={workflowId} nodeId={nodeId} type="user_node:matrix_user" config={{}} outputConfig={{ target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' }} wells={[]} onChangeOutput={() => {}} />)
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+    })
+    expect(host.textContent).toContain('Apply filtered')
+    expect(host.textContent).toContain('Undo')
+    expect(Array.from(host.querySelectorAll('label')).some((item) => item.textContent?.includes('NPHI Matrix'))).toBe(true)
+    const valueCell = Array.from(host.querySelectorAll('button')).find((item) => item.textContent === '0.00')
+    act(() => valueCell?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 20, clientY: 20 })))
+    expect(Array.from(document.body.querySelectorAll('button')).some((item) => item.textContent === 'Propagate zone')).toBe(true)
+    act(() => Array.from(host.querySelectorAll('button')).find((item) => item.textContent === 'Apply filtered')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const params = useWorkflowStore.getState().getWorkflow(workflowId)?.nodes.find((item) => item.id === nodeId)?.config.params as Record<string, unknown>
+    const overrides = params.endpoint_overrides as Record<string, Record<string, string>>
+    expect(overrides['w1:full']?.nphi_matrix_source).toBe('min_value')
+    expect(overrides['w1:full']?.rhob_matrix_source).toBe('min_value')
+    globalThis.fetch = fetchMock
+    act(() => root.unmount())
+  })
+
   it('runs select changes immediately when autorun is enabled', async () => {
     vi.useFakeTimers()
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })

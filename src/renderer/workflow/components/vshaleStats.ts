@@ -2,16 +2,15 @@ import type { EndpointSource } from './vshaleConfig'
 
 export interface EndpointStats { p5: number; p95: number; min_value: number; max_value: number; mean: number; median: number }
 const at = (values: number[], ratio: number) => values[Math.max(0, Math.min(values.length - 1, Math.round((values.length - 1) * ratio)))]
-const round = (value: number) => Math.round(value * 10) / 10
 export function computeEndpointStats(values: number[]) {
   const sorted = values.filter(Number.isFinite).sort((a, b) => a - b)
   if (!sorted.length) return null
   const mid = Math.floor(sorted.length / 2)
   return {
-    p5: round(at(sorted, 0.05)), p95: round(at(sorted, 0.95)),
-    min_value: round(sorted[0]), max_value: round(sorted[sorted.length - 1]),
-    mean: round(sorted.reduce((sum, value) => sum + value, 0) / sorted.length),
-    median: round(sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2),
+    p5: at(sorted, 0.05), p95: at(sorted, 0.95),
+    min_value: sorted[0], max_value: sorted[sorted.length - 1],
+    mean: sorted.reduce((sum, value) => sum + value, 0) / sorted.length,
+    median: sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2,
   } satisfies EndpointStats
 }
 export function sourceLabel(source: EndpointSource) {

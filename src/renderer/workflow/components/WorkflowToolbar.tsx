@@ -1,6 +1,8 @@
-import { Clock, Play, Zap } from 'lucide-react'
+import { Clock, Play, Save, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { runWorkflow } from '../runWorkflow'
+import { saveWorkflowDocument } from '../workflowLibrary'
+import { useProjectStore } from '../../shared/stores/projectStore'
 import { useWorkflowStore } from '../../stores/workflowStore'
 
 interface Props {
@@ -9,8 +11,10 @@ interface Props {
 
 export function WorkflowToolbar({ workflowId }: Props) {
   const [running, setRunning] = useState(false)
+  const [saving, setSaving] = useState(false)
   const getWorkflow = useWorkflowStore((state) => state.getWorkflow)
   const setAllNodesExecutionMode = useWorkflowStore((state) => state.setAllNodesExecutionMode)
+  const refreshProjectBrowser = useProjectStore((state) => state.refreshProjectBrowser)
   const workflow = workflowId ? getWorkflow(workflowId) : null
 
   if (!workflow) {
@@ -32,6 +36,20 @@ export function WorkflowToolbar({ workflowId }: Props) {
       >
         {allEager ? <Zap size={12} /> : <Clock size={12} />}
         {allEager ? 'Eager' : 'Lazy'}
+      </button>
+      <button
+        type="button"
+        disabled={saving}
+        onClick={() => {
+          setSaving(true)
+          void saveWorkflowDocument(workflow)
+            .then(() => refreshProjectBrowser({ invalidateCanvas: false }))
+            .finally(() => setSaving(false))
+        }}
+        className="flex items-center gap-1 rounded-[6px] border border-elevated px-3 py-1 text-xs text-white transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <Save size={12} />
+        {saving ? 'Saving' : 'Save'}
       </button>
       <button
         type="button"

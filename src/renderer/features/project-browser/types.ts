@@ -37,6 +37,13 @@ export interface Well {
     basin?: string | null;
 }
 
+export interface SavedWorkflow {
+    workflow_id: string;
+    name: string;
+    status: string;
+    created_at?: string | null;
+}
+
 export interface ContextMenuState {
     x: number;
     y: number;

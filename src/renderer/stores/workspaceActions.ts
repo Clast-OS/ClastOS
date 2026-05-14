@@ -59,7 +59,7 @@ export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
       ),
     })),
 
-    openPlotInWorkspace: (plotType: string) => {
+    openPlotInWorkspace: (plotType: string, options) => {
       const state = get()
       const registration = getPlotRegistration(plotType)
       if (!registration) return
@@ -83,7 +83,7 @@ export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
       if (tabsetId) {
         model.doAction(FlexActions.addNode({
           type: 'tab', id: tabId,
-          name: registration.displayName, component: plotType,
+          name: options?.name ?? registration.displayName, component: plotType, config: options?.config,
         }, tabsetId, DockLocation.CENTER, -1, true))
 
         set((s) => ({
@@ -103,7 +103,7 @@ export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
               type: 'tabset', weight: 100, active: true,
               children: [{
                 type: 'tab', id: tabId,
-                name: registration.displayName, component: plotType,
+                name: options?.name ?? registration.displayName, component: plotType, config: options?.config,
               }],
             }],
           },
