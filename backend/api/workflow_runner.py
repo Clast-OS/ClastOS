@@ -7,7 +7,12 @@ from api.workflow_models import (
     WorkflowSummaryResponse,
 )
 from database.connection import get_db
-from services.workflow_library import get_saved_workflow, list_saved_workflows, save_workflow
+from services.workflow_library import (
+    delete_saved_workflow,
+    get_saved_workflow,
+    list_saved_workflows,
+    save_workflow,
+)
 from workflow import get_manifest, run_store, run_workflow
 
 router = APIRouter(prefix="/workflow", tags=["workflow"])
@@ -64,6 +69,17 @@ def put_saved_workflow_instance(
         if request.workflow_id != workflow_id:
             raise HTTPException(status_code=400, detail="Workflow id mismatch.")
         return WorkflowDocumentResponse(**save_workflow(workflow_id, request.name, request.workflow_json))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.delete("/instances/{workflow_id}")
+def delete_saved_workflow_instance(workflow_id: str):
+    try:
+        delete_saved_workflow(workflow_id)
+        return {"status": "success"}
     except HTTPException:
         raise
     except Exception as exc:

@@ -29,3 +29,21 @@ it('offers a remove action for zone rows', async () => {
   expect(confirm).toEqual({ type: 'zone', name: 'Zone A', id: 'zone-1', nodeId: 'zone|dataset-1|zone-1', datasetId: 'dataset-1', topMd: 1000, baseMd: 1100 });
   await act(async () => root.unmount());
 });
+
+it('offers a delete action for saved workflows', async () => {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  let confirm: unknown = null;
+  await act(async () => root.render(
+    <ProjectContextMenu
+      contextMenu={{ x: 0, y: 0, type: 'workflow', node: { workflow_id: 'wf-1', name: 'Workflow A', status: 'saved' }, nodeId: 'workflow-wf-1' }}
+      onOpenWell={() => {}}
+      onSetDeleteConfirm={(value) => { confirm = value; }}
+      onClose={() => {}}
+    />,
+  ));
+  const button = host.querySelector('button[title="Delete Workflow"]') as HTMLButtonElement | null;
+  await act(async () => button?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  expect(confirm).toEqual({ type: 'workflow', name: 'Workflow A', id: 'wf-1', nodeId: 'workflow-wf-1' });
+  await act(async () => root.unmount());
+});

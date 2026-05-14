@@ -56,3 +56,18 @@ def test_projects_wells_includes_saved_workflows():
             "created_at": payload["workflows"][0]["created_at"],
         }
     ]
+
+
+def test_saved_workflow_delete_removes_it_from_project_listing():
+    seed_project()
+    client.put(
+        "/workflow/instances/wf-3",
+        json={"workflow_id": "wf-3", "name": "Workflow C", "workflow_json": {"id": "wf-3", "nodes": [], "edges": []}},
+    )
+    deleted = client.delete("/workflow/instances/wf-3")
+    assert deleted.status_code == 200
+    missing = client.get("/workflow/instances/wf-3")
+    assert missing.status_code == 404
+    response = client.get("/projects/wells")
+    assert response.status_code == 200
+    assert response.json()["workflows"] == []

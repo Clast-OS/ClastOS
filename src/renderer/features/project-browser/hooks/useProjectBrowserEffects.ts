@@ -52,6 +52,10 @@ export function useProjectBrowserEffects({ containerRef, activeProject, wells, w
             if (selectedNode.startsWith('well-')) {
                 const well = wells.find((w) => `well-${w.well_id}` === selectedNode);
                 if (well) { e.preventDefault(); setDeleteConfirm({ type: 'well', name: well.well_name, id: well.well_id, nodeId: selectedNode } as any); }
+            } else if (selectedNode.startsWith('workflow-')) {
+                const workflowId = selectedNode.replace('workflow-', '');
+                const workflow = workflows.find((item) => item.workflow_id === workflowId);
+                if (workflow) { e.preventDefault(); setDeleteConfirm({ type: 'workflow', name: workflow.name, id: workflowId, nodeId: selectedNode } as any); }
             } else if (selectedNode.startsWith('dataset-')) {
                 const dsId = selectedNode.replace('dataset-', '');
                 for (const well of wells) {
@@ -94,5 +98,5 @@ export function useProjectBrowserEffects({ containerRef, activeProject, wells, w
         };
         document.addEventListener('keydown', handleKeyDown);
         return () => document.removeEventListener('keydown', handleKeyDown);
-    }, [selectedNode, deleteConfirm, wells]);
+    }, [selectedNode, deleteConfirm, wells, workflows]);
 }

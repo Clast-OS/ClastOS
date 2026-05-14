@@ -94,3 +94,18 @@ def save_workflow(workflow_id: str, name: str, workflow_json: dict[str, Any]) ->
         "status": "saved",
         "created_at": str(created_at[0]) if created_at else None,
     }
+
+
+def delete_saved_workflow(workflow_id: str) -> None:
+    with get_db.locked_connection() as conn:
+        existing = conn.execute(
+            "SELECT 1 FROM workflow_instances WHERE workflow_id = ? AND project_id = ?",
+            [workflow_id, _project_id()],
+        ).fetchone()
+        if existing:
+            conn.execute(
+                "DELETE FROM workflow_instances WHERE workflow_id = ? AND project_id = ?",
+                [workflow_id, _project_id()],
+            )
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Workflow not found.")

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Eye, Trash2, Upload, Pencil } from 'lucide-react';
 import type { ContextMenuState, DeleteConfirm } from '../types';
-import type { Well, Dataset, Curve, ZoneNode } from '../types';
+import type { Well, Dataset, Curve, ZoneNode, SavedWorkflow } from '../types';
 import { useImportWizardStore } from '../../import-wizard';
 
 interface TopNode { value: string; curveId: string; depth: number; }
@@ -67,6 +67,14 @@ const ProjectContextMenu: React.FC<Props> = ({ contextMenu, onOpenWell, onSetDel
                 topMd: zoneNode.top_md,
                 baseMd: zoneNode.base_md,
             }),
+        });
+    } else if (type === 'workflow') {
+        const workflowNode = node as SavedWorkflow;
+        items.push({
+            icon: <Trash2 size={14} />,
+            title: 'Delete Workflow',
+            danger: true,
+            action: () => close({ type: 'workflow', name: workflowNode.name, id: workflowNode.workflow_id, nodeId }),
         });
     }
 
