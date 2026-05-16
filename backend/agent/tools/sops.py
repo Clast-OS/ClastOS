@@ -28,18 +28,22 @@ class SopExecuteInput(SopCommandInput):
 
 
 async def list_user_node_capabilities(_ctx: RunContext[AgentDeps]) -> dict:
+    """List active valid user-node capabilities discoverable in the active project."""
     return {"capabilities": list_capabilities()}
 
 
 async def search_user_node_capabilities(_ctx: RunContext[AgentDeps], params: CapabilitySearchInput) -> dict:
+    """Search user-node capabilities by intent, method, or measurement."""
     return {"capabilities": search_capabilities(params.model_dump())}
 
 
 async def list_sops_tool(_ctx: RunContext[AgentDeps]) -> dict:
+    """List project SOP definitions from the active project's UserSOPs folder."""
     return {"sops": list_sops()}
 
 
 async def resolve_sop_tool(_ctx: RunContext[AgentDeps], params: SopCommandInput) -> dict:
+    """Resolve a slash SOP command or alias, such as /VShale_for_CRAIGS."""
     sop = resolve_sop(params.command)
     if sop is None:
         raise ModelRetry("SOP was not found.")
@@ -47,11 +51,13 @@ async def resolve_sop_tool(_ctx: RunContext[AgentDeps], params: SopCommandInput)
 
 
 async def preview_sop_plan_tool(_ctx: RunContext[AgentDeps], params: SopCommandInput) -> dict:
+    """Preview an SOP execution plan without running or writing outputs."""
     with get_db.locked_connection() as conn:
         return preview_sop_plan(conn, params.command)
 
 
 async def execute_sop_plan_tool(_ctx: RunContext[AgentDeps], params: SopExecuteInput) -> dict:
+    """Execute a previously previewed SOP plan and persist declared outputs."""
     with get_db.locked_connection() as conn:
         return execute_sop_plan(conn, params.command, params.write_enabled)
 
