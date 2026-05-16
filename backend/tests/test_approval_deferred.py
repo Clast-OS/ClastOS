@@ -22,8 +22,9 @@ def test_run_turn_pauses_for_approval_and_resumes():
     tool = Tool(danger, requires_approval=True)
     first = asyncio.run(run_turn(profile, "hello", deps, first_push, tools=[tool], model=TestModel(call_tools=["danger"])))
     approval_id = first.output.approvals[0].tool_call_id
-    assert [kind for kind, _ in first_events] == ["tool", "approval_required"]
+    assert [kind for kind, _ in first_events] == ["tool", "approval_required", "assistant"]
     assert first_events[0][1]["status"] == "started"
+    assert "needs approval" in first_events[2][1]["content"]
     second_events = []
 
     async def second_push(kind, payload):

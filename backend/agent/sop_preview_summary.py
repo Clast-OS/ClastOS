@@ -12,6 +12,7 @@ def preview_summary(messages: Sequence[Any]) -> str | None:
     outputs = _outputs(steps)
     visuals = payload.get("visual_outputs") or []
     return "\n".join([
+        "I previewed the SOP only; no curves were written.",
         f"Status: `{payload.get('status', 'unknown')}`",
         f"Steps: {_steps(steps)}",
         f"Blockers: {_items(blockers) if blockers else 'none'}",

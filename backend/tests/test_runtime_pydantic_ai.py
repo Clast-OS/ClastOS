@@ -54,6 +54,7 @@ def test_run_turn_summarizes_sop_preview_tool_return():
     asyncio.run(run_turn(profile, "preview", deps, push, tools=[Tool(preview_sop_plan)], model=model))
 
     content = events[2][1]["content"]
+    assert "I previewed the SOP only; no curves were written." in content
     assert "Status: `ready`" in content
     assert "VShale from ND" in content
     assert "Expected curves: VSH_ND" in content

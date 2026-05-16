@@ -4,8 +4,10 @@ from pydantic_ai import Agent
 from pydantic_ai.messages import ModelMessage, ModelMessagesTypeAdapter
 from pydantic_ai.tools import DeferredToolRequests, DeferredToolResults
 
+from .approval_text import approval_text
 from .deps import AgentDeps
 from .model_factory import build_model
+from .sop_execution_summary import execution_summary
 from .sop_preview_summary import preview_summary
 from .streaming import approval_payload, event_stream_handler
 from .system_prompt import SYSTEM_PROMPT
@@ -46,6 +48,7 @@ async def run_turn(
         payload = approval_payload(result.output)
         if payload:
             await push("approval_required", payload)
+            await push("assistant", {"content": approval_text(payload), "tool_calls": []})
         return result
 
     # Detect whether any tool was executed this turn so we can provide a
@@ -55,7 +58,7 @@ async def run_turn(
             for p in getattr(m, "parts", []))
         for m in result.all_messages()
     )
-    text = preview_summary(result.all_messages()) or result.output or ("✓ Done." if tool_ran else "")
+    text = execution_summary(result.all_messages()) or preview_summary(result.all_messages()) or result.output or ("✓ Done." if tool_ran else "")
     if text:
         await push("assistant", {"content": text, "tool_calls": []})
     await push("done", {})
