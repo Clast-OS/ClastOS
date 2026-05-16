@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from services.sops.builtins import builtin_capability
-from services.sops.params import endpoint_params
+from services.sops.params import endpoint_params, policy_for_node
 from services.sops.registry import resolve_sop
 from services.sops.scope_build import build_scopes
 from services.sops.visuals import visual_specs
@@ -50,7 +50,7 @@ def _step(conn, node_ref: str, capabilities: dict, wells: list[str], zones: dict
         "name": capability["name"],
         "kind": kind,
         "permission": capability["permission"],
-        "params": endpoint_params(capability, sop.get("parameter_policy") or {}),
+        "params": endpoint_params(capability, policy_for_node(sop, node_ref, capability["node_id"])),
         "scopes": scopes,
         "outputs": capability["outputs"],
     }, blockers
