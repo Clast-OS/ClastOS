@@ -276,8 +276,11 @@ touches exactly ONE file. More than one file = wrong architecture.
 
 ## File Size Rules (non-negotiable)
 
-Maximum 80 lines per file. No exceptions.
-A file exceeding 80 lines must be split before committing.
+Maximum 80 lines per file. User-created nodes under a project
+`UserNodes/` folder are exempt because they are user artifacts and may be
+authored outside the ClastOS source tree. All ClastOS-owned files remain
+subject to this rule.
+A non-exempt file exceeding 80 lines must be split before committing.
 
 Every file exports exactly ONE of:
   - One pure function (equation, filter, QC check)
@@ -286,8 +289,8 @@ Every file exports exactly ONE of:
   - One React component
   - One Zustand store slice
 
-Only registry discovery files (__init__.py and index.ts) are
-exempt from the 80-line rule.
+Only registry discovery files (__init__.py and index.ts) and project
+`UserNodes/` artifacts are exempt from the 80-line rule.
 
 ---
 

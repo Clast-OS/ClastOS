@@ -9,6 +9,8 @@ def test_manifest_covers_live_domains():
     names = {item["name"] for item in manifest()}
     assert {"get_app_context", "list_wells", "read_curve_data", "list_canvases"} <= names
     assert {"edit_zones", "resolve_columns", "store_vault_file", "switch_view"} <= names
+    assert {"list_user_node_capabilities", "search_user_node_capabilities"} <= names
+    assert {"list_sops", "resolve_sop", "preview_sop_plan", "execute_sop_plan"} <= names
 
 
 def test_manifest_classifies_live_tool_kinds():
@@ -16,6 +18,7 @@ def test_manifest_classifies_live_tool_kinds():
     assert tool_kind("delete_zone_dataset") == "destructive"
     assert tool_kind("switch_view") == "read"
     assert tool_kind("navigate_to_well") == "read"
+    assert tool_kind("execute_sop_plan") == "operator"
 
 
 def test_tool_schemas_have_required_function_fields():

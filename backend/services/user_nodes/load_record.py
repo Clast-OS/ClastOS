@@ -16,7 +16,7 @@ def to_record(
     errors: list[str],
 ) -> UserNodeRecord:
     valid = len(errors) == 0
-    agent_visible = valid and contract.active and bool(wiki_path)
+    agent_visible = valid and contract.active
     return UserNodeRecord(
         id=contract.id, name=contract.name, category=contract.category, scope=scope,
         version=contract.version, code_hash=code_hash, python_entry=contract.python_entry,
