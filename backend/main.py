@@ -8,7 +8,7 @@ from database.pwls_sync import sync_pwls_in_background
 from services.db_orchestrator import get_orchestrator
 from services.janitor_scheduler import start_janitor
 from api import (
-    agent, auth, canvases, crossplot, curves, events,
+    agent, agent_commands, auth, canvases, crossplot, curves, events,
     formation_tops_compat, import_commit as import_commit_api,
     inventory as inventory_api, loading, project_items, project_trash,
     projects, scope as scope_api, user_nodes, vault,
@@ -27,6 +27,7 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(agent.router)
+app.include_router(agent_commands.router)
 app.include_router(projects.router)
 app.include_router(project_items.router)
 app.include_router(project_trash.router)

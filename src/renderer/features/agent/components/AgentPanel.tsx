@@ -6,6 +6,7 @@ import {
 import { refreshProjectBrowserForToolEvent } from '../agentProjectRefresh'
 import { dispatchAgentUiAction } from '../dispatchUiAction'
 import { providerNeedsSecret } from '../providerAuth'
+import { dispatchSlashCommand } from '../slashCommands'
 import type { AgentApproval, AgentEvent, AgentProfile, AgentThreadSummary, AgentUiAction, UiMessage } from '../types'
 import { useAppStore } from '../../../shared/stores/appStore'
 import { AgentComposer } from './AgentComposer'
@@ -137,14 +138,15 @@ export function AgentPanel() {
   // ── Send message ────────────────────────────────────────────────────────────
   const onSend = async (message: string) => {
     if (!profile || busy) return
-    if (providerNeedsSecret(profile.provider_kind) && !profile.has_secret) {
+    const isSlash = message.trim().startsWith('/')
+    if (!isSlash && providerNeedsSecret(profile.provider_kind) && !profile.has_secret) {
       setMessages((prev) => [
         ...prev,
         { id: msgId(), role: 'error', content: 'No API key is saved for the default provider. Open Settings → Model Providers, add the key, and update the profile.' },
       ])
       return
     }
-    if (!profile.model) {
+    if (!isSlash && !profile.model) {
       setMessages((prev) => [
         ...prev,
         { id: msgId(), role: 'error', content: 'No model is saved for the default provider. Open Settings → Model Providers, load or enter a model, then update the profile.' },
@@ -157,7 +159,10 @@ export function AgentPanel() {
     setPanelView('chat')
 
     try {
-      const { thread_id } = await startChat(profile.id, message, threadId ?? undefined)
+      const request = isSlash
+        ? dispatchSlashCommand(profile.id, message, threadId ?? undefined)
+        : startChat(profile.id, message, threadId ?? undefined)
+      const { thread_id } = await request
       const since = thread_id === threadId ? eventCountRef.current : 0
       setThreadId(thread_id)
       unsubRef.current?.()

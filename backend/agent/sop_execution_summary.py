@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from typing import Any, Sequence
 
 
@@ -15,13 +13,17 @@ def execution_summary_from_payload(payload: Any) -> str | None:
         return _blocked(payload)
     persisted = payload.get("persisted_outputs") or []
     well_count = _well_count(payload)
-    return "\n".join([
-        f"I executed the SOP. Status: `{payload.get('status', 'unknown')}`",
-        f"Completed scopes: {len(payload.get('results') or [])}",
-        f"Affected wells: {well_count}" if well_count else "Affected wells: none reported",
-        f"Persisted curves: {_persisted(persisted) if persisted else 'none'}",
-        f"Visual outputs: {_visuals(payload.get('visual_outputs') or [])}",
-    ])
+    scope_count = len(payload.get("results") or [])
+    curve_count = len(persisted)
+    curve_text = f" and saved {curve_count} curve{'' if curve_count == 1 else 's'}" + (
+        f": {_persisted(persisted)}" if persisted else ""
+    )
+    return (
+        f"Done, I ran the SOP successfully across {well_count or 'the selected'} "
+        f"well{'' if well_count == 1 else 's'} ({scope_count} execution "
+        f"scope{'' if scope_count == 1 else 's'}){curve_text}. "
+        f"Visual outputs: {_visuals(payload.get('visual_outputs') or [])}."
+    )
 
 
 def _last_execute(messages: Sequence[Any]) -> dict | None:
@@ -32,13 +34,11 @@ def _last_execute(messages: Sequence[Any]) -> dict | None:
                 found = getattr(part, "content", None)
     return found if isinstance(found, dict) else None
 
-
 def _unwrap(payload: Any) -> Any:
     if not isinstance(payload, dict):
         return payload
     nested = payload.get("execute_sop_plan") or payload.get("result")
     return nested if isinstance(nested, dict) else payload
-
 
 def _blocked(payload: dict) -> str:
     preview = payload.get("preview") or {}

@@ -35,9 +35,9 @@ def test_run_turn_summarizes_sop_execution_tool_return():
     asyncio.run(run_turn(profile, "execute", deps, push, tools=[Tool(execute_sop_plan)], model=model))
 
     content = events[2][1]["content"]
-    assert "I executed the SOP. Status: `done`" in content
-    assert "Completed scopes: 2" in content
-    assert "Affected wells: 2" in content
+    assert content.startswith("Done, I ran the SOP successfully")
+    assert "across 2 wells (2 execution scopes)" in content
+    assert "saved 3 curves" in content
     assert "VSH_SP (1)" in content
     assert "VSH_ND (2)" in content
 
@@ -65,4 +65,4 @@ def test_run_turn_summarizes_sop_from_tool_event_when_history_is_generic(monkeyp
     monkeypatch.setattr("agent.runtime.build_agent", lambda *_args, **_kwargs: AgentSpy())
     deps = AgentDeps(project_id=None, user={}, thread_id="t-1", active_project_path=None)
     asyncio.run(run_turn({"provider_kind": "ollama", "model": "gemma"}, "execute", deps, push))
-    assert events[-2][1]["content"].startswith("I executed the SOP.")
+    assert events[-2][1]["content"].startswith("Done, I ran the SOP successfully")
