@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pydantic_ai import RunContext
 from pydantic_ai.exceptions import ModelRetry
 
@@ -10,6 +10,7 @@ from services.sops import execute_sop_plan, list_sops, preview_sop_plan, resolve
 from services.user_nodes.capabilities import list_capabilities, search_capabilities
 
 from ._common import tool
+from .sop_target_inference import infer_sop_targets
 
 
 class CapabilitySearchInput(BaseModel):
@@ -21,7 +22,9 @@ class CapabilitySearchInput(BaseModel):
 
 class SopCommandInput(BaseModel):
     command: str
-    well_names_or_ids: list[str] | None = None
+    well_names_or_ids: list[str] | None = Field(
+        None, description="Specific target well names or UUIDs. Use ['all'] only for project-wide SOP runs."
+    )
 
 
 class SopExecuteInput(SopCommandInput):
@@ -54,13 +57,15 @@ async def resolve_sop_tool(_ctx: RunContext[AgentDeps], params: SopCommandInput)
 async def preview_sop_plan_tool(_ctx: RunContext[AgentDeps], params: SopCommandInput) -> dict:
     """Preview an SOP execution plan without running or writing outputs."""
     with get_db.locked_connection() as conn:
-        return preview_sop_plan(conn, params.command, params.well_names_or_ids)
+        targets = (params.get("well_names_or_ids") if isinstance(params, dict) else params.well_names_or_ids) or infer_sop_targets(conn, _ctx.deps.thread_id)
+        return preview_sop_plan(conn, params["command"] if isinstance(params, dict) else params.command, targets)
 
 
 async def execute_sop_plan_tool(_ctx: RunContext[AgentDeps], params: SopExecuteInput) -> dict:
     """Execute a previously previewed SOP plan and persist declared outputs."""
     with get_db.locked_connection() as conn:
-        return execute_sop_plan(conn, params.command, params.write_enabled, params.well_names_or_ids)
+        targets = (params.get("well_names_or_ids") if isinstance(params, dict) else params.well_names_or_ids) or infer_sop_targets(conn, _ctx.deps.thread_id)
+        return execute_sop_plan(conn, params["command"] if isinstance(params, dict) else params.command, params.get("write_enabled", True) if isinstance(params, dict) else params.write_enabled, targets)
 
 
 def get_sop_tools() -> list:
