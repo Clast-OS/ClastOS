@@ -6,7 +6,7 @@ import {
 import { refreshProjectBrowserForToolEvent } from '../agentProjectRefresh'
 import { dispatchAgentUiAction } from '../dispatchUiAction'
 import { providerNeedsSecret } from '../providerAuth'
-import { dispatchSlashCommand } from '../slashCommands'
+import { dispatchSlashCommand, hasSlashCommand } from '../slashCommands'
 import type { AgentApproval, AgentEvent, AgentProfile, AgentThreadSummary, AgentUiAction, UiMessage } from '../types'
 import { useAppStore } from '../../../shared/stores/appStore'
 import { AgentComposer } from './AgentComposer'
@@ -138,7 +138,7 @@ export function AgentPanel() {
   // ── Send message ────────────────────────────────────────────────────────────
   const onSend = async (message: string) => {
     if (!profile || busy) return
-    const isSlash = message.trim().startsWith('/')
+    const isSlash = hasSlashCommand(message)
     if (!isSlash && providerNeedsSecret(profile.provider_kind) && !profile.has_secret) {
       setMessages((prev) => [
         ...prev,

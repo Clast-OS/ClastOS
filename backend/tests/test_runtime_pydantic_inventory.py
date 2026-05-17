@@ -19,5 +19,5 @@ def test_run_turn_lists_wells_with_default_tool_registry(workflow_client):
     profile = {"provider_kind": "openrouter", "model": "demo", "api_key": "secret"}
     result = asyncio.run(run_turn(profile, "hello", deps, push, model=TestModel(call_tools=["list_wells"])))
     assert '"list_wells"' in result.output
-    assert '"A-1"' in events[2][1]["content"]
+    assert events[2][1]["content"].startswith("Current project has 2 active wells: A-1, B-1.")
     assert [kind for kind, _ in events] == ["tool", "tool", "assistant", "done"]

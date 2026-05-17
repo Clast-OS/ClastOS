@@ -21,11 +21,18 @@ export const dispatchSlashCommand = async (
   body: JSON.stringify({ profile_id: profileId, message, thread_id: threadId ?? null }),
 })
 
+export const hasSlashCommand = (text: string) => slashQuery(text) !== null
+
 export const filterSlashCommands = (commands: SlashCommand[], query: string) => {
-  const needle = query.trim().toLowerCase()
-  if (!needle.startsWith('/')) return []
+  const needle = slashQuery(query)?.toLowerCase()
+  if (!needle) return []
   return commands.filter((command) => {
     const text = `${command.trigger} ${command.type} ${command.desc}`.toLowerCase()
     return text.includes(needle.slice(1)) || command.trigger.toLowerCase().startsWith(needle)
   }).slice(0, 8)
+}
+
+const slashQuery = (text: string) => {
+  const match = /(?:^|\s)(\/[A-Za-z0-9_.:-]*)/.exec(text.trim())
+  return match?.[1] ?? null
 }

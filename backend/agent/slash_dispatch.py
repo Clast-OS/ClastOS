@@ -1,26 +1,29 @@
 from __future__ import annotations
 
+from agent.slash_parse import extract_slash_command
 from agent.sop_execution_summary import execution_summary_from_payload
+from agent.tool_summaries import datasets_summary, nodes_summary, wells_summary
 from database.project_entities import get_wells_with_datasets
 from services.sops import execute_sop_plan, resolve_sop
 from services.user_nodes.capabilities import list_capabilities
 
 
 def dispatch_slash(conn, message: str) -> dict:
-    command = message.strip()
+    command = extract_slash_command(conn, message)
     if resolve_sop(command):
         result = execute_sop_plan(conn, command, True)
         return _tool("execute_sop_plan", result, execution_summary_from_payload(result) or "SOP complete.")
     lowered = command.lower()
     if lowered == "/wells":
         wells = get_wells_with_datasets(conn)
-        return _plain("list_wells", {"wells": wells}, _wells_text(wells))
+        return _plain("list_wells", {"wells": wells}, wells_summary(wells))
     if lowered == "/datasets":
         wells = get_wells_with_datasets(conn)
-        return _plain("list_datasets", {"wells": wells}, _datasets_text(wells))
+        return _plain("list_datasets", {"wells": wells}, datasets_summary({"wells": wells}))
     if lowered == "/nodes":
         nodes = list_capabilities()
-        return _plain("list_user_node_capabilities", {"capabilities": nodes}, _nodes_text(nodes))
+        result = {"capabilities": nodes}
+        return _plain("list_user_node_capabilities", result, nodes_summary(nodes))
     if lowered.startswith("/well "):
         return _well(conn, command[6:].strip())
     if lowered.startswith("/dataset "):
@@ -36,22 +39,6 @@ def _tool(name: str, result: dict, assistant: str) -> dict:
 
 def _plain(name: str, result: dict, assistant: str) -> dict:
     return {"status": "done", "tool_name": name, "tool_result": result, "assistant": assistant}
-
-
-def _wells_text(wells: list[dict]) -> str:
-    names = ", ".join(str(w["well_name"]) for w in wells[:8])
-    tail = "" if len(wells) <= 8 else f", and {len(wells) - 8} more"
-    return f"I found {len(wells)} well{'' if len(wells) == 1 else 's'}: {names}{tail}."
-
-
-def _datasets_text(wells: list[dict]) -> str:
-    count = sum(len(w.get("datasets", [])) for w in wells)
-    return f"I found {count} dataset{'' if count == 1 else 's'} across {len(wells)} wells."
-
-
-def _nodes_text(nodes: list[dict]) -> str:
-    names = ", ".join(str(n.get("name") or n["node_id"]) for n in nodes[:6])
-    return f"I found {len(nodes)} active node command{'' if len(nodes) == 1 else 's'}: {names}."
 
 
 def _well(conn, name: str) -> dict:

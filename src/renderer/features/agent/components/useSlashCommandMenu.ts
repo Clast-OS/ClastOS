@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
-import { filterSlashCommands, listSlashCommands, type SlashCommand } from '../slashCommands'
+import {
+  filterSlashCommands, hasSlashCommand, listSlashCommands, type SlashCommand,
+} from '../slashCommands'
 
 export function useSlashCommandMenu(
   value: string,
@@ -10,7 +12,7 @@ export function useSlashCommandMenu(
   const [allCommands, setAllCommands] = useState<SlashCommand[]>([])
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
-  const active = value.trim().startsWith('/') && !disabled
+  const active = hasSlashCommand(value) && !disabled
   const commands = useMemo(() => filterSlashCommands(allCommands, value), [allCommands, value])
 
   useEffect(() => {

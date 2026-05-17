@@ -31,9 +31,25 @@ def test_agent_command_dispatch_returns_natural_result(workflow_client):
     thread_id = response.json()["thread_id"]
     thread = _wait_for_thread(workflow_client, thread_id)
     assistants = [m["content"] for m in thread["messages"] if m["role"] == "assistant"]
-    assert assistants == ["I found 2 wells: A-1, B-1."]
+    assert assistants == [
+        "Current project has 2 active wells: A-1, B-1. "
+        "You can run an SOP or node computation, display curves on the canvas, "
+        "or build crossplots and histograms from here."
+    ]
     tools = [e["payload"]["name"] for e in thread["events"] if e["kind"] == "tool"]
     assert tools == ["list_wells"]
+
+
+def test_agent_command_dispatch_extracts_embedded_slash_command(workflow_client):
+    response = workflow_client.post("/agent/commands/dispatch", json={
+        "profile_id": "slash-profile",
+        "message": "list /wells in project",
+    })
+
+    assert response.status_code == 200
+    thread = _wait_for_thread(workflow_client, response.json()["thread_id"])
+    assistants = [m["content"] for m in thread["messages"] if m["role"] == "assistant"]
+    assert assistants[0].startswith("Current project has 2 active wells: A-1, B-1.")
 
 
 def _wait_for_thread(client, thread_id: str) -> dict:
