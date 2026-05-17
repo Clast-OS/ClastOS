@@ -76,6 +76,11 @@ export function AgentPanel() {
       }
     } else if (kind === 'tool') {
       setToolEvents((prev) => [...prev, event])
+      const status = String(payload.status ?? '')
+      const callId = String(payload.tool_call_id ?? '')
+      if (['completed', 'rejected', 'error'].includes(status)) {
+        setPendingApproval((prev) => prev?.approval_id === callId ? null : prev)
+      }
       refreshProjectBrowserForToolEvent(event)
     } else if (kind === 'ui_action') {
       void dispatchAgentUiAction(payload as unknown as AgentUiAction)
@@ -96,6 +101,7 @@ export function AgentPanel() {
       busyRef.current = false
       setBusy(false)
     } else if (kind === 'done') {
+      setPendingApproval(null)
       // Only close subscription and clear busy for live turns.
       // During replay (onOpenThread, busy=false) we let the SSE stream close
       // naturally so all historical turns are fully replayed and eventCountRef

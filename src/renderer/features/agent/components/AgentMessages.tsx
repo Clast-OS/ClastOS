@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { approvalDetails, approvalSummary } from '../approvalDisplay'
 import type { AgentApproval, AgentEvent, UiMessage } from '../types'
 import { buildToolEventRows, type ToolEventRow } from './toolEventSummary'
 
@@ -111,6 +112,7 @@ function ApprovalCard({
   onReject: () => void
 }) {
   const isDestructive = approval.kind === 'destructive'
+  const details = approvalDetails(approval)
   return (
     <div
       className={`rounded-[6px] border p-3 ${
@@ -126,14 +128,14 @@ function ApprovalCard({
       </div>
       <div className="mb-0.5 font-mono text-sm font-medium text-white">{approval.name}</div>
 
-      {/* Human-readable preview if backend provided one */}
-      {approval.preview && (
-        <div className="mb-2 text-xs text-text-secondary">{approval.preview}</div>
-      )}
+      <div className="mb-2 text-xs text-text-secondary">{approvalSummary(approval)}</div>
 
-      <pre className="mb-3 max-h-36 overflow-auto rounded bg-base p-2 text-xs text-text-primary">
-        {JSON.stringify(approval.arguments, null, 2)}
-      </pre>
+      {Object.keys(details).length > 0 && (
+        <details className="mb-3 rounded bg-base p-2 text-xs text-text-primary">
+          <summary className="cursor-pointer text-text-secondary">Request details</summary>
+          <pre className="mt-2 max-h-28 overflow-auto">{JSON.stringify(details, null, 2)}</pre>
+        </details>
+      )}
       <div className="flex gap-2">
         <button
           onClick={onApprove}
