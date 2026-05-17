@@ -70,6 +70,6 @@ async def resume_turn(
     history: Sequence[ModelMessage], tools: Sequence[Any] | None = None, model: Any = None,
 ):
     return await run_turn(
-        profile, None, deps, push, tools=tools, history=history,
+        profile, "Continue after the tool approval decision.", deps, push, tools=tools, history=history,
         deferred=approval_results(approval_id, approved), model=model,
     )
