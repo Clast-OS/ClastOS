@@ -12,7 +12,7 @@ interface Props {
 export function AgentComposer({ disabled, busy, onSend, onCancel }: Props) {
   const [value, setValue] = useState('')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const slash = useSlashCommandMenu(value, setValue, onSend, disabled || busy)
+  const slash = useSlashCommandMenu(value, setValue, disabled || busy)
 
   const submit = async () => {
     const next = value.trim()

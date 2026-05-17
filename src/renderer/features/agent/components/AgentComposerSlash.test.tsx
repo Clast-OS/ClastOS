@@ -11,15 +11,16 @@ vi.mock('../slashCommands', () => ({
     { trigger: '/wells', type: 'Object', desc: 'List wells' },
   ]),
   filterSlashCommands: (commands: SlashCommand[], query: string) => {
-    const match = /(?:^|\s)(\/[A-Za-z0-9_.:-]*)/.exec(query.trim())
+    const match = /(?:^|\s)(\/[A-Za-z0-9_.:-]*)$/.exec(query)
     const needle = match?.[1].slice(1).toLowerCase() ?? ''
     return commands.filter((command) => command.trigger.toLowerCase().includes(needle))
   },
-  hasSlashCommand: (text: string) => /(?:^|\s)\/[A-Za-z0-9_.:-]*/.test(text.trim()),
+  hasSlashCommand: (text: string) => /(?:^|\s)\/[A-Za-z0-9_.:-]*$/.test(text),
+  insertSlashCommand: (text: string, trigger: string) => text.replace(/(^|\s)\/[A-Za-z0-9_.:-]*$/, `$1${trigger} `),
 }))
 
 describe('AgentComposer slash commands', () => {
-  it('shows filtered slash commands and executes the selected trigger', async () => {
+  it('shows filtered slash commands and inserts the selected trigger', async () => {
     const user = userEvent.setup()
     const onSend = vi.fn(async () => undefined)
     render(<AgentComposer disabled={false} busy={false} onCancel={vi.fn()} onSend={onSend} />)
@@ -27,12 +28,11 @@ describe('AgentComposer slash commands', () => {
     await user.type(screen.getByRole('textbox'), '/VSh')
     await user.click(await screen.findByText('/VShale_for_CRAIGS'))
 
-    await waitFor(() => {
-      expect(onSend).toHaveBeenCalledWith('/VShale_for_CRAIGS')
-    })
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('/VShale_for_CRAIGS ')
+    expect(onSend).not.toHaveBeenCalled()
   })
 
-  it('opens the slash menu when the command is embedded in text', async () => {
+  it('inserts slash commands into embedded prompt text', async () => {
     const user = userEvent.setup()
     const onSend = vi.fn(async () => undefined)
     render(<AgentComposer disabled={false} busy={false} onCancel={vi.fn()} onSend={onSend} />)
@@ -41,7 +41,8 @@ describe('AgentComposer slash commands', () => {
     await user.keyboard('{Enter}')
 
     await waitFor(() => {
-      expect(onSend).toHaveBeenCalledWith('/wells')
+      expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('list /wells ')
     })
+    expect(onSend).not.toHaveBeenCalled()
   })
 })

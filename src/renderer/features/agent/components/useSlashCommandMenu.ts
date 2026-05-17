@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import {
-  filterSlashCommands, hasSlashCommand, listSlashCommands, type SlashCommand,
+  filterSlashCommands, hasSlashCommand, insertSlashCommand, listSlashCommands, type SlashCommand,
 } from '../slashCommands'
 
 export function useSlashCommandMenu(
   value: string,
   setValue: (value: string) => void,
-  onSend: (message: string) => Promise<void>,
   disabled: boolean,
 ) {
   const [allCommands, setAllCommands] = useState<SlashCommand[]>([])
@@ -40,9 +39,8 @@ export function useSlashCommandMenu(
 
   const choose = (command: SlashCommand | undefined) => {
     if (!command) return
-    setValue('')
+    setValue(insertSlashCommand(value, command.trigger))
     setOpen(false)
-    void onSend(command.trigger)
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
