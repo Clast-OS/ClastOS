@@ -29,6 +29,12 @@ def test_tool_schemas_have_required_function_fields():
         assert fn["parameters"]["type"] == "object"
 
 
+def test_sop_execute_schema_accepts_target_wells():
+    schema = next(row for row in tool_schemas() if row["function"]["name"] == "execute_sop_plan")
+    props = schema["function"]["parameters"]["properties"]
+    assert "well_names_or_ids" in props
+
+
 def test_zone_canvas_and_ui_tools_work(workflow_client):
     well_id = invoke_tool("list_wells", {})["wells"][0]["well_id"]
     zone = invoke_tool("create_zone_dataset", {

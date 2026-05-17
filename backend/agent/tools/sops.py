@@ -21,6 +21,7 @@ class CapabilitySearchInput(BaseModel):
 
 class SopCommandInput(BaseModel):
     command: str
+    well_names_or_ids: list[str] | None = None
 
 
 class SopExecuteInput(SopCommandInput):
@@ -53,13 +54,13 @@ async def resolve_sop_tool(_ctx: RunContext[AgentDeps], params: SopCommandInput)
 async def preview_sop_plan_tool(_ctx: RunContext[AgentDeps], params: SopCommandInput) -> dict:
     """Preview an SOP execution plan without running or writing outputs."""
     with get_db.locked_connection() as conn:
-        return preview_sop_plan(conn, params.command)
+        return preview_sop_plan(conn, params.command, params.well_names_or_ids)
 
 
 async def execute_sop_plan_tool(_ctx: RunContext[AgentDeps], params: SopExecuteInput) -> dict:
     """Execute a previously previewed SOP plan and persist declared outputs."""
     with get_db.locked_connection() as conn:
-        return execute_sop_plan(conn, params.command, params.write_enabled)
+        return execute_sop_plan(conn, params.command, params.write_enabled, params.well_names_or_ids)
 
 
 def get_sop_tools() -> list:

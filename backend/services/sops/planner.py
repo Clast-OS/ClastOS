@@ -4,21 +4,21 @@ from services.sops.builtins import builtin_capability
 from services.sops.params import endpoint_params, policy_for_node
 from services.sops.registry import resolve_sop
 from services.sops.scope_build import build_scopes
+from services.sops.targets import resolve_well_ids
 from services.sops.visuals import visual_specs
 from services.sops.zones import zones_by_name
-from services.sops.curves import well_ids
 from services.user_nodes.capabilities import list_capabilities
 
 
-def preview_sop_plan(conn, command: str) -> dict:
+def preview_sop_plan(conn, command: str, well_names_or_ids: list[str] | None = None) -> dict:
     sop = resolve_sop(command)
     if sop is None:
         return {"status": "not_found", "blockers": [f"SOP {command!r} was not found."]}
     capabilities = {item["node_type"]: item for item in list_capabilities()}
     capabilities.update({item["node_id"]: item for item in list_capabilities()})
-    selected_wells = well_ids(conn)
+    selected_wells, blockers = resolve_well_ids(conn, well_names_or_ids)
     zones = zones_by_name(conn, _zone_dataset(sop))
-    blockers, steps = _zone_blockers(sop, zones), []
+    blockers, steps = [*blockers, *_zone_blockers(sop, zones)], []
     for node_ref in sop.get("allowed_nodes", []):
         step, errors = _step(conn, node_ref, capabilities, selected_wells, zones, sop)
         blockers.extend(errors)

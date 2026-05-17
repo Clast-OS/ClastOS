@@ -11,8 +11,10 @@ from services.user_nodes.workflow_input import build_workflow_request
 from workflow.spec import OutputConfigSpec
 
 
-def execute_sop_plan(conn, command: str, write_enabled: bool = True) -> dict:
-    preview = preview_sop_plan(conn, command)
+def execute_sop_plan(
+    conn, command: str, write_enabled: bool = True, well_names_or_ids: list[str] | None = None
+) -> dict:
+    preview = preview_sop_plan(conn, command, well_names_or_ids)
     if preview.get("status") != "ready":
         return {"status": "blocked", "preview": preview, "results": []}
     results, persisted = [], []

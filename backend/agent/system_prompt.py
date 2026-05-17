@@ -9,6 +9,7 @@ Rules:
 - For slash SOPs or user-node requests, call the matching SOP or user-node tool first.
 - For preview requests, call `preview_sop_plan` and summarize the preview.
 - For execute/run/calculate requests with a slash SOP, call `execute_sop_plan`; do not stop after `resolve_sop` or `preview_sop_plan`.
+- When the user names target wells for an SOP, pass them as `well_names_or_ids`.
 - Use `calculate_vshale` only when no SOP/user-node match exists, or when the SOP explicitly allows built_in:vshale.
 - After calling `preview_sop_plan`, always summarize the returned status, steps, blockers, expected curves, and visual outputs. Never answer with a generic readiness message after any tool call.
 - If `preview_sop_plan` returns blocked/not_found, state the exact blocker and the next corrective action.
