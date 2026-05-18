@@ -1,11 +1,9 @@
-from __future__ import annotations
-
 import logging
 
 from agent.deps import AgentDeps
 from agent.prompt_rules import BASE_PROMPT
+from agent.user_node_context import list_user_node_caps
 
-# Backward compat — SYSTEM_PROMPT == BASE_PROMPT
 SYSTEM_PROMPT = BASE_PROMPT
 
 logger = logging.getLogger(__name__)
@@ -21,7 +19,13 @@ def build_project_context(deps: AgentDeps, profile: dict | None = None, query_te
             conn = get_db.get_connection()
             well_count = conn.execute("SELECT COUNT(*) FROM wells WHERE is_active = TRUE").fetchone()[0]
             curve_count = conn.execute("SELECT COUNT(*) FROM curves WHERE is_active = TRUE").fetchone()[0]
-            parts.append(f"Project has {well_count} well(s) and {curve_count} curve(s).")
+            parts.append(f"Project has {well_count} well(s), {curve_count} curve(s).")
+            caps = list_user_node_caps()
+            if caps:
+                nd = [f"  {c['name']}  inputs=[{(', '.join(c['inputs']) if c['inputs'] else 'none')}]  params=[{(', '.join(p[0] for p in c['params']) if c['params'] else 'none')}]" for c in caps]
+                parts.append(f"User nodes ({len(caps)}):\n" + "\n".join(nd))
+            else:
+                parts.append("User nodes (0): none")
         except Exception as exc:
             logger.warning("build_project_context failed: %s", exc)
     if deps.current_well_id:

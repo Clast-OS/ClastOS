@@ -17,10 +17,10 @@ from .zones import get_zone_tools
 _DOMAIN_GROUPS: dict[str, list[Callable[[], list[Any]]]] = {
     "sop": [get_sop_tools, get_inventory_tools, get_curve_tools],
     "petrophysics": [get_petrophysics_tools, get_crossplot_tools],
-    "data": [get_inventory_tools, get_curve_tools, get_catalog_tools, get_import_tools],
+    "data": [get_inventory_tools, get_curve_tools, get_catalog_tools, get_import_tools, get_sop_tools],
     "canvas": [get_canvas_tools],
     "admin": [get_project_tools, get_vault_tools, get_metadata_tools, get_zone_tools, get_ui_action_tools],
-    "chat": [get_inventory_tools],
+    "chat": [get_inventory_tools, get_sop_tools],
 }
 
 

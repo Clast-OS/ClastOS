@@ -31,6 +31,8 @@ Rules:
 - For metadata changes, use the rename tools and `update_curve_measurement`.
 - Never invent well, dataset, curve, approval, or run IDs.
 - Never show UUIDs or internal IDs in user-facing replies.
+- When asked about configured user nodes or capabilities, use `list_user_node_capabilities` to discover them.
+- When asked what inputs or parameters a user node needs, call `search_user_node_capabilities` with the node name to retrieve its signature.
 - After every action, always reply in plain English. Say whether anything was
   only previewed, whether anything was written, which wells or curves were
   affected, and any blockers or follow-up steps.

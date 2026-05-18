@@ -25,7 +25,12 @@ def build_agent(profile: dict[str, Any], *, system_prompt: str = "", tools: Sequ
 def load_messages(raw: bytes | str | None) -> list[ModelMessage]:
     if not raw:
         return []
-    return ModelMessagesTypeAdapter.validate_json(raw.encode() if isinstance(raw, str) else raw)
+    messages: list[ModelMessage] = ModelMessagesTypeAdapter.validate_json(raw.encode() if isinstance(raw, str) else raw)
+    for msg in messages:
+        for part in getattr(msg, "parts", []):
+            if hasattr(part, "content") and part.content is None:
+                part.content = ""
+    return messages
 
 
 def approval_results(approval_id: str, approved: bool) -> DeferredToolResults:

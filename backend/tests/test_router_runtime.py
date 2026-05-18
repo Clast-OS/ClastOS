@@ -37,7 +37,7 @@ async def test_route_turn_valid_domain_narrows_tools():
         tools, domain, prompt = await _route_turn("list wells", PROFILE, [], None, None, None)
     assert domain == "data"
     assert prompt
-    assert len(tools) == 14
+    assert len(tools) == 20
 
 
 @pytest.mark.asyncio

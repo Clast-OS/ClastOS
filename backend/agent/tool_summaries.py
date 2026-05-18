@@ -38,9 +38,15 @@ def datasets_summary(value: dict) -> str:
 
 
 def nodes_summary(nodes: list[dict]) -> str:
-    names = _names([str(n.get("name") or n.get("node_id") or "") for n in nodes])
-    noun = "node command" if len(nodes) == 1 else "node commands"
-    return f"I found {len(nodes)} callable {noun}: {names}."
+    if not nodes:
+        return "No user nodes are configured in this project."
+    lines = [f"I found {len(nodes)} callable node command{'s' if len(nodes) > 1 else ''}:"]
+    for n in nodes[:5]:
+        name = n.get("name") or n.get("node_id") or "?"
+        ins = sorted(set(m for m in (n.get("input_measurements") or []) + (n.get("input_curve_names") or [])))
+        ps = [(p.get("id", ""), p.get("type", "")) for p in (n.get("params") or [])]
+        lines.append(f"  {name} — inputs=[{', '.join(ins) if ins else 'none'}], params=[{', '.join(f'{p[0]}:{p[1]}' for p in ps) if ps else 'none'}]")
+    return "\n".join(lines)
 
 
 def _names(values: list[str], limit: int = 8) -> str:

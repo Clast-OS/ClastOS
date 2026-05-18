@@ -5,10 +5,10 @@ FULL_TOOL_COUNT = len(get_tools())
 TOOL_COUNTS = {
     "sop": 15,
     "petrophysics": 4,
-    "data": 14,
+    "data": 20,
     "canvas": 5,
     "admin": 31,
-    "chat": 2,
+    "chat": 8,
 }
 
 

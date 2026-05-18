@@ -8,6 +8,7 @@ import { useBackendAuth } from './useBackendAuth';
 export function useAppInitialization() {
     const { backendStatus } = useBackendAuth();
     const currentProject = useProjectStore((s) => s.currentProject);
+    const currentProjectPath = useProjectStore((s) => s.currentProjectPath);
     const isRestoringProject = useProjectStore((s) => s.isRestoringProject);
     const restoreProjectFromPath = useProjectStore((s) => s.restoreProjectFromPath);
     const { canvases, resetCanvasState, loadCanvasesFromDB } = useCanvasStore(
@@ -22,6 +23,7 @@ export function useAppInitialization() {
     const [projectRestoreChecked, setProjectRestoreChecked] = useState(false);
     const [canvasRestoreChecked, setCanvasRestoreChecked] = useState(false);
     const hasAttemptedRestoreRef = useRef(false);
+    const hydratedProjectPathRef = useRef<string | null>(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -49,29 +51,43 @@ export function useAppInitialization() {
 
     useEffect(() => {
         if (!projectRestoreChecked) {
-            setCanvasRestoreChecked(false);
-            resetCanvasState();
+            setCanvasRestoreChecked(canvases.length > 0);
+            if (canvases.length === 0) {
+                resetCanvasState();
+            }
             return;
         }
         if (!currentProject) {
             setCanvasRestoreChecked(true);
-            resetCanvasState();
+            hydratedProjectPathRef.current = null;
+            if (canvases.length > 0) {
+                resetCanvasState();
+            }
             return;
         }
         let cancelled = false;
-        setCanvasRestoreChecked(false);
-        resetCanvasState();
+        const nextProjectPath = currentProject.location || currentProjectPath || null;
+        const sameProject = hydratedProjectPathRef.current === nextProjectPath;
+        const hasVisibleSession = canvases.length > 0;
+
+        setCanvasRestoreChecked(hasVisibleSession);
+        if (!sameProject && !hasVisibleSession) {
+            resetCanvasState();
+        }
         loadCanvasesFromDB()
             .catch((error: unknown) => {
                 console.error('Failed to load Well Canvases:', error);
             })
             .finally(() => {
-                if (!cancelled) setCanvasRestoreChecked(true);
+                if (!cancelled) {
+                    hydratedProjectPathRef.current = nextProjectPath;
+                    setCanvasRestoreChecked(true);
+                }
             });
         return () => {
             cancelled = true;
         };
-    }, [currentProject, loadCanvasesFromDB, projectRestoreChecked, resetCanvasState]);
+    }, [canvases.length, currentProject, currentProjectPath, loadCanvasesFromDB, projectRestoreChecked, resetCanvasState]);
 
     const getNextCanvasName = useCallback(() => {
         const usedIndexes = canvases
@@ -90,7 +106,7 @@ export function useAppInitialization() {
         showHomeSetup,
         handleHomeSetupComplete,
         isDragging,
-        isRestoringProject: isRestoringProject || !projectRestoreChecked || (!!currentProject && !canvasRestoreChecked),
+        isRestoringProject: isRestoringProject || !projectRestoreChecked || (!!currentProject && canvases.length === 0 && !canvasRestoreChecked),
         handleDragOver,
         handleDragLeave,
         handleDrop,
