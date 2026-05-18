@@ -5,29 +5,41 @@ import { createBackendManager } from './backendManager';
 import { devBackendPath, resolvePythonExecutable } from './pythonResolver';
 import type { ElectronStore } from './backendManagerTypes';
 
-let eventPollInterval: ReturnType<typeof setInterval> | null = null;
+let eventPollTimeout: ReturnType<typeof setTimeout> | null = null;
+let eventSubscriberCount = 0;
 
 const startEventPolling = () => {
-    if (eventPollInterval) return;
+    if (eventPollTimeout || eventSubscriberCount <= 0) return;
+    const schedule = (delayMs: number) => {
+        if (eventSubscriberCount <= 0) return;
+        eventPollTimeout = setTimeout(poll, delayMs);
+    };
     const poll = async () => {
+        eventPollTimeout = null;
+        if (!backendManager || !mainWindow || eventSubscriberCount <= 0) return;
         if (!backendManager || !mainWindow) return;
         try {
             const port = backendManager.getPort();
             const res = await fetch(`http://127.0.0.1:${port}/events/drain`);
-            if (!res.ok) return;
+            if (!res.ok) {
+                schedule(1000);
+                return;
+            }
             const events = (await res.json()) as { type: string; payload: unknown }[];
             for (const evt of events) {
                 mainWindow.webContents.send('clastos:event', evt.type, evt.payload);
             }
+            schedule(events.length > 0 ? 100 : 1000);
         } catch { /* backend not ready or connection dropped */ }
+        if (!eventPollTimeout) schedule(1000);
     };
-    eventPollInterval = setInterval(poll, 250);
+    schedule(1000);
 };
 
 const stopEventPolling = () => {
-    if (eventPollInterval) {
-        clearInterval(eventPollInterval);
-        eventPollInterval = null;
+    if (eventPollTimeout) {
+        clearTimeout(eventPollTimeout);
+        eventPollTimeout = null;
     }
 };
 
@@ -77,6 +89,14 @@ const createMainWindow = () => {
     ipcMain.handle('store:get', (_event, key) => store.get(key));
     ipcMain.handle('store:set', (_event, key, value) => store.set(key, value));
     ipcMain.handle('store:delete', (_event, key) => store.delete(key));
+    ipcMain.on('clastos:event-subscribe', () => {
+        eventSubscriberCount += 1;
+        startEventPolling();
+    });
+    ipcMain.on('clastos:event-unsubscribe', () => {
+        eventSubscriberCount = Math.max(0, eventSubscriberCount - 1);
+        if (eventSubscriberCount === 0) stopEventPolling();
+    });
 
     // Secrets encrypted with OS keychain via safeStorage
     ipcMain.handle('agent:setSecret', (_event, profileId: string, secret: string) => {
@@ -125,7 +145,6 @@ app.whenReady().then(async () => {
         const backendPath = app.isPackaged ? '' : devBackendPath();
         backendManager = createBackendManager(pythonExecutable, backendPath, store);
         await backendManager.start();
-        startEventPolling();
         createMainWindow();
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);

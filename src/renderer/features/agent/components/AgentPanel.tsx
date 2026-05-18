@@ -34,6 +34,7 @@ export function AgentPanel() {
   const [pendingApproval, setPendingApproval] = useState<AgentApproval | null>(null)
   const [busy, setBusy] = useState(false)
   const [panelView, setPanelView] = useState<PanelView>('chat')
+  const [threadsLoaded, setThreadsLoaded] = useState(false)
 
   const unsubRef = useRef<(() => void) | null>(null)
   const eventCountRef = useRef(0)
@@ -46,13 +47,15 @@ export function AgentPanel() {
   }, [])
 
   const loadThreads = useCallback(() => {
+    setThreadsLoaded(false)
     void listThreads().then((next) => {
       setThreads(next)
       if (!threadId) return
       const activeThread = next.find((item) => item.thread_id === threadId)
       if (activeThread) setAgentThread(activeThread.thread_id, activeThread.title)
-    }).catch(() => setThreads([]))
-  }, [setAgentThread, threadId])
+      else clearAgentThread()
+    }).catch(() => setThreads([])).finally(() => setThreadsLoaded(true))
+  }, [clearAgentThread, setAgentThread, threadId])
 
   useEffect(() => {
     if (open) {
@@ -131,10 +134,10 @@ export function AgentPanel() {
   }, [loadThreads])
 
   useEffect(() => {
-    if (!open || !threadId || unsubRef.current || busyRef.current) return
+    if (!open || !threadId || !threadsLoaded || unsubRef.current || busyRef.current) return
     if (messages.length > 0 || toolEvents.length > 0 || eventCountRef.current > 0) return
     unsubRef.current = subscribeToEvents(threadId, handleEvent, 0)
-  }, [handleEvent, messages.length, open, threadId, toolEvents.length])
+  }, [handleEvent, messages.length, open, threadId, threadsLoaded, toolEvents.length])
 
   // Re-establish a dropped SSE connection when the screen unlocks or the OS
   // wakes from sleep. Covers two paths:

@@ -2,12 +2,17 @@
 import { vi } from 'vitest'
 import { render, screen, act } from '../../../test-utils'
 import userEvent from '@testing-library/user-event'
-import { subscribeToEvents } from '../api'
+import { listThreads, subscribeToEvents } from '../api'
 import { AgentPanel } from './AgentPanel'
 import { useAppStore } from '../../../shared/stores/appStore'
 
+let threadSummaries: Array<{ thread_id: string; profile_id: string; title: string; created_at: number }> = []
+
 const subscribeMock = subscribeToEvents as typeof subscribeToEvents & {
   mock: { calls: Array<[string, (event: unknown) => void, number?]> }
+}
+const listThreadsMock = listThreads as typeof listThreads & {
+  mock: { calls: Array<[]> }
 }
 
 vi.mock('../api', () => {
@@ -21,7 +26,7 @@ vi.mock('../api', () => {
     auth_mode: 'api_key', base_url: '', model: 'llama3',
     stability: 'GA', is_default: true, has_secret: false,
   }]),
-    listThreads: vi.fn(async () => []),
+    listThreads: vi.fn(async () => threadSummaries),
   rejectAction: vi.fn(async () => ({ status: 'rejected' })),
     startChat: vi.fn(async () => ({ thread_id: 'thread-1', status: 'started' })),
   subscribeToEvents: vi.fn((_threadId, onEvent, since = 0) => {
@@ -58,11 +63,14 @@ vi.mock('./AgentComposer', () => ({
 Element.prototype.scrollIntoView = vi.fn()
 
 afterEach(() => {
+  threadSummaries = []
   subscribeMock.mock.calls.length = 0
+  listThreadsMock.mock.calls.length = 0
   useAppStore.setState({ agentPanelOpen: false, rightDockView: 'properties', agentThreadId: null, agentThreadTitle: '' })
 })
 describe('AgentPanel', () => {
   it('rehydrates the persisted active thread when reopened', async () => {
+    threadSummaries = [{ thread_id: 'thread-1', profile_id: 'profile-1', title: 'Saved thread', created_at: 1 }]
     useAppStore.setState({ agentPanelOpen: true, agentThreadId: 'thread-1', agentThreadTitle: 'Saved thread' })
 
     render(<AgentPanel />)
@@ -73,8 +81,19 @@ describe('AgentPanel', () => {
     expect(screen.getByText('Hello! How can I assist you today?')).toBeTruthy()
   })
 
+  it('clears a missing persisted thread instead of replaying a 404 subscription', async () => {
+    useAppStore.setState({ agentPanelOpen: true, agentThreadId: 'missing-thread', agentThreadTitle: 'Missing thread' })
+
+    render(<AgentPanel />)
+    await act(async () => { await Promise.resolve() })
+
+    expect(subscribeMock.mock.calls.length).toBe(0)
+    expect(useAppStore.getState().agentThreadId).toBe(null)
+  })
+
   it('subscribes from the current event count for follow-up turns', async () => {
     const user = userEvent.setup()
+    threadSummaries = [{ thread_id: 'thread-1', profile_id: 'profile-1', title: 'Saved thread', created_at: 1 }]
     useAppStore.setState({ agentPanelOpen: true })
 
     render(<AgentPanel />)
