@@ -36,7 +36,7 @@ mockedVi.mock('./AgentComposer', () => ({
 Element.prototype.scrollIntoView = vi.fn()
 
 afterEach(() => {
-  useAppStore.setState({ agentPanelOpen: false, agentThreadId: null, agentThreadTitle: '' })
+  useAppStore.setState({ agentPanelOpen: false, rightDockView: 'properties', agentThreadId: null, agentThreadTitle: '' })
   document.body.innerHTML = ''
 })
 

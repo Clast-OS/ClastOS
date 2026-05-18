@@ -14,15 +14,18 @@ interface Props {
 
 export default function PropertiesDock({ width, collapsed, onToggle, onResize }: Props) {
   const agentPanelOpen = useAppStore((s) => s.agentPanelOpen)
+  const rightDockView = useAppStore((s) => s.rightDockView)
   const setAgentPanelOpen = useAppStore((s) => s.setAgentPanelOpen)
+  const setRightDockView = useAppStore((s) => s.setRightDockView)
   const { onMouseDown } = useDockResize({ onResize, edge: 'left' })
+  const showAgentPanel = agentPanelOpen && rightDockView === 'agent'
   const showDock = !collapsed || agentPanelOpen
-  const title = agentPanelOpen ? 'Agent' : 'Properties'
+  const title = showAgentPanel ? 'Agent' : 'Properties'
 
   const handleToggle = () => {
-    if (agentPanelOpen) {
+    if (showAgentPanel) {
       setAgentPanelOpen(false)
-      if (!collapsed) onToggle()
+      if (!collapsed) setRightDockView('properties')
       return
     }
     onToggle()
@@ -60,7 +63,7 @@ export default function PropertiesDock({ width, collapsed, onToggle, onResize }:
           </button>
         </div>
         <div className="flex-1 overflow-hidden">
-          {agentPanelOpen ? <AgentPanel /> : <PropertiesDockContent />}
+          {showAgentPanel ? <AgentPanel /> : <PropertiesDockContent />}
         </div>
       </div>
     </div>

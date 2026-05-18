@@ -40,7 +40,7 @@ Element.prototype.scrollIntoView = vi.fn()
 
 afterEach(() => {
   queuedEvents = []
-  useAppStore.setState({ agentPanelOpen: false, agentThreadId: null, agentThreadTitle: '' })
+  useAppStore.setState({ agentPanelOpen: false, rightDockView: 'properties', agentThreadId: null, agentThreadTitle: '' })
 })
 
 describe('AgentPanel checkpoint rendering', () => {

@@ -59,7 +59,7 @@ Element.prototype.scrollIntoView = vi.fn()
 
 afterEach(() => {
   subscribeMock.mock.calls.length = 0
-  useAppStore.setState({ agentPanelOpen: false, agentThreadId: null, agentThreadTitle: '' })
+  useAppStore.setState({ agentPanelOpen: false, rightDockView: 'properties', agentThreadId: null, agentThreadTitle: '' })
 })
 describe('AgentPanel', () => {
   it('rehydrates the persisted active thread when reopened', async () => {

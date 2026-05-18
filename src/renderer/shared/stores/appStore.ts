@@ -4,11 +4,13 @@ import type { CanvasTheme } from '../../features/crossplot/types';
 import { electronStorage } from '../../lib/electronStorage';
 
 export type AppView = 'home' | 'wellCanvas' | 'analysis' | 'workflow' | 'settings';
+export type RightDockView = 'properties' | 'agent';
 
 interface AppState {
     currentView: AppView;
     backendPort: number | null;
     agentPanelOpen: boolean;
+    rightDockView: RightDockView;
     agentThreadId: string | null;
     agentThreadTitle: string;
     cursorDepth: number | null;
@@ -21,6 +23,7 @@ interface AppState {
     setCurrentView: (view: AppView) => void;
     setAgentPanelOpen: (open: boolean) => void;
     toggleAgentPanelOpen: () => void;
+    setRightDockView: (view: RightDockView) => void;
     setAgentThread: (threadId: string, title?: string) => void;
     clearAgentThread: () => void;
     setCursorDepth: (depth: number | null) => void;
@@ -36,6 +39,7 @@ export const useAppStore = create<AppState>()(
             currentView: 'home',
             backendPort: null,
             agentPanelOpen: false,
+            rightDockView: 'properties',
             agentThreadId: null,
             agentThreadTitle: '',
             cursorDepth: null,
@@ -46,8 +50,16 @@ export const useAppStore = create<AppState>()(
             selectionSource: null,
             selectionColor: '#8B5CF6',
             setCurrentView: (view) => set({ currentView: view }),
-            setAgentPanelOpen: (open) => set({ agentPanelOpen: open }),
-            toggleAgentPanelOpen: () => set((state) => ({ agentPanelOpen: !state.agentPanelOpen })),
+            setAgentPanelOpen: (open) => set((state) => ({
+                agentPanelOpen: open,
+                rightDockView: open ? 'agent' : state.rightDockView,
+            })),
+            toggleAgentPanelOpen: () => set((state) => {
+                if (!state.agentPanelOpen) return { agentPanelOpen: true, rightDockView: 'agent' };
+                if (state.rightDockView !== 'agent') return { rightDockView: 'agent' };
+                return { agentPanelOpen: false };
+            }),
+            setRightDockView: (view) => set({ rightDockView: view }),
             setAgentThread: (threadId, title = '') => set({ agentThreadId: threadId, agentThreadTitle: title }),
             clearAgentThread: () => set({ agentThreadId: null, agentThreadTitle: '' }),
             setCursorDepth: (depth) => set({ cursorDepth: depth }),
@@ -66,6 +78,7 @@ export const useAppStore = create<AppState>()(
             storage: createJSONStorage(() => electronStorage),
             partialize: (state) => ({
                 agentPanelOpen: state.agentPanelOpen,
+                rightDockView: state.rightDockView,
                 agentThreadId: state.agentThreadId,
                 agentThreadTitle: state.agentThreadTitle,
             }),
