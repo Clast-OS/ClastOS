@@ -4,7 +4,18 @@ import type { TrackScaleSnapshot } from './types'
 export const getActiveCanvas = (canvases: CanvasDocument[], activeCanvasId: string | null) =>
   canvases.find((canvas) => canvas.canvasId === activeCanvasId) ?? null
 
-export const getCurveIdByInstance = (
+export const getPrimaryWell = (canvas: CanvasDocument | null) => {
+  if (!canvas) return { wellId: null, wellName: null }
+  for (const panel of canvas.panels) {
+    for (const track of panel.tracks) {
+      const curve = track.curves[0]
+      if (curve) return { wellId: curve.wellId, wellName: curve.wellName }
+    }
+  }
+  return { wellId: null, wellName: null }
+}
+
+export const getCurveByInstance = (
   canvas: CanvasDocument | null,
   instanceId: string | null,
 ) => {
@@ -12,7 +23,7 @@ export const getCurveIdByInstance = (
   for (const panel of canvas.panels) {
     for (const track of panel.tracks) {
       const match = track.curves.find((curve) => curve.instanceId === instanceId)
-      if (match) return match.curveId
+      if (match) return { curveId: match.curveId, curveName: match.displayName ?? match.curveName }
     }
   }
   return null

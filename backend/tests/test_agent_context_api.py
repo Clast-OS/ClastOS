@@ -12,9 +12,10 @@ PAYLOAD = {
     "created_at": "2026-05-18T00:00:00Z",
     "source": "send_atomic",
     "project_context": {"project_id": "project-1", "active_view": "wellCanvas"},
-    "active_hierarchy": {"well_id": "well-1", "selected_curve_id": "curve-1"},
+    "active_hierarchy": {"well_id": "well-1", "well_name": "CRAIGS", "selected_curve_id": "curve-1", "selected_curve_name": "GR"},
     "viewport_state": {
         "visible_curve_ids": ["curve-1", "curve-2"],
+        "track_scales": {"inst-1": {"curve_id": "curve-1", "curve_name": "GR", "min": 0.0, "max": 150.0, "unit": "gAPI", "scale_type": "linear", "reversed": False}},
         "depth_range": {"top": 1000.0, "base": 1100.0, "unit": "ft"},
     },
     "selection_context": {"properties_type": "curve", "properties_target_id": "curve-1"},
@@ -27,7 +28,7 @@ def test_agent_context_round_trip():
     put = client.put("/agent/context", json=PAYLOAD)
     assert put.status_code == 200
     data = client.get("/agent/context").json()["snapshot"]
-    assert data["active_hierarchy"]["well_id"] == "well-1"
+    assert data["active_hierarchy"]["well_name"] == "CRAIGS"
     assert data["viewport_state"]["depth_range"]["unit"] == "ft"
 
 
@@ -44,4 +45,4 @@ def test_live_ui_snapshot_formats_for_runtime_injection():
     snapshot = agent_context_service.get_for_project(deps.project_id)
     text = build_ui_context(snapshot) if snapshot else ""
     assert "Live UI context:" in text
-    assert "Selected curve: curve-1" in text
+    assert "Selected curve: GR" in text

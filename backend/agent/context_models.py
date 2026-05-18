@@ -31,9 +31,11 @@ class ProjectContext(BaseModel):
 
 class ActiveHierarchy(BaseModel):
     well_id: str | None = None
+    well_name: str | None = None
     dataset_id: str | None = None
     selected_zone_id: str | None = None
     selected_curve_id: str | None = None
+    selected_curve_name: str | None = None
     selected_workflow_node_id: str | None = None
     canvas_id: str | None = None
 

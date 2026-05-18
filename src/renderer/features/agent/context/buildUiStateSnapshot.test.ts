@@ -49,7 +49,9 @@ describe('buildUiStateSnapshot', () => {
 
     expect(snapshot.project_context.project_id).toBe('project-1')
     expect(snapshot.active_hierarchy.well_id).toBe('well-1')
+    expect(snapshot.active_hierarchy.well_name).toBe('Well 1')
     expect(snapshot.active_hierarchy.selected_curve_id).toBe('curve-1')
+    expect(snapshot.active_hierarchy.selected_curve_name).toBe('GR')
     expect(snapshot.viewport_state.visible_curve_ids).toEqual(['curve-1'])
     expect(snapshot.viewport_state.depth_range).toEqual({ top: 1000, base: 1100, unit: 'ft' })
     expect(snapshot.selection_context.selected_node_id).toBe('node-1')

@@ -24,9 +24,11 @@ export interface UIStateSnapshot {
   }
   active_hierarchy: {
     well_id: string | null
+    well_name: string | null
     dataset_id: string | null
     selected_zone_id: string | null
     selected_curve_id: string | null
+    selected_curve_name: string | null
     selected_workflow_node_id: string | null
     canvas_id: string | null
   }
