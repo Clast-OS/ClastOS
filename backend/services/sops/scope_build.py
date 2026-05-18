@@ -4,7 +4,7 @@ from services.sops.curves import curve_rows
 from services.sops.requirements import node_requirements
 
 
-def build_scopes(conn, capability: dict, well_ids: list[str], zones: dict[str, list]) -> tuple[list[dict], list[str]]:
+def build_scopes(conn, capability: dict, well_ids: list[str], zones: dict[str, list]) -> tuple[list[dict], list[str], list[str]]:
     req_rows, blockers = [], []
     for req in node_requirements(capability):
         rows = curve_rows(conn, req, well_ids)
@@ -12,16 +12,19 @@ def build_scopes(conn, capability: dict, well_ids: list[str], zones: dict[str, l
             blockers.append(f"No curve found for {req['axis']}={req['value']}.")
         req_rows.append((req, rows))
     if blockers:
-        return [], blockers
-    scopes = []
+        return [], blockers, []
+    scopes, warnings = [], []
     for well_id in well_ids:
         selected = [_first_for_well(rows, well_id) for _, rows in req_rows]
         if any(row is None for row in selected):
+            missing = [f"{req['axis']}={req['value']}" for (req, _), row in zip(req_rows, selected) if row is None]
+            name = next((r["well_name"] for _, rows in req_rows for r in rows if r["well_id"] == well_id), well_id)
+            warnings.append(f"skipped well {name!r}: missing {', '.join(missing)}")
             continue
         scopes.extend(_zone_scopes(well_id, selected, zones.get(well_id, [])))
     if not scopes:
         blockers.append(f"No complete scope for {capability['name']}.")
-    return scopes, blockers
+    return scopes, blockers, warnings
 
 
 def _first_for_well(rows: list[dict], well_id: str) -> dict | None:

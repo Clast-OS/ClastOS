@@ -52,6 +52,24 @@ def test_agent_command_dispatch_extracts_embedded_slash_command(workflow_client)
     assert assistants[0].startswith("Current project has 2 active wells: A-1, B-1.")
 
 
+def test_agent_command_dispatch_creates_thread_with_project_id(workflow_client):
+    """Dispatch endpoint persists project_id on the thread for cross-thread recall."""
+    from agent.runtime_store import thread_store
+    from database.connection_project import get_active_project
+    response = workflow_client.post("/agent/commands/dispatch", json={
+        "profile_id": "slash-profile",
+        "message": "/wells",
+    })
+    assert response.status_code == 200
+    thread_id = response.json()["thread_id"]
+    _wait_for_thread(workflow_client, thread_id)
+    stored = thread_store.get(thread_id)
+    assert stored is not None
+    assert stored.get("project_id", "") != ""
+    active = get_active_project()
+    assert stored["project_id"] == active.get("project_id")
+
+
 def _wait_for_thread(client, thread_id: str) -> dict:
     for _ in range(40):
         thread = client.get(f"/agent/threads/{thread_id}").json()

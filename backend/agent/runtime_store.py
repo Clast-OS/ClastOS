@@ -69,6 +69,11 @@ class AgentThreadStore:
                     conn.execute("ALTER TABLE agent_threads ADD COLUMN approval_id TEXT")
                 except sqlite3.OperationalError:
                     pass
+            if "project_id" not in columns:
+                try:
+                    conn.execute("ALTER TABLE agent_threads ADD COLUMN project_id TEXT DEFAULT ''")
+                except sqlite3.OperationalError:
+                    pass
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(str(self._db_path), check_same_thread=False)
@@ -80,7 +85,7 @@ class AgentThreadStore:
         try:
             with self._connect() as conn:
                 rows = conn.execute(
-                    "SELECT thread_id, profile_id, created_at, title, model_messages_json, approval_id "
+                    "SELECT thread_id, profile_id, created_at, title, model_messages_json, approval_id, project_id "
                     "FROM agent_threads ORDER BY created_at DESC LIMIT 200"
                 ).fetchall()
                 for row in rows:
@@ -96,6 +101,7 @@ class AgentThreadStore:
                     self._threads[tid] = {
                         "thread_id": tid,
                         "profile_id": row["profile_id"],
+                        "project_id": row["project_id"] or "",
                         "title": row["title"] or "",
                         "created_at": row["created_at"],
                         "messages": [json.loads(r["content"]) for r in msg_rows],
@@ -109,12 +115,13 @@ class AgentThreadStore:
 
     # ── Public API ────────────────────────────────────────────────────────────
 
-    def create(self, profile_id: str, thread_id: Optional[str] = None) -> dict[str, Any]:
+    def create(self, profile_id: str, thread_id: Optional[str] = None, project_id: str = "") -> dict[str, Any]:
         tid = thread_id or str(uuid.uuid4())
         now = time.time()
         thread: dict[str, Any] = {
             "thread_id": tid,
             "profile_id": profile_id,
+            "project_id": project_id,
             "title": "",
             "messages": [],
             "events": [],
@@ -128,8 +135,8 @@ class AgentThreadStore:
         try:
             with self._connect() as conn:
                 conn.execute(
-                    "INSERT OR REPLACE INTO agent_threads (thread_id, profile_id, created_at, title) VALUES (?, ?, ?, ?)",
-                    [tid, profile_id, now, ""],
+                    "INSERT OR REPLACE INTO agent_threads (thread_id, profile_id, created_at, title, project_id) VALUES (?, ?, ?, ?, ?)",
+                    [tid, profile_id, now, "", project_id],
                 )
         except Exception:
             pass
@@ -146,6 +153,7 @@ class AgentThreadStore:
                 {
                     "thread_id": t["thread_id"],
                     "profile_id": t["profile_id"],
+                    "project_id": t.get("project_id", ""),
                     "title": t.get("title") or "",
                     "created_at": t.get("created_at", 0),
                 }
@@ -203,6 +211,17 @@ class AgentThreadStore:
         try:
             with self._connect() as conn:
                 conn.execute("UPDATE agent_threads SET title = ? WHERE thread_id = ?", [title, thread_id])
+        except Exception:
+            pass
+
+    def set_project_id(self, thread_id: str, project_id: str) -> None:
+        with self._lock:
+            thread = self._threads.get(thread_id)
+            if thread is not None:
+                thread["project_id"] = project_id
+        try:
+            with self._connect() as conn:
+                conn.execute("UPDATE agent_threads SET project_id = ? WHERE thread_id = ?", [project_id, thread_id])
         except Exception:
             pass
 

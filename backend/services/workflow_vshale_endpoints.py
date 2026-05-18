@@ -34,6 +34,9 @@ def stats(values: np.ndarray) -> dict[str, float] | None:
     }
 
 
+_VALID_SOURCES = {"manual", "default_10", "default_150", "p5", "p95", "min_value", "max_value", "mean", "median"}
+
+
 def resolve_endpoint(
     kind: str,
     config: dict[str, Any],
@@ -54,13 +57,13 @@ def resolve_endpoint(
         return _stat(global_, "p5", "Global P5")
     if source == "global_p95":
         return _stat(global_, "p95", "Global P95")
+    if source not in _VALID_SOURCES:
+        raise ValueError(f"Unknown GR {kind} source '{source}'. Valid: {', '.join(sorted(_VALID_SOURCES))}.")
     return _stat(local, source, source)
 
 
 def _at(values: np.ndarray, ratio: float) -> float:
-    idx = int(round((len(values) - 1) * ratio))
-    idx = max(0, min(len(values) - 1, idx))
-    return float(values[idx])
+    return float(np.percentile(values, ratio * 100, method="linear"))
 
 
 def _stat(source: dict[str, float] | None, key: str, label: str) -> float:

@@ -6,10 +6,13 @@ from agent.error_text import provider_error_text
 from agent.runtime_store import thread_store
 from agent.slash_dispatch import dispatch_slash
 from database.connection import get_db
+from database.connection_project import get_active_project
 
 
 def run_slash_in_thread(profile_id: str, thread_id: str, message: str) -> None:
-    thread_store.get(thread_id) or thread_store.create(profile_id, thread_id)
+    active = get_active_project()
+    project_id = active.get("project_id", "")
+    thread_store.get(thread_id) or thread_store.create(profile_id, thread_id, project_id=project_id)
     thread_store.reset_done(thread_id)
     _user(thread_id, message)
     try:

@@ -82,6 +82,13 @@ export function AgentPanel() {
         setPendingApproval((prev) => prev?.approval_id === callId ? null : prev)
       }
       refreshProjectBrowserForToolEvent(event)
+    } else if (kind === 'checkpoint') {
+      const count = payload.count as number
+      const tools = payload.tools as Array<{ tool: string }> | undefined
+      const summary = tools && tools.length > 0 ? `Completed ${count} step${count > 1 ? 's' : ''}: ${tools.map((t) => t.tool).join(', ')}` : ''
+      if (summary) {
+        setMessages((prev) => [...prev, { id: msgId(), role: 'checkpoint', content: summary }])
+      }
     } else if (kind === 'ui_action') {
       void dispatchAgentUiAction(payload as unknown as AgentUiAction)
     } else if (kind === 'approval_required') {

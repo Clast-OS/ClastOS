@@ -50,7 +50,7 @@ def test_chat_loop_runs_and_resumes_deferred_turn(monkeypatch):
         return _Result('{"danger":"ok:a"}', message_history)
     monkeypatch.setattr("agent.chat_loop.run_turn", fake_run_turn)
     monkeypatch.setattr("agent.chat_loop.resume_turn", fake_resume_turn)
-    monkeypatch.setattr("agent.chat_loop.get_active_project", lambda: {})
+    monkeypatch.setattr("agent.chat_helpers.get_active_project", lambda: {})
     monkeypatch.setattr("agent.chat_loop.get_profile", lambda _profile_id: {"id": "p-1"})
     thread_id = f"t-{uuid.uuid4()}"
     run_in_thread({"id": "p-1"}, thread_id, "hello")

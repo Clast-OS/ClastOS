@@ -11,10 +11,13 @@ from agent import (
     delete_profile, get_profile, list_models, manifest, provider_defs,
     resume_in_thread, run_in_thread, thread_store, upsert_profile,
 )
+from agent.slash_loop import run_slash_in_thread
+from agent.slash_parse import has_slash_command
 from api.agent_models import (
     AgentChatBody, AgentChatResponse, AgentConnectBody,
     AgentModelsBody, AgentOauthBody, AgentProfileBody, AgentProfilePatch,
 )
+from database.connection_project import get_active_project
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
@@ -96,12 +99,19 @@ def get_agent_manifest():
 @router.post("/chat", response_model=AgentChatResponse)
 async def post_agent_chat(body: AgentChatBody):
     profile = get_profile(body.profile_id)
-    # Inject api_key from request if renderer passed it (secure-storage path)
     if body.api_key:
         profile = {**profile, "api_key": body.api_key}
-    thread = thread_store.get(body.thread_id or "") or thread_store.create(profile["id"])
+    active = get_active_project()
+    thread = thread_store.get(body.thread_id or "") or thread_store.create(profile["id"], project_id=active.get("project_id", ""))
     thread_id = thread["thread_id"]
     thread_store.reset_done(thread_id)
+
+    message = body.message.strip()
+    if has_slash_command(message) and active.get("project_id"):
+        loop = asyncio.get_event_loop()
+        loop.run_in_executor(None, run_slash_in_thread, profile["id"], thread_id, message)
+        return AgentChatResponse(thread_id=thread_id, status="started")
+
     loop = asyncio.get_event_loop()
     loop.run_in_executor(None, run_in_thread, profile, thread_id, body.message)
     return AgentChatResponse(thread_id=thread_id, status="started")

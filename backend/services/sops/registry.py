@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
 from .paths import sop_root
+
+logger = logging.getLogger(__name__)
 
 
 def list_sops() -> list[dict]:
@@ -26,7 +29,8 @@ def resolve_sop(command: str) -> dict | None:
 def _load(path: Path) -> dict | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError) as e:
+        logger.warning("Malformed SOP file %s: %s", path, e)
         return None
     return {**data, "path": str(path)}
 

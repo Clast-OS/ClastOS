@@ -8,3 +8,6 @@ class AgentDeps:
     user: dict[str, Any]
     thread_id: str
     active_project_path: str | None
+    profile_id: str | None = None
+    current_well_id: str | None = None
+    current_canvas_id: str | None = None

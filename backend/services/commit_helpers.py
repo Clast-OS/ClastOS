@@ -11,7 +11,7 @@ def bulk_insert_curve_data(conn, curve_id: str, depths, values, flags, unit: str
         "depth": depths,
         "depth_original": depths,
         "value": np.where(np.isnan(values), 0.0, values).astype(float),
-        "value_original": np.where(np.isnan(values), 0.0, values).astype(float),
+        "value_original": values.astype(float),
         "unit_original": np.full(len(values), unit, dtype=object),
         "quality_flag": flags,
     }

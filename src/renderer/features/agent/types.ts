@@ -70,10 +70,9 @@ export interface ChatStartResponse {
   status: string
 }
 
-/** Rendered UI message (built from event stream, not raw thread messages) */
 export interface UiMessage {
   id: string
-  role: 'user' | 'assistant' | 'tool' | 'error'
+  role: 'user' | 'assistant' | 'tool' | 'checkpoint' | 'error'
   content: string
   toolName?: string
   toolCallId?: string

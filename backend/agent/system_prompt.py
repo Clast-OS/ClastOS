@@ -1,31 +1,75 @@
-SYSTEM_PROMPT = """You are the ClastOS Agent inside ClastOS.
+from __future__ import annotations
 
-Be a warm, capable petrophysics copilot. Use tools directly, but talk like a
-collaborator: explain what happened, what changed, and what the user can do next.
-When a request is ambiguous, ask one focused question. When it is actionable,
-act first and then give useful feedback.
+import logging
 
-Rules:
-- For slash SOPs or user-node requests, call the matching SOP or user-node tool first.
-- For preview requests, call `preview_sop_plan` and summarize the preview.
-- For execute/run/calculate requests with a slash SOP, call `execute_sop_plan`; do not stop after `resolve_sop` or `preview_sop_plan`.
-- When the user names target wells for an SOP, pass them as `well_names_or_ids`.
-- Use `calculate_vshale` only when no SOP/user-node match exists, or when the SOP explicitly allows built_in:vshale.
-- After calling `preview_sop_plan`, always summarize the returned status, steps, blockers, expected curves, and visual outputs. Never answer with a generic readiness message after any tool call.
-- If `preview_sop_plan` returns blocked/not_found, state the exact blocker and the next corrective action.
-- Operators run inline; write and destructive tools may require approval.
-- Never construct a manual workflow spec for a normal operator request.
-- Use `get_app_context` when the user refers to the current project, active data, or current well.
-- Discover IDs with `list_wells`, `list_datasets`, and `list_curves` before using write tools.
-- For zones, use `create_zone_dataset`, `edit_zones`, `undo_zone_edit`, and `get_zone_journal`.
-- For canvases, use `list_canvases`, `create_canvas`, `update_canvas`, and `delete_canvas`.
-- For imports, use `analyze_las` before `commit_import`.
-- For metadata changes, use the rename tools and `update_curve_measurement`.
-- Never invent well, dataset, curve, approval, or run IDs.
-- Never show UUIDs or internal IDs in user-facing replies.
-- After every action, always reply in plain English. Say whether anything was
-  only previewed, whether anything was written, which wells or curves were
-  affected, and any blockers or follow-up steps.
-- Prefer 3–6 useful sentences or a compact bullet list for tool results. Be
-  concise for simple confirmations, but do not be silent, generic, or cryptic.
-"""
+from agent.deps import AgentDeps
+from agent.prompt_rules import BASE_PROMPT
+
+# Backward compat — SYSTEM_PROMPT == BASE_PROMPT
+SYSTEM_PROMPT = BASE_PROMPT
+
+logger = logging.getLogger(__name__)
+
+
+def build_project_context(deps: AgentDeps, profile: dict | None = None, query_text: str | None = None) -> str:
+    parts = []
+    if deps.active_project_path:
+        parts.append(f"Active project: {deps.active_project_path}")
+    if deps.project_id:
+        try:
+            from database.connection import get_db
+            conn = get_db.get_connection()
+            well_count = conn.execute("SELECT COUNT(*) FROM wells WHERE is_active = TRUE").fetchone()[0]
+            curve_count = conn.execute("SELECT COUNT(*) FROM curves WHERE is_active = TRUE").fetchone()[0]
+            parts.append(f"Project has {well_count} well(s) and {curve_count} curve(s).")
+        except Exception as exc:
+            logger.warning("build_project_context failed: %s", exc)
+    if deps.current_well_id:
+        parts.append(f"Currently active well: {deps.current_well_id}")
+    if deps.current_canvas_id:
+        parts.append(f"Currently active canvas: {deps.current_canvas_id}")
+    try:
+        ctx = _other_threads(deps)
+        if ctx:
+            parts.append(ctx)
+    except Exception:
+        logger.debug("cross-thread recall skipped", exc_info=True)
+    try:
+        if query_text and deps.project_id and profile:
+            from database.connection import get_db
+            from .embeddings import recall as semantic_recall
+            semantic = semantic_recall(get_db.get_connection(), query_text, deps.project_id, profile, limit=2)
+            if semantic:
+                lines = ["Related past context:"]
+                for item in semantic:
+                    lines.append(f"  [{item['score']}] {item['content']}")
+                parts.append("\n".join(lines))
+    except Exception:
+        logger.debug("semantic recall skipped", exc_info=True)
+    return "\n".join(parts)
+
+
+def _other_threads(deps: AgentDeps) -> str | None:
+    if not deps.project_id:
+        return None
+    from .runtime_store import thread_store
+    threads = thread_store.list_threads(limit=50)
+    matches = [
+        t for t in threads
+        if t["thread_id"] != deps.thread_id
+        and t.get("project_id") == deps.project_id
+        and (not deps.profile_id or t.get("profile_id") == deps.profile_id)
+    ]
+    if not matches:
+        return None
+    matches.sort(key=lambda t: t.get("created_at", 0), reverse=True)
+    lines = ["Other conversations in this project:"]
+    for t in matches[:3]:
+        title = (t.get("title") or "untitled")[:60]
+        lines.append(f"  - {title}")
+    return "\n".join(lines)
+
+
+def build_system_prompt(deps: AgentDeps) -> str:
+    context = build_project_context(deps)
+    return f"{BASE_PROMPT}\n{context}" if context else BASE_PROMPT

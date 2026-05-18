@@ -249,7 +249,9 @@ export function AgentMessages({
         if (message.role !== 'assistant') return true
         return (message.toolCalls?.length ?? 0) === 0
       }).map((message) => (
-        <MessageBubble key={message.id} message={message} />
+        message.role === 'checkpoint'
+          ? <div key={message.id} className="flex items-center gap-2 px-2 py-1 text-[11px] text-amber-400/70"><span>✓</span><span>{message.content}</span></div>
+          : <MessageBubble key={message.id} message={message} />
       ))}
 
       {(visibleRows.length > 0 || hiddenCount > 0) && (

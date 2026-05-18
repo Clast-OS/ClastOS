@@ -43,7 +43,7 @@ def _step(conn, node_ref: str, capabilities: dict, wells: list[str], zones: dict
         kind = "user_node"
     if capability is None:
         return None, [f"Allowed node {node_ref!r} is not active and valid."]
-    scopes, blockers = build_scopes(conn, capability, wells, zones)
+    scopes, blockers, warnings = build_scopes(conn, capability, wells, zones)
     return {
         "node_ref": node_ref,
         "node_id": capability["node_id"],
@@ -52,6 +52,7 @@ def _step(conn, node_ref: str, capabilities: dict, wells: list[str], zones: dict
         "permission": capability["permission"],
         "params": endpoint_params(capability, policy_for_node(sop, node_ref, capability["node_id"])),
         "scopes": scopes,
+        "warnings": warnings,
         "outputs": capability["outputs"],
     }, blockers
 
