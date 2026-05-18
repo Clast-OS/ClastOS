@@ -15,11 +15,12 @@ interface DropParams {
   setActiveWell: (wellId: string, wellName: string) => void
   addTrack: (canvasId: string, panelId: string, insertIndex?: number, type?: TrackType) => string | null
   updateTrackProperties: (canvasId: string, panelId: string, trackId: string, updates: Record<string, unknown>) => void
+  updatePanelViewport: (canvasId: string, panelId: string, viewport: { depthFrom: number; depthTo: number }) => void
   onCanvasCreated?: (canvasId: string) => void
 }
 
 export async function handleDropDataset(params: DropParams) {
-  const { payload, dropX, engineRef, activeCanvas, nextCanvasName, createCanvas, setActiveCanvas, setActiveWell, addTrack, updateTrackProperties, onCanvasCreated } = params
+  const { payload, dropX, engineRef, activeCanvas, nextCanvasName, createCanvas, setActiveCanvas, setActiveWell, addTrack, updateTrackProperties, updatePanelViewport, onCanvasCreated } = params
   if (payload.datasetType !== 'zonation') throw new Error(`${payload.datasetName} cannot be dropped into Well Canvas yet`)
   setActiveWell(payload.wellId, payload.wellName)
   const dataset = await fetchZoneDataset(payload.datasetId)
@@ -35,6 +36,9 @@ export async function handleDropDataset(params: DropParams) {
 
   const primaryPanel = canvas.panels[0]
   if (!primaryPanel) throw new Error('Well Canvas is missing its primary panel')
+  const shouldInitializeViewport = canvas.panels.every((panel) =>
+    panel.tracks.every((track) => track.curves.length === 0),
+  )
   const dropTarget = engineRef.current?.getDropTargetAtX(dropX) ?? null
   const targetPanelId = dropTarget?.panelId ?? primaryPanel.panelId
   let insertIndex: number | undefined
@@ -55,4 +59,10 @@ export async function handleDropDataset(params: DropParams) {
     zoneEnvelopeTopMd: dataset.envelope_top_md,
     zoneEnvelopeBaseMd: dataset.envelope_base_md,
   })
+  if (shouldInitializeViewport && Number.isFinite(dataset.envelope_top_md) && Number.isFinite(dataset.envelope_base_md) && dataset.envelope_top_md < dataset.envelope_base_md) {
+    updatePanelViewport(canvas.canvasId, primaryPanel.panelId, {
+      depthFrom: dataset.envelope_top_md,
+      depthTo: dataset.envelope_base_md,
+    })
+  }
 }

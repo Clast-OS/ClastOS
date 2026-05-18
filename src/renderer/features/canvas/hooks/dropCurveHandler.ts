@@ -8,6 +8,8 @@ interface CurveMetadata {
     curve_id: string;
     curve_name: string;
     unit: string;
+    depth_from: number;
+    depth_to: number;
     display_defaults?: { color_hex: string; scale_min: number | null; scale_max: number | null; scale_type: 'linear' | 'log'; scale_reversed: boolean };
 }
 
@@ -23,6 +25,7 @@ interface DropParams {
     setActiveWell: (wellId: string, wellName: string) => void;
     addTrack: (canvasId: string, panelId: string, insertIndex?: number) => string | null;
     addCurveToTrack: (canvasId: string, panelId: string, trackId: string, curve: Omit<CurveOnTrack, 'instanceId'>) => void;
+    updatePanelViewport: (canvasId: string, panelId: string, viewport: { depthFrom: number; depthTo: number }) => void;
     onCanvasCreated?: (canvasId: string) => void;
 }
 
@@ -37,7 +40,7 @@ const fetchCurveMetadata = async (payload: CurveDragPayload, byWell: React.RefOb
 };
 
 export async function handleDropCurve(params: DropParams) {
-    const { payload, dropX, curveMetadataByWellRef, engineRef, activeCanvas, nextCanvasName, createCanvas, setActiveCanvas, setActiveWell, addTrack, addCurveToTrack, onCanvasCreated } = params;
+    const { payload, dropX, curveMetadataByWellRef, engineRef, activeCanvas, nextCanvasName, createCanvas, setActiveCanvas, setActiveWell, addTrack, addCurveToTrack, updatePanelViewport, onCanvasCreated } = params;
     setActiveWell(payload.wellId, payload.wellName);
 
     let canvas = activeCanvas;
@@ -56,6 +59,9 @@ export async function handleDropCurve(params: DropParams) {
 
     const primaryPanel = canvas.panels[0];
     if (!primaryPanel) throw new Error('Well Canvas is missing its primary panel');
+    const shouldInitializeViewport = canvas.panels.every((panel) =>
+        panel.tracks.every((track) => track.curves.length === 0),
+    );
     const meta = await fetchCurveMetadata(payload, curveMetadataByWellRef);
     let dropTarget = engineRef.current?.getDropTargetAtX(dropX) ?? null;
     // Fallback: engine may not be synced yet; resolve target from canvas document directly.
@@ -97,4 +103,10 @@ export async function handleDropCurve(params: DropParams) {
     if (!targetTrackId) throw new Error('Could not determine a target track');
     const d = meta.display_defaults ?? { color_hex: 'var(--color-text-disabled)', scale_min: null, scale_max: null, scale_type: 'linear' as const, scale_reversed: false };
     addCurveToTrack(canvas.canvasId, targetPanelId, targetTrackId, { curveId: payload.curveId, curveName: payload.curveName, wellId: payload.wellId, wellName: payload.wellName, color: d.color_hex, lineWidth: 2, opacity: 1, scaleMin: d.scale_min ?? 0, scaleMax: d.scale_max ?? 1, scaleType: d.scale_type, scaleReversed: d.scale_reversed, visible: true, unit: (meta as any).unit || payload.unit });
+    if (shouldInitializeViewport && Number.isFinite(meta.depth_from) && Number.isFinite(meta.depth_to) && meta.depth_from < meta.depth_to) {
+        updatePanelViewport(canvas.canvasId, primaryPanel.panelId, {
+            depthFrom: meta.depth_from,
+            depthTo: meta.depth_to,
+        });
+    }
 }
