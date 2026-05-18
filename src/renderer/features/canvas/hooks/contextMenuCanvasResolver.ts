@@ -5,12 +5,14 @@ export function ensureCanvas(
     activeCanvasId: string | null,
     createCanvas: (name: string) => string,
     setActiveCanvas: (canvasId: string) => void,
+    bindCanvasToView: (canvasId: string) => void,
     nextCanvasName: string,
 ): string | null {
     let canvasId = activeCanvasId;
     if (!canvasId) {
         canvasId = createCanvas(nextCanvasName);
         setActiveCanvas(canvasId);
+        bindCanvasToView(canvasId);
     }
     return canvasId;
 }

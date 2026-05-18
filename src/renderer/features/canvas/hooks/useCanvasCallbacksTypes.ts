@@ -25,6 +25,7 @@ export interface UseCanvasCallbacksParams {
         templateId: CanvasLayoutTemplateId, wellId: string, wellName: string,
     ) => Promise<string>;
     setActiveCanvas: (canvasId: string) => void;
+    bindCanvasToView: (canvasId: string) => void;
     reorderTrack: (
         canvasId: string, panelId: string, fromIndex: number, toIndex: number,
     ) => void;

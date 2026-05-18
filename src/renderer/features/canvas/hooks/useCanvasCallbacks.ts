@@ -10,7 +10,7 @@ export function useCanvasCallbacks(params: UseCanvasCallbacksParams) {
         primaryWellId, primaryWellName, nextCanvasName,
         selectedTrackContext, surfaceRef, scrollRef, engineRef,
         jumpDepthDraft, createCanvas, createCanvasFromTemplate,
-        setActiveCanvas, reorderTrack, updatePrimaryViewport,
+        setActiveCanvas, bindCanvasToView, reorderTrack, updatePrimaryViewport,
         setError, setCanvasContextMenu, setIsJumpDepthOpen, setJumpDepthDraft,
     } = params;
 
@@ -23,7 +23,7 @@ export function useCanvasCallbacks(params: UseCanvasCallbacksParams) {
     const { handleCreateCanvas, submitJumpToDepth } = useCanvasCallbacksCurve({
         activeCanvas, primaryWellId, primaryWellName, nextCanvasName,
         jumpDepthDraft, activeDepthRange, createCanvas, createCanvasFromTemplate,
-        setActiveCanvas, updatePrimaryViewport, setError,
+        setActiveCanvas, bindCanvasToView, updatePrimaryViewport, setError,
         setJumpDepthDraft, setIsJumpDepthOpen,
     });
 

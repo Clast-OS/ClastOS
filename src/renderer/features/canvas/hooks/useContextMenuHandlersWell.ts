@@ -16,6 +16,7 @@ interface UseContextMenuHandlersWellParams {
     nextCanvasName: string;
     createCanvas: (name: string) => string;
     setActiveCanvas: (canvasId: string) => void;
+    bindCanvasToView: (canvasId: string) => void;
     addTrack: (
         canvasId: string,
         panelId: string,
@@ -44,6 +45,7 @@ export function useContextMenuHandlersWell(
         nextCanvasName,
         createCanvas,
         setActiveCanvas,
+        bindCanvasToView,
         addTrack,
         updateTrackProperties,
         beginZoneCreation,
@@ -55,6 +57,7 @@ export function useContextMenuHandlersWell(
             activeCanvasId,
             createCanvas,
             setActiveCanvas,
+            bindCanvasToView,
             nextCanvasName,
         );
         if (!canvasId) return;
@@ -72,6 +75,7 @@ export function useContextMenuHandlersWell(
             activeCanvasId,
             createCanvas,
             setActiveCanvas,
+            bindCanvasToView,
             nextCanvasName,
         );
         if (!canvasId) return;
@@ -93,6 +97,7 @@ export function useContextMenuHandlersWell(
             activeCanvasId,
             createCanvas,
             setActiveCanvas,
+            bindCanvasToView,
             nextCanvasName,
         );
         if (!canvasId) return;

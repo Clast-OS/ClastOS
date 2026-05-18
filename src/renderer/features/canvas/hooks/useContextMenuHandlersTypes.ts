@@ -19,6 +19,7 @@ export interface UseContextMenuHandlersParams {
     canvasContextMenu: ContextMenuState | null;
     createCanvas: (name: string) => string;
     setActiveCanvas: (canvasId: string) => void;
+    bindCanvasToView: (canvasId: string) => void;
     addTrack: (canvasId: string, panelId: string, insertIndex?: number, type?: TrackType) => string | null;
     updateTrackProperties: (canvasId: string, panelId: string, trackId: string, updates: Partial<CanvasDocument['panels'][number]['tracks'][number]>) => void;
     saveCanvasesToDB: () => Promise<void>;
