@@ -44,8 +44,8 @@ def nodes_summary(nodes: list[dict]) -> str:
     for n in nodes[:5]:
         name = n.get("name") or n.get("node_id") or "?"
         ins = sorted(set(m for m in (n.get("input_measurements") or []) + (n.get("input_curve_names") or [])))
-        ps = [(p.get("id", ""), p.get("type", "")) for p in (n.get("params") or [])]
-        lines.append(f"  {name} — inputs=[{', '.join(ins) if ins else 'none'}], params=[{', '.join(f'{p[0]}:{p[1]}' for p in ps) if ps else 'none'}]")
+        ps = [(p.get("id", ""), p.get("label", ""), p.get("type", "")) for p in (n.get("params") or [])]
+        lines.append(f"  {name} — inputs=[{', '.join(ins) if ins else 'none'}], params=[{', '.join(f'{p[1]} ({p[0]}:{p[2]})' for p in ps) if ps else 'none'}]")
     return "\n".join(lines)
 
 

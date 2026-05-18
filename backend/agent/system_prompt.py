@@ -22,7 +22,7 @@ def build_project_context(deps: AgentDeps, profile: dict | None = None, query_te
             parts.append(f"Project has {well_count} well(s), {curve_count} curve(s).")
             caps = list_user_node_caps()
             if caps:
-                nd = [f"  {c['name']}  inputs=[{(', '.join(c['inputs']) if c['inputs'] else 'none')}]  params=[{(', '.join(p[0] for p in c['params']) if c['params'] else 'none')}]" for c in caps]
+                nd = [f"  {c['name']}  inputs=[{(', '.join(c['inputs']) if c['inputs'] else 'none')}]  params=[{(', '.join(f'{p[1]} ({p[0]})' for p in c['params']) if c['params'] else 'none')}]" for c in caps]
                 parts.append(f"User nodes ({len(caps)}):\n" + "\n".join(nd))
             else:
                 parts.append("User nodes (0): none")

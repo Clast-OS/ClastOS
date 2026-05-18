@@ -4,6 +4,7 @@ import {
   rejectAction, startChat, subscribeToEvents,
 } from '../api'
 import { refreshProjectBrowserForToolEvent } from '../agentProjectRefresh'
+import { buildAtomicUiStateSnapshot } from '../context/buildAtomicUiStateSnapshot'
 import { dispatchAgentUiAction } from '../dispatchUiAction'
 import { providerNeedsSecret } from '../providerAuth'
 import type { AgentApproval, AgentEvent, AgentProfile, AgentThreadSummary, AgentUiAction, UiMessage } from '../types'
@@ -180,7 +181,8 @@ export function AgentPanel() {
     setPanelView('chat')
 
     try {
-      const { thread_id } = await startChat(profile.id, message, threadId ?? undefined)
+      const snapshot = buildAtomicUiStateSnapshot()
+      const { thread_id } = await startChat(profile.id, message, threadId ?? undefined, snapshot)
       const since = thread_id === threadId ? eventCountRef.current : 0
       setAgentThread(thread_id, thread_id === threadId ? threadTitle : '')
       unsubRef.current?.()

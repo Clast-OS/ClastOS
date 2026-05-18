@@ -4,6 +4,7 @@ from typing import Any
 from pydantic_ai.tools import DeferredToolRequests
 from .agent_builder import approval_results, build_agent
 from .approval_text import approval_text
+from .context_prompt import build_ui_context
 from .deps import AgentDeps
 from .memory import apply_sliding_window
 from .prompt_rules import BASE_PROMPT, DOMAIN_INSTRUCTIONS
@@ -16,6 +17,7 @@ from .system_prompt import build_project_context
 from .tool_summaries import summarize_tool_result
 from .proactive import build_checkpoint, suggest_next
 from .validation import validate_tool_result
+from services.agent_context import agent_context_service
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +39,10 @@ async def run_turn(profile, message, deps, push, *, tools=None, history=None, de
     tools, domain, domain_prompt = await _route_turn(message, profile, history, tools, deferred, model)
     if domain: logger.info("[%s] routed domain=%s tools=%d", turn_id, domain, len(tools) if isinstance(tools, list) else 0)
     context = build_project_context(deps, profile=profile, query_text=message)
+    snapshot = agent_context_service.get_for_project(deps.project_id)
+    ui_context = build_ui_context(snapshot) if snapshot else None
+    if ui_context:
+        context = f"{context}\n{ui_context}".strip() if context else ui_context
     system_prompt = f"{BASE_PROMPT}\n{domain_prompt}\n{context}".strip()
     tool_results: list[tuple[str, Any]] = []
     def record(name, value): tool_results.append((name, value)); logger.info("[%s] tool=%s | status=%s", turn_id, name, _tool_status(value))

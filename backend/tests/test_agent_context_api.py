@@ -1,0 +1,47 @@
+from agent.context_prompt import build_ui_context
+from fastapi.testclient import TestClient
+
+from agent.deps import AgentDeps
+from main import app
+from services.agent_context import agent_context_service
+
+client = TestClient(app)
+
+PAYLOAD = {
+    "snapshot_id": "snap-1",
+    "created_at": "2026-05-18T00:00:00Z",
+    "source": "send_atomic",
+    "project_context": {"project_id": "project-1", "active_view": "wellCanvas"},
+    "active_hierarchy": {"well_id": "well-1", "selected_curve_id": "curve-1"},
+    "viewport_state": {
+        "visible_curve_ids": ["curve-1", "curve-2"],
+        "depth_range": {"top": 1000.0, "base": 1100.0, "unit": "ft"},
+    },
+    "selection_context": {"properties_type": "curve", "properties_target_id": "curve-1"},
+    "app_lifecycle": {"is_dirty": True, "pending_edits_exist": True},
+}
+
+
+def test_agent_context_round_trip():
+    client.post("/agent/context/reset", json={})
+    put = client.put("/agent/context", json=PAYLOAD)
+    assert put.status_code == 200
+    data = client.get("/agent/context").json()["snapshot"]
+    assert data["active_hierarchy"]["well_id"] == "well-1"
+    assert data["viewport_state"]["depth_range"]["unit"] == "ft"
+
+
+def test_agent_context_reset_clears_snapshot():
+    client.put("/agent/context", json=PAYLOAD)
+    client.post("/agent/context/reset", json={})
+    assert client.get("/agent/context").json()["snapshot"] is None
+
+
+def test_live_ui_snapshot_formats_for_runtime_injection():
+    client.post("/agent/context/reset", json={})
+    client.put("/agent/context", json=PAYLOAD)
+    deps = AgentDeps("project-1", {}, "thread-1", None)
+    snapshot = agent_context_service.get_for_project(deps.project_id)
+    text = build_ui_context(snapshot) if snapshot else ""
+    assert "Live UI context:" in text
+    assert "Selected curve: curve-1" in text

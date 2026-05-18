@@ -2,6 +2,7 @@ import { fetchBackend } from '../../lib/fetchBackend'
 import { fetchBackendJson } from '../../lib/backendJson'
 import { BackendRequestError } from '../../lib/backendErrors'
 import type { AgentModel, AgentProfile, AgentProvider, AgentThread, AgentThreadSummary, ChatStartResponse } from './types'
+import type { UIStateSnapshot } from './context/types'
 
 export const listProviders = async () => {
   const data = await fetchBackendJson<{ providers: AgentProvider[] }>('/agent/providers')
@@ -68,8 +69,32 @@ export const getSecret = async (profileId: string): Promise<string | null> =>
 export const deleteSecret = async (profileId: string) =>
   window.electronAPI.agentDeleteSecret(profileId)
 
+export const putAgentContext = async (snapshot: UIStateSnapshot) =>
+  fetchBackendJson<{ snapshot: UIStateSnapshot }>('/agent/context', {
+    method: 'PUT',
+    body: JSON.stringify(snapshot),
+  })
+
+export const resetAgentContext = async (projectId?: string | null) =>
+  fetchBackendJson<{ status: string }>('/agent/context/reset', {
+    method: 'POST',
+    body: JSON.stringify({ project_id: projectId ?? null }),
+  })
+
 /** Start a chat turn. Returns thread_id immediately; events arrive via SSE. */
-export const startChat = async (profileId: string, message: string, threadId?: string): Promise<ChatStartResponse> => {
+export const startChat = async (
+  profileId: string,
+  message: string,
+  threadId?: string,
+  snapshot?: UIStateSnapshot,
+): Promise<ChatStartResponse> => {
+  if (snapshot) {
+    try {
+      await putAgentContext(snapshot)
+    } catch (error) {
+      console.warn('Agent context sync failed before chat send:', error)
+    }
+  }
   const apiKey = await getSecret(profileId)
   return fetchBackendJson<ChatStartResponse>('/agent/chat', {
     method: 'POST',

@@ -6,9 +6,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from database.connection import get_db
 from database.pwls_sync import sync_pwls_in_background
 from services.db_orchestrator import get_orchestrator
+from services.agent_context import agent_context_service
 from services.janitor_scheduler import start_janitor
 from api import (
-    agent, agent_commands, auth, canvases, crossplot, curves, events,
+    agent, agent_commands, agent_context, auth, canvases, crossplot, curves, events,
     formation_tops_compat, import_commit as import_commit_api,
     inventory as inventory_api, loading, project_items, project_trash,
     projects, scope as scope_api, user_nodes, vault,
@@ -28,6 +29,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(agent.router)
 app.include_router(agent_commands.router)
+app.include_router(agent_context.router)
 app.include_router(projects.router)
 app.include_router(project_items.router)
 app.include_router(project_trash.router)
@@ -55,6 +57,8 @@ def _background_tasks_enabled() -> bool:
 @app.on_event("startup")
 def startup_event() -> None:
     get_db.initialize(':memory:')
+    app.state.agent_context = agent_context_service
+    agent_context_service.reset()
     if _background_tasks_enabled():
         sync_pwls_in_background(get_db.get_connection())
         orchestrator = get_orchestrator()
