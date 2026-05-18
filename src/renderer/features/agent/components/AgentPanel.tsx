@@ -22,11 +22,13 @@ type PanelView = 'chat' | 'threads'
 export function AgentPanel() {
   const open = useAppStore((s) => s.agentPanelOpen)
   const setOpen = useAppStore((s) => s.setAgentPanelOpen)
+  const threadId = useAppStore((s) => s.agentThreadId)
+  const threadTitle = useAppStore((s) => s.agentThreadTitle)
+  const setAgentThread = useAppStore((s) => s.setAgentThread)
+  const clearAgentThread = useAppStore((s) => s.clearAgentThread)
 
   const [profiles, setProfiles] = useState<AgentProfile[]>([])
   const [threads, setThreads] = useState<AgentThreadSummary[]>([])
-  const [threadId, setThreadId] = useState<string | null>(null)
-  const [threadTitle, setThreadTitle] = useState<string>('')
   const [messages, setMessages] = useState<UiMessage[]>([])
   const [toolEvents, setToolEvents] = useState<AgentEvent[]>([])
   const [pendingApproval, setPendingApproval] = useState<AgentApproval | null>(null)
@@ -44,8 +46,13 @@ export function AgentPanel() {
   }, [])
 
   const loadThreads = useCallback(() => {
-    void listThreads().then(setThreads).catch(() => setThreads([]))
-  }, [])
+    void listThreads().then((next) => {
+      setThreads(next)
+      if (!threadId) return
+      const activeThread = next.find((item) => item.thread_id === threadId)
+      if (activeThread) setAgentThread(activeThread.thread_id, activeThread.title)
+    }).catch(() => setThreads([]))
+  }, [setAgentThread, threadId])
 
   useEffect(() => {
     if (open) {
@@ -123,6 +130,12 @@ export function AgentPanel() {
     }
   }, [loadThreads])
 
+  useEffect(() => {
+    if (!open || !threadId || unsubRef.current || busyRef.current) return
+    if (messages.length > 0 || toolEvents.length > 0 || eventCountRef.current > 0) return
+    unsubRef.current = subscribeToEvents(threadId, handleEvent, 0)
+  }, [handleEvent, messages.length, open, threadId, toolEvents.length])
+
   // Re-establish a dropped SSE connection when the screen unlocks or the OS
   // wakes from sleep. Covers two paths:
   //   1. Page-visibility API  – fires when the renderer regains focus.
@@ -166,7 +179,7 @@ export function AgentPanel() {
     try {
       const { thread_id } = await startChat(profile.id, message, threadId ?? undefined)
       const since = thread_id === threadId ? eventCountRef.current : 0
-      setThreadId(thread_id)
+      setAgentThread(thread_id, thread_id === threadId ? threadTitle : '')
       unsubRef.current?.()
       unsubRef.current = subscribeToEvents(thread_id, handleEvent, since)
     } catch (err) {
@@ -209,8 +222,7 @@ export function AgentPanel() {
     unsubRef.current?.()
     unsubRef.current = null
     eventCountRef.current = 0
-    setThreadId(null)
-    setThreadTitle('')
+    clearAgentThread()
     setMessages([])
     setToolEvents([])
     setPendingApproval(null)
@@ -222,8 +234,7 @@ export function AgentPanel() {
   // ── Open existing thread ────────────────────────────────────────────────────
   const onOpenThread = (summary: AgentThreadSummary) => {
     onNewThread()
-    setThreadId(summary.thread_id)
-    setThreadTitle(summary.title)
+    setAgentThread(summary.thread_id, summary.title)
     // Rehydrate messages from SSE since=0 — events are persisted
     busyRef.current = false
     setBusy(false)
@@ -241,44 +252,42 @@ export function AgentPanel() {
   if (!open) return null
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[70]">
-      <div className="pointer-events-auto absolute right-6 top-20 flex h-[calc(100vh-7rem)] w-[420px] flex-col rounded-[6px] border border-borderColor bg-base shadow-2xl">
-        <AgentHeader
-          profile={profile}
-          threadTitle={threadTitle || (threadId ? 'Untitled thread' : undefined)}
-          onClose={() => setOpen(false)}
-          onNewThread={onNewThread}
-          onShowThreads={() => setPanelView((v) => v === 'threads' ? 'chat' : 'threads')}
-          threadCount={threads.length}
+    <div className="flex h-full min-h-0 flex-col bg-base">
+      <AgentHeader
+        profile={profile}
+        threadTitle={threadTitle || (threadId ? 'Untitled thread' : undefined)}
+        onClose={() => setOpen(false)}
+        onNewThread={onNewThread}
+        onShowThreads={() => setPanelView((v) => v === 'threads' ? 'chat' : 'threads')}
+        threadCount={threads.length}
+      />
+
+      {panelView === 'threads' ? (
+        <AgentThreadList
+          threads={threads}
+          activeThreadId={threadId}
+          onOpen={onOpenThread}
+          onDelete={onDeleteThread}
         />
-
-        {panelView === 'threads' ? (
-          <AgentThreadList
-            threads={threads}
-            activeThreadId={threadId}
-            onOpen={onOpenThread}
-            onDelete={onDeleteThread}
-          />
-        ) : !profile ? (
-          <AgentEmptyNoProfile />
-        ) : (
-          <AgentMessages
-            messages={messages}
-            toolEvents={toolEvents}
-            pendingApproval={pendingApproval}
-            busy={busy}
-            onApprove={() => void onApprove()}
-            onReject={() => void onReject()}
-          />
-        )}
-
-        <AgentComposer
-          disabled={!profile || busy}
+      ) : !profile ? (
+        <AgentEmptyNoProfile />
+      ) : (
+        <AgentMessages
+          messages={messages}
+          toolEvents={toolEvents}
+          pendingApproval={pendingApproval}
           busy={busy}
-          onSend={onSend}
-          onCancel={onCancel}
+          onApprove={() => void onApprove()}
+          onReject={() => void onReject()}
         />
-      </div>
+      )}
+
+      <AgentComposer
+        disabled={!profile || busy}
+        busy={busy}
+        onSend={onSend}
+        onCancel={onCancel}
+      />
     </div>
   )
 }

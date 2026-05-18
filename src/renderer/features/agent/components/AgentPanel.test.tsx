@@ -59,9 +59,20 @@ Element.prototype.scrollIntoView = vi.fn()
 
 afterEach(() => {
   subscribeMock.mock.calls.length = 0
-  useAppStore.setState({ agentPanelOpen: false })
+  useAppStore.setState({ agentPanelOpen: false, agentThreadId: null, agentThreadTitle: '' })
 })
 describe('AgentPanel', () => {
+  it('rehydrates the persisted active thread when reopened', async () => {
+    useAppStore.setState({ agentPanelOpen: true, agentThreadId: 'thread-1', agentThreadTitle: 'Saved thread' })
+
+    render(<AgentPanel />)
+    await act(async () => { await Promise.resolve() })
+
+    expect(subscribeMock.mock.calls.map(([, , since]) => since ?? 0)).toEqual([0])
+    expect(screen.getByText('hi')).toBeTruthy()
+    expect(screen.getByText('Hello! How can I assist you today?')).toBeTruthy()
+  })
+
   it('subscribes from the current event count for follow-up turns', async () => {
     const user = userEvent.setup()
     useAppStore.setState({ agentPanelOpen: true })

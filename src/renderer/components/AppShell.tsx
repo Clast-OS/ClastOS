@@ -6,7 +6,6 @@ import WorkspaceTabs from './WorkspaceTabs'
 import DockingLayout from './DockingLayout'
 import TopNav from './TopNav'
 import TopActions from './TopActions'
-import { AgentPanel } from '../features/agent/components/AgentPanel'
 import StatusBar from '../features/app/components/StatusBar'
 import { ImportWizardPanel } from '../features/import-wizard'
 import { LoadingPanel } from '../features/loading/components/LoadingPanel'
@@ -53,7 +52,6 @@ export default function AppShell() {
           {!showSettings ? <div className="shrink-0 bg-base border-b border-elevated"><WorkspaceTabs /></div> : null}
           <div className="relative flex-1 overflow-hidden">
             {showSettings ? <SettingsView /> : <DockingLayout />}
-            <AgentPanel />
             <ImportWizardPanel />
             <LoadingPanel />
           </div>
