@@ -1,7 +1,9 @@
 import { fetchBackend } from '../../lib/backendClient';
 import { BackendRequestError } from '../../lib/backendErrors';
+import type { CanvasDocument } from '../../features/canvas-engine/models';
 import type { CanvasState } from './canvasStore.types';
 import { SAVE_DEBOUNCE_MS } from './canvasConstants';
+import { normalizeCanvasDocument, updateCanvasDocument } from './canvasNormalization';
 
 type SetState = (partial: Partial<CanvasState> | ((state: CanvasState) => Partial<CanvasState>)) => void;
 type GetState = () => CanvasState;
@@ -34,30 +36,51 @@ function getCanvasSnapshot(canvasId: string, get: GetState) {
     };
 }
 
-async function saveSnapshot(canvasId: string, snapshot: NonNullable<ReturnType<typeof getCanvasSnapshot>>) {
+interface PersistedCanvasResponse {
+    canvas_id: string;
+    name: string;
+    canvas_json: CanvasDocument;
+}
+
+interface PersistedCanvasSnapshot {
+    canvas: CanvasDocument;
+    snapshot: string;
+}
+
+async function saveSnapshot(
+    canvasId: string,
+    snapshot: NonNullable<ReturnType<typeof getCanvasSnapshot>>,
+): Promise<PersistedCanvasSnapshot> {
     const body = JSON.stringify({ name: snapshot.canvas.name, canvas_json: snapshot.canvas });
+    let response: Response;
     if (!persistedCanvasIds.has(canvasId)) {
-        await fetchBackend('/canvases', {
+        response = await fetchBackend('/canvases', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ canvas_id: canvasId, name: snapshot.canvas.name, canvas_json: snapshot.canvas }),
         });
-        return;
+    } else {
+        try {
+            response = await fetchBackend(`/canvases/${canvasId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body,
+            });
+        } catch (err: unknown) {
+            if (!(err instanceof BackendRequestError) || err.status !== 404) throw err;
+            response = await fetchBackend('/canvases', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ canvas_id: canvasId, name: snapshot.canvas.name, canvas_json: snapshot.canvas }),
+            });
+        }
     }
-    try {
-        await fetchBackend(`/canvases/${canvasId}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body,
-        });
-    } catch (err: unknown) {
-        if (!(err instanceof BackendRequestError) || err.status !== 404) throw err;
-        await fetchBackend('/canvases', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ canvas_id: canvasId, name: snapshot.canvas.name, canvas_json: snapshot.canvas }),
-        });
-    }
+    const persisted = await response.json() as PersistedCanvasResponse;
+    const canvas = normalizeCanvasDocument(persisted.canvas_json, persisted.name);
+    return {
+        canvas,
+        snapshot: JSON.stringify({ name: canvas.name, canvas_json: canvas }),
+    };
 }
 
 export async function persistCanvasDocument(canvasId: string, get: GetState): Promise<void> {
@@ -70,17 +93,21 @@ export async function persistCanvasDocument(canvasId: string, get: GetState): Pr
         try {
             let snapshot: ReturnType<typeof getCanvasSnapshot> = initial;
             while (snapshot && lastPersistedSnapshots.get(canvasId) !== snapshot.snapshot) {
-                await saveSnapshot(canvasId, snapshot);
-                lastPersistedSnapshots.set(canvasId, snapshot.snapshot);
+                const persisted = await saveSnapshot(canvasId, snapshot);
+                lastPersistedSnapshots.set(canvasId, persisted.snapshot);
                 persistedCanvasIds.add(canvasId);
                 _storeSet((s) => silent
-                    ? { isDirty: { ...s.isDirty, [canvasId]: false } }
+                    ? {
+                        canvases: updateCanvasDocument(s.canvases, canvasId, () => persisted.canvas),
+                        isDirty: { ...s.isDirty, [canvasId]: false },
+                    }
                     : {
+                        canvases: updateCanvasDocument(s.canvases, canvasId, () => persisted.canvas),
                         saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: 'saved' },
                         isDirty: { ...s.isDirty, [canvasId]: false },
                     });
                 const latest = getCanvasSnapshot(canvasId, get);
-                snapshot = latest && latest.snapshot !== snapshot.snapshot ? latest : null;
+                snapshot = latest && latest.snapshot !== persisted.snapshot ? latest : null;
             }
         } catch {
             if (!silent) _storeSet((s) => ({
