@@ -30,7 +30,7 @@ describe('agent api', () => {
       project_context: { project_id: 'project-1', active_project_name: 'Demo', working_directory: '/tmp/demo', unit_system: 'ft', active_view: 'wellCanvas' },
       active_hierarchy: { well_id: 'well-1', well_name: 'CRAIGS', dataset_id: null, selected_zone_id: null, selected_curve_id: 'curve-1', selected_curve_name: 'GR', selected_workflow_node_id: null, canvas_id: 'canvas-1' },
       viewport_state: { active_canvas_id: 'canvas-1', visible_curve_ids: ['curve-1'], track_scales: {}, depth_range: { top: 1000, base: 1100, unit: 'ft' } },
-      selection_context: { active_workflow_id: null, selected_node_id: null, properties_type: 'curve', properties_target_id: 'curve-1' },
+      selection_context: { active_workflow_id: null, selected_node_id: null, properties_type: 'curve', properties_target_id: 'curve-1', selected_depth_range: { top: null, base: null, unit: null, source: null } },
       app_lifecycle: { is_dirty: true, pending_edits_exist: true },
     }
     await startChat('profile-1', 'hi', undefined, snapshot)

@@ -52,6 +52,7 @@ class SelectionContext(BaseModel):
     selected_node_id: str | None = None
     properties_type: str | None = None
     properties_target_id: str | None = None
+    selected_depth_range: DepthRange = Field(default_factory=DepthRange)
 
 
 class AppLifecycle(BaseModel):

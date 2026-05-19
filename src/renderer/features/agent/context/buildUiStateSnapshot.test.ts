@@ -54,6 +54,12 @@ describe('buildUiStateSnapshot', () => {
     expect(snapshot.active_hierarchy.selected_curve_name).toBe('GR')
     expect(snapshot.viewport_state.visible_curve_ids).toEqual(['curve-1'])
     expect(snapshot.viewport_state.depth_range).toEqual({ top: 1000, base: 1100, unit: 'ft' })
+    expect(snapshot.selection_context.selected_depth_range).toEqual({
+      top: null,
+      base: null,
+      unit: 'ft',
+      source: null,
+    })
     expect(snapshot.selection_context.selected_node_id).toBe('node-1')
     expect(snapshot.app_lifecycle.pending_edits_exist).toBe(true)
   })

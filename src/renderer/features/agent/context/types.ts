@@ -43,6 +43,7 @@ export interface UIStateSnapshot {
     selected_node_id: string | null
     properties_type: string | null
     properties_target_id: string | null
+    selected_depth_range: { top: number | null; base: number | null; unit: string | null; source: string | null }
   }
   app_lifecycle: { is_dirty: boolean; pending_edits_exist: boolean }
 }

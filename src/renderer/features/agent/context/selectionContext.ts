@@ -33,3 +33,9 @@ export const getDirectCurveId = (context: PropertiesContext): string | null => {
   if (context.type === 'db_curve' || context.type === 'formation_top') return context.curveId
   return null
 }
+
+export const getCanvasCurveInstanceId = (context: PropertiesContext): string | null => {
+  if (!context) return null
+  if (context.type === 'curve' || context.type === 'shading') return context.instanceId
+  return null
+}

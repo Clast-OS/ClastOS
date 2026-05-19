@@ -18,7 +18,11 @@ PAYLOAD = {
         "track_scales": {"inst-1": {"curve_id": "curve-1", "curve_name": "GR", "min": 0.0, "max": 150.0, "unit": "gAPI", "scale_type": "linear", "reversed": False}},
         "depth_range": {"top": 1000.0, "base": 1100.0, "unit": "ft"},
     },
-    "selection_context": {"properties_type": "curve", "properties_target_id": "curve-1"},
+    "selection_context": {
+        "properties_type": "curve",
+        "properties_target_id": "curve-1",
+        "selected_depth_range": {"top": 1020.0, "base": 1040.0, "unit": "ft"},
+    },
     "app_lifecycle": {"is_dirty": True, "pending_edits_exist": True},
 }
 
@@ -46,3 +50,4 @@ def test_live_ui_snapshot_formats_for_runtime_injection():
     text = build_ui_context(snapshot) if snapshot else ""
     assert "Live UI context:" in text
     assert "Selected curve: GR" in text
+    assert "Selected interval: 1020.0 to 1040.0 ft" in text

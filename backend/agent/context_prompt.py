@@ -12,6 +12,7 @@ def build_ui_context(snapshot: UIStateSnapshot) -> str | None:
     curves = ", ".join(curve_names[:6]) or "none"
     depth = snapshot.viewport_state.depth_range
     selection = snapshot.selection_context
+    selected_depth = selection.selected_depth_range
     hierarchy = snapshot.active_hierarchy
     lines = [
         "Live UI context:",
@@ -23,6 +24,9 @@ def build_ui_context(snapshot: UIStateSnapshot) -> str | None:
         f"  Selected workflow node: {hierarchy.selected_workflow_node_id or 'none'}",
         f"  Properties target: {selection.properties_type or 'none'} / {selection.properties_target_id or 'none'}",
         f"  Visible curves: {curves}",
+        f"  Selected interval: {selected_depth.top} to {selected_depth.base} {selected_depth.unit or ''}".strip()
+        if selected_depth.top is not None and selected_depth.base is not None
+        else "  Selected interval: none",
         f"  Depth range: {depth.top} to {depth.base} {depth.unit or ''}".strip(),
         f"  Dirty session: {snapshot.app_lifecycle.pending_edits_exist}",
     ]

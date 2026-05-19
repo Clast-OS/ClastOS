@@ -23,7 +23,14 @@ export const getCurveByInstance = (
   for (const panel of canvas.panels) {
     for (const track of panel.tracks) {
       const match = track.curves.find((curve) => curve.instanceId === instanceId)
-      if (match) return { curveId: match.curveId, curveName: match.displayName ?? match.curveName }
+      if (match) {
+        return {
+          curveId: match.curveId,
+          curveName: match.displayName ?? match.curveName,
+          wellId: match.wellId,
+          wellName: match.wellName,
+        }
+      }
     }
   }
   return null

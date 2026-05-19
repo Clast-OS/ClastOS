@@ -3,7 +3,8 @@ import { useProjectStore } from '../../../shared/stores/projectStore'
 import { usePropertiesStore } from '../../../stores/propertiesStore'
 import { useCanvasStore } from '../../../stores/canvasStore'
 import { useWorkflowStore } from '../../../stores/workflowStore'
-import { getDatasetId, getDirectCurveId, getPropertiesTargetId, getWorkflowNodeId } from './selectionContext'
+import { getCanvasCurveInstanceId, getDatasetId, getDirectCurveId, getPropertiesTargetId, getWorkflowNodeId } from './selectionContext'
+import { getSelectedDepthRange } from './selectedDepthRange'
 import type { SnapshotSource, UIStateSnapshot } from './types'
 import { getActiveWorkspaceContext } from './workspaceContext'
 import { getActiveCanvas, getCurveByInstance, getPrimaryWell, getViewportSnapshot } from './viewportSnapshot'
@@ -18,7 +19,9 @@ export const buildUiStateSnapshot = (source: SnapshotSource): UIStateSnapshot =>
   const activeCanvasId = workspace.activeCanvasId ?? canvasState.activeCanvasId
   const activeCanvas = getActiveCanvas(canvasState.canvases, activeCanvasId)
   const viewport = getViewportSnapshot(activeCanvas)
-  const selectedCurve = getCurveByInstance(activeCanvas, canvasState.selectedCurveInstanceId)
+  const curveInstanceId = getCanvasCurveInstanceId(properties) ?? canvasState.selectedCurveInstanceId
+  const selectedCurve = getCurveByInstance(activeCanvas, curveInstanceId)
+  const selectedDepthRange = getSelectedDepthRange(app.selectedDepths, canvasState.linkedSelection)
   const primaryWell = getPrimaryWell(activeCanvas)
   const selectedCurveId = getDirectCurveId(properties) ?? selectedCurve?.curveId ?? null
   const dirty = Object.values(canvasState.isDirty).some(Boolean)
@@ -37,8 +40,8 @@ export const buildUiStateSnapshot = (source: SnapshotSource): UIStateSnapshot =>
       active_view: workspace.activeView ?? app.currentView,
     },
     active_hierarchy: {
-      well_id: app.selectedWellId ?? canvasState.activeWellId ?? primaryWell.wellId,
-      well_name: canvasState.activeWellName ?? primaryWell.wellName,
+      well_id: selectedCurve?.wellId ?? canvasState.activeWellId ?? primaryWell.wellId ?? app.selectedWellId,
+      well_name: selectedCurve?.wellName ?? canvasState.activeWellName ?? primaryWell.wellName,
       dataset_id: getDatasetId(properties),
       selected_zone_id: null,
       selected_curve_id: selectedCurveId,
@@ -57,6 +60,7 @@ export const buildUiStateSnapshot = (source: SnapshotSource): UIStateSnapshot =>
       selected_node_id: selectedNodeId,
       properties_type: properties?.type ?? null,
       properties_target_id: getPropertiesTargetId(properties),
+      selected_depth_range: { ...selectedDepthRange, unit: project.currentProject?.unit_system ?? null },
     },
     app_lifecycle: { is_dirty: dirty, pending_edits_exist: dirty },
   }
