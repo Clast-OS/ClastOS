@@ -60,12 +60,14 @@ export function useEngineSyncEffects({
     }, [engineReady, crosshairEnabled]);
 
     useEffect(() => {
-        if (!engineRef.current) return;
-        engineRef.current.setCanvas(activeCanvas, curveDataMapRef.current,
+        const engine = engineRef.current;
+        if (!engine) return;
+        engine.setCanvas(activeCanvas, curveDataMapRef.current,
             activeDepthRange, selectedTrackId, selectedCurveInstanceId,
             selectedCurveInstanceIds, unitSystem);
+        if (isVisible) engine.setRenderingEnabled(true);
     }, [engineReady, activeCanvas, activeDepthRange, curveDataVersion, selectedTrackId,
-        selectedCurveInstanceId, selectedCurveInstanceIds, unitSystem]);
+        selectedCurveInstanceId, selectedCurveInstanceIds, unitSystem, isVisible]);
 
     useEffect(() => {
         engineRef.current?.setRenderingEnabled(isVisible);
