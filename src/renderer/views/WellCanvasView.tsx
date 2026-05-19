@@ -12,13 +12,18 @@ const WellCanvasView: FC<PlotComponentProps & { isVisible?: boolean; layoutNode?
     useEffect(() => setVisible(isVisible), [isVisible]);
     useEffect(() => {
         if (!layoutNode) return;
-        layoutNode.setEventListener('visibility', ({ visible: nextVisible }: { visible: boolean }) => setVisible(nextVisible));
+        let visibilityTimer: ReturnType<typeof setTimeout> | null = null;
+        layoutNode.setEventListener('visibility', ({ visible: nextVisible }: { visible: boolean }) => {
+            if (visibilityTimer) clearTimeout(visibilityTimer);
+            visibilityTimer = setTimeout(() => setVisible(nextVisible), 0);
+        });
         layoutNode.setEventListener('resize', () => {
             requestAnimationFrame(() => {
                 if (layoutNode.isVisible()) boot.engineRef.current?.setRenderingEnabled(true);
             });
         });
         return () => {
+            if (visibilityTimer) clearTimeout(visibilityTimer);
             layoutNode.removeEventListener('visibility');
             layoutNode.removeEventListener('resize');
         };
