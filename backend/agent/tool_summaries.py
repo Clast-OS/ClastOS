@@ -10,6 +10,8 @@ def summarize_tool_result(name: str, value: Any) -> str | None:
         return wells_summary(value.get("wells") or [])
     if name == "list_datasets":
         return datasets_summary(value)
+    if name == "add_curve_to_canvas":
+        return canvas_curve_summary(value)
     if name == "list_user_node_capabilities":
         return nodes_summary(value.get("capabilities") or [])
     return None
@@ -47,6 +49,16 @@ def nodes_summary(nodes: list[dict]) -> str:
         ps = [(p.get("id", ""), p.get("label", ""), p.get("type", "")) for p in (n.get("params") or [])]
         lines.append(f"  {name} — inputs=[{', '.join(ins) if ins else 'none'}], params=[{', '.join(f'{p[1]} ({p[0]}:{p[2]})' for p in ps) if ps else 'none'}]")
     return "\n".join(lines)
+
+
+def canvas_curve_summary(value: dict) -> str:
+    curve = value.get("curve") or {}
+    curve_name = curve.get("curve_name") or "Curve"
+    canvas_name = value.get("name") or "the active canvas"
+    status = value.get("status")
+    if status == "already_present":
+        return f"{curve_name} is already on {canvas_name}."
+    return f"Added {curve_name} to {canvas_name}."
 
 
 def _names(values: list[str], limit: int = 8) -> str:

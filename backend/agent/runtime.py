@@ -24,13 +24,11 @@ logger = logging.getLogger(__name__)
 def _has_tool_history(history):
     return any(getattr(p, "part_kind", "") in ("tool-call", "tool-return") for m in (history or []) for p in getattr(m, "parts", []))
 
-
 async def _route_turn(message, profile, history, tools, deferred, model):
     if tools is not None or deferred is not None or model is not None or _has_tool_history(history):
         return None if tools is None else tools, "", ""
     domain = await classify_intent(message or "", profile, history[-4:] if history else None)
     return get_tools_for_domain(domain), domain, DOMAIN_INSTRUCTIONS.get(domain, "")
-
 async def run_turn(profile, message, deps, push, *, tools=None, history=None, deferred=None, model=None):
     start = _time.time()
     turn_id = f"turn_{deps.thread_id[:8]}_{int(start * 1000) % 10000}"
@@ -75,12 +73,8 @@ async def run_turn(profile, message, deps, push, *, tools=None, history=None, de
     await push("done", {})
     return result
 
-
 async def resume_turn(profile, deps, push, *, approval_id, approved, history=None, tools=None, model=None):
-    return await run_turn(profile, "Continue after the tool approval decision.", deps, push, tools=tools,
-                          history=history, deferred=approval_results(approval_id, approved), model=model)
-
+    return await run_turn(profile, "Complete the approved tool call and summarize only the tool result.", deps, push, tools=tools, history=history, deferred=approval_results(approval_id, approved), model=model)
 
 def _tool_status(value):
-    return (value.get("status", "?") if isinstance(value, dict)
-            else str(value.status) if hasattr(value, "status") else "ok")
+    return value.get("status", "?") if isinstance(value, dict) else str(value.status) if hasattr(value, "status") else "ok"

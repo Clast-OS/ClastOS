@@ -62,4 +62,4 @@ def test_resume_turn_uses_non_empty_provider_prompt(monkeypatch):
     deps = AgentDeps(project_id=None, user={}, thread_id="t-approval", active_project_path=None)
     profile = {"provider_kind": "ollama", "model": "gemma4:e2b-it-q4_K_M"}
     asyncio.run(resume_turn(profile, deps, push, approval_id="approval-1", approved=True, history=[]))
-    assert prompts == ["Continue after the tool approval decision."]
+    assert prompts == ["Complete the approved tool call and summarize only the tool result."]

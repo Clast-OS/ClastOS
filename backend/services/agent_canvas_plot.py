@@ -23,7 +23,7 @@ def add_curve_to_canvas(project_id: str, canvas_id: str | None, well_id: str | N
         row = _canvas_row(conn, project_id, canvas_id)
         canvas = json.loads(row[2])
         ref_ids = matching_curve_ids(conn, project_id, well_id, reference, reference_measurement, dataset_name)
-        ref_hit = locate_reference(canvas, reference, ref_ids)
+        ref_hit = locate_reference(canvas, reference, ref_ids) if reference or ref_ids else None
         target_well = well_id or well_from_target(ref_hit, canvas)
         curve = find_canvas_curve(conn, project_id, target_well, name, measurement, dataset_name)
         if curve is None:

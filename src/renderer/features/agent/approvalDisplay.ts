@@ -25,8 +25,9 @@ function sopApproval(args: ApprovalArgs): string {
 
 function genericApproval(approval: AgentApproval, args: ApprovalArgs): string {
   const target = typeof args.name === 'string' ? ` for ${args.name}` : ''
-  if (approval.kind === 'destructive') return `Allow ${approval.name}${target}. This may remove project data.`
-  return `Allow ${approval.name}${target} to update the active project.`
+  const name = approval.name.replace(/_/g, ' ')
+  if (approval.kind === 'destructive') return `Allow ${name}${target}. This may remove project data.`
+  return `Allow ${name}${target} to update the active project.`
 }
 
 export function approvalSummary(approval: AgentApproval): string {
