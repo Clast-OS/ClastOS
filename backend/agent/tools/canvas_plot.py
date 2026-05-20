@@ -8,6 +8,7 @@ from agent.deps import AgentDeps
 from services.agent_canvas_plot import add_curve_to_canvas as plot_curve
 from services.agent_context import agent_context_service
 
+from .context_guard import require
 from ._common import audit, conn, tool
 
 
@@ -56,4 +57,12 @@ async def add_curve_to_canvas(ctx: RunContext[AgentDeps], params: AddCurveToCanv
 
 
 def get_canvas_plot_tools() -> list:
-    return [tool(add_curve_to_canvas, kind="write", requires_approval=True)]
+    return [tool(
+        add_curve_to_canvas,
+        kind="write",
+        requires_approval=True,
+        required_context=[
+            require("active well", "param:well_id", "deps:current_well_id", "ctx:active_hierarchy.well_id"),
+            require("active canvas", "param:canvas_id", "deps:current_canvas_id", "ctx:active_hierarchy.canvas_id", "ctx:viewport_state.active_canvas_id"),
+        ],
+    )]
