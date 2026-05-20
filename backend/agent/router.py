@@ -6,6 +6,7 @@ from pydantic_ai import Agent
 from .model_factory import build_model
 
 logger = logging.getLogger(__name__)
+_ZONE_TOKENS = ("zonation", "zone dataset", "zone datasets")
 
 _ROUTER_PROMPT = """You are a router for a petrophysics AI assistant.
 Classify the user's intent into exactly one domain:
@@ -26,8 +27,15 @@ Consider the full conversation context from the history, not just the
 latest message. Reply with exactly one word and nothing else."""
 
 
+def _keyword_domain(message: str) -> str:
+    text = " ".join((message or "").lower().split())
+    return "admin" if any(token in text for token in _ZONE_TOKENS) else ""
+
+
 async def classify_intent(message: str, profile: dict[str, Any],
                           history: list | None = None) -> str:
+    if domain := _keyword_domain(message):
+        return domain
     prompt = _ROUTER_PROMPT
     if history:
         lines = ["\nConversation history:"]
