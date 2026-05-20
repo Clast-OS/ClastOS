@@ -27,4 +27,14 @@ describe('dispatchAgentUiAction', () => {
     expect(openWellCanvasForWell).toHaveBeenCalledWith('well-1', 'A-1')
     expect(useSelectionStore.getState().selectedWellId).toBe('well-1')
   })
+
+  it('reloads canvases after an agent canvas edit', async () => {
+    const loadCanvasesFromDB = vi.fn(async () => undefined)
+    const setActiveCanvas = vi.fn()
+    useCanvasStore.setState({ loadCanvasesFromDB, setActiveCanvas })
+    await dispatchAgentUiAction({ action: 'reload_canvases', params: { canvas_id: 'canvas-1' } })
+    expect(useAppStore.getState().currentView).toBe('wellCanvas')
+    expect(loadCanvasesFromDB).toHaveBeenCalledOnce()
+    expect(setActiveCanvas).toHaveBeenCalledWith('canvas-1')
+  })
 })

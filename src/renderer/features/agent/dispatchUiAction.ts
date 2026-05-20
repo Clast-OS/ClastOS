@@ -39,5 +39,12 @@ export async function dispatchAgentUiAction(action: AgentUiAction): Promise<void
     useSelectionStore.getState().setSelection([], wellId, 'agent')
     useCanvasStore.getState().setActiveWell(wellId, wellName)
     await useCanvasStore.getState().openWellCanvasForWell(wellId, wellName)
+    return
+  }
+  if (action.action === 'reload_canvases') {
+    const canvasId = getString(action.params.canvas_id)
+    useAppStore.getState().setCurrentView('wellCanvas')
+    await useCanvasStore.getState().loadCanvasesFromDB()
+    if (canvasId) useCanvasStore.getState().setActiveCanvas(canvasId)
   }
 }

@@ -6,7 +6,7 @@ TOOL_COUNTS = {
     "sop": 15,
     "petrophysics": 4,
     "data": 20,
-    "canvas": 5,
+    "canvas": 6,
     "admin": 31,
     "chat": 8,
 }

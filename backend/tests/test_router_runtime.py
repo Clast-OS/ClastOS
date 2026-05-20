@@ -4,8 +4,9 @@ import pytest
 
 from agent.runtime import _has_tool_history, _route_turn
 from agent.router import classify_intent
+from agent.tools import get_tools
 
-FULL_TOOL_COUNT = 60
+FULL_TOOL_COUNT = len(get_tools())
 PROFILE = {"provider_kind": "openai", "model": "gpt-4o-mini", "api_key": "sk-test"}
 
 def test_has_tool_history_empty():
