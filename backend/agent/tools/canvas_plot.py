@@ -14,13 +14,14 @@ from ._common import audit, conn, tool
 class AddCurveToCanvasInput(BaseModel):
     curve_name: str | None = Field(default=None, description="Curve mnemonic/name, for example GR.")
     measurement: str | None = Field(default=None, description="Measurement code, for example gamma_ray.")
+    dataset_name: str | None = Field(default=None, description="Dataset name to restrict lookup, for example Raw LAS.")
     canvas_id: str | None = None
     well_id: str | None = None
     reference_curve: str | None = Field(default=None, description="Existing curve to place next to, for example SP.")
     reference_measurement: str | None = Field(default=None, description="Measurement already plotted to place beside.")
     placement: Literal["left", "right", "same_track"] = "right"
 
-    @field_validator("curve_name", "measurement", "canvas_id", "well_id", "reference_curve", "reference_measurement", mode="before")
+    @field_validator("curve_name", "measurement", "dataset_name", "canvas_id", "well_id", "reference_curve", "reference_measurement", mode="before")
     @classmethod
     def _blank(cls, value):
         return None if isinstance(value, str) and not value.strip() else value
@@ -40,7 +41,8 @@ async def add_curve_to_canvas(ctx: RunContext[AgentDeps], params: AddCurveToCanv
     try:
         result = plot_curve(
             ctx.deps.project_id or "", canvas_id, well_id, params.curve_name,
-            params.measurement, params.reference_curve, params.reference_measurement, params.placement,
+            params.measurement, params.reference_curve, params.reference_measurement,
+            params.placement, params.dataset_name,
         )
     except ValueError as exc:
         raise ModelRetry(str(exc)) from exc

@@ -2,70 +2,39 @@ from __future__ import annotations
 
 from typing import Any
 
-from services.curve_requirement_sql import measurement_expr, mnemonic_expr
+from services.agent_canvas_match_query import canvas_curve_matches
 
 
-def find_canvas_curve(conn, project_id: str, well_id: str | None, name: str | None, measurement: str | None) -> dict[str, Any] | None:
-    meas = measurement_expr("c")
-    mnemonic = mnemonic_expr("c")
-    params: list[Any] = [project_id]
-    where = ["w.project_id = ?", "w.is_active = TRUE", "d.is_active = TRUE", "c.is_active = TRUE"]
-    if well_id:
-        where.append("w.well_id = ?")
-        params.append(well_id)
-    name_text = (name or "").strip()
-    if name_text:
-        where.append(f"(UPPER(c.curve_name)=UPPER(?) OR UPPER(COALESCE(c.curve_name_original,''))=UPPER(?) OR UPPER({mnemonic})=UPPER(?) OR LOWER({meas})=LOWER(?))")
-        params.extend([name_text, name_text, name_text, name_text])
-    if measurement:
-        where.append(f"LOWER({meas}) = LOWER(?)")
-        params.append(measurement.strip())
-    if not name_text and not measurement:
+def find_canvas_curve(conn, project_id: str, well_id: str | None, name: str | None, measurement: str | None, dataset_name: str | None = None) -> dict[str, Any] | None:
+    matches = canvas_curve_matches(conn, project_id, well_id, name, measurement, dataset_name)
+    if not matches:
         return None
-    sql = f"""
-        SELECT c.curve_id, c.curve_name, c.unit, w.well_id, w.well_name,
-               {meas} AS measurement, c.point_count
-        FROM curves c
-        JOIN datasets d ON d.dataset_id = c.dataset_id
-        JOIN wells w ON w.well_id = d.well_id
-        WHERE {' AND '.join(where)}
-        ORDER BY CASE
-          WHEN UPPER(c.curve_name)=UPPER(?) THEN 0
-          WHEN UPPER(COALESCE(c.curve_name_original,''))=UPPER(?) THEN 1
-          ELSE 2 END, c.point_count DESC
-        LIMIT 1
-    """
-    params.extend([name_text, name_text])
-    row = conn.execute(sql, params).fetchone()
-    if row is None:
-        return None
-    return {
-        "curve_id": row[0],
-        "curve_name": row[1],
-        "unit": row[2],
-        "well_id": row[3],
-        "well_name": row[4],
-        "measurement": row[5],
-        "point_count": row[6],
-    }
+    if not dataset_name and _dataset_count(matches) > 1:
+        raise ValueError(_ambiguous_message(matches))
+    return matches[0]
 
 
-def matching_curve_ids(conn, project_id: str, well_id: str | None, name: str | None, measurement: str | None) -> set[str]:
-    meas = measurement_expr("c")
-    mnemonic = mnemonic_expr("c")
-    params: list[Any] = [project_id]
-    where = ["w.project_id = ?", "w.is_active = TRUE", "d.is_active = TRUE", "c.is_active = TRUE"]
-    if well_id:
-        where.append("w.well_id = ?")
-        params.append(well_id)
-    if name:
-        text = name.strip()
-        where.append(f"(UPPER(c.curve_name)=UPPER(?) OR UPPER(COALESCE(c.curve_name_original,''))=UPPER(?) OR UPPER({mnemonic})=UPPER(?) OR LOWER({meas})=LOWER(?))")
-        params.extend([text, text, text, text])
-    if measurement:
-        where.append(f"LOWER({meas}) = LOWER(?)")
-        params.append(measurement.strip())
-    if not name and not measurement:
-        return set()
-    sql = f"SELECT c.curve_id FROM curves c JOIN datasets d ON d.dataset_id=c.dataset_id JOIN wells w ON w.well_id=d.well_id WHERE {' AND '.join(where)}"
-    return {row[0] for row in conn.execute(sql, params).fetchall()}
+def matching_curve_ids(conn, project_id: str, well_id: str | None, name: str | None, measurement: str | None, dataset_name: str | None = None) -> set[str]:
+    matches = canvas_curve_matches(conn, project_id, well_id, name, measurement, dataset_name)
+    return {match["curve_id"] for match in matches}
+
+
+def _dataset_count(matches: list[dict[str, Any]]) -> int:
+    return len({match["dataset_id"] for match in matches})
+
+
+def _ambiguous_message(matches: list[dict[str, Any]]) -> str:
+    well = matches[0].get("well_name") or "the active well"
+    options = ", ".join(_dataset_option(match) for match in matches[:6])
+    extra = "" if len(matches) <= 6 else f", and {len(matches) - 6} more"
+    return (
+        f"Multiple matching curves were found for {well}. "
+        f"Ask the user which dataset to use before plotting: {options}{extra}."
+    )
+
+
+def _dataset_option(match: dict[str, Any]) -> str:
+    name = match.get("dataset_name") or "Unnamed dataset"
+    curve = match.get("curve_name") or "curve"
+    points = match.get("point_count") or 0
+    return f"{name} ({curve}, {points} points)"

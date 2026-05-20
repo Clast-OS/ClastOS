@@ -18,13 +18,14 @@ from services.agent_canvas_mutation import (
 from services.canvas_sanitizer import sanitize_canvas_json
 
 
-def add_curve_to_canvas(project_id: str, canvas_id: str | None, well_id: str | None, name: str | None, measurement: str | None, reference: str | None, reference_measurement: str | None, placement: str) -> dict[str, Any]:
+def add_curve_to_canvas(project_id: str, canvas_id: str | None, well_id: str | None, name: str | None, measurement: str | None, reference: str | None, reference_measurement: str | None, placement: str, dataset_name: str | None = None) -> dict[str, Any]:
     with get_db.locked_connection() as conn:
         row = _canvas_row(conn, project_id, canvas_id)
         canvas = json.loads(row[2])
-        ref_ids = matching_curve_ids(conn, project_id, well_id, reference, reference_measurement)
+        ref_ids = matching_curve_ids(conn, project_id, well_id, reference, reference_measurement, dataset_name)
         ref_hit = locate_reference(canvas, reference, ref_ids)
-        curve = find_canvas_curve(conn, project_id, well_id or well_from_target(ref_hit, canvas), name, measurement)
+        target_well = well_id or well_from_target(ref_hit, canvas)
+        curve = find_canvas_curve(conn, project_id, target_well, name, measurement, dataset_name)
         if curve is None:
             raise ValueError("No matching curve was found in the active well.")
         if contains_curve(canvas, curve["curve_id"]):
