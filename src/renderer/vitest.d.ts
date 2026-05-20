@@ -3,6 +3,7 @@ declare module 'vitest' {
     export function beforeEach(fn: () => void | Promise<void>): void;
     export function describe(name: string, fn: () => void): void;
     export function it(name: string, fn: () => void | Promise<void>): void;
+    export function it(name: string, fn: () => void | Promise<void>, timeout: number): void;
     export const vi: {
         fn<T extends (...args: any[]) => any>(impl?: T): T & { mock: { calls: unknown[][] } };
         mock(path: string, factory: () => unknown): void;

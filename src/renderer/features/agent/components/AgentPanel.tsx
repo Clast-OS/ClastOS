@@ -4,6 +4,8 @@ import {
   rejectAction, startChat, subscribeToEvents,
 } from '../api'
 import { refreshProjectBrowserForToolEvent } from '../agentProjectRefresh'
+import { useAgentAutoApproveStore } from '../agentAutoApproveStore'
+import { isApprovalPlaceholder } from '../approvalPlaceholder'
 import { buildAtomicUiStateSnapshot } from '../context/buildAtomicUiStateSnapshot'
 import { dispatchAgentUiAction } from '../dispatchUiAction'
 import { providerNeedsSecret } from '../providerAuth'
@@ -80,6 +82,9 @@ export function AgentPanel() {
     } else if (kind === 'assistant') {
       const content = String(payload.content ?? '')
       if (content) {
+        if (useAgentAutoApproveStore.getState().agentAutoApprove && isApprovalPlaceholder(content)) {
+          return
+        }
         setMessages((prev) => [
           ...prev,
           { id: msgId(), role: 'assistant', content, toolCalls: payload.tool_calls as unknown[] },

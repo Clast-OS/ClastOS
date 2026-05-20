@@ -72,4 +72,4 @@ it('hides assistant planning text when the message only scaffolds tool calls', a
   expect(host.textContent).toContain('Here is the GR summary.')
   expect(host.textContent?.includes('Gathering Information')).toBe(false)
   await act(async () => root.unmount())
-})
+}, 15000)

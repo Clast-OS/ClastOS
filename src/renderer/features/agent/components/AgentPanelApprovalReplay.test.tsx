@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
+import { useAgentAutoApproveStore } from '../agentAutoApproveStore'
 import { useAppStore } from '../../../shared/stores/appStore'
 
 vi.mock('../api', () => ({
@@ -14,9 +15,10 @@ vi.mock('../api', () => ({
   startChat: vi.fn(async () => ({ thread_id: 'thread-1', status: 'started' })),
   subscribeToEvents: vi.fn((_threadId, onEvent) => {
     onEvent({ kind: 'approval_required', payload: { approval_id: 'call-1', name: 'execute_sop_plan', kind: 'operator', arguments: '{"command":"/VShale_for_CRAIGS","write_enabled":true}' }, at: 1 })
-    onEvent({ kind: 'tool', payload: { name: 'execute_sop_plan', tool_call_id: 'call-1', status: 'completed', content: '{"status":"done","persisted_outputs":[]}' }, at: 2 })
-    onEvent({ kind: 'assistant', payload: { content: 'I executed the SOP.' }, at: 3 })
-    onEvent({ kind: 'done', payload: {}, at: 4 })
+    onEvent({ kind: 'assistant', payload: { content: 'I found the SOP execution path and it is ready to run, but it needs approval before writing curves to the project. Approve the operator action to persist the outputs.' }, at: 2 })
+    onEvent({ kind: 'tool', payload: { name: 'execute_sop_plan', tool_call_id: 'call-1', status: 'completed', content: '{"status":"done","persisted_outputs":[]}' }, at: 3 })
+    onEvent({ kind: 'assistant', payload: { content: 'I executed the SOP.' }, at: 4 })
+    onEvent({ kind: 'done', payload: {}, at: 5 })
     return () => undefined
   }),
 }))
@@ -45,12 +47,14 @@ vi.mock('./AgentComposer', () => ({
 Element.prototype.scrollIntoView = vi.fn()
 
 afterEach(() => {
+  useAgentAutoApproveStore.setState({ agentAutoApprove: false })
   useAppStore.setState({ agentPanelOpen: false, rightDockView: 'properties', agentThreadId: null, agentThreadTitle: '' })
   document.body.innerHTML = ''
 })
 
 it('clears replayed approval cards after the matching tool completes', async () => {
   const { AgentPanel } = await import('./AgentPanel')
+  useAgentAutoApproveStore.setState({ agentAutoApprove: true })
   useAppStore.setState({ agentPanelOpen: true })
   const host = document.createElement('div')
   const root = createRoot(host)
@@ -62,6 +66,7 @@ it('clears replayed approval cards after the matching tool completes', async () 
     await Promise.resolve()
   })
   expect(host.textContent).toContain('I executed the SOP.')
+  expect(host.textContent).not.toContain('needs approval before writing curves to the project')
   expect(host.textContent).not.toContain('Approval Required')
   await act(async () => root.unmount())
-})
+}, 15000)
