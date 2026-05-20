@@ -53,3 +53,13 @@ def test_project_mismatch_ignores_stale_ui_context(workflow_client):
     _put_snapshot("other-project", well_id=well_id)
     with pytest.raises(ModelRetry, match="active well"):
         invoke_tool("create_zone_dataset", {"name": "Mismatch"})
+
+
+def test_create_zone_dataset_accepts_zone_kind_and_well_name(workflow_client):
+    well = invoke_tool("list_wells", {})["wells"][0]
+    result = invoke_tool("create_zone_dataset", {
+        "well_id": well["well_name"], "name": "Prompt Zones", "kind": "zone",
+        "envelope_top_md": 1000.0, "envelope_base_md": 1002.0,
+    })
+    assert result["status"] == "success"
+    assert result["kind"] == "zonation"

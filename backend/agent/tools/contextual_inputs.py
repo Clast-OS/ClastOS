@@ -1,6 +1,6 @@
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 
 class ActiveWellInput(BaseModel):
@@ -13,10 +13,18 @@ class ActiveDatasetInput(BaseModel):
 
 class ActiveZoneCreateInput(ActiveWellInput):
     name: str
-    kind: str = "zonation"
+    kind: Literal["working", "geology", "completion", "custom", "zonation"] = "zonation"
     envelope_top_md: float | None = None
     envelope_base_md: float | None = None
     description: str | None = None
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _normalize_kind(cls, value):
+        if not isinstance(value, str):
+            return value
+        text = value.strip().lower().replace("-", "_").replace(" ", "_")
+        return {"zone": "zonation", "zones": "zonation", "zonation_dataset": "zonation"}.get(text, text)
 
 
 class ActiveZonePatchInput(ActiveDatasetInput):
