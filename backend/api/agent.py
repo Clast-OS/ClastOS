@@ -18,8 +18,14 @@ from api.agent_models import (
     AgentModelsBody, AgentOauthBody, AgentProfileBody, AgentProfilePatch,
 )
 from database.connection_project import get_active_project
+from services.agent_context import agent_context_service
 
 router = APIRouter(prefix="/agent", tags=["agent"])
+
+
+def _apply_chat_snapshot(request: Request, snapshot) -> None:
+    request.app.state.agent_context = agent_context_service
+    agent_context_service.put(snapshot)
 
 
 # ── Provider & profile management ────────────────────────────────────────────
@@ -97,10 +103,12 @@ def get_agent_manifest():
 # ── Chat (async, returns thread_id immediately) ───────────────────────────────
 
 @router.post("/chat", response_model=AgentChatResponse)
-async def post_agent_chat(body: AgentChatBody):
+async def post_agent_chat(body: AgentChatBody, request: Request):
     profile = get_profile(body.profile_id)
     if body.api_key:
         profile = {**profile, "api_key": body.api_key}
+    if body.ui_snapshot:
+        _apply_chat_snapshot(request, body.ui_snapshot)
     active = get_active_project()
     thread = thread_store.get(body.thread_id or "") or thread_store.create(profile["id"], project_id=active.get("project_id", ""))
     thread_id = thread["thread_id"]

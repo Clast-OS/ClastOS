@@ -1,13 +1,34 @@
 """Tests for agent chat and thread routes."""
 import os
+import threading
 import time
 
 from fastapi.testclient import TestClient
 
 from main import app
+from services.agent_context import agent_context_service
 from tests.workflow_fixtures import workflow_client  # noqa: F401
 
 client = TestClient(app)
+
+PAYLOAD = {
+    "snapshot_id": "snap-1",
+    "created_at": "2026-05-18T00:00:00Z",
+    "source": "send_atomic",
+    "project_context": {"project_id": "project-1", "active_view": "wellCanvas"},
+    "active_hierarchy": {"well_id": "well-1", "well_name": "CRAIGS", "selected_curve_id": "curve-1", "selected_curve_name": "GR"},
+    "viewport_state": {
+        "visible_curve_ids": ["curve-1", "curve-2"],
+        "track_scales": {"inst-1": {"curve_id": "curve-1", "curve_name": "GR", "min": 0.0, "max": 150.0, "unit": "gAPI", "scale_type": "linear", "reversed": False}},
+        "depth_range": {"top": 1000.0, "base": 1100.0, "unit": "ft"},
+    },
+    "selection_context": {
+        "properties_type": "curve",
+        "properties_target_id": "curve-1",
+        "selected_depth_range": {"top": 1020.0, "base": 1040.0, "unit": "ft"},
+    },
+    "app_lifecycle": {"is_dirty": True, "pending_edits_exist": True},
+}
 
 
 def test_agent_chat_route_starts_thread_async(monkeypatch, tmp_path):
@@ -25,6 +46,37 @@ def test_agent_chat_route_starts_thread_async(monkeypatch, tmp_path):
     assert data["status"] == "started"
 
 
+def test_agent_chat_applies_snapshot_before_worker_dispatch(monkeypatch, tmp_path):
+    os.environ["CLASTOS_AGENT_PROFILE_PATH"] = str(tmp_path / "agent_profiles.json")
+    agent_context_service.reset()
+    profile = client.post("/agent/profiles", json={
+        "name": "Snapshot", "provider_kind": "openai_compatible",
+        "base_url": "http://localhost:1/v1", "model": "demo",
+    }).json()
+    seen = {}
+    ready = threading.Event()
+
+    def fake_run_in_thread(_profile, _thread_id, _message):
+        snapshot = agent_context_service.get()
+        seen["curve"] = snapshot.active_hierarchy.selected_curve_name if snapshot else None
+        seen["project"] = snapshot.project_context.project_id if snapshot else None
+        ready.set()
+
+    monkeypatch.setattr("api.agent.run_in_thread", fake_run_in_thread)
+    res = client.post("/agent/chat", json={
+        "profile_id": profile["id"],
+        "message": "hello",
+        "ui_snapshot": PAYLOAD,
+    })
+    assert res.status_code == 200
+    assert ready.wait(1)
+    snapshot = agent_context_service.get()
+    assert snapshot is not None
+    assert snapshot.active_hierarchy.selected_curve_name == "GR"
+    assert app.state.agent_context is agent_context_service
+    assert seen == {"curve": "GR", "project": "project-1"}
+
+
 def test_agent_thread_events_returns_stream(monkeypatch, tmp_path):
     """GET /agent/threads/{id}/events returns SSE content type."""
     os.environ["CLASTOS_AGENT_PROFILE_PATH"] = str(tmp_path / "agent_profiles.json")
@@ -40,6 +92,39 @@ def test_agent_thread_events_returns_stream(monkeypatch, tmp_path):
     res = client.get(f"/agent/threads/{thread_id}/events")
     assert res.status_code == 200
     assert "text/event-stream" in res.headers["content-type"]
+
+
+def test_agent_chat_slash_applies_snapshot_before_dispatch(workflow_client, tmp_path, monkeypatch):
+    profile_dir = tmp_path / "profiles"
+    profile_dir.mkdir()
+    monkeypatch.setenv("CLASTOS_AGENT_PROFILE_PATH", str(profile_dir / "profiles.json"))
+    agent_context_service.reset()
+    profile = workflow_client.post("/agent/profiles", json={
+        "name": "SlashSnapshot", "provider_kind": "openai_compatible",
+        "base_url": "http://localhost:1/v1", "model": "demo",
+    }).json()
+    seen = {}
+    ready = threading.Event()
+
+    def fake_run_slash_in_thread(_profile_id, _thread_id, _message):
+        snapshot = agent_context_service.get()
+        seen["curve"] = snapshot.active_hierarchy.selected_curve_name if snapshot else None
+        seen["project"] = snapshot.project_context.project_id if snapshot else None
+        ready.set()
+
+    monkeypatch.setattr("api.agent.run_slash_in_thread", fake_run_slash_in_thread)
+    res = workflow_client.post("/agent/chat", json={
+        "profile_id": profile["id"],
+        "message": "/wells",
+        "ui_snapshot": PAYLOAD,
+    })
+    assert res.status_code == 200
+    assert ready.wait(1)
+    snapshot = agent_context_service.get()
+    assert snapshot is not None
+    assert snapshot.active_hierarchy.selected_curve_name == "GR"
+    assert app.state.agent_context is agent_context_service
+    assert seen == {"curve": "GR", "project": "project-1"}
 
 
 def test_agent_chat_with_slash_emits_correct_events(workflow_client, tmp_path, monkeypatch):

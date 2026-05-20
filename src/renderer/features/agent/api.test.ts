@@ -12,15 +12,17 @@ afterEach(() => {
 })
 
 describe('agent api', () => {
-  it('uploads the atomic UI snapshot before starting chat', async () => {
-    const urls: string[] = []
+  it('posts the atomic UI snapshot with the chat request', async () => {
+    let url = ''
+    let body = ''
     Object.defineProperty(globalThis, 'window', {
       value: { electronAPI: { getBackendPort: async () => 62134, agentGetSecret: async () => 'saved-key' } },
       configurable: true,
     })
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
-      urls.push(String(input))
-      return new Response(urls.length === 1 ? '{"snapshot":{"snapshot_id":"snap-1"}}' : '{"thread_id":"thread-1","status":"started"}', { status: 200 })
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      url = String(input)
+      body = String(init?.body || '')
+      return new Response('{"thread_id":"thread-1","status":"started"}', { status: 200 })
     }) as typeof fetch
     const snapshot: UIStateSnapshot = {
       snapshot_version: 1,
@@ -34,8 +36,9 @@ describe('agent api', () => {
       app_lifecycle: { is_dirty: true, pending_edits_exist: true },
     }
     await startChat('profile-1', 'hi', undefined, snapshot)
-    expect(urls[0]).toContain('/agent/context')
-    expect(urls[1]).toContain('/agent/chat')
+    expect(url).toContain('/agent/chat')
+    expect(body).toContain('"ui_snapshot"')
+    expect(body).toContain('"snapshot_id":"snap-1"')
   })
 
   it('reuses the saved secret when testing a profile', async () => {

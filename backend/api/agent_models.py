@@ -4,6 +4,8 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from agent.context_models import UIStateSnapshot
+
 
 class AgentProfileBody(BaseModel):
     name: str
@@ -45,6 +47,7 @@ class AgentChatBody(BaseModel):
     message: str
     thread_id: Optional[str] = None
     api_key: Optional[str] = None  # injected by renderer from secure storage
+    ui_snapshot: Optional[UIStateSnapshot] = None
 
 
 class AgentChatResponse(BaseModel):

@@ -88,17 +88,16 @@ export const startChat = async (
   threadId?: string,
   snapshot?: UIStateSnapshot,
 ): Promise<ChatStartResponse> => {
-  if (snapshot) {
-    try {
-      await putAgentContext(snapshot)
-    } catch (error) {
-      console.warn('Agent context sync failed before chat send:', error)
-    }
-  }
   const apiKey = await getSecret(profileId)
   return fetchBackendJson<ChatStartResponse>('/agent/chat', {
     method: 'POST',
-    body: JSON.stringify({ profile_id: profileId, message, thread_id: threadId ?? null, api_key: apiKey }),
+    body: JSON.stringify({
+      profile_id: profileId,
+      message,
+      thread_id: threadId ?? null,
+      api_key: apiKey,
+      ui_snapshot: snapshot ?? null,
+    }),
   })
 }
 
