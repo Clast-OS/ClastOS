@@ -15,3 +15,4 @@ export { resolveGridInterval } from './curveTrackUtils/resolveGridInterval';
 export { isBrightColor } from './curveTrackUtils/isBrightColor';
 export { readableTextColor } from './curveTrackUtils/readableTextColor';
 export { distanceToSegment } from './curveTrackUtils/distanceToSegment';
+export { resolvePixiColor } from './curveTrackUtils/resolvePixiColor';
