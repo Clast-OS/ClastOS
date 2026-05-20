@@ -39,6 +39,8 @@ def test_create_zone_dataset_uses_active_well_context(workflow_client):
     _put_snapshot(active["project_id"], well_id=well_id)
     result = invoke_tool("create_zone_dataset", {"name": "Ctx Zones", "envelope_top_md": 1000.0, "envelope_base_md": 1002.0})
     assert result["status"] == "success"
+    assert result["slots"][0]["zone_name"] == "Zone 1"
+    assert result["action"] == "sync_zone_dataset"
     names = [row["name"] for row in invoke_tool("list_zone_datasets", {"well_id": well_id})["zone_datasets"]]
     assert "Ctx Zones" in names
 
@@ -63,3 +65,4 @@ def test_create_zone_dataset_accepts_zone_kind_and_well_name(workflow_client):
     })
     assert result["status"] == "success"
     assert result["kind"] == "zonation"
+    assert result["slots"][0]["zone_name"] == "Zone 1"

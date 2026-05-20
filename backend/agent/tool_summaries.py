@@ -12,6 +12,8 @@ def summarize_tool_result(name: str, value: Any) -> str | None:
         return datasets_summary(value)
     if name == "add_curve_to_canvas":
         return canvas_curve_summary(value)
+    if name == "create_zone_dataset":
+        return zone_dataset_summary(value)
     if name == "list_user_node_capabilities":
         return nodes_summary(value.get("capabilities") or [])
     return None
@@ -59,6 +61,14 @@ def canvas_curve_summary(value: dict) -> str:
     if status == "already_present":
         return f"{curve_name} is already on {canvas_name}."
     return f"Added {curve_name} to {canvas_name}."
+
+
+def zone_dataset_summary(value: dict) -> str:
+    slot = next((item for item in (value.get("slots") or []) if item.get("zone_name")), {})
+    name = value.get("name") or "the zonation dataset"
+    top = slot.get("top_md", value.get("envelope_top_md"))
+    base = slot.get("base_md", value.get("envelope_base_md"))
+    return f"Created {name} with {slot.get('zone_name') or 'Zone 1'} covering {top} to {base}."
 
 
 def _names(values: list[str], limit: int = 8) -> str:

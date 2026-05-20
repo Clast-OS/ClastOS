@@ -3,6 +3,7 @@ import { useCanvasStore } from '../../stores/canvasStore'
 import { useSelectionStore } from '../../shared/stores/selectionStore'
 import { useAppStore } from '../../shared/stores/appStore'
 import { useProjectStore } from '../../shared/stores/projectStore'
+import { syncZoneDatasetToCanvas } from './syncZoneDatasetToCanvas'
 import type { AgentUiAction } from './types'
 
 const getString = (value: unknown) => typeof value === 'string' ? value : ''
@@ -46,5 +47,9 @@ export async function dispatchAgentUiAction(action: AgentUiAction): Promise<void
     useAppStore.getState().setCurrentView('wellCanvas')
     await useCanvasStore.getState().loadCanvasesFromDB()
     if (canvasId) useCanvasStore.getState().setActiveCanvas(canvasId)
+    return
+  }
+  if (action.action === 'sync_zone_dataset') {
+    await syncZoneDatasetToCanvas(action.params)
   }
 }

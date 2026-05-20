@@ -42,6 +42,7 @@ def test_zone_canvas_and_ui_tools_work(workflow_client):
         "envelope_top_md": 1000.0, "envelope_base_md": 1002.0,
     })
     assert zone["status"] == "success"
+    assert zone["slots"][0]["zone_name"] == "Zone 1"
     assert zone["id"] in [row["id"] for row in invoke_tool("list_zone_datasets", {"well_id": well_id})["zone_datasets"]]
     canvas_id = str(uuid.uuid4())
     canvas = invoke_tool("create_canvas", {"canvas_id": canvas_id, "name": "Agent Test Canvas", "canvas_json": {"nodes": [], "edges": []}})

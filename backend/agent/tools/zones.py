@@ -7,7 +7,8 @@ from .context_guard import require
 from .contextual_inputs import ActiveDatasetInput, ActiveUndoZoneEditInput, ActiveZoneCreateInput, ActiveZoneEditInput, ActiveZonePatchInput
 from ._common import audit, conn, name_error, tool
 from .schemas import DatasetIdInput, JournalInput, WellIdInput
-from .well_refs import resolve_well_id
+from .well_refs import resolve_well_ref
+from .zone_create_result import build_zone_create_result
 
 
 async def list_zone_datasets(_ctx: RunContext[AgentDeps], params: WellIdInput) -> dict:
@@ -25,10 +26,11 @@ async def get_zone_journal(_ctx: RunContext[AgentDeps], params: JournalInput) ->
 async def create_zone_dataset(_ctx: RunContext[AgentDeps], params: ActiveZoneCreateInput) -> dict:
     if error := name_error(params.name):
         return {"status": "error", "message": error}
-    well_id = resolve_well_id(conn(), params.well_id)
-    result = create_dataset(conn(), well_id, params.name.strip(), params.kind, params.envelope_top_md, params.envelope_base_md, params.description)
+    connection = conn()
+    well_id, well_name = resolve_well_ref(connection, params.well_id)
+    result = create_dataset(connection, well_id, params.name.strip(), params.kind, params.envelope_top_md, params.envelope_base_md, params.description)
     audit(conn(), "create", "zone_dataset", str(result.get("id", "")), params.name, f"Agent created zone dataset '{params.name}' for well {well_id}")
-    return {"status": "success", **result}
+    return build_zone_create_result(_ctx, connection, result, well_id, well_name)
 
 
 async def patch_zone_dataset(_ctx: RunContext[AgentDeps], params: ActiveZonePatchInput) -> dict:
