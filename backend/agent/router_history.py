@@ -3,7 +3,7 @@ _ZONE_TOKENS = ("zonation", "zone dataset", "zone datasets")
 
 def follow_up_domain(message: str, history: list | None) -> str:
     text = _normalize(message)
-    if not text or "/" in text or len(text) > 48 or len(text.split()) > 4:
+    if not text or "/" in text or len(text) > 120 or len(text.split()) > 12:
         return ""
     recent = _history_text(history)
     return "admin" if any(token in recent for token in _ZONE_TOKENS) else ""

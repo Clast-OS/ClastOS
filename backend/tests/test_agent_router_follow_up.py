@@ -21,3 +21,14 @@ async def test_classify_intent_keeps_zone_naming_follow_up_in_admin():
     with patch("agent.router.build_model", side_effect=RuntimeError("should not call model")):
         result = await classify_intent("Test", PROFILE, history)
     assert result == "admin"
+
+
+@pytest.mark.asyncio
+async def test_classify_intent_keeps_zone_interval_follow_up_in_admin():
+    history = [
+        _msg("user-prompt", "create a zonation dataset with a zone covering the current plotted interval"),
+        _msg("text", "Which well and interval should I use?"),
+    ]
+    with patch("agent.router.build_model", side_effect=RuntimeError("should not call model")):
+        result = await classify_intent("well CRAIGs current plotted interval", PROFILE, history)
+    assert result == "admin"

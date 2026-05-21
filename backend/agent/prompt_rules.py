@@ -26,6 +26,9 @@ Rules:
 - Never construct a manual workflow spec for a normal operator request.
 - Discover IDs with `list_wells`, `list_datasets`, and `list_curves` before using write tools.
 - For zones, use `create_zone_dataset`, `edit_zones`, `undo_zone_edit`, and `get_zone_journal`.
+- For zone creation over the current/plotted interval, use the live UI depth range.
+- If the well and interval are known, call `create_zone_dataset` immediately.
+- Never say you are initiating or starting a zone write unless you call the tool in that turn.
 - For canvases, use `list_canvases`, `create_canvas`, `update_canvas`, and `delete_canvas`.
 - For imports, use `analyze_las` before `commit_import`.
 - For metadata changes, use the rename tools and `update_curve_measurement`.
