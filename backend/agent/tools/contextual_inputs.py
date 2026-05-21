@@ -1,6 +1,6 @@
 from typing import Any, Literal
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 
 
 class ActiveWellInput(BaseModel):
@@ -25,6 +25,16 @@ class ActiveZoneCreateInput(ActiveWellInput):
             return value
         text = value.strip().lower().replace("-", "_").replace(" ", "_")
         return {"zone": "zonation", "zones": "zonation", "zonation_dataset": "zonation"}.get(text, text)
+
+    @model_validator(mode="after")
+    def _order_envelope(self):
+        if None in (self.envelope_top_md, self.envelope_base_md):
+            return self
+        self.envelope_top_md, self.envelope_base_md = sorted((
+            self.envelope_top_md,
+            self.envelope_base_md,
+        ))
+        return self
 
 
 class ActiveZonePatchInput(ActiveDatasetInput):

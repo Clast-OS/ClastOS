@@ -4,6 +4,7 @@ from typing import Any
 from pydantic_ai import Agent
 
 from .model_factory import build_model
+from .router_history import follow_up_domain
 
 logger = logging.getLogger(__name__)
 _ZONE_TOKENS = ("zonation", "zone dataset", "zone datasets")
@@ -35,6 +36,8 @@ def _keyword_domain(message: str) -> str:
 async def classify_intent(message: str, profile: dict[str, Any],
                           history: list | None = None) -> str:
     if domain := _keyword_domain(message):
+        return domain
+    if domain := follow_up_domain(message, history):
         return domain
     prompt = _ROUTER_PROMPT
     if history:
