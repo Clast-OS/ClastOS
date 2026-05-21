@@ -1,13 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { connectProfile, listModels, listProfilesWithSecrets, startChat } from './api'
+import { connectProfile, listModels, listProfilesWithSecrets, startChat, subscribeToEvents } from './api'
 import type { UIStateSnapshot } from './context/types'
 
 const originalWindow = globalThis.window
 const originalFetch = globalThis.fetch
+const originalEventSource = globalThis.EventSource
+const originalSetTimeout = globalThis.setTimeout
 
 afterEach(() => {
   Object.defineProperty(globalThis, 'window', { value: originalWindow, configurable: true })
   globalThis.fetch = originalFetch
+  Object.defineProperty(globalThis, 'EventSource', { value: originalEventSource, configurable: true })
+  Object.defineProperty(globalThis, 'setTimeout', { value: originalSetTimeout, configurable: true })
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -105,5 +110,39 @@ describe('agent api', () => {
     const profiles = await listProfilesWithSecrets()
     expect(profiles[0]?.has_secret).toBe(true)
     expect(profiles[1]?.has_secret).toBe(false)
+  })
+
+  it('reconnects SSE using event indexes instead of timestamps', async () => {
+    const urls: string[] = []
+    const sources: Array<{ onmessage: ((event: MessageEvent) => void) | null; onerror: (() => void) | null; close: () => void }> = []
+    Object.defineProperty(globalThis, 'setTimeout', { value: ((handler: Parameters<typeof setTimeout>[0]) => {
+      if (typeof handler === 'function') queueMicrotask(() => handler())
+      return 0 as unknown as ReturnType<typeof setTimeout>
+    }) as typeof setTimeout, configurable: true })
+    class MockEventSource {
+      onmessage: ((event: MessageEvent) => void) | null = null
+      onerror: (() => void) | null = null
+      constructor(url: string) {
+        urls.push(url)
+        sources.push(this)
+      }
+      close = vi.fn()
+    }
+    Object.defineProperty(globalThis, 'EventSource', { value: MockEventSource, configurable: true })
+    Object.defineProperty(globalThis, 'window', {
+      value: { electronAPI: { getBackendPort: async () => 62134 } },
+      configurable: true,
+    })
+    const flush = async () => { await Promise.resolve(); await Promise.resolve() }
+    const unsubscribe = subscribeToEvents('thread-1', vi.fn(), 2)
+    await flush()
+    sources[0]?.onmessage?.(new MessageEvent('message', {
+      data: JSON.stringify({ kind: 'tool', payload: {}, at: 123456 }),
+    }))
+    sources[0]?.onerror?.()
+    await flush()
+    expect(urls[0]).toContain('since=2')
+    expect(urls[1]).toContain('since=3')
+    unsubscribe()
   })
 })

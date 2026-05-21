@@ -142,8 +142,8 @@ export const subscribeToEvents = (
     es.onmessage = (e) => {
       try {
         const event = JSON.parse(e.data as string) as AgentEventPayload
-        // Advance the cursor so a reconnect resumes where we left off.
-        lastSince = event.at + 1
+        // The backend treats `since` as an event index, not a timestamp.
+        lastSince += 1
         retryCount = 0
         if (event.kind === 'done' || event.kind === 'cancelled' || event.kind === 'error') {
           isDone = true

@@ -9,6 +9,7 @@ import { isApprovalPlaceholder } from '../approvalPlaceholder'
 import { buildAtomicUiStateSnapshot } from '../context/buildAtomicUiStateSnapshot'
 import { dispatchAgentUiAction } from '../dispatchUiAction'
 import { providerNeedsSecret } from '../providerAuth'
+import { toolUiAction } from '../toolUiAction'
 import type { AgentApproval, AgentEvent, AgentProfile, AgentThreadSummary, AgentUiAction, UiMessage } from '../types'
 import { useAppStore } from '../../../shared/stores/appStore'
 import { AgentComposer } from './AgentComposer'
@@ -98,6 +99,8 @@ export function AgentPanel() {
         setPendingApproval((prev) => prev?.approval_id === callId ? null : prev)
       }
       refreshProjectBrowserForToolEvent(event)
+      const action = toolUiAction(event)
+      if (action) void dispatchAgentUiAction(action)
     } else if (kind === 'checkpoint') {
       const count = payload.count as number
       const tools = payload.tools as Array<{ tool: string }> | undefined
