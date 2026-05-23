@@ -24,6 +24,6 @@ export const createDatasetSlice: StateCreator<CrossplotState, [], [], DatasetSli
   },
   toggleDatasetVisibility: (chartId, wellId) => {
     set((state) => ({ charts: state.charts.map((chart) => chart.chartId === chartId ? { ...chart, datasets: chart.datasets.map((item) => item.wellId === wellId ? { ...item, visible: !item.visible } : item) } : chart) }));
-    void get().fetchData(chartId);
+    void get().fetchData(chartId, { silent: true });
   },
 });
