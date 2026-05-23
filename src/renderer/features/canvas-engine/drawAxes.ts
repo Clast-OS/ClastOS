@@ -1,6 +1,8 @@
 import * as PIXI from 'pixi.js';
 import type { CrossplotConfig } from '../crossplot/types';
 import type { PlotBounds, ViewportRange } from './crossplotEngineTypes';
+import { drawGridLines } from './crossplotGridDraw';
+import { drawTickLabels } from './crossplotGridDraw';
 import { getThemeColors } from './crossplotUtils';
 
 export function drawAxes(
@@ -19,10 +21,8 @@ export function drawAxes(
     const { x, y, width, height } = plotBounds;
     axisGraphics.lineStyle({ width: 1, color: colors.axis, alpha: 0.7 });
     axisGraphics.drawRect(x, y, width, height);
-    import('./crossplotGridDraw').then(({ drawGridLines, drawTickLabels }) => {
-        drawGridLines(gridGraphics, axisGraphics, plotBounds, viewport, config);
-        drawTickLabels(axisGraphics, plotBounds, viewport, config, colors);
-    });
+    drawGridLines(gridGraphics, axisGraphics, plotBounds, viewport, config);
+    drawTickLabels(axisGraphics, plotBounds, viewport, config, colors);
     drawAxisTitles(axisGraphics, plotBounds, config, colors);
 }
 
