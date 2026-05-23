@@ -14,6 +14,8 @@ const AnalysisView: React.FC<PlotComponentProps> = (props) => {
   const skipSyncRef = useRef(false);
   const { instance, updateInstance } = usePlotInstance(props, 'crossplot');
   const { activeChartId, charts, selectionAction, selectionColor, selectionTool } = useCrossplotStore(useShallow((s) => ({ activeChartId: s.activeChartId, charts: s.charts, selectionAction: s.selectionAction, selectionColor: s.selectionColor, selectionTool: s.selectionTool })));
+  const persistedConfig = { charts, activeChartId, selectionTool, selectionColor, selectionAction };
+  const persistedConfigJson = JSON.stringify(persistedConfig);
 
   useEffect(() => {
     if (!instance || bootstrappedRef.current) return;
@@ -32,8 +34,10 @@ const AnalysisView: React.FC<PlotComponentProps> = (props) => {
       skipSyncRef.current = false;
       return;
     }
-    updateInstance({ chartId: activeChartId ?? undefined, activeChartTab: Math.max(charts.findIndex((chart) => chart.chartId === activeChartId), 0), config: { charts, activeChartId, selectionTool, selectionColor, selectionAction } });
-  }, [activeChartId, charts, instance, selectionAction, selectionColor, selectionTool, updateInstance]);
+    const activeChartTab = Math.max(charts.findIndex((chart) => chart.chartId === activeChartId), 0);
+    if (instance.chartId === (activeChartId ?? undefined) && (instance.activeChartTab ?? 0) === activeChartTab && JSON.stringify(instance.config ?? {}) === persistedConfigJson) return;
+    updateInstance({ chartId: activeChartId ?? undefined, activeChartTab, config: persistedConfig });
+  }, [activeChartId, charts, instance, persistedConfig, persistedConfigJson, updateInstance]);
 
   return (
     <div className="flex flex-1 h-full w-full overflow-hidden">

@@ -13,7 +13,11 @@ export function useCurveSearch(open: boolean, wellIds: string[], close: () => vo
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [close, open]);
   useEffect(() => {
-    if (!open || wellIds.length === 0) return void setResults([]);
+    if (!open || wellIds.length === 0) {
+      setResults((current) => current.length === 0 ? current : []);
+      setLoading(false);
+      return;
+    }
     let active = true; setLoading(true);
     const timeout = window.setTimeout(async () => {
       try {
