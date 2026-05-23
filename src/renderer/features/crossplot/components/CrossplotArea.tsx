@@ -9,6 +9,7 @@ import { useState, useEffect } from 'react';
 import TabBar from './TabBar';
 import PlotCanvas from './PlotCanvas';
 import LeftPanel from './LeftPanel';
+import RightPanel from './RightPanel';
 import BottomBar from './BottomBar';
 import { useAppStore } from '../../../shared/stores/appStore';
 
@@ -63,6 +64,7 @@ export default function CrossplotArea({ layout, setLayout }: CrossplotAreaProps)
             leftPanelOpen={leftPanelOpen}
           />
         </div>
+        <RightPanel />
       </div>
     </div>
   );
