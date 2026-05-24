@@ -8,7 +8,8 @@ import type { ResolveCurveMatch } from './CurveSearchSelect.types';
 export function useCurveSearch(open: boolean, wellIds: string[], datasetIds: string[], close: () => void) {
   const [loading, setLoading] = useState(false), [query, setQuery] = useState(''), [results, setResults] = useState<ResolveCurveMatch[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
-  const projectWellIds = useProjectStore((s) => s.wells.map((well) => well.well_id));
+  const wells = useProjectStore((s) => s.wells);
+  const projectWellIds = useMemo(() => wells.map((well) => well.well_id), [wells]);
   const scopedWellIds = useMemo(() => wellIds.length > 0 ? wellIds : projectWellIds, [projectWellIds, wellIds]);
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => containerRef.current && !containerRef.current.contains(event.target as Node) && close();
