@@ -1,6 +1,6 @@
 import type { StateCreator } from 'zustand';
 
-import { CROSSPLOT_STORE_DEFAULTS } from './crossplotStore.defaults';
+import { resolveCrossplotWellColor } from './resolveCrossplotWellColor';
 import type { CrossplotState } from './crossplotStore.types';
 
 type DatasetSlice = Pick<CrossplotState, 'addDataset' | 'removeDataset' | 'toggleDatasetVisibility'>;
@@ -14,10 +14,10 @@ export const createDatasetSlice: StateCreator<CrossplotState, [], [], DatasetSli
         if (existing) {
           return {
             ...chart,
-            datasets: chart.datasets.map((item) => item.selectionId === dataset.selectionId ? { ...item, ...dataset } : item),
+            datasets: chart.datasets.map((item) => item.selectionId === dataset.selectionId ? { ...item, ...dataset, color: dataset.color || item.color } : item),
           };
         }
-        const color = dataset.color || CROSSPLOT_STORE_DEFAULTS.wellPalette[chart.datasets.length % CROSSPLOT_STORE_DEFAULTS.wellPalette.length];
+        const color = dataset.color || resolveCrossplotWellColor(chart.datasets, dataset.wellId);
         return { ...chart, datasets: [...chart.datasets, { ...dataset, color }] };
       }),
     }));
