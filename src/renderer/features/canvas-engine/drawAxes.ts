@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import type { CrossplotConfig } from '../crossplot/types';
+import type { CrossplotConfig, CrossplotData } from '../crossplot/types';
 import type { PlotBounds, ViewportRange } from './crossplotEngineTypes';
 import { drawGridLines } from './crossplotGridDraw';
 import { drawTickLabels } from './crossplotGridDraw';
@@ -11,6 +11,7 @@ export function drawAxes(
     plotBounds: PlotBounds,
     viewport: ViewportRange,
     config: CrossplotConfig,
+    data: CrossplotData,
     app: PIXI.Application,
 ): void {
     const colors = getThemeColors(config.lightMode ?? false);
@@ -23,16 +24,17 @@ export function drawAxes(
     axisGraphics.drawRect(x, y, width, height);
     drawGridLines(gridGraphics, axisGraphics, plotBounds, viewport, config);
     drawTickLabels(axisGraphics, plotBounds, viewport, config, colors);
-    drawAxisTitles(axisGraphics, plotBounds, config, colors);
+    drawAxisTitles(axisGraphics, plotBounds, config, data, colors);
 }
 
 function drawAxisTitles(
     ag: PIXI.Graphics, bounds: PlotBounds,
-    cfg: CrossplotConfig, colors: { title: number },
+    cfg: CrossplotConfig, data: CrossplotData, colors: { title: number },
 ): void {
+    const xUnit = data.wells[0]?.x_curve.unit || '';
+    const yUnit = data.wells[0]?.y_curve.unit || '';
     if (cfg.xCurve) {
-        const unit = cfg.xCurve.curveName === 'NEU' ? 'V/V' : (cfg.xCurve.curveName === 'DEN' ? 'G/CC' : 'UNIT');
-        const title = new PIXI.Text(`${cfg.xCurve.curveName} (${unit})`.toUpperCase(), {
+        const title = new PIXI.Text(`${cfg.xCurve.curveName}${xUnit ? ` (${xUnit})` : ''}`.toUpperCase(), {
             fontFamily: 'Inter', fontSize: 11, fontWeight: '600', fill: colors.title, letterSpacing: 1,
         });
         title.x = bounds.x + bounds.width / 2 - title.width / 2;
@@ -40,8 +42,7 @@ function drawAxisTitles(
         ag.addChild(title);
     }
     if (cfg.yCurve) {
-        const unit = cfg.yCurve.curveName === 'DEN' ? 'G/CC' : (cfg.yCurve.curveName === 'NEU' ? 'V/V' : 'UNIT');
-        const title = new PIXI.Text(`${cfg.yCurve.curveName} (${unit})`.toUpperCase(), {
+        const title = new PIXI.Text(`${cfg.yCurve.curveName}${yUnit ? ` (${yUnit})` : ''}`.toUpperCase(), {
             fontFamily: 'Inter', fontSize: 11, fontWeight: '600', fill: colors.title, letterSpacing: 1,
         });
         title.rotation = -Math.PI / 2;

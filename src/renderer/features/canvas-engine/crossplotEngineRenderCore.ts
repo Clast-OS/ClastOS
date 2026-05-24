@@ -11,12 +11,12 @@ import type { CrossplotEngine } from './CrossplotEngine';
 
 export function renderEngine(e: CrossplotEngine): void {
     if (!e.data || !e.config) return;
-    if (!e.hasAutoFit && e.points.length > 0) { e.fitToData(e.points); e.hasAutoFit = true; }
+    if (!e.hasAutoFit && e.points.length > 0) { e.fitToData(e.points); e.applyConfigAxisOverrides(); e.hasAutoFit = true; }
     if (!e.viewport) { if (e.data) { e.viewportHelper.resetViewport(e.data); e.viewport = e.viewportHelper.viewport; } }
     if (!e.viewport) return;
     ensureEngineTexture(e);
     e.depthRange = e.points.length ? { min: Math.min(...e.points.map((p) => p.depth)), max: Math.max(...e.points.map((p) => p.depth)) } : null;
-    drawAxes(e.gridGraphics, e.axisGraphics, e.plotBounds, e.viewport, e.config, e.app);
+    drawAxes(e.gridGraphics, e.axisGraphics, e.plotBounds, e.viewport, e.config, e.data, e.app);
     evaluateLocalFilters(e.points, e.config);
     drawEnginePoints(e);
     if (e.config.showMineralLines) drawMineralLines(e.mineralGraphics, e.data!.mineral_lines || [], e.viewport, e.plotBounds, e.config);

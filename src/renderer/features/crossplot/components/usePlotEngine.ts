@@ -12,7 +12,7 @@ export function usePlotEngine(params: {
 }) {
   const canvasRef = useRef<HTMLDivElement>(null), engineRef = useRef<CrossplotEngine | null>(null);
   const isDestroyedRef = useRef(false);
-  const prevX = useRef<string | null>(null), prevY = useRef<string | null>(null), chartRef = useRef(params.chart);
+  const prevX = useRef<string | null>(null), prevY = useRef<string | null>(null), prevDatasetSig = useRef(''), chartRef = useRef(params.chart);
   chartRef.current = params.chart;
   useEffect(() => {
     if (!canvasRef.current || engineRef.current) return;
@@ -36,8 +36,9 @@ export function usePlotEngine(params: {
     if (isDestroyedRef.current) return;
     const data = params.activeChartId ? params.crossplotData.get(params.activeChartId) : null;
     if (!engineRef.current || !params.activeChartId || !params.chart || !data?.points?.length) return;
-    const reset = params.chart.xCurve?.curveId !== prevX.current || params.chart.yCurve?.curveId !== prevY.current;
-    prevX.current = params.chart.xCurve?.curveId || null; prevY.current = params.chart.yCurve?.curveId || null;
+    const datasetSig = params.chart.datasets.map((dataset) => dataset.selectionId).join('|');
+    const reset = params.chart.xCurve?.curveName !== prevX.current || params.chart.yCurve?.curveName !== prevY.current || datasetSig !== prevDatasetSig.current;
+    prevX.current = params.chart.xCurve?.curveName || null; prevY.current = params.chart.yCurve?.curveName || null; prevDatasetSig.current = datasetSig;
     engineRef.current.setData(data, params.chart, reset);
   }, [params.activeChartId, params.activeTheme, params.chart, params.crossplotData]);
   useEffect(() => {
