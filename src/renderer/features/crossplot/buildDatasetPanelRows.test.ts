@@ -16,4 +16,15 @@ describe('buildDatasetPanelRows', () => {
     expect(rows.matchingDatasetIds).toEqual(['d1']);
     expect(rows.datasetRows.map((row) => row.id)).toEqual(['d1', 'd2', 'd3']);
   });
+
+  it('stays empty until an axis curve is selected', () => {
+    const wells = [{ well_id: 'w1', well_name: 'Well 1', datasets: [{ id: 'd1', name: 'Raw LAS', dataset_type: 'raw', curves: [{ curve_id: 'c1', name: 'GR', curve_type: 'raw' }] }] }];
+    const chart = { xCurve: null, yCurve: null, colorBy: 'well', colorCurve: null } as CrossplotConfig;
+    const rows = buildDatasetPanelRows(wells as never, chart, new Set<string>(), new Set<string>());
+
+    expect(rows.matchingWellIds).toEqual([]);
+    expect(rows.matchingDatasetIds).toEqual([]);
+    expect(rows.wellRows).toEqual([]);
+    expect(rows.datasetRows).toEqual([]);
+  });
 });

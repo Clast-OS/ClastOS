@@ -15,6 +15,9 @@ export function buildDatasetPanelRows(
       .filter(Boolean)
       .map((value) => lower(value)),
   );
+  if (mnemonics.size === 0) {
+    return { datasetRows: [], matchingDatasetIds: [], matchingWellIds: [], wellRows: [] };
+  }
   const allEntries = wells.flatMap((well) => well.datasets.map((dataset) => ({
     dataset,
     satisfiesRequirement: matchesCurveFilters(dataset, mnemonics, new Set(), true),

@@ -41,6 +41,8 @@ export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
 
   return {
     activeDatasets,
+    addDatasetSelection: addDatasetId,
+    addWellSelection: setForWell,
     datasetRows,
     matchingDatasetIds,
     matchingWellIds,
