@@ -13,8 +13,8 @@ describe('buildDatasetPanelRows', () => {
     const rows = buildDatasetPanelRows(wells as never, chart, new Set<string>(), new Set<string>());
 
     expect(rows.matchingWellIds).toEqual(['w1']);
-    expect(rows.matchingDatasetIds).toEqual(['d1']);
-    expect(rows.datasetRows.map((row) => row.id)).toEqual(['d1', 'd2', 'd3']);
+    expect(rows.matchingDatasetIds).toEqual(['Raw LAS']);
+    expect(rows.datasetRows.map((row) => row.id)).toEqual(['Raw LAS', 'Core']);
   });
 
   it('stays empty until an axis curve is selected', () => {

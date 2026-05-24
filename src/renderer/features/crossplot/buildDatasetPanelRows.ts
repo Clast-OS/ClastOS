@@ -29,13 +29,18 @@ export function buildDatasetPanelRows(
     if (skip !== 'dataset' && selectedDatasetIds.size > 0 && !selectedDatasetIds.has(entry.dataset.id)) return false;
     return true;
   });
-  const matchingDatasetIds = new Set(visibleEntries(allEntries, 'dataset').map((entry) => entry.dataset.id));
+  const matchingDatasetEntryIds = new Set(visibleEntries(allEntries, 'dataset').map((entry) => entry.dataset.id));
   const matchingWellIds = new Set(visibleEntries(allEntries, 'well').map((entry) => entry.well.well_id));
-  const datasetRows = allEntries.map((entry) => ({
-    id: entry.dataset.id,
-    meta: entry.well.well_name,
-    name: entry.dataset.name,
-    satisfies: matchingDatasetIds.has(entry.dataset.id),
+  const datasetRows = [...allEntries.reduce((map, entry) => {
+    const row = map.get(entry.dataset.name) ?? { datasetIds: [] as string[], id: entry.dataset.name, name: entry.dataset.name, wellNames: [] as string[] };
+    row.datasetIds.push(entry.dataset.id);
+    if (!row.wellNames.includes(entry.well.well_name)) row.wellNames.push(entry.well.well_name);
+    map.set(entry.dataset.name, row);
+    return map;
+  }, new Map<string, { datasetIds: string[]; id: string; name: string; wellNames: string[] }>()).values()].map((row) => ({
+    ...row,
+    meta: row.wellNames.length === 1 ? row.wellNames[0] : `${row.wellNames.length} wells`,
+    satisfies: row.datasetIds.some((datasetId) => matchingDatasetEntryIds.has(datasetId)),
   }));
   const wellRows = wells.map((well) => ({
     id: well.well_id,
@@ -45,7 +50,7 @@ export function buildDatasetPanelRows(
   }));
   return {
     datasetRows,
-    matchingDatasetIds: [...matchingDatasetIds],
+    matchingDatasetIds: datasetRows.filter((row) => row.satisfies).map((row) => row.id),
     matchingWellIds: [...matchingWellIds],
     wellRows,
   };

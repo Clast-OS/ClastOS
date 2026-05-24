@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { Check, X, ChevronDown, ChevronRight } from 'lucide-react'
 
@@ -16,6 +17,7 @@ interface Props {
   onSelectAll: (ids: string[]) => void;
   onClearAll: () => void;
   matchingIds: string[];
+  renderAccessory?: (row: Row) => ReactNode;
 }
 
 export function EntityPanel({
@@ -26,6 +28,7 @@ export function EntityPanel({
   onSelectAll,
   onClearAll,
   matchingIds,
+  renderAccessory,
 }: Props) {
   const [showNonMatching, setShowNonMatching] = useState(false);
   const [isOpen, setIsOpen] = useState(true);
@@ -123,10 +126,9 @@ export function EntityPanel({
                         </div>
                       )}
                     </div>
-                    {row.meta && (
-                      <p className="text-[9px] text-slate-500 truncate">{row.meta}</p>
-                    )}
+                    {row.meta && <p className="text-[9px] text-slate-500 truncate">{row.meta}</p>}
                   </div>
+                  {renderAccessory?.(row)}
                 </div>
               ))}
             </div>

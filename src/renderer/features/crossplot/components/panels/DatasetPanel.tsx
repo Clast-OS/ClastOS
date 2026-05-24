@@ -4,7 +4,7 @@ import { useCrossplotStore } from '../../crossplotStore';
 import { EntityPanel } from '../../../../workflow/components/EntityPanel';
 import { DATASET_DRAG_MIME, WELL_DRAG_MIME, type DatasetDragPayload, type WellDragPayload } from '../../../../shared/types/drag';
 import { PanelSection } from './PanelSection';
-import { DatasetRow } from './DatasetRow';
+import { SelectionColorButton } from './SelectionColorButton';
 import { useDatasetPanel } from './useDatasetPanel';
 
 export function DatasetPanel() {
@@ -29,23 +29,6 @@ export function DatasetPanel() {
   return (
     <PanelSection title="Datasets">
       <div className="space-y-3">
-        <div className="space-y-1.5">
-          <div className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-            Active in Chart
-          </div>
-          {panel.activeDatasets.map((dataset) => (
-            <DatasetRow
-              key={dataset.selectionId}
-              activeChartId={activeChartId}
-              dataset={dataset}
-              openPaletteWellId={panel.openPaletteWellId}
-              recolorDataset={panel.recolorDataset}
-              removeDataset={panel.removeDataset}
-              setOpenPaletteWellId={panel.setOpenPaletteWellId}
-              toggleDatasetVisibility={panel.toggleDatasetVisibility}
-            />
-          ))}
-        </div>
         <div onDragOver={(event) => event.preventDefault()} onDrop={dropWell}>
           <EntityPanel
             label="Wells"
@@ -55,6 +38,11 @@ export function DatasetPanel() {
             onSelectAll={() => panel.selectMatchingWells()}
             onClearAll={panel.clearWells}
             matchingIds={panel.matchingWellIds}
+            renderAccessory={(row) => {
+              const dataset = panel.wholeWellSelections.get(row.id);
+              if (!dataset) return null;
+              return <SelectionColorButton dataset={dataset} isOpen={panel.openPaletteSelectionId === dataset.selectionId} onOpenChange={panel.setOpenPaletteSelectionId} onRecolor={panel.recolorDataset} />;
+            }}
           />
         </div>
         <div onDragOver={(event) => event.preventDefault()} onDrop={dropDataset}>
@@ -66,6 +54,7 @@ export function DatasetPanel() {
             onSelectAll={() => panel.selectMatchingDatasets()}
             onClearAll={panel.clearDatasets}
             matchingIds={panel.matchingDatasetIds}
+            renderAccessory={(row) => <div className="flex items-center gap-1">{(panel.datasetSelectionsByName.get(row.id) ?? []).map((dataset) => <SelectionColorButton key={dataset.selectionId} dataset={dataset} isOpen={panel.openPaletteSelectionId === dataset.selectionId} onOpenChange={panel.setOpenPaletteSelectionId} onRecolor={panel.recolorDataset} />)}</div>}
           />
         </div>
       </div>
