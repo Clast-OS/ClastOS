@@ -18,7 +18,7 @@ export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
   const activeDatasets = chart.datasets;
   const selectedWholeWellIds = new Set(activeDatasets.filter((dataset) => dataset.datasetId === null).map((dataset) => dataset.wellId));
   const selectedDatasetIds = new Set(activeDatasets.flatMap((dataset) => (dataset.datasetId ? [dataset.datasetId] : [])));
-  const { datasetRows, matchingDatasetIds, matchingWellIds, wellRows } = buildDatasetPanelRows(wells, chart, selectedWholeWellIds);
+  const { datasetRows, matchingDatasetIds, matchingWellIds, wellRows } = buildDatasetPanelRows(wells, chart, selectedWholeWellIds, selectedDatasetIds);
 
   const addEntry = (entry: { datasetId: string | null; datasetName: string; wellId: string; wellName: string }) => {
     addDataset(activeChartId, { selectionId: crossplotDatasetSelectionId(entry), wellId: entry.wellId, wellName: entry.wellName, datasetId: entry.datasetId, datasetName: entry.datasetName, color: DATASET_PALETTE[activeDatasets.length % DATASET_PALETTE.length], visible: true });
