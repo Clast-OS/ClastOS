@@ -39,9 +39,9 @@ export function DatasetPanel() {
             onClearAll={panel.clearWells}
             matchingIds={panel.matchingWellIds}
             renderAccessory={(row) => {
-              const dataset = panel.wholeWellSelections.get(row.id);
+              const dataset = panel.activeSelectionsByWell.get(row.id);
               if (!dataset) return null;
-              return <SelectionColorButton dataset={dataset} isOpen={panel.openPaletteSelectionId === dataset.selectionId} onOpenChange={panel.setOpenPaletteSelectionId} onRecolor={panel.recolorDataset} />;
+              return <SelectionColorButton dataset={dataset} isOpen={panel.openPaletteWellId === dataset.wellId} onOpenChange={panel.setOpenPaletteWellId} onRecolor={panel.recolorWell} value={dataset.wellId} />;
             }}
           />
         </div>
@@ -54,7 +54,6 @@ export function DatasetPanel() {
             onSelectAll={() => panel.selectMatchingDatasets()}
             onClearAll={panel.clearDatasets}
             matchingIds={panel.matchingDatasetIds}
-            renderAccessory={(row) => <div className="flex items-center gap-1">{(panel.datasetSelectionsByName.get(row.id) ?? []).map((dataset) => <SelectionColorButton key={dataset.selectionId} dataset={dataset} isOpen={panel.openPaletteSelectionId === dataset.selectionId} onOpenChange={panel.setOpenPaletteSelectionId} onRecolor={panel.recolorDataset} />)}</div>}
           />
         </div>
       </div>

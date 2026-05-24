@@ -10,16 +10,16 @@ import type { CrossplotConfig, CrossplotDataset } from '../../types';
 
 export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
   const wells = useProjectStore((s) => s.wells ?? []);
-  const { addDataset, removeDataset, toggleDatasetVisibility, updateChart } = useCrossplotStore(
-    useShallow((s) => ({ addDataset: s.addDataset, removeDataset: s.removeDataset, toggleDatasetVisibility: s.toggleDatasetVisibility, updateChart: s.updateChart })),
+  const { addDataset, removeDataset, updateChart } = useCrossplotStore(
+    useShallow((s) => ({ addDataset: s.addDataset, removeDataset: s.removeDataset, updateChart: s.updateChart })),
   );
-  const [openPaletteSelectionId, setOpenPaletteSelectionId] = useState<string | null>(null);
+  const [openPaletteWellId, setOpenPaletteWellId] = useState<string | null>(null);
   const activeDatasets = chart.datasets;
   const selectedWholeWellIds = new Set(activeDatasets.filter((dataset) => dataset.datasetId === null).map((dataset) => dataset.wellId));
   const selectedDatasetIds = new Set(activeDatasets.flatMap((dataset) => (dataset.datasetId ? [dataset.datasetId] : [])));
   const { datasetRows, matchingDatasetIds, matchingWellIds, wellRows } = buildDatasetPanelRows(wells, chart, selectedWholeWellIds, selectedDatasetIds);
   const datasetRowsById = new Map(datasetRows.map((row) => [row.id, row]));
-  const wholeWellSelections = new Map(activeDatasets.filter((dataset) => dataset.datasetId === null).map((dataset) => [dataset.wellId, dataset]));
+  const activeSelectionsByWell = new Map(activeDatasets.map((dataset) => [dataset.wellId, dataset]));
   const datasetSelectionsByName = activeDatasets.filter((dataset) => dataset.datasetId !== null).reduce((map, dataset) => {
     const items = map.get(dataset.datasetName) ?? [];
     items.push(dataset);
@@ -52,7 +52,7 @@ export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
   };
   const replaceWellRows = (nextIds: string[]) => {
     activeDatasets.filter((dataset) => dataset.datasetId === null && !nextIds.includes(dataset.wellId)).forEach((dataset) => removeDataset(activeChartId, dataset.selectionId));
-    nextIds.filter((wellId) => !wholeWellSelections.has(wellId)).forEach(setForWell);
+    nextIds.filter((wellId) => !activeSelectionsByWell.has(wellId)).forEach(setForWell);
   };
 
   return {
@@ -63,8 +63,8 @@ export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
     datasetSelectionsByName,
     matchingDatasetIds,
     matchingWellIds,
-    openPaletteSelectionId,
-    setOpenPaletteSelectionId,
+    openPaletteWellId,
+    setOpenPaletteWellId,
     removeDataset,
     selectedDatasetIds: selectedDatasetRowIds,
     selectedWellIds: [...selectedWholeWellIds],
@@ -72,15 +72,13 @@ export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
     selectMatchingWells: () => replaceWellRows(matchingWellIds),
     clearDatasets: () => replaceDatasetRows([]),
     clearWells: () => replaceWellRows([]),
-    toggleDatasetVisibility,
     toggleProjectDataset: (name: string) => datasetSelectionsByName.has(name) ? datasetSelectionsByName.get(name)!.forEach((dataset) => removeDataset(activeChartId, dataset.selectionId)) : datasetRowsById.get(name)?.datasetIds.forEach(addDatasetId),
     toggleWell: (wellId: string) => activeDatasets.find((dataset) => dataset.datasetId === null && dataset.wellId === wellId) ? void removeDataset(activeChartId, activeDatasets.find((dataset) => dataset.datasetId === null && dataset.wellId === wellId)!.selectionId) : setForWell(wellId),
     wellRows,
-    wholeWellSelections,
-    recolorDataset: (dataset: CrossplotDataset, color: string) => {
-      addDataset(activeChartId, { ...dataset, color });
-      void useCrossplotStore.getState().fetchData(activeChartId);
-      setOpenPaletteSelectionId(null);
+    activeSelectionsByWell,
+    recolorWell: (dataset: CrossplotDataset, color: string) => {
+      activeDatasets.filter((item) => item.wellId === dataset.wellId).forEach((item) => addDataset(activeChartId, { ...item, color }));
+      setOpenPaletteWellId(null);
     },
   };
 }
