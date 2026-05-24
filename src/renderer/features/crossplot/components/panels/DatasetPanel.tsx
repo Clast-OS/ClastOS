@@ -1,11 +1,10 @@
 import { useShallow } from 'zustand/react/shallow';
 
 import { useCrossplotStore } from '../../crossplotStore';
+import { EntityPanel } from '../../../../workflow/components/EntityPanel';
 import { PanelSection } from './PanelSection';
 import { DatasetRow } from './DatasetRow';
-import { ProjectDatasetPicker } from './ProjectDatasetPicker';
 import { useDatasetPanel } from './useDatasetPanel';
-import { WellPicker } from './WellPicker';
 
 export function DatasetPanel() {
   const { activeChartId, charts } = useCrossplotStore(
@@ -23,7 +22,7 @@ export function DatasetPanel() {
           </div>
           {panel.activeDatasets.map((dataset) => (
             <DatasetRow
-              key={dataset.wellId}
+              key={dataset.selectionId}
               activeChartId={activeChartId}
               dataset={dataset}
               openPaletteWellId={panel.openPaletteWellId}
@@ -33,17 +32,25 @@ export function DatasetPanel() {
               toggleDatasetVisibility={panel.toggleDatasetVisibility}
             />
           ))}
-          <WellPicker
-            activeDatasets={panel.activeDatasets.length}
-            addWell={panel.addWell}
-            availableWells={panel.availableWells}
-            wells={panel.wells}
-          />
-          <ProjectDatasetPicker
-            addDataset={panel.addProjectDataset}
-            datasets={panel.availableDatasets}
-          />
         </div>
+        <EntityPanel
+          label="Datasets"
+          rows={panel.datasetRows}
+          selected={panel.selectedDatasetIds}
+          onToggle={panel.toggleProjectDataset}
+          onSelectAll={() => panel.selectMatchingDatasets()}
+          onClearAll={panel.clearDatasets}
+          matchingIds={panel.matchingDatasetIds}
+        />
+        <EntityPanel
+          label="Wells"
+          rows={panel.wellRows}
+          selected={panel.selectedWellIds}
+          onToggle={panel.toggleWell}
+          onSelectAll={() => panel.selectMatchingWells()}
+          onClearAll={panel.clearWells}
+          matchingIds={panel.matchingWellIds}
+        />
       </div>
     </PanelSection>
   );
