@@ -2,10 +2,9 @@ import { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import { useProjectStore } from '../../../../shared/stores/projectStore';
+import { DATASET_PALETTE } from '../../datasetPalette';
 import { useCrossplotStore } from '../../crossplotStore';
 import type { CrossplotConfig } from '../../types';
-
-import { DATASET_COLORS } from './datasetColors';
 
 export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
   const wells = useProjectStore((s) => s.wells);
@@ -15,7 +14,7 @@ export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
   return {
     activeDatasets, availableWells: wells.filter((well) => !currentWellIds.has(well.well_id)), openPaletteWellId, setOpenPaletteWellId, removeDataset, toggleDatasetVisibility, updateChart, wells,
     addWell: (well: { well_id: string; well_name: string }) => {
-      addDataset(activeChartId, { wellId: well.well_id, wellName: well.well_name, datasetId: null, datasetName: 'All datasets', color: DATASET_COLORS[activeDatasets.length % DATASET_COLORS.length], visible: true });
+      addDataset(activeChartId, { wellId: well.well_id, wellName: well.well_name, datasetId: null, datasetName: 'All datasets', color: DATASET_PALETTE[activeDatasets.length % DATASET_PALETTE.length], visible: true });
       void useCrossplotStore.getState().fetchData(activeChartId);
     },
     recolorDataset: (dataset: { color: string; datasetId: string | null; datasetName: string; visible: boolean; wellId: string; wellName: string }, color: string) => {

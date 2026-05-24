@@ -1,6 +1,7 @@
+import { DATASET_PALETTE } from './datasetPalette';
 import type { CrossplotConfig } from './types';
 
-const WELL_PALETTE = ['var(--color-success)', 'var(--color-accentColor)', 'var(--color-warning)', 'var(--color-error)', 'var(--color-agent)', 'var(--color-info)', 'var(--color-error)', 'var(--color-success)'];
+const WELL_PALETTE = DATASET_PALETTE.slice(0, 8);
 
 const createChartId = () => {
   const cryptoRef = globalThis.crypto as Crypto | undefined;
