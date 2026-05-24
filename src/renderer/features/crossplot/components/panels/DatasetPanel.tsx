@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useCrossplotStore } from '../../crossplotStore';
 import { PanelSection } from './PanelSection';
 import { DatasetRow } from './DatasetRow';
+import { ProjectDatasetPicker } from './ProjectDatasetPicker';
 import { useDatasetPanel } from './useDatasetPanel';
 import { WellPicker } from './WellPicker';
 
@@ -37,6 +38,10 @@ export function DatasetPanel() {
             addWell={panel.addWell}
             availableWells={panel.availableWells}
             wells={panel.wells}
+          />
+          <ProjectDatasetPicker
+            addDataset={panel.addProjectDataset}
+            datasets={panel.availableDatasets}
           />
         </div>
       </div>

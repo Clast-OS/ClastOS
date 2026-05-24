@@ -12,8 +12,8 @@ from .crossplot_trendline_data import collect_trendline_points
 from .crossplot_workflow import save_model_artifact, save_workflow_instance
 
 
-def fit_ml_trendline(conn: duckdb.DuckDBPyConnection, well_ids: list[str], x_curve: str, y_curve: str, filters: list[dict], apply_to: str, depths: list[str] | None, algorithm: str, hyperparameters: dict, cv_folds: int, save_as_workflow_node: bool) -> dict:
-    x, y, _, _ = collect_trendline_points(conn, well_ids, x_curve, y_curve, filters, apply_to, depths)
+def fit_ml_trendline(conn: duckdb.DuckDBPyConnection, well_ids: list[str], dataset_ids: list[str], x_curve: str, y_curve: str, filters: list[dict], apply_to: str, depths: list[str] | None, algorithm: str, hyperparameters: dict, cv_folds: int, save_as_workflow_node: bool) -> dict:
+    x, y, _, _ = collect_trendline_points(conn, well_ids, dataset_ids, x_curve, y_curve, filters, apply_to, depths)
     result = ml.fit(algorithm, np.asarray(x, dtype=float).reshape(-1, 1), np.asarray(y, dtype=float), hyperparameters or {}, cv_folds)
     trendline_id, active_project = str(uuid4()), get_active_project()
     model_path = save_model_artifact(active_project.get("project_path"), trendline_id, result.get("model_bytes"))

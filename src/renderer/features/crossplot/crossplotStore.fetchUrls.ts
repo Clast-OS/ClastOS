@@ -1,9 +1,12 @@
 import type { CrossplotConfig } from './types';
+import { selectedCrossplotIds } from './selectedCrossplotIds';
 
 export const buildCrossplotUrls = (chart: CrossplotConfig, port: number) => {
-  const visibleWellIds = chart.datasets.filter((dataset) => dataset.visible).map((dataset) => dataset.wellId).join(',');
+  const { datasetIds, wellIds } = selectedCrossplotIds(chart.datasets.filter((dataset) => dataset.visible));
+  const visibleWellIds = wellIds.join(',');
   const filters = encodeURIComponent(JSON.stringify(chart.filters.filter((filter) => filter.enabled)));
   let dataUrl = `http://127.0.0.1:${port}/crossplot/data?well_ids=${visibleWellIds}&x_curve=${encodeURIComponent(chart.xCurve?.curveId || '')}&y_curve=${encodeURIComponent(chart.yCurve?.curveId || '')}&filters=${filters}`;
+  if (datasetIds.length > 0) dataUrl += `&dataset_ids=${encodeURIComponent(datasetIds.join(','))}`;
   if (chart.colorCurve) dataUrl += `&color_curve=${encodeURIComponent(chart.colorCurve.curveId)}`;
   const mineralUrl = `http://127.0.0.1:${port}/crossplot/mineral-lines?x_curve=${encodeURIComponent(chart.xCurve?.curveId || '')}&y_curve=${encodeURIComponent(chart.yCurve?.curveId || '')}`;
   return { dataUrl, mineralUrl, visibleWellIds };

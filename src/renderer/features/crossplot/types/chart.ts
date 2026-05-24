@@ -5,6 +5,7 @@ export type CrossplotColorBy = 'depth' | 'well' | 'curve' | 'quality';
 export type CrossplotColorRamp = 'blue_red' | 'viridis' | 'grayscale' | 'diverging';
 
 export interface CrossplotDataset {
+  selectionId: string;
   wellId: string;
   wellName: string;
   datasetId: string | null;

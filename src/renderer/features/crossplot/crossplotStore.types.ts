@@ -20,8 +20,8 @@ export interface CrossplotState {
   removeChart: (chartId: string) => void; setActiveChart: (chartId: string) => void;
   updateChart: (chartId: string, updates: Partial<CrossplotConfig>) => void;
   addDataset: (chartId: string, dataset: CrossplotDataset) => void;
-  removeDataset: (chartId: string, wellId: string) => void;
-  toggleDatasetVisibility: (chartId: string, wellId: string) => void;
+  removeDataset: (chartId: string, selectionId: string) => void;
+  toggleDatasetVisibility: (chartId: string, selectionId: string) => void;
   addFilter: (chartId: string, filter: CrossplotFilter) => void;
   updateFilter: (chartId: string, filterId: string, updates: Partial<CrossplotFilter>) => void;
   removeFilter: (chartId: string, filterId: string) => void;

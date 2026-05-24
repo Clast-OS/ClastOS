@@ -51,7 +51,7 @@ def get_crossplot_mineral_lines(x_curve: str = Query(...), y_curve: str = Query(
 def resolve_curve(request: ResolveCurveRequest) -> dict:
     with get_db.locked_connection() as _:
         try:
-            return crossplot_service.resolve_curve(_get_connection(), request.term, request.well_ids)
+            return crossplot_service.resolve_curve(_get_connection(), request.term, request.well_ids, request.dataset_ids)
         except Exception as exc:
             raise HTTPException(status_code=500, detail=str(exc)) from exc
 
@@ -60,7 +60,7 @@ def resolve_curve(request: ResolveCurveRequest) -> dict:
 def trendline_classical(request: TrendlineClassicalRequest) -> dict:
     with get_db.locked_connection() as _:
         try:
-            return crossplot_service.fit_classical_trendline(_get_connection(), request.well_ids, request.x_curve, request.y_curve, request.trendline_type, request.filters, request.apply_to, request.depths, request.degree or 1, request.confidence_interval, request.equation)
+            return crossplot_service.fit_classical_trendline(_get_connection(), request.well_ids, request.dataset_ids, request.x_curve, request.y_curve, request.trendline_type, request.filters, request.apply_to, request.depths, request.degree or 1, request.confidence_interval, request.equation)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:
@@ -71,7 +71,7 @@ def trendline_classical(request: TrendlineClassicalRequest) -> dict:
 def trendline_ml(request: TrendlineMLRequest) -> dict:
     with get_db.locked_connection() as _:
         try:
-            return crossplot_service.fit_ml_trendline(_get_connection(), request.well_ids, request.x_curve, request.y_curve, request.filters, request.apply_to, request.depths, request.algorithm, request.hyperparameters, request.cv_folds if request.cross_validate else 1, request.save_as_workflow_node)
+            return crossplot_service.fit_ml_trendline(_get_connection(), request.well_ids, request.dataset_ids, request.x_curve, request.y_curve, request.filters, request.apply_to, request.depths, request.algorithm, request.hyperparameters, request.cv_folds if request.cross_validate else 1, request.save_as_workflow_node)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:
