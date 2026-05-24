@@ -19,7 +19,7 @@ describe('buildDatasetPanelRows cross-filtering', () => {
   it('narrows available datasets to the selected matching wells', () => {
     const rows = buildDatasetPanelRows(wells as never, chart, new Set<string>(['w2']), new Set<string>());
     expect(rows.matchingWellIds).toEqual(['w1', 'w2']);
-    expect(rows.matchingDatasetIds).toEqual([]);
-    expect(rows.datasetRows.map((row) => row.id)).toEqual(['d1']);
+    expect(rows.matchingDatasetIds).toEqual(['d2']);
+    expect(rows.datasetRows.map((row) => row.id)).toEqual(['d1', 'd2', 'd3']);
   });
 });

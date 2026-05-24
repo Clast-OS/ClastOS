@@ -14,5 +14,7 @@ describe('buildCrossplotUrls', () => {
     expect(visibleWellIds).toBe('well-1');
     expect(dataUrl).toContain('well_ids=well-1');
     expect(dataUrl).toContain('dataset_ids=ds-1%2Cds-2');
+    expect(dataUrl).toContain('x_curve=NEU');
+    expect(dataUrl).toContain('y_curve=DEN');
   });
 });

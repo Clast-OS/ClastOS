@@ -20,16 +20,15 @@ export function buildDatasetPanelRows(
     satisfiesRequirement: matchesCurveFilters(dataset, mnemonics, new Set(), true),
     well,
   })));
-  const datasetEntries = allEntries.filter((entry) => !selectedWholeWellIds.has(entry.well.well_id));
   const visibleEntries = (entries: typeof allEntries, skip: 'dataset' | 'well') => entries.filter((entry) => {
     if (!entry.satisfiesRequirement) return false;
     if (skip !== 'well' && selectedWholeWellIds.size > 0 && !selectedWholeWellIds.has(entry.well.well_id)) return false;
     if (skip !== 'dataset' && selectedDatasetIds.size > 0 && !selectedDatasetIds.has(entry.dataset.id)) return false;
     return true;
   });
-  const matchingDatasetIds = new Set(visibleEntries(datasetEntries, 'dataset').map((entry) => entry.dataset.id));
+  const matchingDatasetIds = new Set(visibleEntries(allEntries, 'dataset').map((entry) => entry.dataset.id));
   const matchingWellIds = new Set(visibleEntries(allEntries, 'well').map((entry) => entry.well.well_id));
-  const datasetRows = datasetEntries.map((entry) => ({
+  const datasetRows = allEntries.map((entry) => ({
     id: entry.dataset.id,
     meta: entry.well.well_name,
     name: entry.dataset.name,

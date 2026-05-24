@@ -32,7 +32,11 @@ export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
   };
   const addDatasetId = (datasetId: string) => {
     const match = wells.flatMap((well) => well.datasets.map((dataset) => ({ dataset, well }))).find((entry) => entry.dataset.id === datasetId);
-    if (match) addEntry({ datasetId: match.dataset.id, datasetName: match.dataset.name, wellId: match.well.well_id, wellName: match.well.well_name });
+    if (!match) return;
+    const datasets = useCrossplotStore.getState().charts.find((item) => item.chartId === activeChartId)?.datasets ?? [];
+    const next = datasets.filter((dataset) => !(dataset.datasetId === null && dataset.wellId === match.well.well_id));
+    if (next.length !== datasets.length) updateChart(activeChartId, { datasets: next });
+    addEntry({ datasetId: match.dataset.id, datasetName: match.dataset.name, wellId: match.well.well_id, wellName: match.well.well_name });
   };
 
   return {
