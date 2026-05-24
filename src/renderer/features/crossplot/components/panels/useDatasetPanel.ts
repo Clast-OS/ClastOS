@@ -4,8 +4,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { buildDatasetPanelRows } from '../../buildDatasetPanelRows';
 import { useProjectStore } from '../../../../shared/stores/projectStore';
 import { crossplotDatasetSelectionId } from '../../crossplotDatasetSelectionId';
-import { DATASET_PALETTE } from '../../datasetPalette';
 import { useCrossplotStore } from '../../crossplotStore';
+import { resolveCrossplotWellColor } from '../../resolveCrossplotWellColor';
 import type { CrossplotConfig, CrossplotDataset } from '../../types';
 
 export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
@@ -20,6 +20,7 @@ export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
   const { datasetRows, matchingDatasetIds, matchingWellIds, wellRows } = buildDatasetPanelRows(wells, chart, selectedWholeWellIds, selectedDatasetIds);
   const datasetRowsById = new Map(datasetRows.map((row) => [row.id, row]));
   const activeSelectionsByWell = new Map(activeDatasets.map((dataset) => [dataset.wellId, dataset]));
+  const currentDatasets = () => useCrossplotStore.getState().charts.find((item) => item.chartId === activeChartId)?.datasets ?? [];
   const datasetSelectionsByName = activeDatasets.filter((dataset) => dataset.datasetId !== null).reduce((map, dataset) => {
     const items = map.get(dataset.datasetName) ?? [];
     items.push(dataset);
@@ -29,7 +30,7 @@ export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
   const selectedDatasetRowIds = [...datasetSelectionsByName.keys()];
 
   const addEntry = (entry: { datasetId: string | null; datasetName: string; wellId: string; wellName: string }) => {
-    addDataset(activeChartId, { selectionId: crossplotDatasetSelectionId(entry), wellId: entry.wellId, wellName: entry.wellName, datasetId: entry.datasetId, datasetName: entry.datasetName, color: DATASET_PALETTE[activeDatasets.length % DATASET_PALETTE.length], visible: true });
+    addDataset(activeChartId, { selectionId: crossplotDatasetSelectionId(entry), wellId: entry.wellId, wellName: entry.wellName, datasetId: entry.datasetId, datasetName: entry.datasetName, color: resolveCrossplotWellColor(currentDatasets(), entry.wellId), visible: true });
     void useCrossplotStore.getState().fetchData(activeChartId);
   };
   const setForWell = (wellId: string) => {
@@ -41,7 +42,7 @@ export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
   const addDatasetId = (datasetId: string) => {
     const match = wells.flatMap((well) => well.datasets.map((dataset) => ({ dataset, well }))).find((entry) => entry.dataset.id === datasetId);
     if (!match) return;
-    const datasets = useCrossplotStore.getState().charts.find((item) => item.chartId === activeChartId)?.datasets ?? [];
+    const datasets = currentDatasets();
     const next = datasets.filter((dataset) => !(dataset.datasetId === null && dataset.wellId === match.well.well_id));
     if (next.length !== datasets.length) updateChart(activeChartId, { datasets: next });
     addEntry({ datasetId: match.dataset.id, datasetName: match.dataset.name, wellId: match.well.well_id, wellName: match.well.well_name });
