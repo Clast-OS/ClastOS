@@ -10,7 +10,7 @@ import { useCrossplotStore } from '../../crossplotStore';
 import type { CrossplotConfig, CrossplotDataset } from '../../types';
 
 export function useDatasetPanel(activeChartId: string, chart: CrossplotConfig) {
-  const wells = useProjectStore((s) => s.wells);
+  const wells = useProjectStore((s) => s.wells ?? []);
   const { addDataset, removeDataset, toggleDatasetVisibility, updateChart } = useCrossplotStore(
     useShallow((s) => ({ addDataset: s.addDataset, removeDataset: s.removeDataset, toggleDatasetVisibility: s.toggleDatasetVisibility, updateChart: s.updateChart })),
   );

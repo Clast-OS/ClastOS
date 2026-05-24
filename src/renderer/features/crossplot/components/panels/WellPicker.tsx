@@ -1,7 +1,57 @@
 import { Database, Plus } from 'lucide-react';
 
-export function WellPicker(props: { activeDatasets: number; addWell: (well: { well_id: string; well_name: string }) => void; availableWells: { well_id: string; well_name: string }[]; wells: { well_id: string; well_name: string }[]; }) {
-  if (props.activeDatasets === 0) return props.wells.length === 0 ? <p className="text-xs text-slate-500 italic px-1 py-1">No project open. Open a project first.</p> : <div className="space-y-1"><p className="text-[10px] text-slate-500 mb-2 px-1">Click a well to add it to this crossplot:</p><div className="max-h-40 overflow-y-auto custom-scrollbar space-y-1 pr-1">{props.wells.map((well) => <button key={well.well_id} onClick={() => props.addWell(well)} className="w-full text-left px-2 py-1.5 text-xs rounded hover:bg-slate-800 text-slate-300 hover:text-white flex items-center gap-2 transition-colors border border-transparent hover:border-slate-700"><span className="shrink-0 w-2 h-2 rounded-full bg-emerald-500" /><span className="truncate">{well.well_name}</span></button>)}</div></div>;
-  if (props.availableWells.length === 0) return null;
-  return <div className="space-y-1.5 pt-2 border-t border-slate-800/50"><div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1 px-1 flex items-center gap-1"><Database className="w-3 h-3" /> Wells</div><div className="max-h-40 overflow-y-auto custom-scrollbar space-y-1 pr-1">{props.availableWells.map((well) => <div key={well.well_id} className="flex items-center gap-2 text-xs bg-base p-1.5 rounded hover:bg-slate-800/50 border border-transparent hover:border-slate-700 transition-all group"><span className="truncate flex-1 text-slate-400 group-hover:text-slate-200">{well.well_name}</span><button onClick={() => props.addWell(well)} className="p-1 hover:text-purple-400 text-slate-600 cursor-pointer transition-colors" title="Add well to Crossplot"><Plus className="w-3 h-3" /></button></div>)}</div></div>;
+interface WellOption {
+  well_id: string;
+  well_name: string;
+}
+
+interface WellPickerProps {
+  activeDatasets: number;
+  addWell: (well: WellOption) => void;
+  availableWells?: WellOption[];
+  wells?: WellOption[];
+}
+
+export function WellPicker({
+  activeDatasets,
+  addWell,
+  availableWells = [],
+  wells = [],
+}: WellPickerProps) {
+  if (activeDatasets === 0) {
+    if (wells.length === 0) {
+      return <p className="px-1 py-1 text-xs italic text-slate-500">No project open. Open a project first.</p>;
+    }
+    return (
+      <div className="space-y-1">
+        <p className="mb-2 px-1 text-[10px] text-slate-500">Click a well to add it to this crossplot:</p>
+        <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
+          {wells.map((well) => (
+            <button key={well.well_id} onClick={() => addWell(well)} className="flex w-full items-center gap-2 rounded border border-transparent px-2 py-1.5 text-left text-xs text-slate-300 transition-colors hover:border-slate-700 hover:bg-slate-800 hover:text-white">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+              <span className="truncate">{well.well_name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (availableWells.length === 0) return null;
+  return (
+    <div className="space-y-1.5 border-t border-slate-800/50 pt-2">
+      <div className="mb-1 flex items-center gap-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+        <Database className="h-3 w-3" /> Wells
+      </div>
+      <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
+        {availableWells.map((well) => (
+          <div key={well.well_id} className="group flex items-center gap-2 rounded border border-transparent bg-base p-1.5 text-xs transition-all hover:border-slate-700 hover:bg-slate-800/50">
+            <span className="flex-1 truncate text-slate-400 group-hover:text-slate-200">{well.well_name}</span>
+            <button onClick={() => addWell(well)} className="cursor-pointer p-1 text-slate-600 transition-colors hover:text-purple-400" title="Add well to Crossplot">
+              <Plus className="h-3 w-3" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
