@@ -34,15 +34,6 @@ export function DatasetPanel() {
           ))}
         </div>
         <EntityPanel
-          label="Datasets"
-          rows={panel.datasetRows}
-          selected={panel.selectedDatasetIds}
-          onToggle={panel.toggleProjectDataset}
-          onSelectAll={() => panel.selectMatchingDatasets()}
-          onClearAll={panel.clearDatasets}
-          matchingIds={panel.matchingDatasetIds}
-        />
-        <EntityPanel
           label="Wells"
           rows={panel.wellRows}
           selected={panel.selectedWellIds}
@@ -50,6 +41,15 @@ export function DatasetPanel() {
           onSelectAll={() => panel.selectMatchingWells()}
           onClearAll={panel.clearWells}
           matchingIds={panel.matchingWellIds}
+        />
+        <EntityPanel
+          label="Datasets"
+          rows={panel.datasetRows}
+          selected={panel.selectedDatasetIds}
+          onToggle={panel.toggleProjectDataset}
+          onSelectAll={() => panel.selectMatchingDatasets()}
+          onClearAll={panel.clearDatasets}
+          matchingIds={panel.matchingDatasetIds}
         />
       </div>
     </PanelSection>
