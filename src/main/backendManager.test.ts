@@ -1,12 +1,11 @@
 import { EventEmitter } from 'events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createBackendManager } from './backendManager';
+import { restartBackendProcess } from './backendManagerRestart';
+import { startBackendProcess } from './backendManagerStart';
 
 vi.mock('./backendManagerStart', () => ({ startBackendProcess: vi.fn() }));
 vi.mock('./backendManagerRestart', () => ({ restartBackendProcess: vi.fn() }));
-
-const { startBackendProcess } = await import('./backendManagerStart');
-const { restartBackendProcess } = await import('./backendManagerRestart');
 
 const proc = () => Object.assign(new EventEmitter(), { kill: vi.fn() });
 
