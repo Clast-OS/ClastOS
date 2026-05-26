@@ -598,7 +598,7 @@ export function useCanvasZones(params: Params): {
             {!zoneCreationMode && zoneTrackViews.map((view) => (
                 <div
                     key={`capture-${view.track.trackId}`}
-                    className="absolute z-20"
+                    className="absolute z-20 pointer-events-auto"
                     style={{
                         left: view.x,
                         top: HEADER_HEIGHT,
