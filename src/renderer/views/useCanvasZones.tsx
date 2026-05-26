@@ -565,7 +565,7 @@ export function useCanvasZones(params: Params): {
                     style={{ top: HEADER_HEIGHT, cursor: 'crosshair' }}
                     onMouseMove={handleCanvasMove}
                     onMouseLeave={() => setState((current) => ({ ...current, cursorMd: null, hoverBoundary: null, snapMd: null }))}
-                    onMouseDown={handleCanvasClick}
+                    onClick={handleCanvasClick}
                     onContextMenu={(event) => {
                         event.preventDefault();
                         focusSurface();

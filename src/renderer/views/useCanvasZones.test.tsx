@@ -34,3 +34,27 @@ it('shows first-edge state immediately when zone creation begins', async () => {
   expect(usePropertiesStore.getState().context).toEqual({ type: 'track', canvasId: 'canvas-1', trackId: 'track-zones' });
   await act(async () => root.unmount());
 });
+
+it('captures the first edge on the first left click in zone creation mode', async () => {
+  const canvas: CanvasDocument = { canvasId: 'canvas-1', name: 'Well Canvas 1', panels: [{ panelId: 'panel-1', name: 'Panel 1', depthTrack: { width: 80 }, viewport: { depthFrom: 1000, depthTo: 1100 }, linkedToMaster: true, tracks: [{ trackId: 'track-zones', trackType: 'zones', width: 96, curves: [], label: 'Zonation', zoneDatasetId: null }] }], masterViewport: { depthFrom: 1000, depthTo: 1100 }, createdAt: '2026-04-24T00:00:00.000Z', updatedAt: '2026-04-24T00:00:00.000Z' };
+  useCanvasStore.setState({ canvases: [canvas], activeCanvasId: 'canvas-1' });
+  let beginZoneCreation: ((trackId: string) => void) | null = null;
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  document.body.appendChild(host);
+  function Test() {
+    const zones = useCanvasZones({ activeCanvas: canvas, activeCanvasId: 'canvas-1', primaryWellId: 'well-1', primaryWellName: 'Well 1', focusSurface: vi.fn(), surfaceHeight: 600, trackLayoutItems: [{ panelId: 'panel-1', trackId: 'track-zones', x: 80, width: 96 }], updateTrackProperties: vi.fn(), removeTrack: vi.fn(), setError: vi.fn() });
+    beginZoneCreation = zones.beginZoneCreation;
+    return <>{zones.zonesOverlay}</>;
+  }
+  await act(async () => { root.render(<Test />); });
+  await act(async () => { beginZoneCreation?.('track-zones'); });
+  const clickable = host.querySelector('.pointer-events-auto');
+  expect(clickable).not.toBeNull();
+  Object.defineProperty(clickable!, 'getBoundingClientRect', { value: () => ({ top: 40, left: 0, right: 100, bottom: 540, width: 100, height: 500 }) });
+  await act(async () => {
+    clickable!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, clientX: 30, clientY: 140 }));
+  });
+  expect(host.textContent).toContain('Click the second edge to create the zone.');
+  await act(async () => root.unmount());
+});
