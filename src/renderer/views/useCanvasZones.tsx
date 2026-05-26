@@ -474,12 +474,11 @@ export function useCanvasZones(params: Params): {
 
     const handleTrackDown = useCallback((view: ZoneTrackView, event: ReactMouseEvent<HTMLDivElement>) => {
         focusSurface();
-        if (!consumeZoneMouse(event)) return;
-        setZoneCreationExitPromptTrackId(null);
         const rect = event.currentTarget.getBoundingClientRect();
         const localY = event.clientY - rect.top;
         const boundary = findBoundaryHit(view, localY);
-        if (!boundary) return;
+        if (!boundary || !consumeZoneMouse(event)) return;
+        setZoneCreationExitPromptTrackId(null);
         setState((current) => ({
             ...current,
             dragBoundary: {
