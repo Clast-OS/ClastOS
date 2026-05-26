@@ -35,7 +35,7 @@ export function usePlotEngine(params: {
   useEffect(() => {
     if (isDestroyedRef.current) return;
     const data = params.activeChartId ? params.crossplotData.get(params.activeChartId) : null;
-    if (!engineRef.current || !params.activeChartId || !params.chart || !data?.points?.length) return;
+    if (!engineRef.current || !params.activeChartId || !params.chart || !data) return;
     const datasetSig = params.chart.datasets.map((dataset) => dataset.selectionId).join('|');
     const reset = params.chart.xCurve?.curveName !== prevX.current || params.chart.yCurve?.curveName !== prevY.current || datasetSig !== prevDatasetSig.current;
     prevX.current = params.chart.xCurve?.curveName || null; prevY.current = params.chart.yCurve?.curveName || null; prevDatasetSig.current = datasetSig;
