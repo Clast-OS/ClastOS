@@ -9,7 +9,7 @@ from .crossplot_utils import range_values
 WELL_PALETTE = ["#10B981", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#06B6D4", "#EC4899", "#84CC16"]
 
 
-def get_crossplot_data(conn: duckdb.DuckDBPyConnection, well_ids: list[str], x_curve: str, y_curve: str, color_curve: str | None, filters: list[dict], dataset_ids: list[str] | None = None, depth_from: float | None = None, depth_to: float | None = None) -> dict:
+def get_crossplot_data(conn: duckdb.DuckDBPyConnection, well_ids: list[str], x_curve: str, y_curve: str, color_curve: str | None, filters: list[dict], dataset_ids: list[str] | None = None, depth_from: float | None = None, depth_to: float | None = None, zone_dataset_name: str | None = None, zone_names: list[str] | None = None) -> dict:
     wells_meta, all_points, ambiguous = [], [], []
     total_points, x_values, y_values, c_values = 0, [], [], []
     for index, well_id in enumerate(well_ids):
@@ -19,7 +19,7 @@ def get_crossplot_data(conn: duckdb.DuckDBPyConnection, well_ids: list[str], x_c
         for term, candidates in [(x_curve, x_candidates), (y_curve, y_candidates), (color_curve, c_candidates)]:
             if term and candidates and len(candidates) > 1: ambiguous.append({"well_id": well_id, "term": term, "candidates": [item.__dict__ for item in candidates]})
         if not x_match or not y_match: continue
-        sql, params, filter_meta = build_crossplot_query(x_match.curve_id, y_match.curve_id, c_match.curve_id if c_match else None, filters, depth_from, depth_to, well_id, conn)
+        sql, params, filter_meta = build_crossplot_query(x_match.curve_id, y_match.curve_id, c_match.curve_id if c_match else None, filters, depth_from, depth_to, well_id, conn, zone_dataset_name, zone_names or [])
         rows = conn.execute(sql, params).fetchall()
         if not rows: continue
         depths, x_arr, y_arr, c_arr, passes, matched = extract_points(rows, filter_meta)

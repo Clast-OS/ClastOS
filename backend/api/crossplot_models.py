@@ -16,6 +16,8 @@ class TrendlineClassicalRequest(BaseModel):
     dataset_ids: list[str] = Field(default_factory=list)
     x_curve: str
     y_curve: str
+    zone_dataset_name: Optional[str] = None
+    zone_names: list[str] = Field(default_factory=list)
     trendline_type: str
     degree: Optional[int] = None
     filters: list[dict] = Field(default_factory=list)
@@ -30,6 +32,8 @@ class TrendlineMLRequest(BaseModel):
     dataset_ids: list[str] = Field(default_factory=list)
     x_curve: str
     y_curve: str
+    zone_dataset_name: Optional[str] = None
+    zone_names: list[str] = Field(default_factory=list)
     filters: list[dict] = Field(default_factory=list)
     apply_to: str = "all"
     depths: Optional[list[str]] = None

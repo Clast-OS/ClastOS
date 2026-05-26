@@ -3,6 +3,7 @@ import type { CrossplotGroup, CrossplotTrendline } from './trendline';
 
 export type CrossplotColorBy = 'depth' | 'well' | 'curve' | 'quality';
 export type CrossplotColorRamp = 'blue_red' | 'viridis' | 'grayscale' | 'diverging';
+export type CrossplotIntervalMode = 'full' | 'zones';
 
 export interface CrossplotDataset {
   selectionId: string;
@@ -26,6 +27,7 @@ export interface CrossplotConfig {
   xReversed: boolean; yReversed: boolean; xMin: number | null; xMax: number | null;
   yMin: number | null; yMax: number | null; colorBy: CrossplotColorBy;
   colorRamp: CrossplotColorRamp; colorMin: number | null; colorMax: number | null;
+  intervalMode?: CrossplotIntervalMode; zoneDatasetName?: string | null; zoneNames?: string[];
   filters: CrossplotFilter[]; groups: CrossplotGroup[]; trendlines: CrossplotTrendline[];
   pointSize: number; showXHist: boolean; showYHist: boolean; showMineralLines: boolean;
   hasY2: boolean; showCoreData: boolean; pointShape: string; filteredOpacity: number;

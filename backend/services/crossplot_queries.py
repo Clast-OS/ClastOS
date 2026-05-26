@@ -8,7 +8,17 @@ from .crossplot_filters_query import build_filter_expression
 from .crossplot_types import FilterMeta, QueryResult
 
 
-def build_crossplot_query(x_curve_id: str, y_curve_id: str, color_curve_id: str | None, filters: list[dict], depth_from: float | None, depth_to: float | None, well_id: str, conn: duckdb.DuckDBPyConnection) -> QueryResult:
+def zone_ranges(conn: duckdb.DuckDBPyConnection, well_id: str, dataset_name: str, zone_names: list[str]) -> list[tuple[float, float]]:
+    params = [well_id, dataset_name]
+    where = "zd.well_id = ? AND zd.name = ? AND zs.parent_slot_id IS NULL AND zs.zone_name IS NOT NULL AND TRIM(zs.zone_name) <> ''"
+    if zone_names:
+        where += f" AND zs.zone_name IN ({','.join(['?'] * len(zone_names))})"
+        params.extend(zone_names)
+    rows = conn.execute(f"SELECT zs.top_md, zs.base_md FROM zone_datasets zd JOIN zone_slots zs ON zs.dataset_id = zd.id WHERE {where} ORDER BY zs.top_md", params).fetchall()
+    return [(float(row[0]), float(row[1])) for row in rows]
+
+
+def build_crossplot_query(x_curve_id: str, y_curve_id: str, color_curve_id: str | None, filters: list[dict], depth_from: float | None, depth_to: float | None, well_id: str, conn: duckdb.DuckDBPyConnection, zone_dataset_name: str | None = None, zone_names: list[str] | None = None) -> QueryResult:
     select_parts, select_params = ["cd_x.depth AS depth", "cd_x.value AS x", "cd_y.value AS y"], []
     joins, join_params = ["JOIN curve_data cd_y ON cd_y.curve_id = ? AND cd_y.depth = cd_x.depth"], [y_curve_id]
     where_parts, where_params = ["cd_x.curve_id = ?", "cd_x.quality_flag < 3", "cd_y.quality_flag < 3", "cd_x.value IS NOT NULL", "cd_y.value IS NOT NULL"], [x_curve_id]
@@ -16,6 +26,10 @@ def build_crossplot_query(x_curve_id: str, y_curve_id: str, color_curve_id: str 
     else: select_parts.append("NULL AS c")
     if depth_from is not None: where_parts.append("cd_x.depth >= ?"); where_params.append(depth_from)
     if depth_to is not None: where_parts.append("cd_x.depth <= ?"); where_params.append(depth_to)
+    if zone_dataset_name:
+        ranges = zone_ranges(conn, well_id, zone_dataset_name, zone_names or [])
+        where_parts.append("FALSE" if not ranges else f"({' OR '.join(['(cd_x.depth BETWEEN ? AND ?)'] * len(ranges))})")
+        for start, stop in ranges: where_params.extend([start, stop])
     filter_meta: list[FilterMeta] = []
     for filter_obj in filters:
         meta = build_filter_expression(filter_obj, well_id, conn, select_parts, select_params, joins, join_params)

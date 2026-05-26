@@ -4,6 +4,7 @@ export type {
   CrossplotColorRamp,
   CrossplotConfig,
   CrossplotDataset,
+  CrossplotIntervalMode,
 } from './chart';
 export type {
   CrossplotData,

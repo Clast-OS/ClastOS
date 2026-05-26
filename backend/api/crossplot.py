@@ -28,10 +28,10 @@ def _parse_filters(raw_filters: Optional[str]) -> list[dict]:
 
 
 @router.get("/crossplot/data")
-def get_crossplot_data(well_ids: str = Query(...), dataset_ids: Optional[str] = Query(None), x_curve: str = Query(...), y_curve: str = Query(...), color_curve: Optional[str] = Query(None), depth_from: Optional[float] = Query(None), depth_to: Optional[float] = Query(None), filters: Optional[str] = Query(None)) -> dict:
+def get_crossplot_data(well_ids: str = Query(...), dataset_ids: Optional[str] = Query(None), x_curve: str = Query(...), y_curve: str = Query(...), color_curve: Optional[str] = Query(None), depth_from: Optional[float] = Query(None), depth_to: Optional[float] = Query(None), zone_dataset_name: Optional[str] = Query(None), zone_names: Optional[str] = Query(None), filters: Optional[str] = Query(None)) -> dict:
     with get_db.locked_connection() as _:
         try:
-            return crossplot_service.get_crossplot_data(_get_connection(), [item for item in well_ids.split(",") if item], x_curve, y_curve, color_curve, _parse_filters(filters), [item for item in (dataset_ids or "").split(",") if item], depth_from, depth_to)
+            return crossplot_service.get_crossplot_data(_get_connection(), [item for item in well_ids.split(",") if item], x_curve, y_curve, color_curve, _parse_filters(filters), [item for item in (dataset_ids or "").split(",") if item], depth_from, depth_to, zone_dataset_name, [item for item in (zone_names or "").split(",") if item])
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:
@@ -60,7 +60,7 @@ def resolve_curve(request: ResolveCurveRequest) -> dict:
 def trendline_classical(request: TrendlineClassicalRequest) -> dict:
     with get_db.locked_connection() as _:
         try:
-            return crossplot_service.fit_classical_trendline(_get_connection(), request.well_ids, request.dataset_ids, request.x_curve, request.y_curve, request.trendline_type, request.filters, request.apply_to, request.depths, request.degree or 1, request.confidence_interval, request.equation)
+            return crossplot_service.fit_classical_trendline(_get_connection(), request.well_ids, request.dataset_ids, request.x_curve, request.y_curve, request.trendline_type, request.filters, request.apply_to, request.depths, request.zone_dataset_name, request.zone_names, request.degree or 1, request.confidence_interval, request.equation)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:
@@ -71,7 +71,7 @@ def trendline_classical(request: TrendlineClassicalRequest) -> dict:
 def trendline_ml(request: TrendlineMLRequest) -> dict:
     with get_db.locked_connection() as _:
         try:
-            return crossplot_service.fit_ml_trendline(_get_connection(), request.well_ids, request.dataset_ids, request.x_curve, request.y_curve, request.filters, request.apply_to, request.depths, request.algorithm, request.hyperparameters, request.cv_folds if request.cross_validate else 1, request.save_as_workflow_node)
+            return crossplot_service.fit_ml_trendline(_get_connection(), request.well_ids, request.dataset_ids, request.x_curve, request.y_curve, request.filters, request.apply_to, request.depths, request.zone_dataset_name, request.zone_names, request.algorithm, request.hyperparameters, request.cv_folds if request.cross_validate else 1, request.save_as_workflow_node)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:

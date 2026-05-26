@@ -5,6 +5,7 @@ import { EntityPanel } from '../../../../workflow/components/EntityPanel';
 import { DATASET_DRAG_MIME, WELL_DRAG_MIME, type DatasetDragPayload, type WellDragPayload } from '../../../../shared/types/drag';
 import { PanelSection } from './PanelSection';
 import { SelectionColorButton } from './SelectionColorButton';
+import { IntervalPanel } from './IntervalPanel';
 import { useDatasetPanel } from './useDatasetPanel';
 
 export function DatasetPanel() {
@@ -56,6 +57,7 @@ export function DatasetPanel() {
             matchingIds={panel.matchingDatasetIds}
           />
         </div>
+        <IntervalPanel activeChartId={activeChartId} chart={chart} />
       </div>
     </PanelSection>
   );
