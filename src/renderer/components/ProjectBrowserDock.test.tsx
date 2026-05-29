@@ -8,7 +8,7 @@ import { defaultWorkspaceState } from '../stores/workspaceState'
 
 vi.mock('./ProjectBrowser', () => ({ default: () => <div>Explorer Panel</div> }))
 vi.mock('../features/wellCanvas/ZoneCreator/ZonesTabPanel', () => ({ ZonesTabPanel: () => <div>Zones Panel</div> }))
-vi.mock('../workflow/components/WorkflowNodePalette', () => ({ WorkflowNodePalette: ({ workflowId }: { workflowId: string | null }) => <div>Palette:{workflowId ?? 'none'}</div> }))
+vi.mock('../features/workflow/editor/components/WorkflowNodePalette', () => ({ WorkflowNodePalette: ({ workflowId }: { workflowId: string | null }) => <div>Palette:{workflowId ?? 'none'}</div> }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
