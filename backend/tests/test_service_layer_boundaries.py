@@ -9,6 +9,7 @@ SERVICE_FILES = [
     "services/loading_service.py",
     "services/curve_data.py",
     "services/curve_metadata.py",
+    "services/workflow_library.py",
 ]
 
 

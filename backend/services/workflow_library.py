@@ -3,11 +3,10 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from fastapi import HTTPException
-
 from database.connection import get_db
 from database.connection_project import get_active_project
 from database.project_service import get_current_user, get_project_id_and_name
+from services.service_errors import ActiveProjectRequiredError
 
 
 def _project_id() -> str:
@@ -18,7 +17,7 @@ def _project_id() -> str:
         project = get_project_id_and_name(conn)
     if project and project[0]:
         return str(project[0])
-    raise HTTPException(status_code=400, detail="No project is open.")
+    raise ActiveProjectRequiredError("No project is open.")
 
 
 def _user_id(conn: Any) -> str:
@@ -47,7 +46,7 @@ def get_saved_workflow(workflow_id: str) -> dict[str, Any]:
             [workflow_id, _project_id()],
         ).fetchone()
     if row is None:
-        raise HTTPException(status_code=404, detail="Workflow not found.")
+        raise FileNotFoundError("Workflow not found.")
     return {
         "workflow_id": row[0],
         "project_id": row[1],
@@ -108,4 +107,4 @@ def delete_saved_workflow(workflow_id: str) -> None:
                 [workflow_id, _project_id()],
             )
     if existing is None:
-        raise HTTPException(status_code=404, detail="Workflow not found.")
+        raise FileNotFoundError("Workflow not found.")
