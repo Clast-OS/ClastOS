@@ -5,7 +5,6 @@ from fastapi.testclient import TestClient
 from database.connection import get_db
 from database.connection_project import set_active_project
 from database.schema import init_schema
-from main import app
 from tests.factories import ProjectFactory, UserFactory
 
 
@@ -22,11 +21,10 @@ def seeded_canvas_project(tmp_path_factory: pytest.TempPathFactory) -> dict[str,
 
 
 @pytest.fixture(scope="module")
-def canvas_client(seeded_canvas_project: dict[str, str]) -> TestClient:
-    with TestClient(app) as test_client:
-        get_db.initialize(seeded_canvas_project["db_path"])
-        set_active_project(seeded_canvas_project["project_id"], seeded_canvas_project["project_path"], "Canvas Project")
-        yield test_client
+def canvas_client(api_client: TestClient, seeded_canvas_project: dict[str, str]) -> TestClient:
+    get_db.initialize(seeded_canvas_project["db_path"])
+    set_active_project(seeded_canvas_project["project_id"], seeded_canvas_project["project_path"], "Canvas Project")
+    yield api_client
 
 
 @pytest.fixture

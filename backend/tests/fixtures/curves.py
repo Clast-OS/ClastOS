@@ -7,7 +7,6 @@ from fastapi.testclient import TestClient
 from database.connection import get_db
 from database.connection_project import set_active_project
 from database.schema import init_schema
-from main import app
 
 
 @pytest.fixture(scope="module")
@@ -33,8 +32,7 @@ def seeded_curves_project(tmp_path_factory: pytest.TempPathFactory) -> dict[str,
 
 
 @pytest.fixture(scope="module")
-def curves_client(seeded_curves_project: dict[str, str]) -> TestClient:
-    with TestClient(app) as test_client:
-        get_db.initialize(seeded_curves_project["db_path"])
-        set_active_project(seeded_curves_project["project_id"], seeded_curves_project["project_path"], "Curve Project")
-        yield test_client
+def curves_client(api_client: TestClient, seeded_curves_project: dict[str, str]) -> TestClient:
+    get_db.initialize(seeded_curves_project["db_path"])
+    set_active_project(seeded_curves_project["project_id"], seeded_curves_project["project_path"], "Curve Project")
+    yield api_client

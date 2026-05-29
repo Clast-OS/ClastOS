@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 from database.connection import get_db
 from database.connection_project import set_active_project
 from database.schema import init_schema
-from main import app
 
 
 @pytest.fixture(scope="module")
@@ -33,9 +32,8 @@ def zones_project(tmp_path, zones_template_project: dict[str, str]) -> dict[str,
 
 
 @pytest.fixture
-def zones_client(zones_project: dict[str, str]) -> TestClient:
-    with TestClient(app) as client:
-        get_db.initialize(zones_project["db_path"])
-        set_active_project(zones_project["project_id"], zones_project["project_path"], "Zones Project")
-        yield client
+def zones_client(api_client: TestClient, zones_project: dict[str, str]) -> TestClient:
+    get_db.initialize(zones_project["db_path"])
+    set_active_project(zones_project["project_id"], zones_project["project_path"], "Zones Project")
+    yield api_client
     get_db.close()

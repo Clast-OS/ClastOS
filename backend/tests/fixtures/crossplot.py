@@ -7,7 +7,6 @@ from fastapi.testclient import TestClient
 from database.connection import get_db
 from database.connection_project import set_active_project
 from database.schema import init_schema
-from main import app
 from tests.crossplot_fixtures import build_curve_ids, insert_aliases, insert_all_curve_data, insert_all_curves
 
 
@@ -32,8 +31,7 @@ def seeded_crossplot_project(tmp_path_factory: pytest.TempPathFactory) -> dict[s
 
 
 @pytest.fixture(scope="module")
-def crossplot_client(seeded_crossplot_project: dict[str, str]) -> TestClient:
-    with TestClient(app) as test_client:
-        get_db.initialize(f"{seeded_crossplot_project['project_path']}/project.duckdb")
-        set_active_project(seeded_crossplot_project["project_id"], seeded_crossplot_project["project_path"], "Crossplot Project")
-        yield test_client
+def crossplot_client(api_client: TestClient, seeded_crossplot_project: dict[str, str]) -> TestClient:
+    get_db.initialize(f"{seeded_crossplot_project['project_path']}/project.duckdb")
+    set_active_project(seeded_crossplot_project["project_id"], seeded_crossplot_project["project_path"], "Crossplot Project")
+    yield api_client

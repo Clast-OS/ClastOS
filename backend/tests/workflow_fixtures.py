@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 import uuid
 from pathlib import Path
 
@@ -10,13 +11,11 @@ from fastapi.testclient import TestClient
 from database.connection import get_db
 from database.connection_project import set_active_project
 from database.schema import init_schema
-from main import app
 
 
-@pytest.fixture
-def workflow_client(tmp_path: Path):
-    path = tmp_path / "workflow_project"
-    path.mkdir()
+@pytest.fixture(scope="session")
+def workflow_template_project(tmp_path_factory: pytest.TempPathFactory):
+    path = tmp_path_factory.mktemp("workflow_template")
     db_path = path / "project.duckdb"
     conn = duckdb.connect(str(db_path))
     init_schema(conn, lightweight=True)
@@ -35,9 +34,17 @@ def workflow_client(tmp_path: Path):
             depth = 1000.0 + (0.5 * idx)
             conn.execute("INSERT INTO curve_data (curve_id, depth, depth_original, value, value_original, unit_original, quality_flag) VALUES (?, ?, ?, ?, ?, 'GAPI', 0)", [curve_id, depth, depth, value + offset, value + offset])
     conn.execute("INSERT INTO formation_tops (top_id, well_id, formation_name, top_depth_md, base_depth_md, interpreter, interpretation_date) VALUES (?, ?, 'ORITO_SAND', 1000.5, 1001.5, ?, CURRENT_DATE)", [str(uuid.uuid4()), well1, user_id])
-    with TestClient(app) as client:
-        get_db.initialize(str(db_path))
-        set_active_project(project_id, str(path), "Workflow")
-        yield client
     conn.close()
+    return {"db_path": str(db_path), "project_id": project_id}
+
+
+@pytest.fixture
+def workflow_client(api_client: TestClient, tmp_path: Path, workflow_template_project: dict[str, str]):
+    path = tmp_path / "workflow_project"
+    path.mkdir()
+    db_path = path / "project.duckdb"
+    shutil.copy2(workflow_template_project["db_path"], db_path)
+    get_db.initialize(str(db_path))
+    set_active_project(workflow_template_project["project_id"], str(path), "Workflow")
+    yield api_client
     get_db.close()
