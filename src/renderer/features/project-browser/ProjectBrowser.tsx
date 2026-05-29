@@ -6,7 +6,7 @@ import { useAppStore } from '../../shared/stores/appStore';
 import { useWorkspaceStore } from '../../stores/workspaceStore';
 import { useWorkflowStore } from '../../stores/workflowStore';
 import { fetchBackend } from '../../lib/fetchBackend';
-import { openSavedWorkflow } from '../../workflow/openSavedWorkflow';
+import { openSavedWorkflow } from '../workflow/editor/openSavedWorkflow';
 import WellNode from './components/WellNode';
 import SavedWorkflowSection from './components/SavedWorkflowSection';
 import ProjectContextMenu from './components/ProjectContextMenu';

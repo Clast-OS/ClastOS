@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchBackendJson } from '../../lib/backendJson'
 import { useProjectStore } from '../../shared/stores/projectStore'
-import type { OracleUniverse, ScopeSelection } from '../../workflow/contracts/scopeV1'
-import { useScopeOracleSelectors } from '../../workflow/components/useScopeOracleSelectors'
-import { mergeUniverses } from '../../workflow/components/scopeUniverseMerge'
+import type { OracleUniverse, ScopeSelection } from '../workflow/editor/contracts/scopeV1'
+import { useScopeOracleSelectors } from '../workflow/editor/components/useScopeOracleSelectors'
+import { mergeUniverses } from '../workflow/editor/components/scopeUniverseMerge'
 import { buildUserNodeScope, requirementsFromInputs } from './userNodeTestScope'
 import type { UserNodeEditorDraft } from './userNodeEditorDraft'
 

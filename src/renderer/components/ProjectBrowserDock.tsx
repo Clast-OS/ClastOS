@@ -5,7 +5,7 @@ import { useDockResize } from './useDockResize'
 import { usePlotInstanceStore } from '../stores/plotInstanceStore'
 import { useWorkspaceStore } from '../stores/workspaceStore'
 import { getActiveWorkspaceTab } from './activeWorkspaceTab'
-import { WorkflowNodePalette } from '../workflow/components/WorkflowNodePalette'
+import { WorkflowNodePalette } from '../features/workflow/editor/components/WorkflowNodePalette'
 import { ZonesTabPanel } from '../features/wellCanvas/ZoneCreator/ZonesTabPanel'
 
 type Tab = 'explorer' | 'palette' | 'zones'

@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { describe, expect, it, vi } from 'vitest'
+import { listUserNodes } from '../../../user-nodes/api'
+import { clearUserNodeCache, rememberUserNode } from '../../../user-nodes/userNodeRegistryCache'
+import { userNodeFixture } from '../../../user-nodes/userNodeTestFixture'
+import { useProjectStore } from '../../../../shared/stores/projectStore'
+import { useWorkflowStore } from '../../store'
+import type { OracleUniverse } from '../contracts/scopeV1'
+import { ScopeOraclePanel } from './ScopeOraclePanel'
+import { clearScopeOracleUniverseCache, writeScopeOracleUniverse } from './useScopeOracleEffects'
+
+vi.mock('../../../../lib/fetchBackend', () => ({ fetchBackend: vi.fn(() => new Promise(() => {})) }))
+vi.mock('../../../user-nodes/api', () => ({ listUserNodes: vi.fn(async () => []) }))
+
+const listUserNodesMock = listUserNodes as unknown as {
+  mockImplementation: (impl: () => Promise<unknown>) => void
+  mockResolvedValue: (value: unknown) => void
+}
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+describe('ScopeOraclePanel', () => {
+  const universe: OracleUniverse = {
+    requirement: { axis: 'measurement', value: 'gamma_ray' },
+    fetched_at: '2026-05-09T00:00:00.000Z',
+    wells: ['A', 'B', 'C', 'D'].map((name, index) => ({ well_id: `well-${index}`, well_name: name, field: 'Field', operator: 'Operator', satisfies_requirement: true, matching_curve_count: 1 })),
+    dataset_groups: [
+      { dataset_name: 'Raw LAS', dataset_type: 'las', well_count: 2, satisfies_requirement: true, instances: [{ dataset_id: 'dataset-0', well_id: 'well-0' }, { dataset_id: 'dataset-1', well_id: 'well-1' }] },
+      { dataset_name: 'Processed', dataset_type: 'las', well_count: 2, satisfies_requirement: true, instances: [{ dataset_id: 'dataset-2', well_id: 'well-2' }, { dataset_id: 'dataset-3', well_id: 'well-3' }] },
+    ],
+    curve_groups: [
+      { curve_name: 'GR', measurement: 'gamma_ray', instance_count: 2, well_count: 2, satisfies_requirement: true, instances: [{ curve_id: 'curve-0', well_id: 'well-0', dataset_id: 'dataset-0', dataset_name: 'Raw LAS', point_count: 10, depth_min_md: 1000, depth_max_md: 1100 }, { curve_id: 'curve-1', well_id: 'well-1', dataset_id: 'dataset-1', dataset_name: 'Raw LAS', point_count: 10, depth_min_md: 1000, depth_max_md: 1100 }] },
+      { curve_name: 'CGR', measurement: 'gamma_ray', instance_count: 2, well_count: 2, satisfies_requirement: true, instances: [{ curve_id: 'curve-2', well_id: 'well-2', dataset_id: 'dataset-2', dataset_name: 'Processed', point_count: 10, depth_min_md: 1000, depth_max_md: 1100 }, { curve_id: 'curve-3', well_id: 'well-3', dataset_id: 'dataset-3', dataset_name: 'Processed', point_count: 10, depth_min_md: 1000, depth_max_md: 1100 }] },
+    ],
+    zones: [],
+    stats: { total_wells: 4, matching_wells: 4, total_dataset_groups: 2, matching_dataset_groups: 2, total_curve_groups: 2, matching_curve_groups: 2, total_zones: 0, zones_with_overlap: 0 },
+  }
+  const spUniverse: OracleUniverse = {
+    requirement: { axis: 'measurement', value: 'sp' },
+    fetched_at: '2026-05-09T00:00:00.000Z',
+    wells: [{ well_id: 'well-0', well_name: 'A', field: 'Field', operator: 'Operator', satisfies_requirement: true, matching_curve_count: 1 }],
+    dataset_groups: [{ dataset_name: 'Raw LAS', dataset_type: 'las', well_count: 1, satisfies_requirement: true, instances: [{ dataset_id: 'dataset-0', well_id: 'well-0' }] }],
+    curve_groups: [{ curve_name: 'SP', measurement: 'sp', instance_count: 1, well_count: 1, satisfies_requirement: true, instances: [{ curve_id: 'curve-sp', well_id: 'well-0', dataset_id: 'dataset-0', dataset_name: 'Raw LAS', point_count: 10, depth_min_md: 1000, depth_max_md: 1100 }] }],
+    zones: [],
+    stats: { total_wells: 1, matching_wells: 1, total_dataset_groups: 1, matching_dataset_groups: 1, total_curve_groups: 1, matching_curve_groups: 1, total_zones: 0, zones_with_overlap: 0 },
+  }
+
+  it('reseeds stale filters when the inferred requirement changes', async () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    useProjectStore.setState({ wells: [], activeProject: { project_id: 'project-1', project_name: 'Project', location: '/tmp/project', coordinate_system: 'EPSG:4326', unit_system: 'm' } })
+    clearScopeOracleUniverseCache()
+    writeScopeOracleUniverse('project-1', { axis: 'measurement', value: 'gamma_ray', source: 'vshale_hint' }, universe)
+    const workflowId = useWorkflowStore.getState().createWorkflow('Workflow')
+    useWorkflowStore.getState().setActiveWorkflow(workflowId)
+    const scopeId = useWorkflowStore.getState().addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const vshaleId = useWorkflowStore.getState().addNode(workflowId, 'vshale', { x: 120, y: 0 })
+    useWorkflowStore.getState().addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: vshaleId, targetPortId: 'scope' })
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    document.body.appendChild(host)
+    await act(async () => {
+      root.render(<ScopeOraclePanel workflowId={workflowId} nodeId={scopeId} config={{ selection: { well_ids: ['well-0', 'well-1'], dataset_name_filter: ['Raw LAS'], curve_name_filter: ['GR'], interval: { mode: 'full_dataset', zonation_dataset_id: null, zone_ids: [] } } }} />)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(host.textContent).toContain('A')
+    expect(host.textContent).toContain('B')
+    expect(host.textContent).toContain('C')
+    expect(host.textContent).toContain('D')
+    act(() => root.unmount())
+    document.body.innerHTML = ''
+    clearScopeOracleUniverseCache()
+  })
+
+  it('does not loop when the seeded selection already matches the current universe', async () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    useProjectStore.setState({ wells: [], activeProject: { project_id: 'project-1', project_name: 'Project', location: '/tmp/project', coordinate_system: 'EPSG:4326', unit_system: 'm' } })
+    clearScopeOracleUniverseCache()
+    writeScopeOracleUniverse('project-1', { axis: 'measurement', value: 'gamma_ray', source: 'manual_override' }, universe)
+    const workflowId = useWorkflowStore.getState().createWorkflow('Workflow')
+    useWorkflowStore.getState().setActiveWorkflow(workflowId)
+    const scopeId = useWorkflowStore.getState().addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    document.body.appendChild(host)
+    await act(async () => {
+      root.render(<ScopeOraclePanel workflowId={workflowId} nodeId={scopeId} config={{
+        requirement: { axis: 'measurement', value: 'gamma_ray', source: 'manual_override' },
+        selection: {
+          well_ids: ['well-0', 'well-1', 'well-2', 'well-3'],
+          dataset_name_filter: ['Raw LAS', 'Processed'],
+          curve_name_filter: ['GR', 'CGR'],
+          interval: { mode: 'full_dataset', zonation_dataset_id: null, zone_ids: [] },
+        },
+      }} />)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(host.textContent).toContain('4/4 wells match')
+    act(() => root.unmount())
+    document.body.innerHTML = ''
+    clearScopeOracleUniverseCache()
+  })
+
+  it('restores a merged cached universe immediately for multiple downstream requirements', async () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    useProjectStore.setState({ wells: [], activeProject: { project_id: 'project-1', project_name: 'Project', location: '/tmp/project', coordinate_system: 'EPSG:4326', unit_system: 'm' } })
+    clearScopeOracleUniverseCache()
+    writeScopeOracleUniverse('project-1', { axis: 'measurement', value: 'gamma_ray', source: 'vshale_hint' }, universe)
+    writeScopeOracleUniverse('project-1', { axis: 'measurement', value: 'sp', source: 'user_node_hint' }, spUniverse)
+    const workflowId = useWorkflowStore.getState().createWorkflow('Workflow')
+    useWorkflowStore.getState().setActiveWorkflow(workflowId)
+    const scopeId = useWorkflowStore.getState().addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    document.body.appendChild(host)
+    await act(async () => {
+      root.render(<ScopeOraclePanel workflowId={workflowId} nodeId={scopeId} config={{
+        requirement: { axis: 'measurement', value: 'gamma_ray', source: 'manual_override' },
+        requirements: [
+          { axis: 'measurement', value: 'gamma_ray', source: 'manual_override' },
+          { axis: 'measurement', value: 'sp', source: 'user_node_hint' },
+        ],
+        selection: { well_ids: [], dataset_name_filter: [], curve_name_filter: [], interval: { mode: 'full_dataset', zonation_dataset_id: null, zone_ids: [] } },
+      }} />)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(host.textContent).toContain('SP')
+    expect(host.textContent).toContain('GR')
+    act(() => root.unmount())
+    document.body.innerHTML = ''
+    clearScopeOracleUniverseCache()
+  })
+
+  it('keeps cached SP requirements stable while user-node registry is still loading', async () => {
+    listUserNodesMock.mockImplementation(() => new Promise(() => {}))
+    clearUserNodeCache()
+    rememberUserNode({
+      ...userNodeFixture,
+      id: 'sp_vsh',
+      name: 'VShale from SP',
+      inputs: [{ id: 'sp', label: 'SP', type: 'Curve', required: true, multiple: false, requirements: { measurements: ['sp'], curve_names: [], dataset_types: [] } }],
+    })
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    useProjectStore.setState({ wells: [], activeProject: { project_id: 'project-1', project_name: 'Project', location: '/tmp/project', coordinate_system: 'EPSG:4326', unit_system: 'm' } })
+    clearScopeOracleUniverseCache()
+    writeScopeOracleUniverse('project-1', { axis: 'measurement', value: 'gamma_ray', source: 'vshale_hint' }, universe)
+    writeScopeOracleUniverse('project-1', { axis: 'measurement', value: 'sp', source: 'user_node_hint' }, spUniverse)
+    const workflowId = useWorkflowStore.getState().createWorkflow('Workflow')
+    useWorkflowStore.getState().setActiveWorkflow(workflowId)
+    const scopeId = useWorkflowStore.getState().addNode(workflowId, 'scope', { x: 0, y: 0 }, {
+      requirement: { axis: 'measurement', value: 'gamma_ray', source: 'vshale_hint' },
+      requirements: [
+        { axis: 'measurement', value: 'gamma_ray', source: 'vshale_hint' },
+        { axis: 'measurement', value: 'sp', source: 'user_node_hint' },
+      ],
+      selection: { well_ids: ['well-0'], dataset_name_filter: ['Raw LAS'], curve_name_filter: ['GR', 'SP'], interval: { mode: 'full_dataset', zonation_dataset_id: null, zone_ids: [] } },
+    })
+    const vshaleId = useWorkflowStore.getState().addNode(workflowId, 'vshale', { x: 120, y: 0 })
+    const spId = useWorkflowStore.getState().addNode(workflowId, 'user_node:sp_vsh', { x: 240, y: 0 })
+    useWorkflowStore.getState().addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: vshaleId, targetPortId: 'scope' })
+    useWorkflowStore.getState().addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: spId, targetPortId: 'scope' })
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    document.body.appendChild(host)
+    await act(async () => {
+      root.render(<ScopeOraclePanel workflowId={workflowId} nodeId={scopeId} config={useWorkflowStore.getState().getNode(workflowId, scopeId)?.config ?? {}} />)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(host.textContent).toContain('SP')
+    expect(host.textContent).toContain('GR')
+    act(() => root.unmount())
+    document.body.innerHTML = ''
+    clearScopeOracleUniverseCache()
+    clearUserNodeCache()
+    listUserNodesMock.mockResolvedValue([])
+  })
+})

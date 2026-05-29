@@ -1,5 +1,5 @@
-import { ScopeInlineMultiSelect } from '../../../../workflow/components/ScopeInlineMultiSelect';
-import { ScopeSearchPicker } from '../../../../workflow/components/ScopeSearchPicker';
+import { ScopeInlineMultiSelect } from '../../../workflow/editor/components/ScopeInlineMultiSelect';
+import { ScopeSearchPicker } from '../../../workflow/editor/components/ScopeSearchPicker';
 import type { CrossplotConfig } from '../../types';
 
 import { useIntervalPanel } from './useIntervalPanel';

@@ -1,1 +1,1 @@
-export { useCanvasZones } from './canvasZones/useCanvasZones';
+export { useCanvasZones } from '../features/canvas/zones/useCanvasZones'

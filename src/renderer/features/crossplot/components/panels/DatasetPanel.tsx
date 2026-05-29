@@ -1,7 +1,7 @@
 import { useShallow } from 'zustand/react/shallow';
 
 import { useCrossplotStore } from '../../crossplotStore';
-import { EntityPanel } from '../../../../workflow/components/EntityPanel';
+import { EntityPanel } from '../../../workflow/editor/components/EntityPanel';
 import { DATASET_DRAG_MIME, WELL_DRAG_MIME, type DatasetDragPayload, type WellDragPayload } from '../../../../shared/types/drag';
 import { PanelSection } from './PanelSection';
 import { SelectionColorButton } from './SelectionColorButton';

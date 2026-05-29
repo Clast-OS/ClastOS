@@ -2,9 +2,9 @@ import type { PropertiesContext } from './types'
 import CanvasPropertiesPanel from './panels/CanvasPropertiesPanel'
 import ProjectInspectorPanel from './panels/ProjectInspectorPanel'
 import PlaceholderProperties from './panels/PlaceholderProperties'
-import CrossplotProperties from '../plots/crossplot/CrossplotProperties'
-import WorkflowProperties from '../plots/workflow/WorkflowProperties'
-import WellCanvasProperties from '../plots/well_canvas/WellCanvasProperties'
+import CrossplotProperties from '../features/crossplot/CrossplotProperties'
+import WorkflowProperties from '../features/workflow/panels/WorkflowProperties'
+import WellCanvasProperties from '../features/wellCanvas/WellCanvasProperties'
 import { UserNodePropertiesPanel } from '../features/user-nodes/UserNodePropertiesPanel'
 
 export function PropertiesRouter({ context }: { context: PropertiesContext }) {

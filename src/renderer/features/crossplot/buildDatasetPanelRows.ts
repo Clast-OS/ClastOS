@@ -1,5 +1,5 @@
 import type { Well } from '../project-browser/types';
-import { matchesCurveFilters } from '../../workflow/components/scopeOptionMatchers';
+import { matchesCurveFilters } from '../workflow/editor/components/scopeOptionMatchers';
 import type { CrossplotConfig } from './types';
 
 const lower = (value: string | null | undefined) => value?.toLowerCase() ?? '';

@@ -1,1 +1,1 @@
-export { useWorkflowStore } from './workflowStore/index'
+export { useWorkflowStore } from '../features/workflow/store'

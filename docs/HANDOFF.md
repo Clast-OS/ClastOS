@@ -23,5 +23,5 @@
 
 ## Warnings
 
-- `AGENTS.md` references `docs/ProductBible.md`, but this checkout keeps the spec at `/Users/evaristo_ariza/ClastOS/ProductBible.md`
+- `docs/ProductBible.md` is now the canonical Product Bible path for this checkout
 - There are unrelated uncommitted edits in `src/renderer/features/canvas/hooks/*` and `AGENTS.md`; this task did not modify those files

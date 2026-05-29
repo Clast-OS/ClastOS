@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getPlotRegistration } from '..'
-import { getNodeByType } from '../../workflow/nodes'
+import { getNodeByType } from '../../features/workflow/editor/nodes'
 import { UserNodesPlot } from '.'
 
 describe('UserNodesPlot', () => {
