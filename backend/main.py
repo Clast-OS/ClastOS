@@ -1,5 +1,7 @@
 import asyncio
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,9 +17,30 @@ from api import (
     projects, scope as scope_api, user_nodes, vault,
     workflow_runner, workflow_scope_oracle, zones_datasets, zones_edit,
 )
-
-app = FastAPI(title="ClastOS Backend")
-
+def _background_tasks_enabled() -> bool:
+    return os.getenv("CLASTOS_DISABLE_BACKGROUND_TASKS") != "1"
+def startup_event() -> None:
+    get_db.initialize(':memory:')
+    app.state.agent_context = agent_context_service
+    agent_context_service.reset()
+    if not _background_tasks_enabled():
+        return
+    sync_pwls_in_background(get_db.get_connection())
+    orchestrator = get_orchestrator()
+    asyncio.create_task(orchestrator.start())
+    start_janitor(orchestrator)
+async def shutdown_event() -> None:
+    if _background_tasks_enabled():
+        await get_orchestrator().stop()
+    get_db.close()
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    startup_event()
+    try:
+        yield
+    finally:
+        await shutdown_event()
+app = FastAPI(title="ClastOS Backend", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex='https?://.*',
@@ -25,7 +48,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 app.include_router(auth.router)
 app.include_router(agent.router)
 app.include_router(agent_commands.router)
@@ -48,32 +70,6 @@ app.include_router(import_commit_api.router)
 app.include_router(zones_datasets.router)
 app.include_router(zones_edit.router)
 app.include_router(events.router)
-
-
-def _background_tasks_enabled() -> bool:
-    return os.getenv("CLASTOS_DISABLE_BACKGROUND_TASKS") != "1"
-
-
-@app.on_event("startup")
-def startup_event() -> None:
-    get_db.initialize(':memory:')
-    app.state.agent_context = agent_context_service
-    agent_context_service.reset()
-    if _background_tasks_enabled():
-        sync_pwls_in_background(get_db.get_connection())
-        orchestrator = get_orchestrator()
-        asyncio.create_task(orchestrator.start())
-        start_janitor(orchestrator)
-
-
-@app.on_event("shutdown")
-async def shutdown_event() -> None:
-    if _background_tasks_enabled():
-        orchestrator = get_orchestrator()
-        await orchestrator.stop()
-    get_db.close()
-
-
 @app.get("/health")
 def health_check() -> dict[str, str]:
     return {"status": "ok"}

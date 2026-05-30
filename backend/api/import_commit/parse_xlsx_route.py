@@ -9,10 +9,14 @@ from services.import_commit.xlsx import parse_xlsx_bytes
 router = APIRouter()
 
 try:
-    import multipart  # type: ignore  # noqa: F401
+    import python_multipart  # type: ignore  # noqa: F401
     _HAS_MULTIPART = True
 except Exception:
-    _HAS_MULTIPART = False
+    try:
+        import multipart  # type: ignore  # noqa: F401
+        _HAS_MULTIPART = True
+    except Exception:
+        _HAS_MULTIPART = False
 
 
 if _HAS_MULTIPART:
