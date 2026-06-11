@@ -42,6 +42,7 @@ export const WorkflowNodeCard = memo(({ data, isConnectable }: NodeProps) => {
   if (!registration || !node) return null
   const Icon = registration.icon
   const rowCount = Math.max(registration.inputs.length, registration.outputs.length)
+  const isCompactInputOnly = registration.inputs.length === 1 && registration.outputs.length === 0
   const inputStart = Math.floor((rowCount - registration.inputs.length) / 2)
   const outputStart = Math.floor((rowCount - registration.outputs.length) / 2)
   const label = isUserNodeType(workflowData.nodeType)
@@ -51,13 +52,17 @@ export const WorkflowNodeCard = memo(({ data, isConnectable }: NodeProps) => {
       : registration.displayName
 
   return (
-    <div onClick={selectNode} className="overflow-hidden rounded-[6px] border border-elevated shadow-xl" style={{ background: 'var(--color-surface)', width: node.widthPx }}>
+    <div onClick={selectNode} className="overflow-hidden rounded-[6px] border border-elevated shadow-xl" style={{ background: 'var(--color-surface)', width: isCompactInputOnly ? Math.min(node.widthPx, 280) : node.widthPx }}>
       <div className="flex items-center gap-2 px-3 py-2" style={{ background: registration.color }}>
         <Icon size={14} className="shrink-0 text-white" />
         <span className="flex-1 truncate text-sm font-medium text-white">{label}</span>
         <div className="h-2 w-2 shrink-0 rounded-full" style={{ background: STATUS_COLORS[node.status] }} title={node.status} />
-        <button type="button" onClick={resizeNode(-NODE_WIDTH_STEP)} className="rounded bg-black/15 px-1 text-xs text-white transition-colors hover:bg-black/25" title="Smaller node">-</button>
-        <button type="button" onClick={resizeNode(NODE_WIDTH_STEP)} className="rounded bg-black/15 px-1 text-xs text-white transition-colors hover:bg-black/25" title="Larger node">+</button>
+        {!isCompactInputOnly && (
+          <>
+            <button type="button" onClick={resizeNode(-NODE_WIDTH_STEP)} className="rounded bg-black/15 px-1 text-xs text-white transition-colors hover:bg-black/25" title="Smaller node">-</button>
+            <button type="button" onClick={resizeNode(NODE_WIDTH_STEP)} className="rounded bg-black/15 px-1 text-xs text-white transition-colors hover:bg-black/25" title="Larger node">+</button>
+          </>
+        )}
         <span onClick={toggleMode} className="cursor-pointer select-none rounded px-1 text-xs text-white" style={{ background: node.executionMode === 'eager' ? 'var(--color-success)' : 'var(--color-warning)' }} title="Click to toggle eager/lazy">{node.executionMode === 'eager' ? 'A' : 'M'}</span>
       </div>
       <div className="space-y-1 px-3 py-2">

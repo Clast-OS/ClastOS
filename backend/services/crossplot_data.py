@@ -19,7 +19,7 @@ def get_crossplot_data(conn: duckdb.DuckDBPyConnection, well_ids: list[str], x_c
         for term, candidates in [(x_curve, x_candidates), (y_curve, y_candidates), (color_curve, c_candidates)]:
             if term and candidates and len(candidates) > 1: ambiguous.append({"well_id": well_id, "term": term, "candidates": [item.__dict__ for item in candidates]})
         if not x_match or not y_match: continue
-        sql, params, filter_meta = build_crossplot_query(x_match.curve_id, y_match.curve_id, c_match.curve_id if c_match else None, filters, depth_from, depth_to, well_id, conn, zone_dataset_name, zone_names or [])
+        sql, params, filter_meta = build_crossplot_query(x_match.curve_id, y_match.curve_id, c_match.curve_id if c_match else None, filters, depth_from, depth_to, well_id, conn, zone_dataset_name, zone_names or [], dataset_scope)
         rows = conn.execute(sql, params).fetchall()
         if not rows: continue
         depths, x_arr, y_arr, c_arr, passes, matched = extract_points(rows, filter_meta)

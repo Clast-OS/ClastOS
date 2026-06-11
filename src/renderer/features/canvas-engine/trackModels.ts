@@ -20,6 +20,7 @@ export interface Track {
     zoneWellName?: string | null;
     zoneEnvelopeTopMd?: number | null;
     zoneEnvelopeBaseMd?: number | null;
+    meta?: Record<string, unknown>;
 }
 
 export interface DepthTrack {

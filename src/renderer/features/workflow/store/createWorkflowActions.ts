@@ -19,6 +19,6 @@ export function createWorkflowActions(set: SetWorkflowStore, _get: GetWorkflowSt
       const exists = state.workflows.some((entry) => entry.id === next.id)
       return { workflows: exists ? state.workflows.map((entry) => (entry.id === next.id ? next : entry)) : [...state.workflows, next] }
     }),
-    setActiveWorkflow: (id) => set({ activeWorkflowId: id }),
+    setActiveWorkflow: (id) => set((state) => state.activeWorkflowId === id ? state : { activeWorkflowId: id }),
   }
 }

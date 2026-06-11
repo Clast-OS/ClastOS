@@ -21,6 +21,7 @@ export class CrossplotEngine {
     readonly mineralGraphics = new PIXI.Graphics(); readonly trendlineGraphics = new PIXI.Graphics();
     readonly histXGraphics = new PIXI.Graphics(); readonly histYGraphics = new PIXI.Graphics();
     readonly selectionGraphics = new PIXI.Graphics(); readonly selectionRect = new PIXI.Graphics();
+    readonly userNodeEndpointGraphics = new PIXI.Graphics();
     readonly plotContainer = new PIXI.Container(); readonly pointsContainer = new PIXI.Container();
     readonly overlayContainer = new PIXI.Container(); readonly plotMask = new PIXI.Graphics(); readonly trendlineMask = new PIXI.Graphics();
     readonly wellContainers = new Map<string, PIXI.ParticleContainer>(); readonly spritePool = new Map<string, PIXI.Sprite[]>();
@@ -32,6 +33,7 @@ export class CrossplotEngine {
     selectionHexColor = 0xFFFF00; selectionColorStr = '#FFFF00'; selectionAction: 'add' | 'remove' = 'add';
     activeTool: CrossplotSelectionTool = 'pan'; brushRadius = 30; polygonVertices: P[] = [];
     selectedDepths = new Set<string>(); viewportHelper!: CrossplotViewport;
+    endpointDrag: { lineId: string; pointId: string } | null = null;
     readonly onKeyDown = makeKeyDownHandler(this);
 
     constructor(container: HTMLDivElement, options: CrossplotEngineOptions = {}) {
@@ -41,11 +43,21 @@ export class CrossplotEngine {
     // ── Public API ────────────────────────────────────────────────────────────
     public destroy(): void { window.removeEventListener('keydown', this.onKeyDown); this.app.destroy(true, { children: true, texture: true, baseTexture: true }); }
     public setTheme(theme: CanvasTheme | null): void { if (!theme?.background) return; try { const bg = colorToHexNumber(theme.background); if (this.app?.renderer?.background) this.app.renderer.background.color = bg; } catch { /**/ } this.render(); }
-    public setData(data: CrossplotData, config: CrossplotConfig, reset = false): void { this.data = data; this.config = config; this.points = data.points; if (reset) this.hasAutoFit = false; this.applyConfigAxisOverrides(); this.render(); }
-    public refreshPoints(config: CrossplotConfig): void { this.config = config; this.drawPoints(); }
+    public setData(data: CrossplotData, config: CrossplotConfig, reset = false, preserveViewport = false): void {
+        const preservedViewport = preserveViewport && this.viewport ? { ...this.viewport } : null;
+        this.data = data; this.config = config; this.viewportHelper.setConfig(config); this.points = data.points;
+        if (reset) this.hasAutoFit = false;
+        this.applyConfigAxisOverrides();
+        if (preservedViewport) {
+            this.viewportHelper.viewport = preservedViewport;
+            this.viewport = preservedViewport;
+        }
+        this.render();
+    }
+    public refreshPoints(config: CrossplotConfig): void { this.config = config; this.viewportHelper.setConfig(config); this.drawPoints(); }
     public clearPaintingBuffer(): void { this.selectedDepths.clear(); this.drawPoints(); }
     public fitToData(pts: CrossplotPoint[]): void { this.viewportHelper.fitToData(pts); this.viewport = this.viewportHelper.viewport; }
-    public resetFit(): void { if (this.points.length > 0) { this.fitToData(this.points); this.render(); } }
+    public resetFit(): void { if (this.points.length > 0) { this.fitToData(this.points); this.notifyViewportChange(); this.render(); } }
     public getHistograms(bins = 50) { return computeHistograms(this.points, this.viewport, bins); }
     public resize(): void { if (!this.app?.renderer) return; this.app.renderer.resize(this.container.clientWidth, this.container.clientHeight); this.plotBounds = calculatePlotBounds(this.container); updateMask(this.plotMask, this.trendlineMask, this.plotBounds); this.render(); }
     public setTool(tool: CrossplotSelectionTool): void { const changing = this.activeTool !== tool; this.activeTool = tool; if (changing) { this.polygonVertices = []; this.isSelecting = false; this.selectionRect.clear(); } (this.app.view as HTMLCanvasElement).style.cursor = tool === 'pan' ? 'grab' : tool === 'brush' ? 'none' : 'crosshair'; }
@@ -58,15 +70,17 @@ export class CrossplotEngine {
 
     // ── Internal helpers (used by sibling modules) ────────────────────────────
     applyConfigAxisOverrides(): void { this.viewportHelper.applyConfigAxisOverrides(); this.viewport = this.viewportHelper.viewport; }
-    engZoom(factor: number, cx: number, cy: number): void { this.viewportHelper.zoom(factor, cx, cy); this.viewport = this.viewportHelper.viewport; this.render(); }
+    engZoom(factor: number, cx: number, cy: number): void { this.viewportHelper.zoom(factor, cx, cy); this.viewport = this.viewportHelper.viewport; this.notifyViewportChange(); this.render(); }
     engPan(dx: number, dy: number): void { 
         if (!this.viewport || !this.config) return;
         this.viewportHelper.pan(dx, dy); 
         if (this.viewportHelper.viewport) {
             this.viewport = this.viewportHelper.viewport;
+            this.notifyViewportChange();
         }
         this.render(); 
     }
+    notifyViewportChange(): void { if (this.viewport) this.options.onViewportChange?.(this.viewport); }
     render(): void { renderEngine(this); }
     drawPoints(): void { drawEnginePoints(this); }
     getPos(ev: MouseEvent): P { const r = this.container.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; }

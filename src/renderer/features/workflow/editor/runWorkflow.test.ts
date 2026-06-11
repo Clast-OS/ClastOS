@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { runWorkflow } from './runWorkflow'
+import { useCrossplotStore } from '../../crossplot/crossplotStore'
 import { useProjectStore } from '../../../shared/stores/projectStore'
+import { usePlotInstanceStore } from '../../../stores/plotInstanceStore'
+import { defaultWorkspaceState } from '../../../stores/workspaceState'
+import { useWorkspaceStore } from '../../../stores/workspaceStore'
 import { useWorkflowStore } from '../store'
 
 describe('runWorkflow', () => {
@@ -53,8 +57,8 @@ describe('runWorkflow', () => {
     })
     let body = ''
     const originalFetch = globalThis.fetch
-    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
-      body = String(init?.body ?? '')
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/workflow/run')) body = String(init?.body ?? '')
       return new Response(JSON.stringify({
         status: 'done',
         nodes: [
@@ -102,8 +106,8 @@ describe('runWorkflow', () => {
     })
     let body = ''
     const originalFetch = globalThis.fetch
-    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
-      body = String(init?.body ?? '')
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/workflow/run')) body = String(init?.body ?? '')
       return new Response(JSON.stringify({
         status: 'done',
         nodes: [
@@ -121,4 +125,133 @@ describe('runWorkflow', () => {
       globalThis.fetch = originalFetch
     }
   })
+
+  it('runs the upstream backend node and opens a renderer Crossplot node', async () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    useProjectStore.setState({ wells: [], refreshProjectBrowser: async () => {} })
+    useWorkspaceStore.setState(defaultWorkspaceState())
+    usePlotInstanceStore.setState({ hasHydrated: true, instances: {} })
+    useCrossplotStore.setState({ charts: [], activeChartId: null, crossplotData: new Map(), crossplotLoading: {}, crossplotError: {}, distributionStats: new Map() })
+    Object.defineProperty(globalThis, 'window', {
+      value: { electronAPI: { getBackendPort: async () => 56706 } },
+      configurable: true,
+    })
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    const scopeId = state.addNode(workflowId, 'scope', { x: 0, y: 0 }, { selection: scopeSelection(), requirement: scopeRequirements()[0], requirements: scopeRequirements() })
+    const crossplotId = state.addNode(workflowId, 'plot_crossplot', { x: 1, y: 0 })
+    state.addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: crossplotId, targetPortId: 'scope' })
+    let body = ''
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/workflow/run')) body = String(init?.body ?? '')
+      if (String(input).includes('/crossplot/')) {
+        return new Response(JSON.stringify(String(input).includes('/mineral-lines') ? { lines: [] } : { points: [] }), { status: 200 })
+      }
+      return new Response(JSON.stringify({
+        status: 'done',
+        nodes: [
+          { node_id: scopeId, status: 'done', outputs: { scope: scopeOutput() } },
+        ],
+      }), { status: 200 })
+    }) as typeof fetch
+    try {
+      await runWorkflow(workflowId, crossplotId)
+      expect(body).toContain(`"id":"${scopeId}"`)
+      expect(body.includes(`"id":"${crossplotId}"`)).toBeFalsy()
+      expect(useCrossplotStore.getState().charts[0]?.name).toBe('GR vs RT')
+      expect(state.getNode(workflowId, crossplotId)?.status).toBe('done')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('runs both upstream branches before opening a renderer Crossplot node', async () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    useProjectStore.setState({ wells: [], refreshProjectBrowser: async () => {} })
+    useWorkspaceStore.setState(defaultWorkspaceState())
+    usePlotInstanceStore.setState({ hasHydrated: true, instances: {} })
+    useCrossplotStore.setState({ charts: [], activeChartId: null, crossplotData: new Map(), crossplotLoading: {}, crossplotError: {}, distributionStats: new Map() })
+    Object.defineProperty(globalThis, 'window', {
+      value: { electronAPI: { getBackendPort: async () => 56706 } },
+      configurable: true,
+    })
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    const xId = state.addNode(workflowId, 'vshale', { x: 0, y: 0 })
+    const yId = state.addNode(workflowId, 'vshale', { x: 0, y: 120 })
+    const crossplotId = state.addNode(workflowId, 'plot_crossplot', { x: 1, y: 0 })
+    state.addEdge(workflowId, { sourceNodeId: xId, sourcePortId: 'result', targetNodeId: crossplotId, targetPortId: 'x' })
+    state.addEdge(workflowId, { sourceNodeId: yId, sourcePortId: 'result', targetNodeId: crossplotId, targetPortId: 'y' })
+    let body = ''
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/workflow/run')) body = String(init?.body ?? '')
+      if (String(input).includes('/crossplot/')) {
+        return new Response(JSON.stringify(String(input).includes('/mineral-lines') ? { lines: [] } : { points: [] }), { status: 200 })
+      }
+      return new Response(JSON.stringify({
+        status: 'done',
+        nodes: [
+          { node_id: xId, status: 'done', outputs: { result: curveOutput('vsh1', 'VSH_ND', 'vshale') } },
+          { node_id: yId, status: 'done', outputs: { result: curveOutput('ild1', 'ILD', 'deep_resistivity') } },
+        ],
+      }), { status: 200 })
+    }) as typeof fetch
+    try {
+      await runWorkflow(workflowId, crossplotId)
+      expect(body).toContain(`"id":"${xId}"`)
+      expect(body).toContain(`"id":"${yId}"`)
+      expect(body.includes(`"id":"${crossplotId}"`)).toBeFalsy()
+      expect(useCrossplotStore.getState().charts[0]?.name).toBe('VSH_ND vs ILD')
+      expect(state.getNode(workflowId, crossplotId)?.status).toBe('done')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
 })
+
+function scopeOutput() {
+  return {
+    contract_version: '1.1',
+    node: 'scope',
+    emitted_at: '2026-06-10T00:00:00.000Z',
+    requirement: scopeRequirements()[0],
+    requirements: scopeRequirements(),
+    selection: scopeSelection(),
+    readiness: { status: 'ready', blockers: [], warnings: [] },
+    summary: 'ready',
+    resolved: [
+      { well_id: 'w1', well_name: 'Well 1', dataset_id: 'd1', dataset_name: 'Main', curve_id: 'gr1', curve_name: 'GR', measurement: 'gamma_ray', point_count: 3, depth_range_md: [1000, 1002], requirement_index: 0, zones: [] },
+      { well_id: 'w1', well_name: 'Well 1', dataset_id: 'd1', dataset_name: 'Main', curve_id: 'rt1', curve_name: 'RT', measurement: 'deep_resistivity', point_count: 3, depth_range_md: [1000, 1002], requirement_index: 1, zones: [] },
+    ],
+  }
+}
+
+function scopeSelection() {
+  return {
+    well_ids: ['w1'],
+    dataset_name_filter: ['Main'],
+    curve_name_filter: [],
+    interval: { mode: 'full_dataset', zonation_dataset_id: null, zone_ids: [] },
+  }
+}
+
+function scopeRequirements() {
+  return [
+    { axis: 'measurement', value: 'gamma_ray', source: 'manual_override' },
+    { axis: 'measurement', value: 'deep_resistivity', source: 'manual_override' },
+  ]
+}
+
+function curveOutput(curveId: string, curveName: string, measurement: string) {
+  return {
+    curve_id: curveId,
+    curve_name: curveName,
+    measurement,
+    well_id: 'w1',
+    well_name: 'Well 1',
+    dataset_id: 'd1',
+    dataset_name: 'Main',
+  }
+}

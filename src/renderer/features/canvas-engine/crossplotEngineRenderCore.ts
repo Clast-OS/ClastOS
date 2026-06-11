@@ -7,7 +7,9 @@ import { drawHistograms } from './crossplotHistogramDraw';
 import { drawMineralLines, drawTrendlines } from './crossplotOverlayDraw';
 import { buildSpatialIndex, calculateDistribution } from './crossplotSpatialIndex';
 import { createShapeTexture } from './crossplotSceneBuilder';
+import { renderUserNodeEndpointOverlay } from './crossplotUserNodeEndpointOverlay';
 import type { CrossplotEngine } from './CrossplotEngine';
+import { buildPickettSaturationLines } from '../crossplot/pickettLines';
 
 export function renderEngine(e: CrossplotEngine): void {
     if (!e.data || !e.config) return;
@@ -19,10 +21,23 @@ export function renderEngine(e: CrossplotEngine): void {
     drawAxes(e.gridGraphics, e.axisGraphics, e.plotBounds, e.viewport, e.config, e.data, e.app);
     evaluateLocalFilters(e.points, e.config);
     drawEnginePoints(e);
-    if (e.config.showMineralLines) drawMineralLines(e.mineralGraphics, e.data!.mineral_lines || [], e.viewport, e.plotBounds, e.config);
+    const referenceLines = [
+        ...(e.config.showMineralLines ? e.data!.mineral_lines || [] : []),
+        ...buildPickettSaturationLines(e.config.pickettOverlay, {
+            xMin: e.viewport.xMin,
+            xMax: e.viewport.xMax,
+            yMin: e.viewport.yMin,
+            yMax: e.viewport.yMax,
+            dataYMin: e.data.y_range.min,
+            dataYMax: e.data.y_range.max,
+            yUnit: e.data.wells[0]?.y_curve.unit,
+        }),
+    ];
+    if (referenceLines.length > 0) drawMineralLines(e.mineralGraphics, referenceLines, e.viewport, e.plotBounds, e.config);
     else e.mineralGraphics.clear();
     drawHistograms(e.histXGraphics, e.histYGraphics, e.plotBounds, e.viewport, e.config, e.points);
     drawTrendlines(e.trendlineGraphics, e.config.trendlines || [], e.viewport, e.plotBounds, e.config);
+    renderUserNodeEndpointOverlay(e);
     const idx = buildSpatialIndex(e.points, e.viewport, e.config, e.plotBounds);
     e.gridBuckets = idx.gridBuckets; e.pointPositions = idx.pointPositions;
     calculateDistribution(e.points, e.viewport, e.config, e.options.onDistributionChange);

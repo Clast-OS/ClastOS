@@ -7,6 +7,8 @@ from .crossplot_filters_eval import coerce_bool_array, evaluate_filter_stack
 from .crossplot_filters_query import build_filter_expression
 from .crossplot_types import FilterMeta, QueryResult
 
+DEPTH_MATCH_TOLERANCE = 0.01
+
 
 def zone_ranges(conn: duckdb.DuckDBPyConnection, well_id: str, dataset_name: str, zone_names: list[str]) -> list[tuple[float, float]]:
     params = [well_id, dataset_name]
@@ -18,11 +20,11 @@ def zone_ranges(conn: duckdb.DuckDBPyConnection, well_id: str, dataset_name: str
     return [(float(row[0]), float(row[1])) for row in rows]
 
 
-def build_crossplot_query(x_curve_id: str, y_curve_id: str, color_curve_id: str | None, filters: list[dict], depth_from: float | None, depth_to: float | None, well_id: str, conn: duckdb.DuckDBPyConnection, zone_dataset_name: str | None = None, zone_names: list[str] | None = None) -> QueryResult:
+def build_crossplot_query(x_curve_id: str, y_curve_id: str, color_curve_id: str | None, filters: list[dict], depth_from: float | None, depth_to: float | None, well_id: str, conn: duckdb.DuckDBPyConnection, zone_dataset_name: str | None = None, zone_names: list[str] | None = None, dataset_ids: list[str] | None = None) -> QueryResult:
     select_parts, select_params = ["cd_x.depth AS depth", "cd_x.value AS x", "cd_y.value AS y"], []
-    joins, join_params = ["JOIN curve_data cd_y ON cd_y.curve_id = ? AND cd_y.depth = cd_x.depth"], [y_curve_id]
+    joins, join_params = [nearest_depth_join("cd_y", "JOIN")], [y_curve_id, DEPTH_MATCH_TOLERANCE]
     where_parts, where_params = ["cd_x.curve_id = ?", "cd_x.quality_flag < 3", "cd_y.quality_flag < 3", "cd_x.value IS NOT NULL", "cd_y.value IS NOT NULL"], [x_curve_id]
-    if color_curve_id: joins.append("LEFT JOIN curve_data cd_c ON cd_c.curve_id = ? AND cd_c.depth = cd_x.depth"); join_params.append(color_curve_id); select_parts.append("CASE WHEN cd_c.quality_flag < 3 AND cd_c.value IS NOT NULL THEN cd_c.value ELSE NULL END AS c")
+    if color_curve_id: joins.append(nearest_depth_join("cd_c", "LEFT JOIN")); join_params.extend([color_curve_id, DEPTH_MATCH_TOLERANCE]); select_parts.append("CASE WHEN cd_c.quality_flag < 3 AND cd_c.value IS NOT NULL THEN cd_c.value ELSE NULL END AS c")
     else: select_parts.append("NULL AS c")
     if depth_from is not None: where_parts.append("cd_x.depth >= ?"); where_params.append(depth_from)
     if depth_to is not None: where_parts.append("cd_x.depth <= ?"); where_params.append(depth_to)
@@ -32,11 +34,21 @@ def build_crossplot_query(x_curve_id: str, y_curve_id: str, color_curve_id: str 
         for start, stop in ranges: where_params.extend([start, stop])
     filter_meta: list[FilterMeta] = []
     for filter_obj in filters:
-        meta = build_filter_expression(filter_obj, well_id, conn, select_parts, select_params, joins, join_params)
+        meta = build_filter_expression(filter_obj, well_id, conn, select_parts, select_params, joins, join_params, dataset_ids)
         if meta.column is not None: meta.column_index = len(select_parts) - 1
         filter_meta.append(meta)
     sql = f"SELECT {', '.join(select_parts)} FROM curve_data cd_x {' '.join(joins)} WHERE {' AND '.join(where_parts)} ORDER BY cd_x.depth"
     return sql, [*select_params, *join_params, *where_params], filter_meta
+
+
+def nearest_depth_join(alias: str, join_type: str) -> str:
+    return f"""{join_type} LATERAL (
+        SELECT depth, value, quality_flag
+        FROM curve_data
+        WHERE curve_id = ? AND ABS(depth - cd_x.depth) <= ?
+        ORDER BY ABS(depth - cd_x.depth), depth
+        LIMIT 1
+    ) {alias} ON TRUE"""
 
 
 def extract_points(rows: list[tuple], filter_meta: list[FilterMeta]) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, list[list[str]]]:

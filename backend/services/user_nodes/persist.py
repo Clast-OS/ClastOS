@@ -66,6 +66,8 @@ def _persist_curve(conn, item: dict[str, Any], output_config: dict[str, Any], cu
         "curve_name": saved["curve_name"],
         "well_id": saved["well_id"],
         "dataset_id": saved["dataset_id"],
+        "source_curve_id": item.get("source_curve_id"),
+        "unit": item.get("unit"),
         "replaced_curve_id": saved.get("replaced_curve_id"),
         "replaced_curve_ids": saved.get("replaced_curve_ids", []),
     }

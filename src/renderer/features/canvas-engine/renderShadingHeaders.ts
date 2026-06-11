@@ -10,7 +10,7 @@ export function renderShadingHeaders(
     startRowY: number,
 ): number {
     const activeShadings = track.curves
-        .filter((c) => c.fill && c.fill.mode !== 'none')
+        .filter((c) => c.fill && c.fill.mode !== 'none' && !c.meta?.userNodeWellCanvasGuide)
         .sort((left, right) => {
             const leftOrder = left.fill?.order ?? Number.MAX_SAFE_INTEGER;
             const rightOrder = right.fill?.order ?? Number.MAX_SAFE_INTEGER;

@@ -34,4 +34,5 @@ export interface CurveOnTrack {
         order?: number;
     };
     unit?: string;
+    meta?: Record<string, unknown>;
 }

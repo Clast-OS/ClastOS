@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { getUserNodeSource, listUserNodes } from './api'
 import { usePropertiesStore } from '../../stores/propertiesStore'
 import type { UserNodeRecord } from './types'
+import { groupUserNodesByCategory } from './userNodeCategories'
 import { UserNodeCard } from './UserNodeCard'
 import { UserNodeContractForm } from './UserNodeContractForm'
 import { useUserNodeEditorStore } from './userNodeEditorStore'
@@ -48,6 +49,7 @@ export function UserNodesSection() {
       .then((source) => editor.mergeDraftForId(node.id, source))
       .catch(() => setError('Could not load user node source.'))
   }
+  const nodeGroups = groupUserNodesByCategory(nodes)
 
   return (
     <section className="space-y-4">
@@ -64,9 +66,14 @@ export function UserNodesSection() {
       {!loading && !error && nodes.length === 0 && (
         <p className="text-sm text-text-secondary">No user node contracts found.</p>
       )}
-      <div className="space-y-2">
-        {nodes.map((node) => (
-          <UserNodeCard key={`${node.scope}:${node.id}`} node={node} onEdit={editDraft} />
+      <div className="space-y-4">
+        {nodeGroups.map((group) => (
+          <div key={group.category} className="space-y-2">
+            <div className="font-jetbrains text-[11px] uppercase tracking-widest text-text-secondary">{group.category}</div>
+            {group.nodes.map((node) => (
+              <UserNodeCard key={`${node.scope}:${node.id}`} node={node} onEdit={editDraft} />
+            ))}
+          </div>
         ))}
       </div>
     </section>

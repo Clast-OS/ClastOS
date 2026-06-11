@@ -22,3 +22,17 @@ async def test_classify_intent_routes_zone_dataset_delete_to_admin():
     with patch("agent.router.build_model", side_effect=RuntimeError("should not call model")):
         result = await classify_intent("delete the selected zone dataset", PROFILE)
     assert result == "admin"
+
+
+@pytest.mark.asyncio
+async def test_classify_intent_routes_crossplot_request_to_petrophysics():
+    with patch("agent.router.build_model", side_effect=RuntimeError("should not call model")):
+        result = await classify_intent("add a NPHI vs RHOB crossplot for well L05-07", PROFILE)
+    assert result == "petrophysics"
+
+
+@pytest.mark.asyncio
+async def test_classify_intent_routes_curve_pair_plot_request_to_petrophysics():
+    with patch("agent.router.build_model", side_effect=RuntimeError("should not call model")):
+        result = await classify_intent("add a NPHI vs RHOB for well L05-07", PROFILE)
+    assert result == "petrophysics"

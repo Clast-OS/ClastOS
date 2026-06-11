@@ -12,9 +12,9 @@ export function DatasetPanel() {
   const { activeChartId, charts } = useCrossplotStore(
     useShallow((s) => ({ activeChartId: s.activeChartId, charts: s.charts })),
   );
-  const chart = charts.find((item) => item.chartId === activeChartId);
-  if (!chart || !activeChartId) return null;
+  const chart = charts.find((item) => item.chartId === activeChartId) ?? null;
   const panel = useDatasetPanel(activeChartId, chart);
+  if (!panel.isReady || !activeChartId || !chart) return null;
   const dropWell = (event: React.DragEvent) => {
     event.preventDefault();
     const raw = event.dataTransfer.getData(WELL_DRAG_MIME);

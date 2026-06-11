@@ -39,6 +39,8 @@ describe('agent api', () => {
       viewport_state: { active_canvas_id: 'canvas-1', visible_curve_ids: ['curve-1'], track_scales: {}, depth_range: { top: 1000, base: 1100, unit: 'ft' } },
       selection_context: { active_workflow_id: null, selected_node_id: null, properties_type: 'curve', properties_target_id: 'curve-1', selected_depth_range: { top: null, base: null, unit: null, source: null } },
       app_lifecycle: { is_dirty: true, pending_edits_exist: true },
+      crossplot_context: null,
+      histogram_context: null,
     }
     await startChat('profile-1', 'hi', undefined, snapshot)
     expect(url).toContain('/agent/chat')

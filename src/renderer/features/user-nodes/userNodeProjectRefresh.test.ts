@@ -3,11 +3,11 @@ import type { CanvasDocument, CurveOnTrack } from '../../features/canvas-engine/
 import { useProjectStore } from '../../shared/stores/projectStore'
 import { useCanvasStore } from '../../stores/canvasStore'
 import type { CanvasState } from '../../stores/canvasStore'
-import type { UserNodeRunResult } from './types'
+import type { UserNodePersistedCurveOutput, UserNodeRunResult } from './types'
 import { refreshProjectBrowserAfterUserNodePersist } from './userNodeProjectRefresh'
 
 const result = (
-  persisted: Record<string, unknown>[],
+  persisted: UserNodePersistedCurveOutput[],
   status: UserNodeRunResult['status'] = 'done',
 ): UserNodeRunResult => ({
   node_id: 'node',
@@ -43,7 +43,7 @@ describe('refreshProjectBrowserAfterUserNodePersist', () => {
   it('refreshes when a user node persisted outputs', () => {
     const refreshProjectBrowser = vi.fn(async () => undefined)
     useProjectStore.setState({ refreshProjectBrowser })
-    refreshProjectBrowserAfterUserNodePersist(result([{ curve_id: 'c1' }]))
+    refreshProjectBrowserAfterUserNodePersist(result([{ curve_id: 'c1', curve_name: 'VSH', well_id: 'well', dataset_id: 'dataset-1' }]))
     expect(refreshProjectBrowser).toHaveBeenCalledWith({ invalidateCanvas: false })
   })
 
@@ -52,7 +52,7 @@ describe('refreshProjectBrowserAfterUserNodePersist', () => {
     const retargetCurveProperties = vi.fn()
     useProjectStore.setState({ refreshProjectBrowser })
     useCanvasStore.setState({ canvases: [canvas([curve('i1', 'old')])], retargetCurveProperties } satisfies Partial<CanvasState>)
-    refreshProjectBrowserAfterUserNodePersist(result([{ curve_id: 'new', curve_name: 'VSH', well_id: 'well', replaced_curve_id: 'old' }]))
+    refreshProjectBrowserAfterUserNodePersist(result([{ curve_id: 'new', curve_name: 'VSH', well_id: 'well', dataset_id: 'dataset-1', replaced_curve_id: 'old' }]))
     expect(retargetCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i1', { curveId: 'new', curveName: 'VSH' })
   })
 
@@ -63,7 +63,7 @@ describe('refreshProjectBrowserAfterUserNodePersist', () => {
       canvases: [canvas([curve('i1', 'old-a'), curve('i2', 'old-b')])],
       retargetCurveProperties,
     } satisfies Partial<CanvasState>)
-    refreshProjectBrowserAfterUserNodePersist(result([{ curve_id: 'new', curve_name: 'VSH', well_id: 'well', replaced_curve_ids: ['old-a', 'old-b'] }]))
+    refreshProjectBrowserAfterUserNodePersist(result([{ curve_id: 'new', curve_name: 'VSH', well_id: 'well', dataset_id: 'dataset-1', replaced_curve_ids: ['old-a', 'old-b'] }]))
     expect(retargetCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i1', { curveId: 'new', curveName: 'VSH' })
     expect(retargetCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i2', { curveId: 'new', curveName: 'VSH' })
   })
@@ -73,7 +73,7 @@ describe('refreshProjectBrowserAfterUserNodePersist', () => {
     const refreshProjectBrowser = async () => { calls += 1 }
     useProjectStore.setState({ refreshProjectBrowser })
     refreshProjectBrowserAfterUserNodePersist(result([]))
-    refreshProjectBrowserAfterUserNodePersist(result([{ curve_id: 'c1' }], 'invalid_output'))
+    refreshProjectBrowserAfterUserNodePersist(result([{ curve_id: 'c1', curve_name: 'VSH', well_id: 'well', dataset_id: 'dataset-1' }], 'invalid_output'))
     expect(calls).toBe(0)
   })
 })

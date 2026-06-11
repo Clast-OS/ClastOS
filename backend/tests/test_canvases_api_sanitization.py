@@ -1,4 +1,5 @@
 """Tests for canvas sanitization: stale curve reference cleanup."""
+import json
 import uuid
 
 from database.connection import get_db
@@ -51,6 +52,63 @@ def test_get_canvases_keeps_zone_tracks_without_curves(canvas_client, seeded_can
     assert tracks[0]["trackType"] == "zones"
     assert tracks[0]["label"] == "zonation_1"
     assert tracks[0]["zoneDatasetName"] == "zonation_1"
+
+
+def test_get_canvases_preserves_user_node_output_track_during_curve_refresh(canvas_client, seeded_canvas_project, canvas_db_transaction):
+    conn = canvas_db_transaction
+    canvas_id = str(uuid.uuid4())
+    well_id = str(uuid.uuid4())
+    fresh_curve_id = str(uuid.uuid4())
+    user_id = conn.execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
+    conn.execute(
+        "INSERT INTO wells (well_id, project_id, well_name, loaded_by) VALUES (?, ?, 'Well A', ?)",
+        [well_id, seeded_canvas_project["project_id"], user_id],
+    )
+    canvas_json = {
+        "canvasId": canvas_id,
+        "name": "User Node Canvas",
+        "panels": [{
+            "panelId": "panel-1",
+            "name": "Panel 1",
+            "depthTrack": {"width": 80},
+            "viewport": {"depthFrom": 1000, "depthTo": 1100},
+            "linkedToMaster": True,
+            "tracks": [{
+                "trackId": "output-track",
+                "width": 180,
+                "label": "VSH_SP",
+                "trackType": "curve",
+                "meta": {"userNodeWellCanvasOutputBinding": {"bindingId": "binding-1"}},
+                "curves": [{
+                    "instanceId": "output-curve",
+                    "curveId": fresh_curve_id,
+                    "curveName": "VSH_SP",
+                    "wellId": well_id,
+                    "wellName": "Well A",
+                    "color": "#94A3B8",
+                    "lineWidth": 2,
+                    "opacity": 1,
+                    "scaleMin": 0,
+                    "scaleMax": 1,
+                    "scaleType": "linear",
+                    "scaleReversed": False,
+                    "visible": True,
+                }],
+            }],
+        }],
+        "masterViewport": {"depthFrom": 1000, "depthTo": 1100},
+    }
+    conn.execute(
+        "INSERT INTO canvas_documents (canvas_id, project_id, name, canvas_json, is_active) VALUES (?, ?, 'User Node Canvas', ?, TRUE)",
+        [canvas_id, seeded_canvas_project["project_id"], json.dumps(canvas_json)],
+    )
+
+    response = canvas_client.get("/canvases")
+
+    assert response.status_code == 200
+    tracks = response.json()[0]["canvas_json"]["panels"][0]["tracks"]
+    assert tracks[0]["trackId"] == "output-track"
+    assert tracks[0]["curves"][0]["curveId"] == fresh_curve_id
 
 
 def test_get_canvases_clears_stale_zone_dataset_links(canvas_client, seeded_canvas_project, canvas_db_transaction):

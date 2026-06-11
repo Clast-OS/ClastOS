@@ -31,6 +31,35 @@ def test_curve_expression_filter_compound_and(crossplot_client, seeded_crossplot
     assert len(passing) > 0
 
 
+def test_curve_expression_filter_resolves_selected_curve_per_well(
+    crossplot_client,
+    seeded_crossplot_project: dict[str, Any],
+) -> None:
+    data = seeded_crossplot_project
+    filters = [{
+        "filterId": "f3-multiwell",
+        "type": "curve_expression",
+        "expressionCurveId": data["curve_ids"]["GR"],
+        "expressionCurveName": "GR",
+        "conditions": [{"operator": "<", "value": 30, "logic": "AND"}],
+        "logic": "AND",
+        "enabled": True,
+        "inverted": False,
+    }]
+    response = crossplot_client.get(
+        "/crossplot/data",
+        params={
+            "well_ids": f"{data['well_id']},{data['well2_id']}",
+            "x_curve": "NEU",
+            "y_curve": "DEN",
+            "filters": json.dumps(filters),
+        },
+    )
+    passing = [point for point in response.json()["points"] if point["passes_filters"]]
+    assert len(passing) == 3
+    assert {point["well_id"] for point in passing} == {data["well_id"], data["well2_id"]}
+
+
 def test_formation_filter_no_tops_passes_all(crossplot_client, seeded_crossplot_project: dict[str, Any]) -> None:
     data = seeded_crossplot_project
     filters = [{"filterId": "f4", "type": "formation", "formationNames": ["Brent"], "logic": "AND", "enabled": True, "inverted": False}]

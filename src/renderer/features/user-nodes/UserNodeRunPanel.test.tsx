@@ -50,7 +50,14 @@ describe('UserNodeRunPanel', () => {
   }, 15000)
 
   it('runs and persists with output config', async () => {
-    state.result = { node_id: 'vsh', status: 'done', outputs: {}, duration_ms: 4, validation_errors: [], persisted_outputs: [{ curve_id: 'c1' }] }
+    state.result = {
+      node_id: 'vsh',
+      status: 'done',
+      outputs: {},
+      duration_ms: 4,
+      validation_errors: [],
+      persisted_outputs: [{ curve_id: 'c1', curve_name: 'VSH', well_id: 'well-1', dataset_id: 'dataset-1', source_curve_id: 'curve-1' }],
+    }
     const view = await renderPanel()
     fireEvent.click(view.getByRole('button', { name: 'Run & Save' }))
     await waitFor(() => expect(state.persistCalls[0][1].outputConfig).toEqual({ target: 'parent', suffix: '', onConflict: 'overwrite' }))

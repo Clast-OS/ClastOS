@@ -1,4 +1,5 @@
 export type PropertiesContext =
+  | { type: 'histogram_document'; documentId: string }
   | { type: 'canvas_document'; canvasId: string }
   | { type: 'track'; canvasId: string; trackId: string }
   | { type: 'curve'; canvasId: string; trackId: string; instanceId: string }

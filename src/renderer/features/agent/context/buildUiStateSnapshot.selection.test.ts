@@ -1,15 +1,34 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildUiStateSnapshot } from './buildUiStateSnapshot'
 import { useAppStore } from '../../../shared/stores/appStore'
+import { useCrossplotStore } from '../../crossplot/crossplotStore'
+import { CROSSPLOT_STORE_DEFAULTS } from '../../crossplot/crossplotStore.defaults'
 import { useProjectStore } from '../../../shared/stores/projectStore'
 import { usePropertiesStore } from '../../../stores/propertiesStore'
 import { useCanvasStore } from '../../../stores/canvasStore'
+import { usePlotInstanceStore } from '../../../stores/plotInstanceStore'
+import { useWorkspaceStore } from '../../../stores/workspaceStore'
+import { defaultWorkspaceState } from '../../../stores/workspaceState'
 
 afterEach(() => {
+  const initialChart = CROSSPLOT_STORE_DEFAULTS.createDefaultChart('Crossplot 1')
   useAppStore.setState({ selectedDepths: [], selectedWellId: null })
+  useCrossplotStore.setState({
+    charts: [initialChart],
+    activeChartId: initialChart.chartId,
+    crossplotData: new Map(),
+    crossplotLoading: {},
+    crossplotError: {},
+    distributionStats: new Map(),
+    selectionTool: 'pan',
+    selectionColor: 'var(--color-error)',
+    selectionAction: 'add',
+  })
   useProjectStore.setState({ currentProject: null, currentProjectPath: null })
   usePropertiesStore.setState({ context: null })
   useCanvasStore.setState({ canvases: [], activeCanvasId: null, activeWellId: null, activeWellName: null, selectedCurveInstanceId: null, linkedSelection: { sourceCanvasId: null, depthFrom: null, depthTo: null, curveInstanceIds: [], updatedAt: null }, isDirty: {} })
+  usePlotInstanceStore.setState({ hasHydrated: true, instances: {} })
+  useWorkspaceStore.setState(defaultWorkspaceState())
 })
 
 describe('buildUiStateSnapshot selection context', () => {

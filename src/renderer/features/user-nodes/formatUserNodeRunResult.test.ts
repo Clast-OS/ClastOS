@@ -30,7 +30,7 @@ describe('formatUserNodeRunResult', () => {
       traceback: null,
       duration_ms: 12,
       validation_errors: [],
-      persisted_outputs: [{ curve_id: 'c1' }],
+      persisted_outputs: [{ curve_id: 'c1', curve_name: 'VSH_SP', well_id: 'well-1', dataset_id: 'dataset-1' }],
     })
     expect(text).toBe('Run completed successfully.')
   })

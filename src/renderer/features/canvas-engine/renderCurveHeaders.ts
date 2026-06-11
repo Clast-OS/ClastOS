@@ -12,8 +12,9 @@ export function renderCurveHeaders(
     cursorDepth: number | null,
     startRowY: number,
 ): number {
+    if (track.meta?.hideCurveHeaders === true) return startRowY;
     let currentRowY = startRowY;
-    track.curves.forEach((curve) => {
+    track.curves.filter((curve) => !curve.meta?.userNodeWellCanvasGuide).forEach((curve) => {
         const data = curveDataMap.get(curve.curveId);
         const rowTop = currentRowY;
         currentRowY += template.rowHeight;

@@ -17,7 +17,7 @@ export function initCrossplotEngine(e: CrossplotEngine, container: HTMLDivElemen
     e.plotContainer.mask = e.plotMask;
     e.pointTexture = createShapeTexture(e.app, e.currentPointShape, e.currentPointSize, e.currentPointBorderWidth, e.currentPointBorderColor);
     e.plotContainer.addChild(e.gridGraphics, e.mineralGraphics, e.pointsContainer, e.overlayContainer);
-    e.overlayContainer.addChild(e.selectionGraphics);
+    e.overlayContainer.addChild(e.selectionGraphics, e.userNodeEndpointGraphics);
     e.app.stage.addChild(e.plotContainer, e.plotMask);
     e.trendlineGraphics.mask = e.trendlineMask;
     e.app.stage.addChild(e.trendlineMask, e.trendlineGraphics);

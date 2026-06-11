@@ -24,7 +24,7 @@ export function hitTestCurveTrack(
         }
 
         const activeShadings = currentTrack.curves
-            .filter((c) => c.fill && c.fill.mode !== 'none')
+            .filter((c) => c.fill && c.fill.mode !== 'none' && !c.meta?.userNodeWellCanvasGuide)
             .sort((a, b) => {
                 const diff = (a.fill?.order ?? Number.MAX_SAFE_INTEGER) - (b.fill?.order ?? Number.MAX_SAFE_INTEGER);
                 return diff !== 0 ? diff : a.instanceId.localeCompare(b.instanceId);
@@ -36,7 +36,8 @@ export function hitTestCurveTrack(
             return { curveInstanceId: targetShade?.instanceId ?? null, trackId: currentTrack.trackId, subItem: 'shading' };
         }
 
-        const targetCurve = currentTrack.curves[Math.floor((localY - (template.rowStart + shadingAreaHeight)) / template.rowHeight)];
+        const headerCurves = currentTrack.curves.filter((curve) => !curve.meta?.userNodeWellCanvasGuide);
+        const targetCurve = headerCurves[Math.floor((localY - (template.rowStart + shadingAreaHeight)) / template.rowHeight)];
         return { curveInstanceId: targetCurve?.instanceId ?? null, trackId: currentTrack.trackId, subItem: 'curve' };
     }
 

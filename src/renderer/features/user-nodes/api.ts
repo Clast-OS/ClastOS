@@ -28,7 +28,11 @@ export async function warmUserNode(nodeId: string): Promise<void> {
 
 export async function runAndPersistUserNode(
   nodeId: string,
-  payload: UserNodeRunPayload,
+  payload: UserNodeRunPayload & {
+    outputConfig?: Record<string, unknown>
+    curveName?: string | null
+    writeEnabled?: boolean
+  },
 ): Promise<UserNodeRunResult> {
   return fetchBackendJson<UserNodeRunResult>(`/user-nodes/${nodeId}/run-and-persist`, {
     method: 'POST',

@@ -1,5 +1,6 @@
 import { useProjectStore } from '../../shared/stores/projectStore'
 import { refreshProjectBrowserAfterPersistedCurves } from '../user-nodes/userNodeProjectRefresh'
+import type { UserNodePersistedCurveOutput } from '../user-nodes/types'
 import type { AgentEvent } from './types'
 
 export function refreshProjectBrowserForToolEvent(event: AgentEvent): void {
@@ -36,11 +37,30 @@ function refreshAfterSop(content: unknown): void {
     const data = JSON.parse(content) as Record<string, unknown>
     const outputs = data.persisted_outputs
     if (data.status !== 'done' || !Array.isArray(outputs)) return
-    refreshProjectBrowserAfterPersistedCurves(outputs.filter(isObject))
+    if (!outputs.some(isProjectCurveWrite)) return
+    const richOutputs = outputs.filter(isPersistedCurveOutput)
+    if (richOutputs.length > 0) {
+      refreshProjectBrowserAfterPersistedCurves(richOutputs)
+      return
+    }
+    void useProjectStore.getState().refreshProjectBrowser({ invalidateCanvas: false })
   } catch {
     return
   }
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
+function isProjectCurveWrite(value: unknown): boolean {
+  return typeof value === 'object'
+    && value !== null
+    && typeof (value as { curve_id?: unknown }).curve_id === 'string'
+    && typeof (value as { well_id?: unknown }).well_id === 'string'
+}
+
+function isPersistedCurveOutput(value: unknown): value is UserNodePersistedCurveOutput {
+  return typeof value === 'object'
+    && value !== null
+    && typeof (value as { curve_id?: unknown }).curve_id === 'string'
+    && typeof (value as { curve_name?: unknown }).curve_name === 'string'
+    && typeof (value as { well_id?: unknown }).well_id === 'string'
+    && typeof (value as { dataset_id?: unknown }).dataset_id === 'string'
+}

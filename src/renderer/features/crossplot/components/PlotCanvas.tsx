@@ -14,7 +14,7 @@ export default function PlotCanvas() {
   const { activeTheme, selectedDepths, selectionSource } = useAppStore(useShallow((s) => ({ activeTheme: s.activeTheme, selectedDepths: s.selectedDepths, selectionSource: s.selectionSource })));
   const { crossplotData, selectionAction, selectionColor, selectionTool, setSelectionAction, setSelectionColor, setSelectionTool, syncCategoricalGroup, updateChart, updateDistributionStats } = useCrossplotStore(useShallow((s) => ({ crossplotData: s.crossplotData, selectionAction: s.selectionAction, selectionColor: s.selectionColor, selectionTool: s.selectionTool, setSelectionAction: s.setSelectionAction, setSelectionColor: s.setSelectionColor, setSelectionTool: s.setSelectionTool, syncCategoricalGroup: s.syncCategoricalGroup, updateChart: s.updateChart, updateDistributionStats: s.updateDistributionStats })));
   const { activeChartId, chart, datasets, loading, noAxes, noWells, showEmpty, waitingForData } = usePlotData();
-  const { canvasRef, engineRef } = usePlotEngine({ activeChartId, activeTheme, chart, crossplotData, selectedDepths, selectionAction, selectionColor, selectionSource, selectionTool, setSelectionTool, updateDistributionStats });
+  const { canvasRef, engineRef } = usePlotEngine({ activeChartId, activeTheme, chart, crossplotData, selectedDepths, selectionAction, selectionColor, selectionSource, selectionTool, setSelectionTool, updateChart, updateDistributionStats });
   const { dragOver, handleDragLeave, handleDragOver, handleDrop } = usePlotDragDrop(activeChartId, chart, updateChart);
   const interactions = usePlotInteractions({ activeChartId, chart, engineRef, selectionAction, selectionColor, selectionTool, setSelectionAction, setSelectionColor, setSelectionTool, syncCategoricalGroup });
   return (

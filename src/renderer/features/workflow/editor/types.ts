@@ -22,6 +22,7 @@ export type WorkflowNodeCategory =
   | 'Selection'
   | 'Source'
   | 'QC'
+  | 'Plot'
   | 'Visualization'
   | 'Computation'
   | 'ML'

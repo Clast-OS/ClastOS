@@ -1,4 +1,18 @@
 _ZONE_TOKENS = ("zonation", "zone dataset", "zone datasets")
+_CROSSPLOT_HISTORY_TOKENS = ("crossplot", "rhob vs nphi", "density neutron")
+_CROSSPLOT_MESSAGE_TOKENS = (
+    "same crossplot",
+    "this crossplot",
+    "also plot",
+    "add",
+    "include",
+    "same plot",
+    "use the dataset",
+    "that dataset",
+    "those curves",
+    "that curves",
+    "dataset with",
+)
 
 
 def follow_up_domain(message: str, history: list | None) -> str:
@@ -6,7 +20,12 @@ def follow_up_domain(message: str, history: list | None) -> str:
     if not text or "/" in text or len(text) > 120 or len(text.split()) > 12:
         return ""
     recent = _history_text(history)
-    return "admin" if any(token in recent for token in _ZONE_TOKENS) else ""
+    if any(token in recent for token in _ZONE_TOKENS):
+        return "admin"
+    if any(token in recent for token in _CROSSPLOT_HISTORY_TOKENS):
+        if any(token in text for token in _CROSSPLOT_MESSAGE_TOKENS) or "well " in text:
+            return "petrophysics"
+    return ""
 
 
 def _history_text(history: list | None) -> str:

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { downstreamRequirements } from './scopeRequirementHints'
+import { PickettPlotNode } from '../nodes/pickett'
 import type { UserNodeRecord } from '../../../user-nodes/types'
 import type { WorkflowNodeRegistration } from '../nodes/types'
 import type { WorkflowNode } from '../types'
@@ -30,6 +31,23 @@ describe('downstreamRequirements', () => {
       (type) => type === 'vshale' ? reg : undefined,
     )
     expect(result.map((item) => `${item.axis}:${item.value}`)).toEqual(['measurement:gamma_ray', 'mnemonic:RHOB'])
+  })
+
+  it('collects Pickett Plot resistivity and porosity requirements', () => {
+    const result = downstreamRequirements(
+      [{ id: 'e1', sourceNodeId: 'scope', sourcePortId: 'scope', targetNodeId: 'pickett', targetPortId: 'x' }],
+      [node('pickett', 'plot_pickett')],
+      'scope',
+      [],
+      (type) => type === 'plot_pickett' ? PickettPlotNode : undefined,
+    )
+
+    expect(result.map((item) => `${item.axis}:${item.value}`)).toEqual([
+      'measurement:deep_resistivity',
+      'measurement:neutron_porosity',
+      'measurement:porosity',
+      'measurement:effective_porosity',
+    ])
   })
 })
 

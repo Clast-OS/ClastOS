@@ -11,5 +11,5 @@ export interface CrossplotFilter {
   label: string; enabled: boolean; logic: 'AND' | 'OR'; inverted: boolean;
   color: string | null; depthFrom?: number; depthTo?: number; formationNames?: string[];
   clusterCurveId?: string; clusterIds?: number[]; expressionCurveId?: string;
-  expressionCurveName?: string; conditions?: CrossplotFilterCondition[]; wellIds?: string[];
+  expressionCurveName?: string; expressionMeasurement?: string; conditions?: CrossplotFilterCondition[]; wellIds?: string[];
 }

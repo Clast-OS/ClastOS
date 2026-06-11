@@ -1,4 +1,5 @@
 import { CrossplotPlot } from './crossplot/plotRegistration'
+import { HistogramPlot } from './histogram/plotRegistration'
 import { UserNodesPlot } from './user-nodes/plotRegistration'
 import { WellCanvasPlot } from './wellCanvas/plotRegistration'
 import { WorkflowPlot } from './workflow/panels'
@@ -7,6 +8,7 @@ import type { PlotRegistration } from './types'
 export const PLOT_REGISTRY: PlotRegistration[] = [
   WellCanvasPlot,
   CrossplotPlot,
+  HistogramPlot,
   WorkflowPlot,
   UserNodesPlot,
 ]

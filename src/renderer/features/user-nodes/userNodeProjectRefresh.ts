@@ -1,14 +1,14 @@
 import { useProjectStore } from '../../shared/stores/projectStore'
 import { useCanvasStore } from '../../stores/canvasStore'
-import type { UserNodeRunResult } from './types'
+import type { UserNodePersistedCurveOutput, UserNodeRunResult } from './types'
 
-const replacementRows = (item: Record<string, unknown>): Record<string, unknown>[] => {
+const replacementRows = (item: UserNodePersistedCurveOutput): Array<UserNodePersistedCurveOutput & { replaced_curve_id: string }> => {
   if (typeof item.curve_id !== 'string' || typeof item.well_id !== 'string') return []
   const ids = Array.isArray(item.replaced_curve_ids) ? item.replaced_curve_ids : [item.replaced_curve_id]
   return ids.filter((id): id is string => typeof id === 'string').map((id) => ({ ...item, replaced_curve_id: id }))
 }
 
-function remapCanvasCurves(outputs: Record<string, unknown>[]) {
+function remapCanvasCurves(outputs: UserNodePersistedCurveOutput[]) {
   const next = outputs.flatMap(replacementRows)
   if (!next.length) return
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
@@ -25,7 +25,7 @@ function remapCanvasCurves(outputs: Record<string, unknown>[]) {
   }))))
 }
 
-export function refreshProjectBrowserAfterPersistedCurves(outputs: Record<string, unknown>[]): boolean {
+export function refreshProjectBrowserAfterPersistedCurves(outputs: UserNodePersistedCurveOutput[]): boolean {
   if (outputs.length === 0) return false
   remapCanvasCurves(outputs)
   void useProjectStore.getState().refreshProjectBrowser({ invalidateCanvas: false })

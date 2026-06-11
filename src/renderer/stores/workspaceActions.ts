@@ -7,12 +7,21 @@ import { getPlotRegistration } from '../plots'
 
 type Set = Parameters<StateCreator<WorkspaceState>>[0]
 type Get = Parameters<StateCreator<WorkspaceState>>[1]
+type PlotOptions = { name?: string; config?: unknown }
+type LayoutNode = {
+  type?: string
+  id?: string
+  name?: string
+  config?: unknown
+  children?: LayoutNode[]
+  [key: string]: unknown
+}
 
 export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
   'createWorkspace' | 'deleteWorkspace' | 'renameWorkspace'
   | 'duplicateWorkspace' | 'setActiveWorkspace' | 'updateWorkspaceLayout'
   | 'setExplorerWidth' | 'setPropertiesWidth' | 'toggleExplorer'
-  | 'toggleProperties' | 'openPlotInWorkspace'
+  | 'toggleProperties' | 'openPlotInWorkspace' | 'updatePlotInWorkspace'
 > {
   return {
     createWorkspace: (name: string) => set((state) => {
@@ -62,13 +71,13 @@ export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
     openPlotInWorkspace: (plotType: string, options) => {
       const state = get()
       const registration = getPlotRegistration(plotType)
-      if (!registration) return
+      if (!registration) return null
 
       const workspaceId = state.activeWorkspaceId
-      if (!workspaceId) return
+      if (!workspaceId) return null
 
       const workspace = state.workspaces.find(w => w.id === workspaceId)
-      if (!workspace) return
+      if (!workspace) return null
 
       const model = Model.fromJson(workspace.layout)
       const tabId = `${plotType}-${Date.now()}`
@@ -93,6 +102,7 @@ export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
               : w
           ),
         }))
+        return tabId
       } else {
         const newLayout: IJsonModel = {
           global: workspace.layout.global ?? {},
@@ -115,7 +125,33 @@ export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
               : w
           ),
         }))
+        return tabId
       }
+    },
+
+    updatePlotInWorkspace: (documentId: string, options?: PlotOptions) => {
+      const state = get()
+      const workspaceId = state.activeWorkspaceId
+      if (!workspaceId) return false
+
+      const workspace = state.workspaces.find(w => w.id === workspaceId)
+      if (!workspace) return false
+
+      const result = updateLayoutTab(workspace.layout.layout as LayoutNode, documentId, options)
+      if (!result.updated) return false
+
+      const nextLayout: IJsonModel = {
+        ...workspace.layout,
+        layout: result.node as IJsonModel['layout'],
+      }
+      set((s) => ({
+        workspaces: s.workspaces.map(w =>
+          w.id === workspaceId
+            ? { ...w, layout: nextLayout, modifiedAt: Date.now() }
+            : w
+        ),
+      }))
+      return true
     },
 
     setExplorerWidth: (w: number) => set({ explorerWidth: Math.max(160, Math.min(480, w)) }),
@@ -123,4 +159,28 @@ export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
     toggleExplorer: () => set((s) => ({ explorerCollapsed: !s.explorerCollapsed })),
     toggleProperties: () => set((s) => ({ propertiesCollapsed: !s.propertiesCollapsed })),
   }
+}
+
+function updateLayoutTab(node: LayoutNode, documentId: string, options?: PlotOptions): { node: LayoutNode; updated: boolean } {
+  if (node.type === 'tab' && node.id === documentId) {
+    return {
+      node: {
+        ...node,
+        ...(options?.name ? { name: options.name } : {}),
+        ...(Object.prototype.hasOwnProperty.call(options ?? {}, 'config') ? { config: options?.config } : {}),
+      },
+      updated: true,
+    }
+  }
+
+  const children = node.children
+  if (!children?.length) return { node, updated: false }
+
+  let updated = false
+  const nextChildren = children.map((child) => {
+    const result = updateLayoutTab(child, documentId, options)
+    updated = updated || result.updated
+    return result.node
+  })
+  return updated ? { node: { ...node, children: nextChildren }, updated } : { node, updated: false }
 }

@@ -5,6 +5,7 @@ from .canvas_plot import get_canvas_plot_tools
 from .catalog import get_catalog_tools
 from .crossplot import get_crossplot_tools
 from .curves import get_curve_tools
+from .histogram import get_histogram_tools
 from .import_las import get_import_tools
 from .inventory import get_inventory_tools
 from .metadata import get_metadata_tools
@@ -17,7 +18,7 @@ from .zones import get_zone_tools
 
 _DOMAIN_GROUPS: dict[str, list[Callable[[], list[Any]]]] = {
     "sop": [get_sop_tools, get_inventory_tools, get_curve_tools],
-    "petrophysics": [get_petrophysics_tools, get_crossplot_tools],
+    "petrophysics": [get_petrophysics_tools, get_crossplot_tools, get_histogram_tools],
     "data": [get_inventory_tools, get_curve_tools, get_catalog_tools, get_import_tools, get_sop_tools],
     "canvas": [get_canvas_tools, get_canvas_plot_tools],
     "admin": [get_project_tools, get_vault_tools, get_metadata_tools, get_zone_tools, get_ui_action_tools],
@@ -28,7 +29,7 @@ _DOMAIN_GROUPS: dict[str, list[Callable[[], list[Any]]]] = {
 def get_tools() -> list[Any]:
     return [
         *get_project_tools(), *get_inventory_tools(), *get_curve_tools(), *get_zone_tools(),
-        *get_catalog_tools(), *get_crossplot_tools(), *get_canvas_tools(), *get_canvas_plot_tools(), *get_vault_tools(),
+        *get_catalog_tools(), *get_crossplot_tools(), *get_histogram_tools(), *get_canvas_tools(), *get_canvas_plot_tools(), *get_vault_tools(),
         *get_import_tools(), *get_metadata_tools(), *get_ui_action_tools(),
         *get_sop_tools(), *get_petrophysics_tools(),
     ]

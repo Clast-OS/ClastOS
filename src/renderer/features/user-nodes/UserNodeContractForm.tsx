@@ -6,6 +6,7 @@ import { UserNodeEditorOutputPanel } from './UserNodeEditorOutputPanel'
 import { UserNodeIoRows } from './UserNodeIoRows'
 import { UserNodeParamRows } from './UserNodeParamRows'
 import { UserNodeSourceEditors } from './UserNodeSourceEditors'
+import { UserNodeTextField } from './UserNodeTextField'
 import { asPermission } from './userNodeContractDraft'
 import type { UserNodeEditorDraft } from './userNodeEditorDraft'
 import { usePropertiesStore } from '../../stores/propertiesStore'
@@ -32,7 +33,11 @@ export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Pro
     setBusy(true)
     setError(null)
     try {
-      onSaved(await saveProjectUserNode({ ...draft, wiki_page_path: draft.wiki_page_path || null }))
+      onSaved(await saveProjectUserNode({
+        ...draft,
+        category: draft.category.trim() || 'User',
+        wiki_page_path: draft.wiki_page_path || null,
+      }))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed.')
     } finally {
@@ -62,6 +67,11 @@ export function UserNodeContractForm({ draft, onCancel, onChange, onSaved }: Pro
           <Save className="h-4 w-4" />Save
         </button>
       </div>
+      <UserNodeTextField
+        label="Palette category"
+        value={draft.category}
+        onChange={(category) => update('category', category)}
+      />
       <UserNodeIoRows kind="inputs" rows={draft.inputs} onChange={(rows) => update('inputs', rows)} />
       <UserNodeIoRows kind="outputs" rows={draft.outputs} onChange={(rows) => update('outputs', rows)} />
       <UserNodeParamRows rows={draft.params} inputs={draft.inputs} onChange={(rows) => update('params', rows)} />

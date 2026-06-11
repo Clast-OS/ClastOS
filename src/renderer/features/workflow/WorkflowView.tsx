@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type DragEvent as ReactDragEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent } from 'react'
 import {
   addEdge,
   Background,
@@ -16,6 +16,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useShallow } from 'zustand/react/shallow'
+import type { TabNode } from 'flexlayout-react'
 import { usePlotInstance } from '../../hooks/usePlotInstance'
 import type { PlotComponentProps } from '../../features/types'
 import { useWorkflowStore } from './store'
@@ -33,13 +34,16 @@ type WorkflowFlowNodeData = Record<string, unknown> & {
   widthPx: number
 }
 
-const nodeTypes = {
+const WORKFLOW_NODE_TYPES = Object.freeze({
   workflowNode: WorkflowNodeCard,
-}
+})
 
-export default function WorkflowView(props: PlotComponentProps) {
+type WorkflowViewProps = PlotComponentProps & { isVisible?: boolean; layoutNode?: TabNode }
+
+export default function WorkflowView(props: WorkflowViewProps) {
   const flowRef = useRef<HTMLDivElement>(null)
   const pendingWorkflowIdRef = useRef<string | null>(null)
+  const [visible, setVisible] = useState(props.isVisible ?? true)
   const { workflows, activeWorkflowId, createWorkflow, setActiveWorkflow, addNode, addEdge: storeAddEdge, removeEdge, removeNode, updateNodePosition } = useWorkflowStore(useShallow((state) => ({
     workflows: state.workflows,
     activeWorkflowId: state.activeWorkflowId,
@@ -54,6 +58,16 @@ export default function WorkflowView(props: PlotComponentProps) {
   const { instance, updateInstance } = usePlotInstance(props, 'workflow')
   const instanceConfig = (instance?.config as { workflowId?: string } | undefined) ?? {}
   const instanceWorkflowId = typeof instanceConfig.workflowId === 'string' ? instanceConfig.workflowId : null
+  const workflowIdsKey = workflows.map((entry) => entry.id).join('|')
+
+  useEffect(() => setVisible(props.isVisible ?? true), [props.isVisible])
+  useEffect(() => {
+    if (!props.layoutNode) return
+    props.layoutNode.setEventListener('visibility', ({ visible: nextVisible }: { visible: boolean }) => {
+      window.setTimeout(() => setVisible(nextVisible), 0)
+    })
+    return () => props.layoutNode?.removeEventListener('visibility')
+  }, [props.layoutNode])
 
   useEffect(() => {
     if (!instance) return
@@ -63,7 +77,7 @@ export default function WorkflowView(props: PlotComponentProps) {
       : undefined
     if (selectedWorkflow) {
       pendingWorkflowIdRef.current = null
-      if (activeWorkflowId !== selectedWorkflow.id) {
+      if (visible && activeWorkflowId !== selectedWorkflow.id) {
         setActiveWorkflow(selectedWorkflow.id)
       }
       return
@@ -74,7 +88,7 @@ export default function WorkflowView(props: PlotComponentProps) {
     updateInstance({
       config: { ...instanceConfig, workflowId },
     })
-    setActiveWorkflow(workflowId)
+    if (visible) setActiveWorkflow(workflowId)
   }, [
     activeWorkflowId,
     createWorkflow,
@@ -83,7 +97,8 @@ export default function WorkflowView(props: PlotComponentProps) {
     instanceWorkflowId,
     setActiveWorkflow,
     updateInstance,
-    workflows,
+    visible,
+    workflowIdsKey,
   ])
 
   const workflow = useMemo(() => {
@@ -178,7 +193,7 @@ export default function WorkflowView(props: PlotComponentProps) {
       <WorkflowToolbar workflowId={workflowId} />
       <div className="flex flex-1 overflow-hidden">
         <div ref={flowRef} className="flex-1">
-          <ReactFlow nodes={nodes} edges={edges} defaultViewport={{ x: 0, y: 0, zoom: 1 }} connectionMode={ConnectionMode.Loose} isValidConnection={isValidConnection} onDrop={onDrop} onConnect={onConnect} onDragOver={onDragOver} onEdgesDelete={onEdgesDelete} onEdgesChange={onEdgesChange} onNodesChange={onNodesChange} onNodesDelete={onNodesDelete} onNodeDragStop={onNodeDragStop} nodeTypes={nodeTypes} proOptions={{ hideAttribution: true }}>
+          <ReactFlow nodes={nodes} edges={edges} defaultViewport={{ x: 0, y: 0, zoom: 1 }} connectionMode={ConnectionMode.Loose} isValidConnection={isValidConnection} onDrop={onDrop} onConnect={onConnect} onDragOver={onDragOver} onEdgesDelete={onEdgesDelete} onEdgesChange={onEdgesChange} onNodesChange={onNodesChange} onNodesDelete={onNodesDelete} onNodeDragStop={onNodeDragStop} nodeTypes={WORKFLOW_NODE_TYPES} proOptions={{ hideAttribution: true }}>
             <Background variant={BackgroundVariant.Dots} color="var(--color-elevated)" gap={24} size={1} />
             <Controls style={{ background: 'var(--color-surface)', border: '1px solid var(--color-elevated)' }} />
             <MiniMap style={{ background: 'var(--color-base)', border: '1px solid var(--color-elevated)' }} nodeColor="var(--color-elevated)" />

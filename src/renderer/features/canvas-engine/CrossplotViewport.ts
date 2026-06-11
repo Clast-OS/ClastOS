@@ -34,10 +34,23 @@ export class CrossplotViewport {
     }
 
     resetViewport(data: CrossplotData): void {
-        const xMin = this.config?.xMin ?? data.x_range.min ?? 0;
-        const xMax = this.config?.xMax ?? data.x_range.max ?? 1;
-        const yMin = this.config?.yMin ?? data.y_range.min ?? 0;
-        const yMax = this.config?.yMax ?? data.y_range.max ?? 1;
+        const endpointPoints = this.config?.userNodeEndpointLines?.flatMap((line) => line.points) ?? [];
+        const xBounds = resolveAxisBounds(
+            this.config?.xMin ?? null,
+            this.config?.xMax ?? null,
+            data.x_range.min,
+            data.x_range.max,
+            endpointPoints.map((point) => point.x),
+        );
+        const yBounds = resolveAxisBounds(
+            this.config?.yMin ?? null,
+            this.config?.yMax ?? null,
+            data.y_range.min,
+            data.y_range.max,
+            endpointPoints.map((point) => point.y),
+        );
+        const { min: xMin, max: xMax } = xBounds;
+        const { min: yMin, max: yMax } = yBounds;
         this.viewport = { xMin, xMax, yMin, yMax };
     }
 
@@ -53,11 +66,24 @@ export class CrossplotViewport {
         const xs = points.map(p => p.x).filter(v => isFinite(v));
         const ys = points.map(p => p.y).filter(v => isFinite(v));
         if (!xs.length || !ys.length) return;
-        const xPad = (Math.max(...xs) - Math.min(...xs)) * 0.10;
-        const yPad = (Math.max(...ys) - Math.min(...ys)) * 0.10;
+        const endpointPoints = this.config?.userNodeEndpointLines?.flatMap((line) => line.points) ?? [];
+        const xBounds = resolveAxisBounds(
+            this.config?.xMin ?? null,
+            this.config?.xMax ?? null,
+            Math.min(...xs),
+            Math.max(...xs),
+            endpointPoints.map((point) => point.x),
+        );
+        const yBounds = resolveAxisBounds(
+            this.config?.yMin ?? null,
+            this.config?.yMax ?? null,
+            Math.min(...ys),
+            Math.max(...ys),
+            endpointPoints.map((point) => point.y),
+        );
         this.viewport = {
-            xMin: Math.min(...xs) - xPad, xMax: Math.max(...xs) + xPad,
-            yMin: Math.min(...ys) - yPad, yMax: Math.max(...ys) + yPad,
+            xMin: xBounds.min, xMax: xBounds.max,
+            yMin: yBounds.min, yMax: yBounds.max,
         };
     }
 
@@ -74,4 +100,24 @@ export class CrossplotViewport {
         panAxis(this.viewport, this.config, 'x', dx, this.plotBounds.width);
         panAxis(this.viewport, this.config, 'y', dy, this.plotBounds.height);
     }
+}
+
+function resolveAxisBounds(
+    configuredMin: number | null,
+    configuredMax: number | null,
+    dataMin: number | null,
+    dataMax: number | null,
+    endpointValues: number[],
+) {
+    const values = [dataMin, dataMax, ...endpointValues]
+        .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+    const rawMin = values.length > 0 ? Math.min(...values) : 0;
+    const rawMax = values.length > 0 ? Math.max(...values) : 1;
+    let min = configuredMin ?? rawMin;
+    let max = configuredMax ?? rawMax;
+    const span = Math.abs(max - min);
+    const pad = span > 0 ? span * 0.06 : Math.max(Math.abs(min) * 0.06, 1);
+    if (configuredMin == null) min -= pad;
+    if (configuredMax == null) max += pad;
+    return { min, max };
 }

@@ -51,3 +51,39 @@ def test_live_ui_snapshot_formats_for_runtime_injection():
     assert "Live UI context:" in text
     assert "Selected curve: GR" in text
     assert "Selected interval: 1020.0 to 1040.0 ft" in text
+
+
+def test_live_ui_snapshot_formats_active_crossplot_with_well_names():
+    client.post("/agent/context/reset", json={})
+    payload = {
+        **PAYLOAD,
+        "project_context": {"project_id": "project-1", "active_view": "analysis"},
+        "crossplot_context": {
+            "chart_id": "chart-1",
+            "chart_name": "RHOB vs NPHI",
+            "x_curve": {"curve_id": "curve-rhob", "curve_name": "RHOB"},
+            "y_curve": {"curve_id": "curve-nphi", "curve_name": "NPHI"},
+            "color_curve": None,
+            "color_by": "well",
+            "interval_mode": "full",
+            "zone_dataset_name": None,
+            "zone_names": [],
+            "selection_tool": "brush",
+            "selected_well_ids": ["well-1", "well-2"],
+            "selected_dataset_ids": [],
+            "datasets": [
+                {"selection_id": "well:well-1", "well_id": "well-1", "well_name": "L05-07", "dataset_id": None, "dataset_name": "All datasets"},
+                {"selection_id": "well:well-2", "well_id": "well-2", "well_name": "L05-06", "dataset_id": None, "dataset_name": "All datasets"},
+            ],
+            "filters": [],
+            "trendlines": [],
+            "selected_depths": [],
+        },
+    }
+    client.put("/agent/context", json=payload)
+    deps = AgentDeps("project-1", {}, "thread-2", None)
+    snapshot = agent_context_service.get_for_project(deps.project_id)
+    text = build_ui_context(snapshot) if snapshot else ""
+    assert "Active crossplot:" in text
+    assert "Wells: L05-07, L05-06" in text
+    assert "Datasets: L05-07 / All datasets; L05-06 / All datasets" in text

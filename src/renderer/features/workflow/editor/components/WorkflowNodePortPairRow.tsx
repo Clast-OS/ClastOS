@@ -7,9 +7,9 @@ interface Props {
   isConnectable?: boolean
 }
 
-function PortLabel({ align, port }: { align: 'left' | 'right'; port: WorkflowPort }) {
+function PortLabel({ align, compact, port }: { align: 'left' | 'right'; compact?: boolean; port: WorkflowPort }) {
   return (
-    <div className={`flex max-w-[44%] flex-col ${align === 'right' ? 'items-end text-right' : ''}`}>
+    <div className={`flex ${compact ? 'max-w-none' : 'max-w-[44%]'} flex-col ${align === 'right' ? 'items-end text-right' : ''}`}>
       <span className="text-sm leading-none text-slate-300">{port.name}</span>
       <span className="mt-1 text-[10px] uppercase tracking-wide text-slate-500">
         {port.type}
@@ -19,8 +19,9 @@ function PortLabel({ align, port }: { align: 'left' | 'right'; port: WorkflowPor
 }
 
 export function WorkflowNodePortPairRow({ input, output, isConnectable }: Props) {
+  const isSingleInput = Boolean(input && !output)
   return (
-    <div className="relative flex min-h-[42px] items-center justify-between px-4">
+    <div className={`relative flex min-h-[42px] items-center px-4 ${isSingleInput ? 'justify-start' : 'justify-between'}`}>
       {input && (
         <>
           <Handle
@@ -30,10 +31,10 @@ export function WorkflowNodePortPairRow({ input, output, isConnectable }: Props)
             position={Position.Left}
             style={{ top: '50%', left: 0, width: 14, height: 14, transform: 'translateY(-50%)', background: 'var(--color-accent)', border: '2px solid var(--color-elevated)' }}
           />
-          <PortLabel align="left" port={input} />
+          <PortLabel align="left" compact={isSingleInput} port={input} />
         </>
       )}
-      {!input && <div />}
+      {!input && !isSingleInput && <div />}
       {output && (
         <>
           <PortLabel align="right" port={output} />
@@ -46,7 +47,7 @@ export function WorkflowNodePortPairRow({ input, output, isConnectable }: Props)
           />
         </>
       )}
-      {!output && <div />}
+      {!output && !isSingleInput && <div />}
     </div>
   )
 }

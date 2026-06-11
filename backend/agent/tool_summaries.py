@@ -12,6 +12,18 @@ def summarize_tool_result(name: str, value: Any) -> str | None:
         return datasets_summary(value)
     if name == "add_curve_to_canvas":
         return canvas_curve_summary(value)
+    if name == "open_crossplot":
+        if value.get("action") == "update_crossplot":
+            return crossplot_dataset_summary(value)
+        return crossplot_summary(value)
+    if name == "open_histogram":
+        return histogram_summary(value)
+    if name == "set_histogram_datasets":
+        return histogram_dataset_summary(value)
+    if name == "set_crossplot_datasets":
+        return crossplot_dataset_summary(value)
+    if name == "set_crossplot_endpoint":
+        return crossplot_endpoint_summary(value)
     if name == "create_zone_dataset":
         return zone_dataset_summary(value)
     if name == "list_user_node_capabilities":
@@ -61,6 +73,39 @@ def canvas_curve_summary(value: dict) -> str:
     if status == "already_present":
         return f"{curve_name} is already on {canvas_name}."
     return f"Added {curve_name} to {canvas_name}."
+
+
+def crossplot_summary(value: dict) -> str:
+    chart_name = value.get("chart_name") or "the crossplot"
+    well_count = len(value.get("well_ids") or [])
+    return f"Prepared {chart_name} for {well_count} well{'s' if well_count != 1 else ''}. This crossplot stays active for follow-up edits."
+
+
+def histogram_summary(value: dict) -> str:
+    chart_name = value.get("chart_name") or "the histogram"
+    well_count = len(value.get("well_ids") or [])
+    return f"Prepared {chart_name} for {well_count} well{'s' if well_count != 1 else ''}."
+
+
+def histogram_dataset_summary(value: dict) -> str:
+    well_count = len(value.get("well_ids") or [])
+    mode = "append" if value.get("dataset_mode") == "append" else "replace"
+    verb = "Added" if mode == "append" else "Updated"
+    return f"{verb} the active histogram scope for {well_count} well{'s' if well_count != 1 else ''}."
+
+
+def crossplot_dataset_summary(value: dict) -> str:
+    well_count = len(value.get("well_ids") or [])
+    mode = "append" if value.get("dataset_mode") == "append" else "replace"
+    verb = "Added" if mode == "append" else "Updated"
+    return f"{verb} the active crossplot scope for {well_count} well{'s' if well_count != 1 else ''}."
+
+
+def crossplot_endpoint_summary(value: dict) -> str:
+    input_term = value.get("input_term") or "curve"
+    endpoint_term = value.get("endpoint_term") or "endpoint"
+    scope = "all wells" if value.get("scope") == "all" else "the active row"
+    return f"Updated the {input_term} {endpoint_term} endpoint to {value.get('value')} for {scope} in the active crossplot."
 
 
 def zone_dataset_summary(value: dict) -> str:

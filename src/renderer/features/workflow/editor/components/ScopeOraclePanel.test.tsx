@@ -46,6 +46,24 @@ describe('ScopeOraclePanel', () => {
     zones: [],
     stats: { total_wells: 1, matching_wells: 1, total_dataset_groups: 1, matching_dataset_groups: 1, total_curve_groups: 1, matching_curve_groups: 1, total_zones: 0, zones_with_overlap: 0 },
   }
+  const rtUniverse: OracleUniverse = {
+    requirement: { axis: 'measurement', value: 'deep_resistivity' },
+    fetched_at: '2026-05-09T00:00:00.000Z',
+    wells: [{ well_id: 'well-0', well_name: 'A', field: 'Field', operator: 'Operator', satisfies_requirement: true, matching_curve_count: 1 }],
+    dataset_groups: [{ dataset_name: 'Raw LAS', dataset_type: 'las', well_count: 1, satisfies_requirement: true, instances: [{ dataset_id: 'dataset-0', well_id: 'well-0' }] }],
+    curve_groups: [{ curve_name: 'RT', measurement: 'deep_resistivity', instance_count: 1, well_count: 1, satisfies_requirement: true, instances: [{ curve_id: 'curve-rt', well_id: 'well-0', dataset_id: 'dataset-0', dataset_name: 'Raw LAS', point_count: 10, depth_min_md: 1000, depth_max_md: 1100 }] }],
+    zones: [],
+    stats: { total_wells: 1, matching_wells: 1, total_dataset_groups: 1, matching_dataset_groups: 1, total_curve_groups: 1, matching_curve_groups: 1, total_zones: 0, zones_with_overlap: 0 },
+  }
+  const nphiUniverse: OracleUniverse = {
+    requirement: { axis: 'measurement', value: 'neutron_porosity' },
+    fetched_at: '2026-05-09T00:00:00.000Z',
+    wells: [{ well_id: 'well-0', well_name: 'A', field: 'Field', operator: 'Operator', satisfies_requirement: true, matching_curve_count: 1 }],
+    dataset_groups: [{ dataset_name: 'Raw LAS', dataset_type: 'las', well_count: 1, satisfies_requirement: true, instances: [{ dataset_id: 'dataset-0', well_id: 'well-0' }] }],
+    curve_groups: [{ curve_name: 'NPHI', measurement: 'neutron_porosity', instance_count: 1, well_count: 1, satisfies_requirement: true, instances: [{ curve_id: 'curve-nphi', well_id: 'well-0', dataset_id: 'dataset-0', dataset_name: 'Raw LAS', point_count: 10, depth_min_md: 1000, depth_max_md: 1100 }] }],
+    zones: [],
+    stats: { total_wells: 1, matching_wells: 1, total_dataset_groups: 1, matching_dataset_groups: 1, total_curve_groups: 1, matching_curve_groups: 1, total_zones: 0, zones_with_overlap: 0 },
+  }
 
   it('reseeds stale filters when the inferred requirement changes', async () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
@@ -130,6 +148,34 @@ describe('ScopeOraclePanel', () => {
     })
     expect(host.textContent).toContain('SP')
     expect(host.textContent).toContain('GR')
+    act(() => root.unmount())
+    document.body.innerHTML = ''
+    clearScopeOracleUniverseCache()
+  })
+
+  it('hydrates Pickett Plot requirements from the downstream scope edge', async () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    useProjectStore.setState({ wells: [], activeProject: { project_id: 'project-1', project_name: 'Project', location: '/tmp/project', coordinate_system: 'EPSG:4326', unit_system: 'm' } })
+    clearScopeOracleUniverseCache()
+    writeScopeOracleUniverse('project-1', { axis: 'measurement', value: 'deep_resistivity', source: 'vshale_hint' }, rtUniverse)
+    writeScopeOracleUniverse('project-1', { axis: 'measurement', value: 'neutron_porosity', source: 'vshale_hint' }, nphiUniverse)
+    const workflowId = useWorkflowStore.getState().createWorkflow('Workflow')
+    useWorkflowStore.getState().setActiveWorkflow(workflowId)
+    const scopeId = useWorkflowStore.getState().addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const pickettId = useWorkflowStore.getState().addNode(workflowId, 'plot_pickett', { x: 120, y: 0 })
+    useWorkflowStore.getState().addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: pickettId, targetPortId: 'x' })
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    document.body.appendChild(host)
+    await act(async () => {
+      root.render(<ScopeOraclePanel workflowId={workflowId} nodeId={scopeId} config={{ selection: { well_ids: [], dataset_name_filter: [], curve_name_filter: [], interval: { mode: 'full_dataset', zonation_dataset_id: null, zone_ids: [] } } }} />)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(host.textContent).not.toContain('No requirement set.')
+    expect(host.textContent).toContain('deep_resistivity')
+    expect(host.textContent).toContain('RT')
+    expect(host.textContent).toContain('NPHI')
     act(() => root.unmount())
     document.body.innerHTML = ''
     clearScopeOracleUniverseCache()

@@ -5,9 +5,11 @@ import { WorkflowNodeHints } from './WorkflowNodeHints'
 import { WorkflowOutputConfigSection } from './WorkflowOutputConfigSection'
 import { WorkflowPropertiesTabs } from './WorkflowPropertiesTabs'
 import { WorkflowScopePreview } from './WorkflowScopePreview'
+import { CrossplotScopePanel } from '../editor/components/CrossplotScopePanel'
 import { ScopeOraclePanel } from '../editor/components/ScopeOraclePanel'
 import { UserNodeWorkflowProperties } from '../editor/components/UserNodeWorkflowProperties'
 import { VshalePropertiesPanel } from '../editor/components/VshalePropertiesPanel'
+import { isWorkflowCrossplotViewType } from '../editor/workflowCrossplot'
 import { isUserNodeType } from '../editor/nodes/userNode'
 import type { Well } from '../../project-browser/types'
 import type { WorkflowBindingMatch } from '../editor/resolveAutoBindings'
@@ -32,6 +34,7 @@ interface Props {
 export function WorkflowNodeProperties(props: Props) {
   const [activeTab, setActiveTab] = useState<'config' | 'save'>('config')
   const isVshaleNode = props.registration.type === 'vshale'
+  const isCrossplotNode = isWorkflowCrossplotViewType(props.registration.type)
   const isUserNode = isUserNodeType(props.registration.type)
   const showsOutputConfig = props.registration.customization.outputNaming
   const showTabs = showsOutputConfig && props.registration.configFields.length > 0
@@ -53,7 +56,7 @@ export function WorkflowNodeProperties(props: Props) {
 
   return (
     <div className="space-y-4 p-4 overflow-y-auto h-full">
-      {props.registration.type !== 'scope' && (
+      {props.registration.type !== 'scope' && !isCrossplotNode && (
         <>
           <div><p className="mb-1 text-xs uppercase tracking-widest text-slate-500">{props.registration.displayName}</p><p className="text-xs text-slate-600">{props.registration.description}</p><p className="mt-2 text-[11px] text-slate-500">{props.registration.category} / {props.registration.kind}</p></div>
           <div className="space-y-2"><p className="text-xs uppercase tracking-widest text-slate-500">Customization</p><p className="text-xs text-slate-300">Config {props.registration.customization.config ? 'on' : 'off'} | Input binding {props.registration.customization.inputBinding ? 'on' : 'off'} | Output naming {props.registration.customization.outputNaming ? 'on' : 'off'}</p></div>
@@ -62,6 +65,7 @@ export function WorkflowNodeProperties(props: Props) {
       )}
       {props.registration.type === 'scope_well' && <WorkflowScopePreview activeWellId={props.activeWellId} computeConfig={props.consumerConfig} config={props.node.config} output={props.node.outputs.scope} wells={props.wells} />}
       {props.registration.type === 'scope' && <ScopeOraclePanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />}
+      {isCrossplotNode && <CrossplotScopePanel workflowId={props.workflowId} nodeId={props.nodeId} />}
       {isUserNode && <UserNodeWorkflowProperties workflowId={props.workflowId} nodeId={props.nodeId} type={props.registration.type} config={props.node.config} outputConfig={props.node.outputConfig} wells={props.wells} onChangeOutput={props.onChangeOutput} />}
       {isVshaleNode && (
         <>
@@ -71,7 +75,7 @@ export function WorkflowNodeProperties(props: Props) {
             : save}
         </>
       )}
-      {!isVshaleNode && !isUserNode && (showTabs ? <><WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} />{activeTab === 'config' ? config : save}</> : <>{showsOutputConfig && save}{config}</>)}
+      {!isVshaleNode && !isUserNode && !isCrossplotNode && (showTabs ? <><WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} />{activeTab === 'config' ? config : save}</> : <>{showsOutputConfig && save}{config}</>)}
     </div>
   )
 }

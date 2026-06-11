@@ -27,7 +27,7 @@ export const startBackendProcess = async (
         console.log(`Starting Python backend on port ${port} using ${pythonExecutable}…`);
         proc = spawn(
             pythonExecutable,
-            ['-m', 'uvicorn', 'main:app', '--host', '127.0.0.1', '--port', port.toString()],
+            ['-m', 'uvicorn', 'main:app', '--host', '127.0.0.1', '--port', port.toString(), '--reload'],
             { cwd: backendDir },
         );
     }

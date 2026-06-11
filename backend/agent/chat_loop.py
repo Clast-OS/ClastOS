@@ -34,6 +34,12 @@ def _run_async(thread_id, profile, message, approved):
             profile, deps, push, approval_id=thread["_approval_id"], approved=approved, history=history,
         )
         result = asyncio.run(runner)
+        if result is None:
+            store_embedding(thread_id, deps.project_id, message or "", profile)
+            thread_store.set_approval_id(thread_id, None)
+            thread_store.set_done(thread_id)
+            logger.info("[thread=%s] done", thread_id[:8])
+            return
         remember(thread, profile, result)
         store_embedding(thread_id, deps.project_id, message or "", profile)
         store_assistant_embedding(thread_id, deps.project_id, result, profile)

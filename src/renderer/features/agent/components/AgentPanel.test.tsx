@@ -2,14 +2,20 @@
 import { vi } from 'vitest'
 import { render, screen, act } from '../../../test-utils'
 import userEvent from '@testing-library/user-event'
-import { listThreads, subscribeToEvents } from '../api'
+import { getThread, listThreads, subscribeToEvents } from '../api'
 import { AgentPanel } from './AgentPanel'
 import { useAppStore } from '../../../shared/stores/appStore'
+import { useWorkspaceStore } from '../../../stores/workspaceStore'
+import { defaultWorkspaceState } from '../../../stores/workspaceState'
 
 let threadSummaries: Array<{ thread_id: string; profile_id: string; title: string; created_at: number }> = []
+let threadDetails: Record<string, { thread_id: string; profile_id: string; title?: string; messages: Array<{ role: string; content?: string }>; events: Array<{ kind: string; payload: Record<string, unknown>; at: number }> }> = {}
 
 const subscribeMock = subscribeToEvents as typeof subscribeToEvents & {
   mock: { calls: Array<[string, (event: unknown) => void, number?]> }
+}
+const getThreadMock = getThread as typeof getThread & {
+  mock: { calls: Array<[string]> }
 }
 const listThreadsMock = listThreads as typeof listThreads & {
   mock: { calls: Array<[]> }
@@ -26,6 +32,11 @@ vi.mock('../api', () => {
     auth_mode: 'api_key', base_url: '', model: 'llama3',
     stability: 'GA', is_default: true, has_secret: false,
   }]),
+    getThread: vi.fn(async (threadId: string) => {
+      const thread = threadDetails[threadId]
+      if (!thread) throw new Error(`Unknown thread ${threadId}`)
+      return thread
+    }),
     listThreads: vi.fn(async () => threadSummaries),
   rejectAction: vi.fn(async () => ({ status: 'rejected' })),
     startChat: vi.fn(async () => ({ thread_id: 'thread-1', status: 'started' })),
@@ -78,19 +89,37 @@ Element.prototype.scrollIntoView = vi.fn()
 
 afterEach(() => {
   threadSummaries = []
+  threadDetails = {}
+  getThreadMock.mock.calls.length = 0
   subscribeMock.mock.calls.length = 0
   listThreadsMock.mock.calls.length = 0
   useAppStore.setState({ agentPanelOpen: false, rightDockView: 'properties', agentThreadId: null, agentThreadTitle: '' })
+  useWorkspaceStore.setState(defaultWorkspaceState())
 })
 describe('AgentPanel', () => {
   it('rehydrates the persisted active thread when reopened', async () => {
     threadSummaries = [{ thread_id: 'thread-1', profile_id: 'profile-1', title: 'Saved thread', created_at: 1 }]
+    threadDetails['thread-1'] = {
+      thread_id: 'thread-1',
+      profile_id: 'profile-1',
+      title: 'Saved thread',
+      messages: [
+        { role: 'user', content: 'hi' },
+        { role: 'assistant', content: 'Hello! How can I assist you today?' },
+      ],
+      events: [
+        { kind: 'user', payload: { content: 'hi' }, at: 1 },
+        { kind: 'assistant', payload: { content: 'Hello! How can I assist you today?' }, at: 2 },
+        { kind: 'done', payload: {}, at: 3 },
+      ],
+    }
     useAppStore.setState({ agentPanelOpen: true, agentThreadId: 'thread-1', agentThreadTitle: 'Saved thread' })
 
     render(<AgentPanel />)
     await act(async () => { await Promise.resolve() })
 
-    expect(subscribeMock.mock.calls.map(([, , since]) => since ?? 0)).toEqual([0])
+    expect(getThreadMock.mock.calls.map(([threadId]) => threadId)).toEqual(['thread-1'])
+    expect(subscribeMock.mock.calls.length).toBe(0)
     expect(screen.getByText('hi')).toBeTruthy()
     expect(screen.getByText('Hello! How can I assist you today?')).toBeTruthy()
   })
@@ -122,5 +151,33 @@ describe('AgentPanel', () => {
     expect(subscribeMock.mock.calls.map(([, , since]) => since ?? 0)).toEqual([0, 3])
     expect(screen.getByText('show GR')).toBeTruthy()
     expect(screen.getByText('Here is the GR summary.')).toBeTruthy()
+  })
+
+  it('does not replay historical crossplot ui actions when reopening a saved thread', async () => {
+    const openPlotInWorkspace = vi.fn()
+    useWorkspaceStore.setState({ ...defaultWorkspaceState(), openPlotInWorkspace })
+    threadSummaries = [{ thread_id: 'thread-1', profile_id: 'profile-1', title: 'Crossplot thread', created_at: 1 }]
+    threadDetails['thread-1'] = {
+      thread_id: 'thread-1',
+      profile_id: 'profile-1',
+      title: 'Crossplot thread',
+      messages: [
+        { role: 'user', content: 'show RHOB vs NPHI' },
+        { role: 'assistant', content: 'Opened the crossplot.' },
+      ],
+      events: [
+        { kind: 'user', payload: { content: 'show RHOB vs NPHI' }, at: 1 },
+        { kind: 'ui_action', payload: { action: 'open_crossplot', params: { chart_name: 'RHOB vs NPHI' } }, at: 2 },
+        { kind: 'assistant', payload: { content: 'Opened the crossplot.' }, at: 3 },
+        { kind: 'done', payload: {}, at: 4 },
+      ],
+    }
+    useAppStore.setState({ agentPanelOpen: true, agentThreadId: 'thread-1', agentThreadTitle: 'Crossplot thread' })
+
+    render(<AgentPanel />)
+    await act(async () => { await Promise.resolve() })
+
+    expect(openPlotInWorkspace).not.toHaveBeenCalled()
+    expect(screen.getByText('Opened the crossplot.')).toBeTruthy()
   })
 })

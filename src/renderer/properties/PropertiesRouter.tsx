@@ -3,6 +3,7 @@ import CanvasPropertiesPanel from './panels/CanvasPropertiesPanel'
 import ProjectInspectorPanel from './panels/ProjectInspectorPanel'
 import PlaceholderProperties from './panels/PlaceholderProperties'
 import CrossplotProperties from '../features/crossplot/CrossplotProperties'
+import HistogramPropertiesPanel from '../features/histogram/components/HistogramPropertiesPanel'
 import WorkflowProperties from '../features/workflow/panels/WorkflowProperties'
 import WellCanvasProperties from '../features/wellCanvas/WellCanvasProperties'
 import { UserNodePropertiesPanel } from '../features/user-nodes/UserNodePropertiesPanel'
@@ -17,6 +18,8 @@ export function PropertiesRouter({ context }: { context: PropertiesContext }) {
   }
 
   switch (context.type) {
+    case 'histogram_document':
+      return <HistogramPropertiesPanel documentId={context.documentId} />
     case 'canvas_document':
       return (
         <WellCanvasProperties

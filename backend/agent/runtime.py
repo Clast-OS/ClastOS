@@ -1,6 +1,9 @@
 import logging
+import json
+import re
 import time as _time
 from typing import Any
+from pydantic_ai import RunContext
 from pydantic_ai.tools import DeferredToolRequests
 from .agent_builder import approval_results, build_agent
 from .approval_text import approval_text
@@ -14,6 +17,10 @@ from .sop_execution_summary import execution_summary, execution_summary_from_pay
 from .sop_preview_summary import preview_summary
 from .streaming import approval_payload, event_stream_handler
 from .system_prompt import build_project_context
+from .tools.crossplot_schemas import CrossplotDatasetInput, CrossplotEndpointInput
+from .tools.crossplot_ui_tools import set_crossplot_datasets, set_crossplot_endpoint
+from .tools.histogram import open_histogram, set_histogram_datasets
+from .tools.histogram_schemas import HistogramDatasetInput, HistogramOpenInput
 from .tool_summaries import summarize_tool_result
 from .proactive import build_checkpoint, suggest_next
 from .validation import validate_tool_result
@@ -34,10 +41,19 @@ async def run_turn(profile, message, deps, push, *, tools=None, history=None, de
     turn_id = f"turn_{deps.thread_id[:8]}_{int(start * 1000) % 10000}"
     logger.info("[%s] start | model=%s | message=%s", turn_id, profile.get("model", "?"), (message or "")[:80])
     history = apply_sliding_window(history)
+    direct_actions_enabled = tools is None and deferred is None and model is None
+    snapshot = agent_context_service.get_for_project(deps.project_id)
+    if direct_actions_enabled and await _handle_direct_histogram_append(message or "", deps, push, snapshot, turn_id):
+        return None
+    if direct_actions_enabled and await _handle_direct_histogram_open(message or "", deps, push, turn_id):
+        return None
+    if direct_actions_enabled and await _handle_direct_crossplot_endpoint(message or "", deps, push, snapshot, turn_id):
+        return None
+    if direct_actions_enabled and await _handle_direct_crossplot_append(message or "", deps, push, snapshot, turn_id):
+        return None
     tools, domain, domain_prompt = await _route_turn(message, profile, history, tools, deferred, model)
     if domain: logger.info("[%s] routed domain=%s tools=%d", turn_id, domain, len(tools) if isinstance(tools, list) else 0)
     context = build_project_context(deps, profile=profile, query_text=message)
-    snapshot = agent_context_service.get_for_project(deps.project_id)
     ui_context = build_ui_context(snapshot) if snapshot else None
     if ui_context:
         context = f"{context}\n{ui_context}".strip() if context else ui_context
@@ -78,3 +94,282 @@ async def resume_turn(profile, deps, push, *, approval_id, approved, history=Non
 
 def _tool_status(value):
     return value.get("status", "?") if isinstance(value, dict) else str(value.status) if hasattr(value, "status") else "ok"
+
+
+_WELL_REF_RE = re.compile(r"\bwell\s+([A-Za-z0-9][A-Za-z0-9._/-]*)", re.IGNORECASE)
+_APPEND_VERBS = ("add", "include", "also", "same")
+_CROSSPLOT_APPEND_CUES = ("same", "crossplot", "this plot", "active plot", "nphi", "rhob", "density", "neutron")
+_HISTOGRAM_APPEND_CUES = ("same", "histogram", "this histogram", "active histogram", "include", "add")
+_CROSSPLOT_SPECIFIC_CUES = ("crossplot", "cross plot", " vs ", "nphi", "rhob")
+_ENDPOINT_VALUE_RE = re.compile(
+    r"\b([A-Za-z][A-Za-z0-9_/-]*)\s+([A-Za-z][A-Za-z0-9_/-]*)\s+endpoint\b.*?\b(?:to|=)\s*(-?\d+(?:\.\d+)?)",
+    re.IGNORECASE,
+)
+_HISTOGRAM_CURVE_STOPWORDS = {
+    "a", "an", "the", "of", "for", "from", "fro", "well", "wells", "current",
+    "active", "new", "histogram", "plot", "chart", "please",
+}
+
+
+async def _handle_direct_crossplot_endpoint(message: str, deps: AgentDeps, push, snapshot, turn_id: str) -> bool:
+    crossplot = getattr(snapshot, "crossplot_context", None) if snapshot else None
+    if not crossplot or not getattr(crossplot, "chart_id", None):
+        return False
+    match = _ENDPOINT_VALUE_RE.search(message or "")
+    if not match:
+        return False
+    args = {
+        "chart_id": crossplot.chart_id,
+        "input_term": match.group(1),
+        "endpoint_term": match.group(2),
+        "value": float(match.group(3)),
+        "scope": "all",
+        "commit": True,
+    }
+    tool_call_id = f"{turn_id}_direct_crossplot_endpoint"
+    await push("tool", {
+        "name": "set_crossplot_endpoint",
+        "tool_call_id": tool_call_id,
+        "content": json.dumps({"args": args}, default=str),
+        "status": "started",
+    })
+    try:
+        ctx = RunContext(deps=deps, model=None, usage=None, prompt=message, messages=[], tool_name="set_crossplot_endpoint")
+        value = await set_crossplot_endpoint(ctx, CrossplotEndpointInput.model_validate(args))
+    except Exception as exc:
+        logger.warning("[%s] direct crossplot endpoint failed", turn_id, exc_info=True)
+        await push("tool", {
+            "name": "set_crossplot_endpoint",
+            "tool_call_id": tool_call_id,
+            "content": json.dumps({"error": str(exc)}, default=str),
+            "status": "failed",
+        })
+        await push("assistant", {"content": str(exc), "tool_calls": []})
+        await push("done", {})
+        return True
+    await push("tool", {
+        "name": "set_crossplot_endpoint",
+        "tool_call_id": tool_call_id,
+        "content": json.dumps(value, default=str),
+        "status": "completed",
+    })
+    if isinstance(value, dict) and value.get("ui_action"):
+        await push("ui_action", {k: v for k, v in value.items() if k != "ui_action"})
+    tool_results = [("set_crossplot_endpoint", value)]
+    if validation := validate_tool_result("set_crossplot_endpoint", value):
+        await push("validation", validation)
+    text = summarize_tool_result("set_crossplot_endpoint", value) or "Updated the active crossplot endpoint."
+    if suggestion := suggest_next(tool_results):
+        text = f"{text}\n\n{suggestion}"
+    await push("assistant", {"content": text, "tool_calls": []})
+    if checkpoint := build_checkpoint(tool_results):
+        await push("checkpoint", checkpoint)
+    await push("done", {})
+    return True
+
+
+async def _handle_direct_crossplot_append(message: str, deps: AgentDeps, push, snapshot, turn_id: str) -> bool:
+    well_refs = _crossplot_append_well_refs(message, snapshot)
+    if not well_refs:
+        return False
+    args = {"well_ids": well_refs, "mode": "append"}
+    tool_call_id = f"{turn_id}_direct_crossplot_append"
+    await push("tool", {
+        "name": "set_crossplot_datasets",
+        "tool_call_id": tool_call_id,
+        "content": json.dumps({"args": args}, default=str),
+        "status": "started",
+    })
+    try:
+        ctx = RunContext(deps=deps, model=None, usage=None, prompt=message, messages=[], tool_name="set_crossplot_datasets")
+        value = await set_crossplot_datasets(ctx, CrossplotDatasetInput.model_validate(args))
+    except Exception as exc:
+        logger.warning("[%s] direct crossplot append failed", turn_id, exc_info=True)
+        await push("tool", {
+            "name": "set_crossplot_datasets",
+            "tool_call_id": tool_call_id,
+            "content": json.dumps({"error": str(exc)}, default=str),
+            "status": "failed",
+        })
+        await push("assistant", {"content": str(exc), "tool_calls": []})
+        await push("done", {})
+        return True
+    await push("tool", {
+        "name": "set_crossplot_datasets",
+        "tool_call_id": tool_call_id,
+        "content": json.dumps(value, default=str),
+        "status": "completed",
+    })
+    if isinstance(value, dict) and value.get("ui_action"):
+        await push("ui_action", {k: v for k, v in value.items() if k != "ui_action"})
+    tool_results = [("set_crossplot_datasets", value)]
+    if validation := validate_tool_result("set_crossplot_datasets", value):
+        await push("validation", validation)
+    text = summarize_tool_result("set_crossplot_datasets", value) or "Added the well to the active crossplot."
+    if suggestion := suggest_next(tool_results):
+        text = f"{text}\n\n{suggestion}"
+    await push("assistant", {"content": text, "tool_calls": []})
+    if checkpoint := build_checkpoint(tool_results):
+        await push("checkpoint", checkpoint)
+    await push("done", {})
+    return True
+
+
+def _crossplot_append_well_refs(message: str, snapshot) -> list[str]:
+    crossplot = getattr(snapshot, "crossplot_context", None) if snapshot else None
+    if not crossplot or not getattr(crossplot, "chart_id", None):
+        return []
+    text = _normalize(message)
+    if "well " not in text:
+        return []
+    if not any(token in text for token in _APPEND_VERBS):
+        return []
+    if not any(token in text for token in _CROSSPLOT_APPEND_CUES):
+        return []
+    refs = [match.group(1).rstrip(".,;:?!") for match in _WELL_REF_RE.finditer(message)]
+    return [ref for ref in dict.fromkeys(refs) if ref]
+
+
+async def _handle_direct_histogram_append(message: str, deps: AgentDeps, push, snapshot, turn_id: str) -> bool:
+    well_refs = _histogram_append_well_refs(message, snapshot)
+    if not well_refs:
+        return False
+    args = {"well_ids": well_refs, "mode": "append"}
+    histogram = getattr(snapshot, "histogram_context", None) if snapshot else None
+    if getattr(histogram, "document_id", None):
+        args["document_id"] = histogram.document_id
+    tool_call_id = f"{turn_id}_direct_histogram_append"
+    await push("tool", {
+        "name": "set_histogram_datasets",
+        "tool_call_id": tool_call_id,
+        "content": json.dumps({"args": args}, default=str),
+        "status": "started",
+    })
+    try:
+        ctx = RunContext(deps=deps, model=None, usage=None, prompt=message, messages=[], tool_name="set_histogram_datasets")
+        value = await set_histogram_datasets(ctx, HistogramDatasetInput.model_validate(args))
+    except Exception as exc:
+        logger.warning("[%s] direct histogram append failed", turn_id, exc_info=True)
+        await push("tool", {
+            "name": "set_histogram_datasets",
+            "tool_call_id": tool_call_id,
+            "content": json.dumps({"error": str(exc)}, default=str),
+            "status": "failed",
+        })
+        await push("assistant", {"content": str(exc), "tool_calls": []})
+        await push("done", {})
+        return True
+    await push("tool", {
+        "name": "set_histogram_datasets",
+        "tool_call_id": tool_call_id,
+        "content": json.dumps(value, default=str),
+        "status": "completed",
+    })
+    if isinstance(value, dict) and value.get("ui_action"):
+        await push("ui_action", {k: v for k, v in value.items() if k != "ui_action"})
+    tool_results = [("set_histogram_datasets", value)]
+    if validation := validate_tool_result("set_histogram_datasets", value):
+        await push("validation", validation)
+    text = summarize_tool_result("set_histogram_datasets", value) or "Added the well to the active histogram."
+    if suggestion := suggest_next(tool_results):
+        text = f"{text}\n\n{suggestion}"
+    await push("assistant", {"content": text, "tool_calls": []})
+    if checkpoint := build_checkpoint(tool_results):
+        await push("checkpoint", checkpoint)
+    await push("done", {})
+    return True
+
+
+async def _handle_direct_histogram_open(message: str, deps: AgentDeps, push, turn_id: str) -> bool:
+    args = _histogram_open_args(message)
+    if not args:
+        return False
+    tool_call_id = f"{turn_id}_direct_histogram_open"
+    await push("tool", {
+        "name": "open_histogram",
+        "tool_call_id": tool_call_id,
+        "content": json.dumps({"args": args}, default=str),
+        "status": "started",
+    })
+    try:
+        ctx = RunContext(deps=deps, model=None, usage=None, prompt=message, messages=[], tool_name="open_histogram")
+        value = await open_histogram(ctx, HistogramOpenInput.model_validate(args))
+    except Exception as exc:
+        logger.warning("[%s] direct histogram open failed", turn_id, exc_info=True)
+        await push("tool", {
+            "name": "open_histogram",
+            "tool_call_id": tool_call_id,
+            "content": json.dumps({"error": str(exc)}, default=str),
+            "status": "failed",
+        })
+        await push("assistant", {"content": str(exc), "tool_calls": []})
+        await push("done", {})
+        return True
+    await push("tool", {
+        "name": "open_histogram",
+        "tool_call_id": tool_call_id,
+        "content": json.dumps(value, default=str),
+        "status": "completed",
+    })
+    if isinstance(value, dict) and value.get("ui_action"):
+        await push("ui_action", {k: v for k, v in value.items() if k != "ui_action"})
+    tool_results = [("open_histogram", value)]
+    if validation := validate_tool_result("open_histogram", value):
+        await push("validation", validation)
+    text = summarize_tool_result("open_histogram", value) or "Prepared the histogram."
+    if suggestion := suggest_next(tool_results):
+        text = f"{text}\n\n{suggestion}"
+    await push("assistant", {"content": text, "tool_calls": []})
+    if checkpoint := build_checkpoint(tool_results):
+        await push("checkpoint", checkpoint)
+    await push("done", {})
+    return True
+
+
+def _histogram_open_args(message: str) -> dict[str, Any] | None:
+    text = _normalize(message)
+    if "histogram" not in text:
+        return None
+    curve_term = _histogram_curve_term(message)
+    if not curve_term:
+        return None
+    refs = [match.group(1).rstrip(".,;:?!") for match in _WELL_REF_RE.finditer(message)]
+    args: dict[str, Any] = {"curve_term": curve_term}
+    if refs:
+        args["well_ids"] = list(dict.fromkeys(refs))
+    return args
+
+
+def _histogram_curve_term(message: str) -> str | None:
+    for pattern in (
+        r"\b([A-Za-z][A-Za-z0-9_/-]*)\s+histogram\b",
+        r"\bhistogram\s+(?:of|for|from)?\s*([A-Za-z][A-Za-z0-9_/-]*)\b",
+    ):
+        match = re.search(pattern, message, flags=re.IGNORECASE)
+        if not match:
+            continue
+        term = match.group(1).strip(".,;:?!")
+        if term.lower() not in _HISTOGRAM_CURVE_STOPWORDS:
+            return term
+    return None
+
+
+def _histogram_append_well_refs(message: str, snapshot) -> list[str]:
+    histogram = getattr(snapshot, "histogram_context", None) if snapshot else None
+    if not histogram or not getattr(histogram, "document_id", None):
+        return []
+    text = _normalize(message)
+    if any(token in text for token in _CROSSPLOT_SPECIFIC_CUES):
+        return []
+    if "well " not in text:
+        return []
+    if not any(token in text for token in _APPEND_VERBS):
+        return []
+    if not any(token in text for token in _HISTOGRAM_APPEND_CUES):
+        return []
+    refs = [match.group(1).rstrip(".,;:?!") for match in _WELL_REF_RE.finditer(message)]
+    return [ref for ref in dict.fromkeys(refs) if ref]
+
+
+def _normalize(value: str) -> str:
+    return " ".join((value or "").lower().split())

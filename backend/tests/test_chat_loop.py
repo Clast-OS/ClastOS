@@ -65,3 +65,23 @@ def test_chat_loop_runs_and_resumes_deferred_turn(monkeypatch):
     assert [item["role"] for item in thread["messages"]] == ["user", "assistant"]
     assert thread.get("_approval_id") is None
     thread_store.delete_thread(thread_id)
+
+
+def test_chat_loop_accepts_direct_action_turn(monkeypatch):
+    async def fake_run_turn(_profile, _message, _deps, push, history=None):
+        assert history == []
+        await push("assistant", {"content": "Prepared RHOB histogram for 1 well.", "tool_calls": []})
+        await push("done", {})
+        return None
+
+    monkeypatch.setattr("agent.chat_loop.run_turn", fake_run_turn)
+    monkeypatch.setattr("agent.chat_helpers.get_active_project", lambda: {})
+    thread_id = f"t-{uuid.uuid4()}"
+
+    run_in_thread({"id": "p-1"}, thread_id, "create a rhob histogram fro well L05-07")
+
+    thread = _wait_done(thread_id)
+    assert [event["kind"] for event in thread["events"]] == ["user", "assistant", "done"]
+    assert thread.get("_approval_id") is None
+    assert [item["role"] for item in thread["messages"]] == ["user", "assistant"]
+    thread_store.delete_thread(thread_id)

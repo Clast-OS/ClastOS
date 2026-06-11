@@ -4,11 +4,15 @@ import { useSelectionStore } from '../../shared/stores/selectionStore'
 import { useAppStore } from '../../shared/stores/appStore'
 import { useProjectStore } from '../../shared/stores/projectStore'
 import { syncZoneDatasetToCanvas } from './syncZoneDatasetToCanvas'
+import { dispatchCrossplotUiAction } from './crossplotUiAction'
+import { dispatchHistogramUiAction } from './histogramUiAction'
 import type { AgentUiAction } from './types'
 
 const getString = (value: unknown) => typeof value === 'string' ? value : ''
 
 export async function dispatchAgentUiAction(action: AgentUiAction): Promise<void> {
+  if (await dispatchCrossplotUiAction(action)) return
+  if (await dispatchHistogramUiAction(action)) return
   if (action.action === 'switch_view') {
     const view = action.params.view
     if (view === 'home' || view === 'wellCanvas' || view === 'analysis' || view === 'workflow' || view === 'settings') {

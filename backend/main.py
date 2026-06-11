@@ -13,6 +13,7 @@ from services.janitor_scheduler import start_janitor
 from api import (
     agent, agent_commands, agent_context, auth, canvases, crossplot, curves, events,
     formation_tops_compat, import_commit as import_commit_api,
+    histogram,
     inventory as inventory_api, loading, project_items, project_trash,
     projects, scope as scope_api, user_nodes, vault,
     workflow_runner, workflow_scope_oracle, zones_datasets, zones_edit,
@@ -60,6 +61,7 @@ app.include_router(loading.router)
 app.include_router(curves.router)
 app.include_router(canvases.router)
 app.include_router(crossplot.router)
+app.include_router(histogram.router)
 app.include_router(formation_tops_compat.router)
 app.include_router(scope_api.router)
 app.include_router(user_nodes.router)

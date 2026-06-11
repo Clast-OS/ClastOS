@@ -7,7 +7,14 @@ import { useUserNodeEditorStore } from './userNodeEditorStore'
 import type { UserNodeRunResult } from './types'
 
 const state: { runs: Array<[string, Record<string, unknown>]>; saves: Array<[string, Record<string, unknown>]> } = { runs: [], saves: [] }
-const result: UserNodeRunResult = { node_id: 'vsh', status: 'done', outputs: { summary: { ok: true } }, duration_ms: 1, validation_errors: [], persisted_outputs: [{ curve_id: 'saved-1' }] }
+const result: UserNodeRunResult = {
+  node_id: 'vsh',
+  status: 'done',
+  outputs: { summary: { ok: true } },
+  duration_ms: 1,
+  validation_errors: [],
+  persisted_outputs: [{ curve_id: 'saved-1', curve_name: 'VSH', well_id: 'w1', dataset_id: 'd1', source_curve_id: 'c1' }],
+}
 
 vi.mock('../../lib/backendJson', () => ({
   fetchBackendJson: async () => ({

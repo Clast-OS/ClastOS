@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useWellCanvasBootstrap } from './useWellCanvasBootstrap';
 import { useCanvasData } from '../features/canvas/hooks/useCanvasData';
 import { useCanvasViewport } from '../features/canvas/hooks/useCanvasViewport';
@@ -16,11 +15,12 @@ import { useTrackResize } from '../features/canvas/hooks/useTrackResize';
 import { useBaselineDrag } from '../features/canvas/hooks/useBaselineDrag';
 import { useCurveFill, pixelToCurveValue, resolveReferenceFillDefaults } from '../features/canvas/hooks/useCurveFill';
 import { useCanvasZones } from './useCanvasZones';
+import { useVisibleZoneFinalizer } from './useVisibleZoneFinalizer';
+import { useUserNodeWellCanvasSync } from '../features/user-nodes/userNodeWellCanvas';
 import {
     useTrackLayout, useSelectedTrack, useSelectedTrackContext, useSelectedCurveContext, useSelectedCurveContexts,
     useSelectedCurvePairForBetween, useTooltipValues,
 } from './useCanvasViewSelectors';
-import { useCanvasStore } from '../stores/canvasStore';
 
 type Boot = ReturnType<typeof useWellCanvasBootstrap>;
 
@@ -36,7 +36,7 @@ export function useWellCanvasSession(boot: Boot, isVisible: boolean) {
     const tooltipValues = useTooltipValues(activeCanvas, store.cursorDepth, store.crosshairEnabled, curveDataMapRef, curveDataVersion);
     const { isDragOver, handleDragOver, handleDragLeave, handleDrop } = useCanvasDragDrop({ surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, engineRef, curveMetadataByWellRef, activeCanvas, nextCanvasName, createCanvas: store.createCanvas, setActiveCanvas: store.setActiveCanvas, setActiveWell: store.setActiveWell, addTrack: store.addTrack, updateTrackProperties: store.updateTrackProperties, updatePanelViewport: store.updatePanelViewport, addCurveToTrack: store.addCurveToTrack, setError, onCanvasCreated: (cid: string) => updateInstance({ canvasId: cid }) });
     const { resolveFillOrder, applyReferenceBaseline, zoomWithFactor, applyCurveFill, applyBetweenFill } = useCurveFill({ activeCanvasId: canvasId, activeCanvas, activeDepthRange, curveDataMapRef, fillOrderSeedRef: s.fillOrderSeedRef, updateCurveProperties: store.updateCurveProperties, updatePrimaryViewport, setError });
-    const { handleBaselineDragStart } = useBaselineDrag({ surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, activeCanvasId: canvasId, trackLayoutItems: trackLayout.items, pixelToCurveValue, resolveReferenceFillDefaults, resolveFillOrder, updateCurveProperties: store.updateCurveProperties });
+    const { isDraggingBaseline, handleBaselineDragStart } = useBaselineDrag({ surfaceRef: s.surfaceRef, scrollRef: s.scrollRef, activeCanvasId: canvasId, trackLayoutItems: trackLayout.items, pixelToCurveValue, resolveReferenceFillDefaults, resolveFillOrder, updateCurveProperties: store.updateCurveProperties });
     const zones = useCanvasZones({
         activeCanvas,
         activeCanvasId: canvasId,
@@ -49,11 +49,8 @@ export function useWellCanvasSession(boot: Boot, isVisible: boolean) {
         removeTrack: store.removeTrack,
         setError,
     });
-    useEffect(() => {
-        const original = useCanvasStore.getState().finalizeZoneCreation;
-        useCanvasStore.setState({ finalizeZoneCreation: zones.finalizeCreation });
-        return () => useCanvasStore.setState({ finalizeZoneCreation: original });
-    }, [zones.finalizeCreation]);
+    useVisibleZoneFinalizer(zones.finalizeCreation, isVisible);
+    useUserNodeWellCanvasSync(activeCanvas, setLocalError, { suspended: isDraggingBaseline });
     useCanvasMountEffects(s.surfaceRef, s.setSurfaceSize);
     useCanvasUpdateEffects(canvasId, activeCanvas, currentProjectPath, s.setCursorPosition, s.setIsJumpDepthOpen, s.setJumpDepthDraft, store.updateCurveProperties, resolveFillOrder, s.fillOrderSeedRef);
     useCanvasCleanupEffects(s.setCanvasContextMenu);

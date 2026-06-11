@@ -1,9 +1,14 @@
 import { BackendRequestError, fetchBackendJson } from '../../../lib/backendClient';
 import type { CurveData } from '../../canvas-engine/models';
-import type { CurveDataResponse, CurveMetadata } from './canvasDataTypes';
+import type { CanvasCurveRef, CurveDataResponse, CurveMetadata } from './canvasDataTypes';
+
+export interface LoadCanvasCurvesResult {
+    missing404: string[];
+    pendingRetry: boolean;
+}
 
 export async function loadCanvasCurves(
-    curveRefs: Array<{ curveId: string; wellId: string }>,
+    curveRefs: CanvasCurveRef[],
     missingWellIds: string[],
     validKeys: Set<string>,
     curveDataMapRef: React.MutableRefObject<Map<string, CurveData>>,
@@ -17,8 +22,9 @@ export async function loadCanvasCurves(
         ({ curveId, wellId }) => !missingWellSet.has(wellId) && validKeys.has(`${wellId}:${curveId}`),
     );
     const missing404: string[] = [];
+    let pendingRetry = false;
 
-    await Promise.all(toLoad.map(async ({ curveId }) => {
+    await Promise.all(toLoad.map(async ({ curveId, deferMissingRemoval }) => {
         const pendingReload = pendingReloadCurveIdsRef.current.has(curveId);
         if (!forceReload && !pendingReload && (curveDataMapRef.current.has(curveId) || missingCurveIdsRef.current.has(curveId))) return;
         try {
@@ -43,6 +49,13 @@ export async function loadCanvasCurves(
             pendingReloadCurveIdsRef.current.delete(curveId);
         } catch (err) {
             if (err instanceof BackendRequestError && err.status === 404) {
+                if (deferMissingRemoval) {
+                    // Fresh workflow user-node outputs can be listed before curve-data is ready.
+                    missingCurveIdsRef.current.delete(curveId);
+                    pendingReloadCurveIdsRef.current.add(curveId);
+                    pendingRetry = true;
+                    return;
+                }
                 missingCurveIdsRef.current.add(curveId);
                 pendingReloadCurveIdsRef.current.delete(curveId);
                 missing404.push(curveId);
@@ -52,7 +65,7 @@ export async function loadCanvasCurves(
         }
     }));
 
-    return missing404;
+    return { missing404, pendingRetry };
 }
 
 export function buildValidKeys(

@@ -32,3 +32,25 @@ async def test_classify_intent_keeps_zone_interval_follow_up_in_admin():
     with patch("agent.router.build_model", side_effect=RuntimeError("should not call model")):
         result = await classify_intent("well CRAIGs current plotted interval", PROFILE, history)
     assert result == "admin"
+
+
+@pytest.mark.asyncio
+async def test_classify_intent_keeps_crossplot_follow_up_in_petrophysics():
+    history = [
+        _msg("user-prompt", "create a rhob vs nphi crossplot for well L05-07"),
+        _msg("text", "Prepared RHOB vs NPHI for 1 well. This crossplot stays active for follow-up edits."),
+    ]
+    with patch("agent.router.build_model", side_effect=RuntimeError("should not call model")):
+        result = await classify_intent("add rhob-nphi for well L05-06 in the same crossplot", PROFILE, history)
+    assert result == "petrophysics"
+
+
+@pytest.mark.asyncio
+async def test_classify_intent_keeps_crossplot_dataset_follow_up_in_petrophysics():
+    history = [
+        _msg("user-prompt", "add a NPHI vs RHOB crossplot for well L05-07"),
+        _msg("text", "Which dataset should I use?"),
+    ]
+    with patch("agent.router.build_model", side_effect=RuntimeError("should not call model")):
+        result = await classify_intent("use the dataset with that curves", PROFILE, history)
+    assert result == "petrophysics"

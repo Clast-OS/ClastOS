@@ -19,6 +19,8 @@ def test_user_node_run_and_persist_saves_curve(workflow_client, tmp_path, monkey
     assert data["status"] == "done"
     saved = data["persisted_outputs"][0]
     assert saved["curve_name"] == "VSH_USER"
+    assert saved["source_curve_id"] == source_curve_id
+    assert saved["unit"] == "v/v"
     rows = get_db.get_connection().execute(
         "SELECT curve_name FROM curves WHERE curve_id = ?", [saved["curve_id"]]
     ).fetchall()

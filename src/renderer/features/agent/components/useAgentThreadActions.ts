@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { useCallback } from 'react'
-import { approveAction, cancelChat, deleteThread, rejectAction, subscribeToEvents } from '../api'
+import { approveAction, cancelChat, deleteThread, rejectAction } from '../api'
 import type { AgentApproval, AgentThreadSummary, AgentEvent, UiMessage } from '../types'
 import type { PanelView } from './agentPanelTypes'
 
@@ -53,7 +53,6 @@ export function useAgentThreadActions(args: {
   const onOpenThread = useCallback((summary: AgentThreadSummary) => {
     reset()
     args.setAgentThread(summary.thread_id, summary.title)
-    args.unsubRef.current = subscribeToEvents(summary.thread_id, args.handleEvent, 0)
   }, [args, reset])
   const onDeleteThread = useCallback(async (threadId: string) => {
     await deleteThread(threadId).catch(() => undefined)

@@ -12,6 +12,7 @@ interface Args {
   busyRef: { current: boolean }
   unsubRef: { current: (() => void) | null }
   loadThreads: () => void
+  applyUiEffects?: boolean
   setBusy: (busy: boolean) => void
   setMessages: Dispatch<SetStateAction<UiMessage[]>>
   setPendingApproval: Dispatch<SetStateAction<AgentApproval | null>>
@@ -19,7 +20,7 @@ interface Args {
 }
 
 export function handleAgentPanelEvent(args: Args) {
-  const { busyRef, event, loadThreads, setBusy, setMessages, setPendingApproval, setToolEvents, unsubRef } = args
+  const { applyUiEffects = true, busyRef, event, loadThreads, setBusy, setMessages, setPendingApproval, setToolEvents, unsubRef } = args
   const { kind, payload } = event
   if (kind === 'user') return setMessages((prev) => [...prev, { id: msgId(), role: 'user', content: String(payload.content ?? '') }])
   if (kind === 'assistant') {
@@ -30,9 +31,11 @@ export function handleAgentPanelEvent(args: Args) {
   if (kind === 'tool') {
     setToolEvents((prev) => [...prev, event])
     if (['completed', 'rejected', 'error'].includes(String(payload.status ?? ''))) setPendingApproval((prev) => prev?.approval_id === String(payload.tool_call_id ?? '') ? null : prev)
-    refreshProjectBrowserForToolEvent(event)
-    const action = toolUiAction(event)
-    if (action) void dispatchAgentUiAction(action)
+    if (applyUiEffects) {
+      refreshProjectBrowserForToolEvent(event)
+      const action = toolUiAction(event)
+      if (action) void dispatchAgentUiAction(action)
+    }
     return
   }
   if (kind === 'checkpoint') {
@@ -42,7 +45,10 @@ export function handleAgentPanelEvent(args: Args) {
     if (content) setMessages((prev) => [...prev, { id: msgId(), role: 'checkpoint', content }])
     return
   }
-  if (kind === 'ui_action') return void dispatchAgentUiAction(payload as unknown as AgentUiAction)
+  if (kind === 'ui_action') {
+    if (applyUiEffects) return void dispatchAgentUiAction(payload as unknown as AgentUiAction)
+    return
+  }
   if (kind === 'approval_required') return setPendingApproval(payload as unknown as AgentApproval)
   if (kind === 'error' || kind === 'cancelled') {
     setMessages((prev) => [...prev, { id: msgId(), role: 'error', content: kind === 'cancelled' ? 'Cancelled.' : String(payload.message ?? 'Unknown error') }])

@@ -8,6 +8,8 @@ from .router_history import follow_up_domain
 
 logger = logging.getLogger(__name__)
 _ZONE_TOKENS = ("zonation", "zone dataset", "zone datasets")
+_PLOT_TOKENS = ("crossplot", "cross plot", "histogram")
+_CURVE_PAIR_TOKENS = ("nphi", "rhob", "neu", "den", "dt", "gr", "rt", "rdep")
 
 _ROUTER_PROMPT = """You are a router for a petrophysics AI assistant.
 Classify the user's intent into exactly one domain:
@@ -15,7 +17,7 @@ Classify the user's intent into exactly one domain:
 sop — Standard Operating Procedure: invoking, previewing, or executing a
       slash-command SOP or user-node capability
 petrophysics — Petrophysical computation: VShale, porosity, saturation,
-               crossplots, mineralogy, or any petrophysical property
+               crossplots, histograms, mineralogy, or any petrophysical property
 data — Data exploration: listing wells/datasets/curves, reading curve values,
        browsing the PWLS catalog, learning aliases, importing LAS files
 canvas — Canvas management: creating, updating, deleting canvases
@@ -30,7 +32,13 @@ latest message. Reply with exactly one word and nothing else."""
 
 def _keyword_domain(message: str) -> str:
     text = " ".join((message or "").lower().split())
-    return "admin" if any(token in text for token in _ZONE_TOKENS) else ""
+    if any(token in text for token in _ZONE_TOKENS):
+        return "admin"
+    if any(token in text for token in _PLOT_TOKENS):
+        return "petrophysics"
+    if " vs " in f" {text} " and any(token in text for token in _CURVE_PAIR_TOKENS):
+        return "petrophysics"
+    return ""
 
 
 async def classify_intent(message: str, profile: dict[str, Any],
