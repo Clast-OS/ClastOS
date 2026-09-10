@@ -37,16 +37,23 @@ export interface Well {
     basin?: string | null;
 }
 
+export interface SavedWorkflow {
+    workflow_id: string;
+    name: string;
+    status: string;
+    created_at?: string | null;
+}
+
 export interface ContextMenuState {
     x: number;
     y: number;
-    type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone';
-    node: Curve | Dataset | Well | ZoneNode | { name: string; curveId: string; depth: number } | { name: string; canvasId: string };
+    type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone' | 'workflow';
+    node: Curve | Dataset | Well | ZoneNode | SavedWorkflow | { name: string; curveId: string; depth: number } | { name: string; canvasId: string };
     nodeId: string;
 }
 
 export interface DeleteConfirm {
-    type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone';
+    type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone' | 'workflow';
     name: string;
     id: string;
     nodeId: string;

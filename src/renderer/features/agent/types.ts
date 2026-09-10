@@ -39,8 +39,8 @@ export interface AgentEvent {
 export interface AgentApproval {
   approval_id: string
   name: string
-  arguments: Record<string, unknown>
-  kind: 'write' | 'destructive'
+  arguments: Record<string, unknown> | string
+  kind: 'write' | 'destructive' | 'operator'
   preview?: string
 }
 
@@ -70,10 +70,9 @@ export interface ChatStartResponse {
   status: string
 }
 
-/** Rendered UI message (built from event stream, not raw thread messages) */
 export interface UiMessage {
   id: string
-  role: 'user' | 'assistant' | 'tool' | 'error'
+  role: 'user' | 'assistant' | 'tool' | 'checkpoint' | 'error'
   content: string
   toolName?: string
   toolCallId?: string

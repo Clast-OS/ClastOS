@@ -2,6 +2,7 @@ import * as PIXI from 'pixi.js';
 import { HEADER_HEIGHT } from './DepthTrack';
 import { valueToPixel } from './viewportUtils';
 import type { Point } from './curveTrackUtils';
+import { resolvePixiColor } from './curveTrackUtils';
 import type { CurveData, RenderTrack, ViewportState } from './types';
 import { renderFillBetween } from './curveTrackRenderFillBetween';
 import { buildRefSegments } from './curveTrackBuildRefSegments';
@@ -26,8 +27,8 @@ export function renderFill(
     fillGraphic.zIndex = baseCurveZ - 2 + Math.min(Math.max(fillOrder, 0), 99) * 0.01;
     fillGraphic.clear();
 
-    const posColor = Number.parseInt((fill.positiveColor ?? fill.color ?? curve.color).replace('#', ''), 16);
-    const negColor = Number.parseInt((fill.negativeColor ?? fill.color ?? curve.color).replace('#', ''), 16);
+    const posColor = resolvePixiColor(fill.positiveColor ?? fill.color ?? curve.color);
+    const negColor = resolvePixiColor(fill.negativeColor ?? fill.color ?? curve.color);
     const fillOpacity = fill.opacity ?? 0.15;
 
     if (fill.mode === 'between') {

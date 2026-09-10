@@ -5,7 +5,7 @@ import type { CurveOnTrack } from '../features/canvas-engine/models';
 import type { WellCanvasCurveMetadata } from './wellCanvasCurveMetadata';
 
 export function WellCanvasEmptyState({
-    surfaceRef, scrollRef, engineRef, curveMetadataByWellRef, createCanvas, setActiveCanvas, setActiveWell, addTrack, updateTrackProperties, addCurveToTrack, setError, onCanvasCreated, nextCanvasName,
+    surfaceRef, scrollRef, engineRef, curveMetadataByWellRef, createCanvas, setActiveCanvas, setActiveWell, addTrack, updateTrackProperties, updatePanelViewport, addCurveToTrack, setError, onCanvasCreated, nextCanvasName,
 }: {
     surfaceRef: React.RefObject<HTMLDivElement | null>;
     scrollRef: React.RefObject<HTMLDivElement | null>;
@@ -16,13 +16,14 @@ export function WellCanvasEmptyState({
     setActiveWell: (wellId: string, wellName: string) => void;
     addTrack: (canvasId: string, panelId: string, insertIndex?: number) => string | null;
     updateTrackProperties: (canvasId: string, panelId: string, trackId: string, updates: Record<string, unknown>) => void;
+    updatePanelViewport: (canvasId: string, panelId: string, viewport: { depthFrom: number; depthTo: number }) => void;
     addCurveToTrack: (canvasId: string, panelId: string, trackId: string, curve: Omit<CurveOnTrack, 'instanceId'>) => void;
     setError: (error: string | null) => void;
     onCanvasCreated: (canvasId: string) => void;
     nextCanvasName: string;
 }) {
     const { handleDragOver, handleDragLeave, handleDrop } = useCanvasDragDrop({
-        surfaceRef, scrollRef, engineRef, curveMetadataByWellRef, activeCanvas: null, nextCanvasName, createCanvas, setActiveCanvas, setActiveWell, addTrack, updateTrackProperties, addCurveToTrack, setError, onCanvasCreated,
+        surfaceRef, scrollRef, engineRef, curveMetadataByWellRef, activeCanvas: null, nextCanvasName, createCanvas, setActiveCanvas, setActiveWell, addTrack, updateTrackProperties, updatePanelViewport, addCurveToTrack, setError, onCanvasCreated,
     });
     return (
         <div

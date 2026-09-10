@@ -31,6 +31,7 @@ export function useProjectBrowserDeleteActions(setDeleteConfirm: (v: DeleteConfi
             }
             else if (confirm.type === 'curve') url = `http://127.0.0.1:${port}/projects/curves/${confirm.id}`;
             else if (confirm.type === 'canvas') url = `http://127.0.0.1:${port}/canvases/${confirm.id}`;
+            else if (confirm.type === 'workflow') url = `http://127.0.0.1:${port}/workflow/instances/${confirm.id}`;
             else if (confirm.type === 'top' && confirm.depth !== undefined) url = `http://127.0.0.1:${port}/text-curve-data/${confirm.id}/${confirm.depth}`;
             else if (confirm.type === 'zone' && confirm.datasetId) {
                 const datasetRes = await fetch(`http://127.0.0.1:${port}/zones/datasets/${confirm.datasetId}`);

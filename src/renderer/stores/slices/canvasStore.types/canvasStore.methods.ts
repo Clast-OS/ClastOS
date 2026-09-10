@@ -33,6 +33,7 @@ export interface CanvasStateMethods {
     reorderCurveOnTrack: (canvasId: string, panelId: string, trackId: string, instanceId: string, direction: number) => void;
     applyCurveFill: (context: { panelId: string; track: Track; curve: CurveOnTrack }, fillType: string) => void;
     updateCurveProperties: (canvasId: string, panelId: string, trackId: string, instanceId: string, updates: Partial<CurveOnTrack>) => void;
+    retargetCurveProperties: (canvasId: string, panelId: string, trackId: string, instanceId: string, updates: Partial<CurveOnTrack>) => void;
     updateTrackProperties: (canvasId: string, panelId: string, trackId: string, updates: Partial<Track>) => void;
     updatePanelViewport: (canvasId: string, panelId: string, viewport: PanelViewport) => void;
     updatePrimaryViewport: (depthFrom: number, depthTo: number) => void;

@@ -29,6 +29,7 @@ export interface UserNodeParam {
   min?: string | number | null; max?: string | number | null
   options: string[]
   scope?: string | null; method?: string | null
+  endpoint?: 'min' | 'max' | null
 }
 
 export interface UserNodeMethod {
@@ -54,13 +55,25 @@ export interface UserNodeRecord {
 
 export interface UserNodeRunPayload { context?: Record<string, unknown>; inputs?: Record<string, unknown>; params?: Record<string, unknown>; timeout_seconds?: number }
 
+export interface UserNodePersistedCurveOutput {
+  type?: string
+  curve_id: string
+  curve_name: string
+  well_id: string
+  dataset_id: string
+  source_curve_id?: string | null
+  unit?: string | null
+  replaced_curve_id?: string | null
+  replaced_curve_ids?: string[]
+}
+
 export interface UserNodeRunResult {
   node_id: string
   status: 'done' | 'error' | 'invalid_output'
   outputs?: Record<string, unknown> | null; console?: string | null; traceback?: string | null
   duration_ms: number
   validation_errors: string[]
-  persisted_outputs: Record<string, unknown>[]
+  persisted_outputs: UserNodePersistedCurveOutput[]
 }
 
 export interface UserNodeContractPayload {

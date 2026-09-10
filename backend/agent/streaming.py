@@ -5,6 +5,7 @@ from pydantic_ai.messages import FunctionToolCallEvent, FunctionToolResultEvent
 from pydantic_ai.tools import DeferredToolRequests
 
 SsePush = Callable[[str, dict[str, Any]], Awaitable[None]]
+ToolResultHook = Callable[[str, Any], None]
 
 
 def approval_payload(requests: DeferredToolRequests) -> dict[str, Any] | None:
@@ -27,7 +28,7 @@ def _result_content(event: FunctionToolResultEvent) -> str:
     return json.dumps(data, default=str)
 
 
-def event_stream_handler(push: SsePush):
+def event_stream_handler(push: SsePush, on_tool_result: ToolResultHook | None = None):
     async def _handle(_ctx, event_stream: AsyncIterable[Any]) -> None:
         async for event in event_stream:
             if isinstance(event, FunctionToolCallEvent):
@@ -38,13 +39,15 @@ def event_stream_handler(push: SsePush):
                     "status": "started",
                 })
             if isinstance(event, FunctionToolResultEvent):
+                value = event.result.content if hasattr(event.result, "content") else event.result.model_response()
+                if on_tool_result:
+                    on_tool_result(event.result.tool_name, value)
                 await push("tool", {
                     "name": event.result.tool_name,
                     "tool_call_id": event.tool_call_id,
                     "content": _result_content(event),
                     "status": "completed",
                 })
-                value = event.result.content if hasattr(event.result, "content") else event.result.model_response()
                 if isinstance(value, dict) and value.get("ui_action"):
                     await push("ui_action", {k: v for k, v in value.items() if k != "ui_action"})
 

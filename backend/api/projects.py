@@ -6,6 +6,7 @@ from database.project_service import (
 )
 from database.connection import get_db
 from database.connection_project import set_active_project
+from services.workflow_library import list_saved_workflows
 from typing import Dict, Any
 from .projects_models import (
     ProjectCreateRequest, ProjectSettingsUpdateRequest, ProjectOpenRequest,
@@ -77,4 +78,5 @@ async def get_wells() -> Dict[str, Any]:
         "status": "success",
         "project_id": project[0] if project else None,
         "wells": get_wells_with_datasets(conn),
+        "workflows": list_saved_workflows() if project else [],
     }

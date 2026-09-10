@@ -1,6 +1,6 @@
-import { EntityPanel } from '../../workflow/components/EntityPanel'
-import { IntervalSelector } from '../../workflow/components/IntervalSelector'
-import { StatsBar } from '../../workflow/components/StatsBar'
+import { EntityPanel } from '../workflow/editor/components/EntityPanel'
+import { IntervalSelector } from '../workflow/editor/components/IntervalSelector'
+import { StatsBar } from '../workflow/editor/components/StatsBar'
 import type { useUserNodeOracle } from './useUserNodeOracle'
 
 interface Props {

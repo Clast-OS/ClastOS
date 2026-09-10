@@ -7,10 +7,20 @@ export const createBackendManager = (pythonExecutable: string, backendPath: stri
     let port = 0;
     let process: ChildProcess | null = null;
     let isRestarting = false;
+    let isStopping = false;
     const getPort = () => port;
+    const watch = (nextProcess: ChildProcess) => {
+        nextProcess.once('close', () => {
+            if (process === nextProcess) process = null;
+            if (isRestarting || isStopping) return;
+            void restart();
+        });
+    };
     const start = async (preferredPort?: number) => {
         const result = await startBackendProcess(pythonExecutable, backendPath, preferredPort);
         port = result.port; process = result.process;
+        isStopping = false;
+        watch(result.process);
     };
     const restart = async () => {
         if (isRestarting) return;
@@ -18,10 +28,15 @@ export const createBackendManager = (pythonExecutable: string, backendPath: stri
         try {
             const result = await restartBackendProcess(pythonExecutable, backendPath, store, port, process);
             port = result.port; process = result.process;
+            isStopping = false;
+            if (result.process) watch(result.process);
         } catch (error) {
             console.error(`Failed to restart Python backend: ${error instanceof Error ? error.message : String(error)}`);
         } finally { isRestarting = false; }
     };
-    const stop = () => { if (process) { process.kill(); process = null; } };
+    const stop = () => {
+        isStopping = true;
+        if (process) { process.kill(); process = null; }
+    };
     return { getPort, process, start, restart, stop };
 };

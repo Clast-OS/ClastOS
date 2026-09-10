@@ -20,6 +20,7 @@ interface UseCanvasKeyboardParams {
     pendingAdditiveSelectRef: React.RefObject<boolean>;
     createCanvas: (name: string) => string;
     setActiveCanvas: (canvasId: string) => void;
+    bindCanvasToView: (canvasId: string) => void;
     addTrack: (canvasId: string, panelId: string, insertIndex?: number) => string | null;
     addCurveToTrack: (canvasId: string, panelId: string, trackId: string, curve: Omit<CurveOnTrack, 'instanceId'>) => void;
     removeCurveFromTrack: (canvasId: string, panelId: string, trackId: string, instanceId: string) => void;
@@ -35,7 +36,7 @@ interface UseCanvasKeyboardParams {
 }
 
 export function useCanvasKeyboard(params: UseCanvasKeyboardParams) {
-    const { activeCanvas, activeCanvasId, activeDepthRange, canvases, zoneCreationTrackId, selectedTrackId, selectedTrack, selectedCurveContext, selectedCurveSubItem, cursorDepth, nextCanvasName, pendingAdditiveSelectRef, createCanvas, setActiveCanvas, addTrack, addCurveToTrack, removeCurveFromTrack, removeTrack, selectCurve, selectTrack, setZoneCreationExitPromptTrackId, closePropertiesPanel, updatePrimaryViewport, setIsJumpDepthOpen, setJumpDepthDraft, applyCurveFill } = params;
+    const { activeCanvas, activeCanvasId, activeDepthRange, canvases, zoneCreationTrackId, selectedTrackId, selectedTrack, selectedCurveContext, selectedCurveSubItem, cursorDepth, nextCanvasName, pendingAdditiveSelectRef, createCanvas, setActiveCanvas, bindCanvasToView, addTrack, addCurveToTrack, removeCurveFromTrack, removeTrack, selectCurve, selectTrack, setZoneCreationExitPromptTrackId, closePropertiesPanel, updatePrimaryViewport, setIsJumpDepthOpen, setJumpDepthDraft, applyCurveFill } = params;
 
     const handleCanvasKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (!activeCanvas) return;
@@ -47,7 +48,7 @@ export function useCanvasKeyboard(params: UseCanvasKeyboardParams) {
         const fullDepthFrom = activeDepthRange?.depthFrom ?? masterViewport.depthFrom;
         const fullDepthTo = activeDepthRange?.depthTo ?? masterViewport.depthTo;
 
-        if (handleCanvasShortcuts(event, { activeCanvas, activeCanvasId, canvases, selectedCurveContext, nextCanvasName, createCanvas, setActiveCanvas, addCurveToTrack })) return;
+        if (handleCanvasShortcuts(event, { activeCanvas, activeCanvasId, canvases, selectedCurveContext, nextCanvasName, createCanvas, setActiveCanvas, bindCanvasToView, addCurveToTrack })) return;
         if (handleCanvasActions(event, { activeCanvas, zoneCreationTrackId, selectedCurveContext, selectedCurveSubItem, selectedTrack, pendingAdditiveSelectRef, removeCurveFromTrack, removeTrack, selectCurve, selectTrack, setZoneCreationExitPromptTrackId, closePropertiesPanel, setIsJumpDepthOpen, addTrack, applyCurveFill })) return;
 
         const tracks = activeCanvas.panels.flatMap((p) => p.tracks);

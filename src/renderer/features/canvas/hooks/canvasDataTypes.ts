@@ -37,6 +37,12 @@ export interface DepthRangeResponse {
     depth_to: number;
 }
 
+export interface CanvasCurveRef {
+    curveId: string;
+    wellId: string;
+    deferMissingRemoval?: boolean;
+}
+
 export interface UseCanvasDataParams {
     activeCanvasId: string | null;
     activeCanvas: CanvasDocument | null;

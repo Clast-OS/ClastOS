@@ -8,7 +8,7 @@ interface CanvasViewportProps {
     surfaceRef: React.RefObject<HTMLDivElement | null>;
     scrollRef: React.RefObject<HTMLDivElement | null>;
     containerRef: React.RefObject<HTMLDivElement | null>;
-    canvasWidth: number;
+    canvasMinWidth: number;
     activeCanvas: CanvasDocument | null;
     trackLayoutItems: TrackLayoutItem[];
     isDragOver: boolean;
@@ -23,7 +23,7 @@ interface CanvasViewportProps {
 }
 
 export const CanvasViewport: React.FC<CanvasViewportProps> = ({
-    surfaceRef, scrollRef, containerRef, canvasWidth, activeCanvas, trackLayoutItems,
+    surfaceRef, scrollRef, containerRef, canvasMinWidth, activeCanvas, trackLayoutItems,
     isDragOver, onDragOver, onDragLeave, onDrop, onContextMenu, onKeyDown,
     onMouseDown, handleTrackResizeStart, zonesOverlay,
 }) => (
@@ -38,8 +38,8 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         onKeyDown={onKeyDown}
         onMouseDown={onMouseDown}
     >
-        <div ref={scrollRef} className="absolute inset-0 overflow-x-auto overflow-y-hidden">
-            <div className="relative h-full" style={{ width: `${canvasWidth}px` }}>
+        <div ref={scrollRef} className="absolute inset-0 overflow-x-scroll overflow-y-hidden">
+            <div className="relative h-full" style={{ width: '100%', minWidth: `${canvasMinWidth}px` }}>
                 <div ref={containerRef} className="absolute inset-0" />
                 {zonesOverlay}
                 {activeCanvas && trackLayoutItems.map((item) => (

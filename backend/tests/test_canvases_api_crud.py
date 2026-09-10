@@ -2,7 +2,7 @@
 import uuid
 
 
-def test_canvas_crud_round_trip(canvas_client):
+def test_canvas_crud_round_trip(canvas_client, canvas_db_transaction):
     canvas_id = str(uuid.uuid4())
     payload = {
         "canvas_id": canvas_id, "name": "Well Canvas 1",

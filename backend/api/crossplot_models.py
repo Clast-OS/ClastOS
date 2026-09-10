@@ -7,13 +7,17 @@ from pydantic import BaseModel, Field
 
 class ResolveCurveRequest(BaseModel):
     well_ids: list[str]
+    dataset_ids: list[str] = Field(default_factory=list)
     term: str
 
 
 class TrendlineClassicalRequest(BaseModel):
     well_ids: list[str]
+    dataset_ids: list[str] = Field(default_factory=list)
     x_curve: str
     y_curve: str
+    zone_dataset_name: Optional[str] = None
+    zone_names: list[str] = Field(default_factory=list)
     trendline_type: str
     degree: Optional[int] = None
     filters: list[dict] = Field(default_factory=list)
@@ -25,8 +29,11 @@ class TrendlineClassicalRequest(BaseModel):
 
 class TrendlineMLRequest(BaseModel):
     well_ids: list[str]
+    dataset_ids: list[str] = Field(default_factory=list)
     x_curve: str
     y_curve: str
+    zone_dataset_name: Optional[str] = None
+    zone_names: list[str] = Field(default_factory=list)
     filters: list[dict] = Field(default_factory=list)
     apply_to: str = "all"
     depths: Optional[list[str]] = None

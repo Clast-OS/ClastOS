@@ -48,11 +48,15 @@ def sanitize_canvas_json(conn, project_id: str, canvas_json: Dict[str, Any]) -> 
             curves = track.get("curves", []) if isinstance(track, dict) else []
             if not isinstance(curves, list):
                 curves = []
+            preserve_user_node_output = _is_user_node_output_track(track)
             sanitized_curves = [
                 curve for curve in curves
-                if isinstance(curve, dict) and curve.get("curveId") in valid_curve_ids and curve.get("wellId") in valid_well_ids
+                if isinstance(curve, dict) and (
+                    preserve_user_node_output
+                    or (curve.get("curveId") in valid_curve_ids and curve.get("wellId") in valid_well_ids)
+                )
             ]
-            if sanitized_curves or track_type in {"depth", "zones"}:
+            if sanitized_curves or track_type in {"depth", "zones"} or preserve_user_node_output:
                 sanitized_track = dict(track)
                 sanitized_track["curves"] = sanitized_curves
                 if track_type == "zones":
@@ -76,3 +80,10 @@ def sanitize_canvas_json(conn, project_id: str, canvas_json: Dict[str, Any]) -> 
 
     sanitized["panels"] = sanitized_panels
     return sanitized
+
+
+def _is_user_node_output_track(track: Any) -> bool:
+    if not isinstance(track, dict):
+        return False
+    meta = track.get("meta")
+    return isinstance(meta, dict) and isinstance(meta.get("userNodeWellCanvasOutputBinding"), dict)

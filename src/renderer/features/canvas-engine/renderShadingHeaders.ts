@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import type { RenderTrack } from './types';
-import { readableTextColor } from './curveTrackUtils';
+import { readableTextColor, resolvePixiColor } from './curveTrackUtils';
 import type { HeaderTemplateConfig } from './curveTrackUtils';
 
 export function renderShadingHeaders(
@@ -10,7 +10,7 @@ export function renderShadingHeaders(
     startRowY: number,
 ): number {
     const activeShadings = track.curves
-        .filter((c) => c.fill && c.fill.mode !== 'none')
+        .filter((c) => c.fill && c.fill.mode !== 'none' && !c.meta?.userNodeWellCanvasGuide)
         .sort((left, right) => {
             const leftOrder = left.fill?.order ?? Number.MAX_SAFE_INTEGER;
             const rightOrder = right.fill?.order ?? Number.MAX_SAFE_INTEGER;
@@ -20,8 +20,8 @@ export function renderShadingHeaders(
     let currentRowY = startRowY;
     activeShadings.forEach((curve) => {
         const fill = curve.fill!;
-        const posColor = Number.parseInt((fill.positiveColor ?? fill.color ?? curve.color).replace('#', ''), 16);
-        const negColor = Number.parseInt((fill.negativeColor ?? fill.color ?? curve.color).replace('#', ''), 16);
+        const posColor = resolvePixiColor(fill.positiveColor ?? fill.color ?? curve.color);
+        const negColor = resolvePixiColor(fill.negativeColor ?? fill.color ?? curve.color);
         const fillOpacity = Math.min(0.6, (fill.opacity ?? 0.2) + 0.2);
         const labelColor = readableTextColor(posColor);
         const shadeBlock = new PIXI.Graphics();

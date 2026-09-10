@@ -1,7 +1,9 @@
 """Loading service — project resolution and duplicate well detection."""
 from typing import Optional
+
 from database.connection import get_db
 from database.connection_project import get_active_project
+from services.service_errors import ActiveProjectRequiredError, DatabaseLockError
 
 
 def resolve_project(request_path: Optional[str]) -> str:
@@ -11,13 +13,11 @@ def resolve_project(request_path: Optional[str]) -> str:
         active = get_active_project()
         project_path = active.get("project_path") if active else None
     if not project_path:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=400, detail="No project is open.")
+        raise ActiveProjectRequiredError("No project is open.")
     try:
         get_db.get_connection()
     except Exception as e:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=500, detail=f"Database lock error: {str(e)}")
+        raise DatabaseLockError(f"Database lock error: {str(e)}") from e
     return project_path
 
 

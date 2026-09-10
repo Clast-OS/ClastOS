@@ -36,10 +36,11 @@ export class CurveTrack {
         const template = HEADER_TEMPLATES[this.currentTrack.headerTemplate ?? 'classic'];
         if (localY <= HEADER_HEIGHT) {
             if (localY < template.rowStart) return { curveInstanceId: null, trackId: this.currentTrack.trackId };
-            const activeShadings = this.currentTrack.curves.filter((c) => c.fill && c.fill.mode !== 'none').sort((a, b) => (a.fill?.order ?? Number.MAX_SAFE_INTEGER) - (b.fill?.order ?? Number.MAX_SAFE_INTEGER) || a.instanceId.localeCompare(b.instanceId));
+            const activeShadings = this.currentTrack.curves.filter((c) => c.fill && c.fill.mode !== 'none' && !c.meta?.userNodeWellCanvasGuide).sort((a, b) => (a.fill?.order ?? Number.MAX_SAFE_INTEGER) - (b.fill?.order ?? Number.MAX_SAFE_INTEGER) || a.instanceId.localeCompare(b.instanceId));
             const shadingAreaHeight = activeShadings.length * 21;
             if (localY < template.rowStart + shadingAreaHeight) return { curveInstanceId: activeShadings[Math.floor((localY - template.rowStart) / 21)]?.instanceId ?? null, trackId: this.currentTrack.trackId, subItem: 'shading' };
-            return { curveInstanceId: this.currentTrack.curves[Math.floor((localY - (template.rowStart + shadingAreaHeight)) / template.rowHeight)]?.instanceId ?? null, trackId: this.currentTrack.trackId, subItem: 'curve' };
+            const headerCurves = this.currentTrack.curves.filter((curve) => !curve.meta?.userNodeWellCanvasGuide);
+            return { curveInstanceId: headerCurves[Math.floor((localY - (template.rowStart + shadingAreaHeight)) / template.rowHeight)]?.instanceId ?? null, trackId: this.currentTrack.trackId, subItem: 'curve' };
         }
         let nearestCurveId: string | null = null, nearestDistance = Number.POSITIVE_INFINITY;
         this.renderedPoints.forEach((points, instanceId) => {

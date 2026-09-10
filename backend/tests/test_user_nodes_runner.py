@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from services.user_nodes import subprocess_runner
 from tests.test_user_nodes_registry import _write_node
 from tests.workflow_fixtures import workflow_client  # noqa: F401
 
@@ -77,3 +78,69 @@ def test_user_node_run_rejects_inactive_node(workflow_client, tmp_path, monkeypa
 
     assert res.status_code == 400
     assert "inactive" in res.json()["detail"]
+
+
+def test_user_node_runner_reuses_warm_worker(tmp_path, monkeypatch):
+    script = tmp_path / "logic.py"
+    script.write_text("def run(context, inputs, params):\n    return {'summary': {'ok': True}}\n", encoding="utf-8")
+    subprocess_runner.close_python_workers()
+    original = subprocess_runner.subprocess.Popen
+    starts = 0
+
+    def tracked_popen(*args, **kwargs):
+        nonlocal starts
+        starts += 1
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(subprocess_runner.subprocess, "Popen", tracked_popen)
+    first = subprocess_runner.run_python(str(script), "run", {}, 1)
+    second = subprocess_runner.run_python(str(script), "run", {}, 1)
+    subprocess_runner.close_python_workers()
+
+    assert first["status"] == "done"
+    assert second["status"] == "done"
+    assert starts == 1
+
+
+def test_user_node_runner_reuses_loaded_module(tmp_path):
+    counter = tmp_path / "count.txt"
+    script = tmp_path / "logic.py"
+    script.write_text(
+        "from pathlib import Path\n"
+        f"COUNT = Path({str(counter)!r})\n"
+        "current = int(COUNT.read_text() or '0') if COUNT.exists() else 0\n"
+        "COUNT.write_text(str(current + 1), encoding='utf-8')\n"
+        "def run(context, inputs, params):\n"
+        "    return {'summary': {'ok': True}}\n",
+        encoding="utf-8",
+    )
+    subprocess_runner.close_python_workers()
+    first = subprocess_runner.run_python(str(script), "run", {}, 1)
+    second = subprocess_runner.run_python(str(script), "run", {}, 1)
+    subprocess_runner.close_python_workers()
+
+    assert first["status"] == "done"
+    assert second["status"] == "done"
+    assert counter.read_text(encoding="utf-8") == "1"
+
+
+def test_user_node_runner_warm_preloads_module(tmp_path):
+    counter = tmp_path / "warm_count.txt"
+    script = tmp_path / "logic.py"
+    script.write_text(
+        "from pathlib import Path\n"
+        f"COUNT = Path({str(counter)!r})\n"
+        "current = int(COUNT.read_text() or '0') if COUNT.exists() else 0\n"
+        "COUNT.write_text(str(current + 1), encoding='utf-8')\n"
+        "def run(context, inputs, params):\n"
+        "    return {'summary': {'ok': True}}\n",
+        encoding="utf-8",
+    )
+    subprocess_runner.close_python_workers()
+    warmed = subprocess_runner.warm_python(str(script), "run", 1)
+    result = subprocess_runner.run_python(str(script), "run", {}, 1)
+    subprocess_runner.close_python_workers()
+
+    assert warmed["status"] == "done"
+    assert result["status"] == "done"
+    assert counter.read_text(encoding="utf-8") == "1"

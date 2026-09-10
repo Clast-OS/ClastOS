@@ -3,7 +3,13 @@ import type { CanvasPixiSetup } from './canvasPixiTypes';
 
 export function setupCanvasPixi(container: HTMLDivElement): CanvasPixiSetup {
     const app = new PIXI.Application({ width: container.clientWidth, height: container.clientHeight, backgroundColor: 0x0F1117, antialias: true, resolution: window.devicePixelRatio || 1, autoDensity: true });
-    container.appendChild(app.view as HTMLCanvasElement);
+    const view = app.view as HTMLCanvasElement;
+    view.style.position = 'absolute';
+    view.style.inset = '0';
+    view.style.width = '100%';
+    view.style.height = '100%';
+    view.style.display = 'block';
+    container.appendChild(view);
     const depthTrackContainer = new PIXI.Container();
     app.stage.addChild(depthTrackContainer);
     const selectionGraphics = new PIXI.Graphics();

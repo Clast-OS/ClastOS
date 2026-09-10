@@ -1,446 +1,450 @@
 # AGENTS.md — ClastOS Agent Constitution
 
 This file is read by all AI coding agents working on this repository.
-Follow every instruction here. Do not deviate without explicit instruction.
+Follow every instruction here. If this file conflicts with the live codebase,
+prefer the live codebase and update this file as part of the task.
+
+Conflict precedence:
+- Product Bible wins for product behavior, domain interpretation, data model,
+  and petrophysics invariants.
+- Live code wins for current placement, imports, tooling, and local patterns.
+- If both disagree in a way that changes behavior, flag it before editing.
 
 ---
 
 ## What ClastOS Is
 
-ClastOS is an open-source petrophysics operating system — a local-first,
+ClastOS is an open-source petrophysics operating system: a local-first,
 AI-native desktop application for well log interpretation, data management,
-and subsurface analysis. Built as an Electron app with a React/TypeScript
-frontend and a Python backend.
+and subsurface analysis. It is built as an Electron app with a React and
+TypeScript renderer plus a Python backend.
 
-Full product specification: docs/ProductBible.md
-Read it before touching any data model, UI, or architecture decision.
-Every decision in that document is locked. Do not introduce alternatives
-without flagging them explicitly.
+Full product specification: `docs/ProductBible.md`
+
+Product and domain constraints from the Product Bible are still authoritative.
+Do not invent alternative product behavior silently. If the current codebase
+and the Product Bible disagree, flag it explicitly.
 
 ---
 
 ## How to Start Every Session
 
-Do these steps in order. Do not skip any.
+Do these steps in order. Do not skip them.
 
-1. Read this file completely
+1. Read this file completely.
+2. Read `docs/CODEMAP.md` if the task touches architecture, routing, stores,
+   workflows, or backend domains.
+3. Read the relevant Product Bible sections before changing data model, UI
+   behavior, workflows, or interpretation logic.
+4. Inspect the nearby code and tests before editing.
+5. Only then write code.
 
+## Repository Exploration Rules
 
-5. Only then write code
+Do not use `find`, `ls`, or `cat` to explore the codebase.
 
-## Do NOT use find, ls, or cat to explore the codebase.
+Use:
+- `rg --files` for file discovery
+- `rg` for text search
+- `sed -n` or `nl -ba | sed -n` for file reads
+
+When documentation and the code disagree, trust the code first and then fix
+the documentation.
+
+Run `git status --short` before editing and again before final handoff. If
+another change overlaps files you need to edit, inspect it and work with it.
+Ask only if the overlap makes the task ambiguous or unsafe.
 
 ---
 
 ## Technology Stack
 
 Frontend:
-- Electron (application shell)
-- React 18 + TypeScript
-- shadcn/ui (component library)
-- Tailwind CSS (utility classes only — no custom CSS unless necessary)
-- Pixi.js (canvas rendering — WebGL)
-- React Flow (workflow graph)
-- Zustand (state management)
-
-### Zustand Rules (MANDATORY)
-
-1. **Always use selectors** when consuming stores. Never call `useXxxStore()`
-   without a selector argument. The ESLint rule `no-restricted-syntax` enforces this.
-   ```typescript
-   // WRONG — subscribes to ALL state changes, causes unnecessary re-renders:
-   const { currentView, setCurrentView } = useAppStore();
-
-   // CORRECT — single field:
-   const currentView = useAppStore((s) => s.currentView);
-
-   // CORRECT — multiple fields:
-   import { useShallow } from 'zustand/react/shallow';
-   const { currentView, setCurrentView } = useAppStore(
-     useShallow((s) => ({ currentView: s.currentView, setCurrentView: s.setCurrentView }))
-   );
-   ```
-
-2. **Never define React components inside other components.** Inner function
-   components get a new reference on every render, causing React to unmount/remount
-   them. This silently cancels browser-native drag operations and breaks interactive
-   flows. Always define components in their own files.
-
-3. **Run before every commit:**
-   ```bash
-   npm run typecheck && npm run lint && npm run test
-   ```
+- Electron
+- React 19 + TypeScript
+- Zustand 5
+- Tailwind CSS
+- Pixi.js
+- `@xyflow/react`
+- FlexLayout
+- Lucide React
 
 Backend:
 - Python 3.11+
-- DuckDB (embedded database — no server)
-- FastAPI (local API server)
-- numpy / scipy / sklearn (computation)
+- FastAPI
+- DuckDB
+- numpy / scipy / sklearn
 
 Package managers:
-- npm for frontend
-- pip --break-system-packages, or uv, for Python
+- `npm` for frontend
+- `uv` or `pip --break-system-packages` for Python
+
+### Zustand Rules (MANDATORY)
+
+1. Always use selectors when consuming stores. Never call `useXxxStore()`
+   without a selector argument.
+
+2. Prefer `useShallow(...)` when selecting multiple values from the same store.
+
+3. Never define React components inside other components. Define them at module
+   scope or in their own files.
+
+4. Feature state may live in feature-local stores or shared store slices.
+   Follow the existing pattern in the area you are touching instead of forcing
+   a move.
 
 ---
 
-## Project Structure (canonical — always matches CODEMAP.md)
+## Current Architecture (authoritative)
 
-```
-/clastos/
-  /src/
-    /main/                      <- Electron main process
-    /renderer/
-      /features/                <- ONE FOLDER PER PRODUCT FEATURE
-        /crossplot/
-          CrossplotEngine.ts    <- Pixi.js rendering only
-          CrossplotPanel.tsx    <- UI only
-          crossplotStore.ts     <- state only
-          crossplotApi.ts       <- fetch calls only
-          types.ts              <- interfaces
-          index.ts              <- public exports only
-          /templates/           <- one file per chart template
-          /filters/             <- one file per filter type
-          /trendlines/          <- one file per trendline type
-        /wellCanvas/
-          CanvasEngine.ts
-          WellCanvasView.tsx
-          canvasStore.ts
-          canvasApi.ts
-          types.ts
-          index.ts
-          /trackTypes/          <- one file per track type
-          /fills/               <- one file per fill type
-        /workflow/
-          WorkflowView.tsx
-          workflowStore.ts
-          types.ts
-          registry.ts
-          index.ts
-          /nodes/               <- one file per node type
-            /source/
-            /qc/
-            /petrophysics/
-            /ml/
-            /visualization/
-            /output/
-      /components/              <- shared UI components only
-      /views/                   <- top-level view shells (thin wrappers)
-      /lib/                     <- backendClient.ts, utils.ts
-      /stores/                  <- global stores only:
-                                   appStore, projectStore,
-                                   authStore, loadingStore
-                                   Feature stores live in /features/
-  /backend/
-    /api/                       <- THIN ROUTES ONLY (max 20 lines per route)
-    /services/                  <- business logic, knows DuckDB, not FastAPI
-    /petrophysics/              <- PURE FUNCTIONS, numpy in/out, no IO
-      /crossplot_templates/     <- one file per chart template
-      /equations/
-        /vshale/                <- one file per equation
-        /porosity/
-        /saturation/
-        /permeability/
-        /depth_shift/
-      /qc/                      <- one file per QC check
-    /loaders/                   <- LAS, DLIS parsers
-    /database/                  <- schema, connection, migrations
-    /vault/                     <- immutable file store
-  /docs/
-    ProductBible.md
-    /api_contracts/             <- endpoint contracts (backend to frontend)
-```
+This repository is a hybrid of feature-domain frontend code and domain-based
+backend code. Treat this section as authoritative for new work.
 
----
+Frontend:
+- `src/main/` contains Electron main-process code.
+- `src/renderer/features/` contains feature domains such as `app`, `agent`,
+  `canvas`, `canvas-engine`, `crossplot`, `import-wizard`,
+  `project-browser`, `user-nodes`, `wellCanvas`, and `workflow`.
+- `src/renderer/shared/` contains shared stores, events, and common types.
+- `src/renderer/stores/` contains cross-feature stores and store slices.
+- `src/renderer/components/` and `src/renderer/views/` still exist and are
+  part of the live app. Do not force migrations unless the task requires it.
+- `DesignerUX/` is a separate Vite/React design sandbox. Treat it as prototype
+  and UX exploration code unless a task explicitly says to promote changes into
+  the production Electron app.
 
-## Three-Layer Architecture (mandatory)
+Backend:
+- `backend/api/` contains FastAPI entrypoints plus route subpackages.
+- `backend/services/` contains business logic and database-backed operations.
+- `backend/workflow/` is a first-class subsystem for workflow contracts,
+  manifests, validation, execution, and runtime behavior.
+- `backend/agent/` is a first-class subsystem for chat, approvals, providers,
+  tool runtime, and thread state.
+- `backend/database/` contains schema, connection helpers, tables, and project
+  entity helpers.
+- `backend/petrophysics/` contains pure or mostly pure interpretation logic,
+  equations, templates, and trendline logic.
+- `backend/loaders/` contains import and parsing logic.
+- `backend/vault/` contains file-vault behavior.
 
-Every piece of backend code belongs in exactly one layer.
-Wrong layer = bug, not style issue.
+### Architecture Rules
 
-LAYER 1 — backend/petrophysics/
-  Pure science. No FastAPI. No DuckDB. No IO of any kind.
-  Inputs/outputs: numpy arrays or plain Python dicts.
-  Must be independently testable with zero app context.
+1. Prefer these boundaries for new code:
+   - `backend/petrophysics/`: pure scientific computation, no FastAPI, no
+     project IO.
+   - `backend/services/`: business logic and project/database orchestration.
+   - `backend/api/`: request validation, response mapping, and thin route glue.
 
-LAYER 2 — backend/services/
-  Business logic. Knows DuckDB. Does NOT know FastAPI.
-  Calls petrophysics for computation.
-  Never imports from fastapi. Never uses Request/Response types.
+2. `backend/workflow/` and `backend/agent/` are allowed to have their own
+   internal architecture. Do not force them into the petrophysics/services/api
+   model when that hurts clarity.
 
-LAYER 3 — backend/api/
-  Routes only. Validate request. Call service. Return response.
-  Maximum 20 lines per route function.
-  No SQL. No numpy. No computation of any kind.
+3. Thin routes are preferred, but legacy route modules exist. When touching
+   a legacy file, improve the local design if practical. Do not perform broad
+   drive-by refactors unless the task is specifically architectural cleanup.
 
-  CORRECT — thin route:
-    @router.post("/crossplot/trendline/classical")
-    async def classical_trendline(req: TrendlineRequest):
-        data = crossplot_service.get_data(req.well_ids, req.x_curve)
-        result = regression.fit_trendline(data["x"], data["y"], req.type)
-        return result
+4. New modules should be placed where neighboring code already lives. Do not
+   relocate working code only to satisfy a theoretical folder layout.
 
-  WRONG — fat route (never do this):
-    @router.post("/...")
-    async def handler(req):
-        conn = get_connection()
-        rows = conn.execute("SELECT ...").fetchall()
-        x = np.array([r[0] for r in rows])
-        ... 60 more lines of computation ...
+5. `docs/CODEMAP.md` is a helpful snapshot, not a source of truth when it
+   becomes stale.
 
-A route longer than 20 lines = logic that belongs in a service.
-Move it before committing.
+6. Update `docs/CODEMAP.md` when adding, removing, or renaming API endpoints,
+   stores, major services, workflow nodes, agent tools, or database tables.
+
+### Backend Import Direction
+
+Preferred dependency direction:
+- `backend/api/` imports service or subsystem facades.
+- `backend/services/` may import `backend/database/` and `backend/petrophysics/`.
+- `backend/petrophysics/` must not import FastAPI, app services, project state,
+  or database code.
+- `backend/workflow/` and `backend/agent/` may use internal modules, but other
+  subsystems should depend on their public service/facade modules when possible.
+
+Services should not import FastAPI request/response types. If API-specific
+translation is needed, keep it in `backend/api/`.
 
 ---
 
-## Registry Pattern (mandatory for all extensible features)
+## Registry and Discovery Rules
 
-Every discrete unit of domain knowledge is a self-contained file
-exporting one named object. Discovery is automatic.
-Adding a new item = adding one file. Zero other changes.
+Use automatic discovery where the codebase already uses it.
 
-BACKEND — each file exports one EQUATION, TEMPLATE, or NODE object:
+Examples in the current repo:
+- frontend workflow node discovery via `import.meta.glob(...)`
+- frontend template/feature registries that already glob modules
+- backend petrophysics registries that use `pkgutil` discovery
 
-  # backend/petrophysics/equations/vshale/larionov_old.py
-  from dataclasses import dataclass
-  import numpy as np
-
-  @dataclass
-  class VshaleEquation:
-      id: str
-      name: str
-      description: str
-      reference: str
-
-  EQUATION = VshaleEquation(
-      id="vshale_larionov_old",
-      name="Larionov (1969) Old Rock",
-      description="For consolidated/older formations.",
-      reference="Larionov, 1969"
-  )
-
-  def compute(gr: np.ndarray, gr_clean: float,
-              gr_shale: float) -> np.ndarray:
-      igr = np.clip((gr - gr_clean) / (gr_shale - gr_clean), 0, 1)
-      return 0.33 * (2 ** (2 * igr) - 1)
-
-BACKEND __init__.py — auto-discovers all files in folder:
-
-  import pkgutil, importlib
-  from pathlib import Path
-  _registry: dict = {}
-  for _, name, _ in pkgutil.iter_modules([str(Path(__file__).parent)]):
-      if name.startswith("_"): continue
-      mod = importlib.import_module(f"backend.petrophysics.equations.vshale.{name}")
-      if hasattr(mod, "EQUATION"): _registry[mod.EQUATION.id] = mod
-  def get_all(): return list(_registry.values())
-  def get_by_id(eq_id): return _registry.get(eq_id)
-
-FRONTEND — each file exports one template/node/filter/trendline:
-
-  // src/renderer/features/crossplot/templates/neutron_density_slb.ts
-  export const template: CrossplotTemplate = {
-    id: 'neutron_density_slb',
-    name: 'Neutron-Density (SLB Limestone Matrix)',
-    vendor: 'SLB',
-    xQuantityType: 'neutron_porosity',
-    yQuantityType: 'bulk_density',
-    xAxis: { min: 0.45, max: -0.15, reversed: true, log: false },
-    yAxis: { min: 2.95, max: 1.95, reversed: true, log: false },
-    referenceLines: [
-      { name: 'Sandstone', color: '#F59E0B', style: 'solid',
-        points: [{ x: -0.02, y: 2.65 }, { x: 0.38, y: 1.99 }] },
-      { name: 'Limestone', color: '#94A3B8', style: 'solid',
-        points: [{ x: -0.08, y: 2.71 }, { x: 0.42, y: 1.96 }] },
-      { name: 'Dolomite',  color: '#06B6D4', style: 'solid',
-        points: [{ x: 0.02,  y: 2.87 }, { x: 0.42, y: 2.32 }] }
-    ]
-  }
-
-FRONTEND index.ts — auto-discovers all files in folder:
-
-  const modules = import.meta.glob('./*.ts', { eager: true })
-  const registry = new Map<string, CrossplotTemplate>()
-  for (const path in modules) {
-    const mod = modules[path] as any
-    if (mod.template) registry.set(mod.template.id, mod.template)
-  }
-  export const getAll = () => Array.from(registry.values())
-  export const getById = (id: string) => registry.get(id)
-  export const getForAxes = (x: string, y: string) =>
-    getAll().filter(t => t.xQuantityType === x && t.yQuantityType === y)
-
-RULE: A new contributor adding an equation, template, or node
-touches exactly ONE file. More than one file = wrong architecture.
+Rules:
+1. If a feature already uses auto-discovery, preserve it.
+2. If a feature uses an explicit registry today, update the registry instead of
+   inventing a second discovery mechanism.
+3. Do not claim that every new item must touch exactly one file. Some live
+   systems require a registry update, tests, schema wiring, or manifest wiring.
 
 ---
 
-## File Size Rules (non-negotiable)
+## File Size and Composition Rules
 
-Maximum 80 lines per file. No exceptions.
-A file exceeding 80 lines must be split before committing.
+Favor cohesion over arbitrary line counts.
 
-Every file exports exactly ONE of:
-  - One pure function (equation, filter, QC check)
-  - One class (engine, service)
-  - One config object (template, preset, default)
-  - One React component
-  - One Zustand store slice
+Guidelines:
+- Prefer under 120 lines for simple components, hooks, helper modules, and
+  route files.
+- Prefer under 200 lines for orchestrators, stores, and service modules.
+- Split a file when it has multiple responsibilities, unrelated exports, or is
+  getting hard to review and test.
+- Do not split files solely to satisfy an arbitrary number if the result makes
+  navigation worse.
 
-Only registry discovery files (__init__.py and index.ts) are
-exempt from the 80-line rule.
+Composition rules:
+- One primary responsibility per file.
+- Helper functions, local types, and tiny colocated utilities are allowed when
+  they support that primary responsibility.
+- Registry files and package entrypoints may export multiple items.
 
 ---
 
 ## Data Model Rules (mandatory)
 
-- One unit system per project ('ft' or 'm') in projects.unit_system.
-  All data converted on load. Originals in _original columns.
-  Never hardcode meters. Never do runtime unit conversion.
+- One unit system per project (`ft` or `m`) in `projects.unit_system`.
+  All data converted on load. Originals belong in `_original` columns.
+  Never hardcode meters. Never do ad hoc runtime unit conversion.
 - Five-step null resolution pipeline on every loaded curve.
-  Never silently drop values. Flag with quality_flag.
-  Gaps go to depth_gaps table. Never insert phantom rows.
-  Check null_value_registry and curve_type_ranges before writing.
+  Never silently drop values. Flag with `quality_flag`.
+  Gaps go to `depth_gaps`. Never insert phantom rows.
 - Curves attach to wells through datasets only. Never directly.
-- curve_data has exactly seven columns:
-  curve_id, depth, depth_original, value, value_original,
-  unit_original, quality_flag. Do not add columns.
-- audit_log is append-only. Never UPDATE or DELETE it.
-- All IDs are UUIDs. Never integer auto-increment.
-- Every user-created table has is_active (soft delete).
-  Production data (lifecycle_stage='production') must never be hard-deleted.
-  Test/temporary data (lifecycle_stage='test' or 'trash') may be hard-deleted
-  by the janitor service after retention policy expiry.
-  Janitor-deleted rows must be logged to audit_log before removal.
+- `curve_data` has exactly seven columns:
+  `curve_id, depth, depth_original, value, value_original, unit_original,
+  quality_flag`
+- `audit_log` is append-only. Never `UPDATE` or `DELETE` it.
+- All IDs are UUIDs. Never introduce integer auto-increment IDs for domain
+  entities.
+- Every user-created table should support soft deletion with `is_active`
+  unless the table is explicitly append-only.
+
+When changing schema or persistence logic, inspect nearby tests first.
+
+### Project Database Rules
+
+- DuckDB remains the only database engine.
+- Keep app/global database concerns separate from active project database
+  concerns. Follow existing connection helpers instead of opening new ad hoc
+  connections.
+- Project data belongs in project DuckDB files or project folders, not browser
+  storage.
+- Schema changes need migration/update logic and tests that open real DuckDB
+  connections when persistence behavior changes.
+- Never commit local project databases, WAL files, real LAS/DLIS data, or
+  derived well-data exports.
+
+### User Node Rules
+
+- Project `UserNodes/` artifacts are user-authored and contract-driven.
+- Do not hardcode project user nodes into core registries.
+- When making user nodes agent-runnable, update the `.node.json` contract and
+  validation/runtime path rather than bypassing the contract system.
+- Preserve user-authored files unless the task explicitly asks to edit them.
 
 ---
 
 ## UI Rules (mandatory)
 
-- No apply buttons. All changes render in real time.
-- Toolbar contains exactly four items. Do not add more.
-- Depth track is always leftmost. Cannot be deleted or moved.
-- Agent output is always #8B5CF6 (agent purple).
-  Never use for anything not AI-generated.
-- Interface text: Inter. Numerical/data values: JetBrains Mono.
-- Border radius: 6px on all components.
-- Spacing: multiples of 4px only.
+- No apply buttons for ordinary parameter changes. Changes should render live
+  unless the action is destructive, long-running, or explicitly confirmatory.
+- Preserve the current toolbar information architecture. Do not add or remove
+  top-level toolbar actions casually.
+- Depth track is always leftmost. Do not make it deletable or reorderable.
+- Agent output is always `#8B5CF6`. Never use that color for non-agent output.
+- Interface text uses Inter. Numerical/data values use JetBrains Mono.
+- Border radius is 6px across the product unless an existing local pattern
+  clearly differs.
+- Spacing should stay on a 4px grid.
+
+Tailwind is the default styling path, but custom CSS is allowed when needed
+for theme tokens, global typography, and third-party library overrides.
 
 ---
 
 ## Code Style Rules
 
-- TypeScript strict mode. No `any` without explicit written justification.
-- All React components are functional. No class components.
-- No prop drilling more than two levels. Use Zustand.
-- Async operations have loading states (skeleton screens, never spinners).
-- Error states show plain-English messages. No raw error codes to users.
-- Every function touching the database wrapped in try/catch.
-- Python type hints on all function signatures.
+- TypeScript strict mode is required.
+- Do not introduce `any` unless you document why the type cannot be expressed
+  reasonably in the local code.
+- All React components are functional.
+- Avoid prop drilling beyond two levels; prefer Zustand, context, or local
+  composition patterns already used in the feature.
+- Async operations need user-visible loading and error states.
+- Prefer skeletons, committed-state placeholders, or inline status over
+  spinners where the existing UX already follows that pattern.
+- Error states shown to users must be plain English.
+- Database boundary code should catch and translate failures into typed errors
+  or plain-English API responses. Do not leak raw internal exceptions to users.
+- Python function signatures should have type hints.
 
 ---
 
 ## OSDU and PWLS Rules
 
-- aliases builtin entries from PWLS JSON only. Never add manually.
-- PWLS source: github.com/OSdu/PWLS — sync on app update.
-- Every PWLS alias stores pwls_property_id and pwls_tool_class.
-- source values: pwls / user_defined / community / file_declared.
-  Never 'builtin'.
+- Alias builtin entries from PWLS JSON only. Never add them manually.
+- PWLS source: `github.com/OSdu/PWLS`
+- Every PWLS alias stores `pwls_property_id` and `pwls_tool_class`.
+- Valid `source` values: `pwls`, `user_defined`, `community`, `file_declared`
+- Never use `builtin` as a `source` value.
 - Do not rename internal fields to match OSDU WKS names.
-- Do not build OSDU ingestion in Phase 1 or 2. Phase 3 only.
+- Do not build OSDU ingestion in Phase 1 or 2.
 
 ---
 
 ## Curve Display Rules (D-116 to D-122)
 
-- All curve colors from ClastOS palette system. No arbitrary hex.
+- All curve colors come from the ClastOS palette system. No arbitrary curve
+  colors in product logic.
 - Color assignment order:
-  1. Lookup pwls_property_id → overlay_group
-  2. First curve on track: primary color for that group
-  3. Same group addition: next palette slot
-  4. Different type addition: that type's primary color
-  5. Exhausted: cycle at 60% opacity
-- Resistivity depth sequence (D-118):
-  deep=#EF4444, medium=#F97316, shallow=#EAB308. Always.
-- NPHI: always reversed 0.45 to -0.15. Never forward.
-- DT: always reversed 140 to 40. Never forward.
-- RHOB and NPHI always on same panel in auto-layout (D-121).
-- Resistivity always log 0.2-2000 by default (D-116).
-- curve_display_defaults is the only source of truth for defaults.
-  Never hardcode scale values in components.
+  1. Lookup `pwls_property_id -> overlay_group`
+  2. First curve on track uses that group’s primary color
+  3. Same-group additions use the next palette slot
+  4. Different-type additions use that type’s primary color
+  5. Exhausted palettes cycle at 60% opacity
+- Resistivity depth sequence:
+  `deep=#EF4444`, `medium=#F97316`, `shallow=#EAB308`
+- NPHI is always reversed `0.45 -> -0.15`
+- DT is always reversed `140 -> 40`
+- RHOB and NPHI stay on the same panel in auto-layout
+- Resistivity defaults to log `0.2 -> 2000`
+- `curve_display_defaults` is the source of truth for display defaults.
+  Do not hardcode scale defaults in UI components.
 
 ---
 
 ## Innovation Rules (D-122)
 
-Permitted — implement and add comment block:
-  // [INNOVATION] What this does
-  // Rationale: Why better than standard approach
-  // Flag: Review requested — ProductBible D-122
-  // Alternative: What the standard approach would have been
+Permitted innovation must include a comment block:
 
-Forbidden — never:
-- Change primary color assignments (GR=green, RT=red, etc.)
+```ts
+// [INNOVATION] What this does
+// Rationale: Why better than standard approach
+// Flag: Review requested — ProductBible D-122
+// Alternative: What the standard approach would have been
+```
+
+Never:
+- Change primary color assignments casually
 - Separate RHOB and NPHI in auto-layout
-- Change reversed scales for NPHI and DT
-- Modal dialogs for curve configuration
-- Loading spinners on canvas
+- Change reversed scales for NPHI or DT
+- Introduce modal-heavy curve configuration without explicit product direction
+- Introduce canvas loading spinners when the current pattern avoids them
 
 ---
 
 ## What Not to Build
 
 - No new databases. DuckDB only.
-- No servers requiring separate installation.
-- No localStorage or sessionStorage (not in Electron renderer).
-- No CSS frameworks other than Tailwind.
-- No icon libraries other than Lucide.
-- No UI component libraries other than shadcn/ui.
+- No servers that require separate installation.
+- No `localStorage` or `sessionStorage` in the renderer.
+- No icon libraries other than Lucide unless explicitly approved.
+- No additional UI component library unless explicitly approved.
+
+---
+
+## Generated File and Artifact Hygiene
+
+Do not edit or stage generated/local artifacts unless the task is specifically
+about cleanup, build output, or packaging.
+
+Examples:
+- `__pycache__/`, `*.pyc`, `.coverage`, `htmlcov/`, `.pytest_cache/`
+- `node_modules/`, `dist/`, `out/`, build bundles
+- `.DS_Store`, IDE folders, logs, temp files
+- `*.duckdb`, `*.duckdb.wal`, `project.lock`
+- real `*.las`, `*.dlis`, exports, and reports
+
+If such files appear in `git status`, leave them alone unless you created them
+and cleanup is safe.
 
 ---
 
 ## Testing Rules
 
-- Every loader function has unit tests with edge cases.
-- Every DuckDB operation has integration tests.
-- Every UI component has at minimum a render test.
-- Test files next to source with .test.ts / .test.tsx suffix.
-- Run tests before declaring any task complete.
-- Never commit code that breaks existing tests.
+- Every new loader or parser behavior should have unit coverage.
+- Every new DuckDB persistence behavior should have integration coverage.
+- Every user-visible UI change should add or update frontend tests when the
+  surrounding feature already has a test harness.
+- Test files should stay near the code they cover when practical.
+- Do not stop at “typechecks pass” if behavior changed.
+
+Minimum validation before calling a task complete:
+- Frontend changes: `npm run typecheck` and relevant `vitest` coverage
+- Backend changes: relevant `pytest` coverage
+- Cross-stack changes: run both relevant frontend and backend tests
+
+Canonical commands:
+- Frontend typecheck: `npm run typecheck`
+- Frontend lint: `npm run lint`
+- Frontend tests: `npm run test:frontend`
+- Backend tests: `npm run test:backend`
+- Full suite: `npm run test:full`
+- DesignerUX validation: `cd DesignerUX && npm run lint`
+
+Run the full suite when:
+- the task spans both stacks broadly
+- schema and persistence behavior changed significantly
+- the user asks for full validation
+
+Never declare success if you did not run the checks you are claiming.
 
 ---
 
 ## Commit Format
 
-type(scope): short description
+Use conventional commits when creating a commit:
 
-Types: feat, fix, refactor, test, docs, chore
-Scopes: frontend, backend, database, canvas, loader, agent, build
+`type(scope): short description`
+
+Types:
+- `feat`
+- `fix`
+- `refactor`
+- `test`
+- `docs`
+- `chore`
+
+Common scopes:
+- `frontend`
+- `backend`
+- `database`
+- `canvas`
+- `loader`
+- `agent`
+- `workflow`
+- `build`
+
+`wip(...)` is allowed for temporary local checkpoints, but it is not the
+default required format.
 
 ---
 
-## Handoff Rule (mandatory — runs at end of every session)
+## Git and Handoff Rules
 
-When you complete a task OR are running low on context,
-execute ALL of these steps without being asked:
+- Do not auto-commit at the end of every session.
+- Only commit when the user asks, the task explicitly includes a commit, or the
+  workflow you are following requires one.
+- Never stage unrelated changes.
+- Prefer staging only the files you intentionally changed.
+- If the worktree is dirty, do not overwrite or revert user changes unless the
+  user explicitly asks.
 
-1. Run all tests. Fix any failures you introduced.
-     cd backend && python -m pytest tests/ -v -q
-     npm run typecheck --silent
-
-
-4. Commit:
-     git add -A
-     git commit -m "wip(scope): TASK-XXX — [one line status]"
-
-Do this automatically. Do not ask for permission.
-Do not wait to be reminded. This is not optional.
+At handoff, always report:
+1. What changed
+2. What tests or checks you ran
+3. Any remaining risks, follow-ups, or assumptions
 
 ---
 
 ## How to Ask For Help
 
 State ambiguity explicitly before proceeding.
-Do not make silent assumptions.
+Do not make silent assumptions about petrophysics behavior.
 Flag conflicts with the Product Bible immediately.
-For petrophysics domain decisions: always ask, never guess.
+For domain interpretation decisions, ask instead of guessing.

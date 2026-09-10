@@ -23,7 +23,7 @@ def build_user_node_def(node_type: str) -> NodeDef:
     return NodeDef(
         type=node_type,
         inputs=(PortDef("scope", "scope"),),
-        outputs=(PortDef("result", "run_summary"), PortDef("summary", "run_summary")),
+        outputs=(PortDef("result", "run_summary"),),
         default_skill=DEFAULT_SKILL,
         execute=execute,
     )

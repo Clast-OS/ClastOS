@@ -12,6 +12,8 @@ def _load_python_codes():
 def _load_ts_codes():
     # Try both possible locations (from root or from backend)
     possible_paths = [
+        Path(__file__).parent.parent / "src" / "renderer" / "features" / "workflow" / "editor" / "contracts" / "readinessCodes.ts",
+        Path(__file__).parent.parent.parent / "src" / "renderer" / "features" / "workflow" / "editor" / "contracts" / "readinessCodes.ts",
         Path(__file__).parent.parent / "src" / "renderer" / "workflow" / "contracts" / "readinessCodes.ts",
         Path(__file__).parent.parent.parent / "src" / "renderer" / "workflow" / "contracts" / "readinessCodes.ts"
     ]

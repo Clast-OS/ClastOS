@@ -4,9 +4,11 @@ import StatusBar from './features/app/components/StatusBar';
 import WelcomeScreen from './views/WelcomeScreen';
 import ProjectsHomeSetup from './components/ProjectsHomeSetup';
 import AppShell from './components/AppShell';
+import { useAgentContextSync } from './features/agent/context/useAgentContextSync';
 
 export default function App() {
     const { backendStatus, currentProject, showHomeSetup, handleHomeSetupComplete, isDragging, isRestoringProject, handleDragOver, handleDragLeave, handleDrop } = useAppInitialization();
+    useAgentContextSync();
     const setCurrentView = useAppStore((s) => s.setCurrentView);
     if (isRestoringProject) {
         return (

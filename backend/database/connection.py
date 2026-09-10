@@ -23,14 +23,14 @@ class DuckDBConnectionManager:
     def initialize(self, db_path: str, force: bool = False) -> None:
         with self._lock:
             print(f"[DB] Initializing connection to: {db_path}")
-            self._db_path = db_path
             if self._connection is not None:
                 try:
                     self._connection.close()
                 except Exception as e:
                     print(f"[DB] Warning closing old connection: {e}")
             try:
-                self._connection = open_project_database(self._db_path, force=force)
+                self._connection = open_project_database(db_path, force=force)
+                self._db_path = db_path
                 print("[DB] Connection established, initializing schema...")
                 init_schema(self._connection)
             except Exception as e:

@@ -14,6 +14,14 @@ def create_users_table(conn):
             is_active BOOLEAN NOT NULL DEFAULT TRUE
         )
     """)
+    conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS machine_name TEXT")
+    conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS created_date TIMESTAMP")
+    conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_active TIMESTAMP")
+    conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN")
+    conn.execute("UPDATE users SET machine_name = COALESCE(machine_name, 'UNKNOWN')")
+    conn.execute("UPDATE users SET created_date = COALESCE(created_date, CURRENT_TIMESTAMP)")
+    conn.execute("UPDATE users SET last_active = COALESCE(last_active, CURRENT_TIMESTAMP)")
+    conn.execute("UPDATE users SET is_active = COALESCE(is_active, TRUE)")
 
 
 def seed_system_user(conn):

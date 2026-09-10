@@ -10,6 +10,8 @@ const normalizeInput = (input: UserNodeInput): UserNodeInput => ({
 const normalizeParam = (param: UserNodeParam): UserNodeParam => ({
   ...param,
   options: param.options ?? [],
+  scope: param.scope ?? null,
+  endpoint: param.endpoint ?? null,
 })
 
 export const emptyUserNodeContract = (): UserNodeContractPayload => ({

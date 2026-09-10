@@ -4,6 +4,17 @@ from pydantic import BaseModel, Field, field_validator
 
 from services.petrophysics_operator import VshaleOperatorInput
 
+from .crossplot_schemas import (
+    CrossplotAxesInput,
+    CrossplotDatasetInput,
+    CrossplotDisplayInput,
+    CrossplotFilterInput,
+    CrossplotIntervalInput,
+    CrossplotOpenInput,
+    CrossplotTrendlineInput,
+)
+from .histogram_schemas import HistogramDatasetInput, HistogramOpenInput
+
 
 class WellIdInput(BaseModel):
     well_id: str
@@ -169,7 +180,9 @@ class UndoZoneEditInput(DatasetIdInput):
 
 __all__ = [
     "AnalyzeLasInput", "BrowsePwlsInput", "CanvasIdInput", "CanvasInput", "CrossplotDataInput",
-    "CrossplotLinesInput", "CrossplotResolveInput", "CurveDataInput", "CurveDisplayInput",
+    "CrossplotLinesInput", "CrossplotResolveInput", "CrossplotOpenInput", "CrossplotDatasetInput",
+    "CrossplotAxesInput", "CrossplotDisplayInput", "CrossplotIntervalInput", "CrossplotFilterInput",
+    "CrossplotTrendlineInput", "CurveDataInput", "CurveDisplayInput", "HistogramDatasetInput", "HistogramOpenInput",
     "CurveIdInput", "DatasetIdInput", "FileIdInput", "ImportCommitInput", "JournalInput",
     "LearnAliasInput", "NavigateWellInput", "PathInput", "ProjectPathInput", "RenameCurveInput",
     "RenameDatasetInput", "RenameWellInput", "RenameZoneDatasetInput", "ResolveColumnsInput",

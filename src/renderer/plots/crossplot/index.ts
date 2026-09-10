@@ -1,5 +1,6 @@
 import { ScatterChart } from 'lucide-react'
 import type { PlotRegistration } from '../types'
+import { CROSSPLOT_STORE_DEFAULTS } from '../../features/crossplot/crossplotStore.defaults'
 import CrossplotPlotComponent from './CrossplotPlotComponent'
 import CrossplotProperties from './CrossplotProperties'
 
@@ -12,7 +13,7 @@ export const CrossplotPlot: PlotRegistration = {
 
   component: CrossplotPlotComponent,
   propertiesComponent: CrossplotProperties,
-  defaultConfig: () => ({ chartId: crypto.randomUUID(), xCurve: null, yCurve: null, datasets: [], filters: [] }),
+  defaultConfig: () => CROSSPLOT_STORE_DEFAULTS.createDefaultChart('Crossplot'),
   serialize: (c) => JSON.stringify(c),
   deserialize: (d) => JSON.parse(d as string),
 

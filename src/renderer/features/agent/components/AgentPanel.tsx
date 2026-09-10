@@ -1,283 +1,57 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  approveAction, cancelChat, deleteThread, listProfilesWithSecrets, listThreads,
-  rejectAction, startChat, subscribeToEvents,
-} from '../api'
-import { refreshProjectBrowserForToolEvent } from '../agentProjectRefresh'
-import { dispatchAgentUiAction } from '../dispatchUiAction'
-import { providerNeedsSecret } from '../providerAuth'
-import type { AgentApproval, AgentEvent, AgentProfile, AgentThreadSummary, AgentUiAction, UiMessage } from '../types'
+import { useRef } from 'react'
 import { useAppStore } from '../../../shared/stores/appStore'
 import { AgentComposer } from './AgentComposer'
+import { AgentEmptyNoProfile } from './AgentEmptyNoProfile'
 import { AgentHeader } from './AgentHeader'
 import { AgentMessages } from './AgentMessages'
 import { AgentThreadList } from './AgentThreadList'
-
-function msgId() {
-  return Math.random().toString(36).slice(2)
-}
-
-type PanelView = 'chat' | 'threads'
+import { useAgentPanelEvents } from './useAgentPanelEvents'
+import { useAgentPanelSend } from './useAgentPanelSend'
+import { useAgentPanelState } from './useAgentPanelState'
+import { useAgentThreadActions } from './useAgentThreadActions'
 
 export function AgentPanel() {
   const open = useAppStore((s) => s.agentPanelOpen)
   const setOpen = useAppStore((s) => s.setAgentPanelOpen)
-
-  const [profiles, setProfiles] = useState<AgentProfile[]>([])
-  const [threads, setThreads] = useState<AgentThreadSummary[]>([])
-  const [threadId, setThreadId] = useState<string | null>(null)
-  const [threadTitle, setThreadTitle] = useState<string>('')
-  const [messages, setMessages] = useState<UiMessage[]>([])
-  const [toolEvents, setToolEvents] = useState<AgentEvent[]>([])
-  const [pendingApproval, setPendingApproval] = useState<AgentApproval | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [panelView, setPanelView] = useState<PanelView>('chat')
-
+  const threadId = useAppStore((s) => s.agentThreadId)
+  const threadTitle = useAppStore((s) => s.agentThreadTitle)
+  const setAgentThread = useAppStore((s) => s.setAgentThread)
+  const clearAgentThread = useAppStore((s) => s.clearAgentThread)
+  const state = useAgentPanelState({ open, threadId, setAgentThread, clearAgentThread })
   const unsubRef = useRef<(() => void) | null>(null)
   const eventCountRef = useRef(0)
   const busyRef = useRef(false)
 
-  const profile = profiles.find((p) => p.is_default) ?? profiles[0] ?? null
-
-  const loadProfiles = useCallback(() => {
-    void listProfilesWithSecrets().then(setProfiles).catch(() => setProfiles([]))
-  }, [])
-
-  const loadThreads = useCallback(() => {
-    void listThreads().then(setThreads).catch(() => setThreads([]))
-  }, [])
-
-  useEffect(() => {
-    if (open) {
-      loadProfiles()
-      loadThreads()
-    }
-  }, [open, loadProfiles, loadThreads])
-
-  useEffect(() => () => { unsubRef.current?.() }, [])
-
-  // ── Event handler ───────────────────────────────────────────────────────────
-  const handleEvent = useCallback((event: AgentEvent) => {
-    eventCountRef.current += 1
-    const { kind, payload } = event
-
-    if (kind === 'user') {
-      setMessages((prev) => [
-        ...prev,
-        { id: msgId(), role: 'user', content: String(payload.content ?? '') },
-      ])
-    } else if (kind === 'assistant') {
-      const content = String(payload.content ?? '')
-      if (content) {
-        setMessages((prev) => [
-          ...prev,
-          { id: msgId(), role: 'assistant', content, toolCalls: payload.tool_calls as unknown[] },
-        ])
-      }
-    } else if (kind === 'tool') {
-      setToolEvents((prev) => [...prev, event])
-      refreshProjectBrowserForToolEvent(event)
-    } else if (kind === 'ui_action') {
-      void dispatchAgentUiAction(payload as unknown as AgentUiAction)
-    } else if (kind === 'approval_required') {
-      setPendingApproval(payload as unknown as AgentApproval)
-    } else if (kind === 'error') {
-      setMessages((prev) => [
-        ...prev,
-        { id: msgId(), role: 'error', content: String(payload.message ?? 'Unknown error') },
-      ])
-      busyRef.current = false
-      setBusy(false)
-    } else if (kind === 'cancelled') {
-      setMessages((prev) => [
-        ...prev,
-        { id: msgId(), role: 'error', content: 'Cancelled.' },
-      ])
-      busyRef.current = false
-      setBusy(false)
-    } else if (kind === 'done') {
-      // Only close subscription and clear busy for live turns.
-      // During replay (onOpenThread, busy=false) we let the SSE stream close
-      // naturally so all historical turns are fully replayed and eventCountRef
-      // reaches the correct total before the next send.
-      if (busyRef.current) {
-        busyRef.current = false
-        setBusy(false)
-        unsubRef.current?.()
-        unsubRef.current = null
-        loadThreads()
-      }
-    }
-  }, [loadThreads])
-
-  // Re-establish a dropped SSE connection when the screen unlocks or the OS
-  // wakes from sleep. Covers two paths:
-  //   1. Page-visibility API  – fires when the renderer regains focus.
-  //   2. powerMonitor IPC     – fires on OS-level resume / screen-unlock.
-  // Both only act when we're mid-turn (busyRef) and the subscription was torn down.
-  useEffect(() => {
-    const reconnect = () => {
-      if (!threadId || !busyRef.current || unsubRef.current) return
-      unsubRef.current = subscribeToEvents(threadId, handleEvent, eventCountRef.current)
-    }
-    document.addEventListener('visibilitychange', reconnect)
-    const unsub = window.electronAPI?.onSystemResume?.(reconnect) ?? (() => undefined)
-    return () => {
-      document.removeEventListener('visibilitychange', reconnect)
-      unsub()
-    }
-  }, [threadId, handleEvent])
-
-  // ── Send message ────────────────────────────────────────────────────────────
-  const onSend = async (message: string) => {
-    if (!profile || busy) return
-    if (providerNeedsSecret(profile.provider_kind) && !profile.has_secret) {
-      setMessages((prev) => [
-        ...prev,
-        { id: msgId(), role: 'error', content: 'No API key is saved for the default provider. Open Settings → Model Providers, add the key, and update the profile.' },
-      ])
-      return
-    }
-    if (!profile.model) {
-      setMessages((prev) => [
-        ...prev,
-        { id: msgId(), role: 'error', content: 'No model is saved for the default provider. Open Settings → Model Providers, load or enter a model, then update the profile.' },
-      ])
-      return
-    }
-    busyRef.current = true
-    setBusy(true)
-    setPendingApproval(null)
-    setPanelView('chat')
-
-    try {
-      const { thread_id } = await startChat(profile.id, message, threadId ?? undefined)
-      const since = thread_id === threadId ? eventCountRef.current : 0
-      setThreadId(thread_id)
-      unsubRef.current?.()
-      unsubRef.current = subscribeToEvents(thread_id, handleEvent, since)
-    } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        { id: msgId(), role: 'error', content: err instanceof Error ? err.message : 'Failed to start chat' },
-      ])
-      busyRef.current = false
-      setBusy(false)
-    }
-  }
-
-  // ── Approvals ───────────────────────────────────────────────────────────────
-  const onApprove = async () => {
-    if (!pendingApproval) return
-    const id = pendingApproval.approval_id
-    setPendingApproval(null)
-    await approveAction(id)
-  }
-
-  const onReject = async () => {
-    if (!pendingApproval) return
-    const id = pendingApproval.approval_id
-    setPendingApproval(null)
-    await rejectAction(id)
-  }
-
-  // ── Cancel ──────────────────────────────────────────────────────────────────
-  const onCancel = () => {
-    unsubRef.current?.()
-    unsubRef.current = null
-    if (threadId) void cancelChat(threadId).catch(() => undefined)
-    busyRef.current = false
-    setBusy(false)
-    setPendingApproval(null)
-  }
-
-  // ── New thread ──────────────────────────────────────────────────────────────
-  const onNewThread = () => {
-    unsubRef.current?.()
-    unsubRef.current = null
-    eventCountRef.current = 0
-    setThreadId(null)
-    setThreadTitle('')
-    setMessages([])
-    setToolEvents([])
-    setPendingApproval(null)
-    busyRef.current = false
-    setBusy(false)
-    setPanelView('chat')
-  }
-
-  // ── Open existing thread ────────────────────────────────────────────────────
-  const onOpenThread = (summary: AgentThreadSummary) => {
-    onNewThread()
-    setThreadId(summary.thread_id)
-    setThreadTitle(summary.title)
-    // Rehydrate messages from SSE since=0 — events are persisted
-    busyRef.current = false
-    setBusy(false)
-    setPanelView('chat')
-    const unsub = subscribeToEvents(summary.thread_id, handleEvent, 0)
-    unsubRef.current = unsub
-  }
-
-  const onDeleteThread = async (tid: string) => {
-    await deleteThread(tid).catch(() => undefined)
-    if (tid === threadId) onNewThread()
-    loadThreads()
-  }
+  const handleEvent = useAgentPanelEvents({
+    open, threadId, busyRef, unsubRef, eventCountRef, ...state,
+  })
+  const onSend = useAgentPanelSend({
+    profile: state.profile, busy: state.busy, threadId, threadTitle, setAgentThread,
+    busyRef, unsubRef, eventCountRef, handleEvent, setBusy: state.setBusy,
+    setMessages: state.setMessages, setPendingApproval: state.setPendingApproval,
+    setPanelView: state.setPanelView,
+  })
+  const actions = useAgentThreadActions({
+    threadId, setAgentThread, clearAgentThread, handleEvent, busyRef, unsubRef,
+    eventCountRef, loadThreads: state.loadThreads, setBusy: state.setBusy,
+    setMessages: state.setMessages, setToolEvents: state.setToolEvents,
+    setPendingApproval: state.setPendingApproval, setPanelView: state.setPanelView,
+    pendingApproval: state.pendingApproval,
+  })
 
   if (!open) return null
-
   return (
-    <div className="pointer-events-none fixed inset-0 z-[70]">
-      <div className="pointer-events-auto absolute right-6 top-20 flex h-[calc(100vh-7rem)] w-[420px] flex-col rounded-[6px] border border-borderColor bg-base shadow-2xl">
-        <AgentHeader
-          profile={profile}
-          threadTitle={threadTitle || (threadId ? 'Untitled thread' : undefined)}
-          onClose={() => setOpen(false)}
-          onNewThread={onNewThread}
-          onShowThreads={() => setPanelView((v) => v === 'threads' ? 'chat' : 'threads')}
-          threadCount={threads.length}
-        />
-
-        {panelView === 'threads' ? (
-          <AgentThreadList
-            threads={threads}
-            activeThreadId={threadId}
-            onOpen={onOpenThread}
-            onDelete={onDeleteThread}
-          />
-        ) : !profile ? (
-          <AgentEmptyNoProfile />
-        ) : (
-          <AgentMessages
-            messages={messages}
-            toolEvents={toolEvents}
-            pendingApproval={pendingApproval}
-            busy={busy}
-            onApprove={() => void onApprove()}
-            onReject={() => void onReject()}
-          />
-        )}
-
-        <AgentComposer
-          disabled={!profile || busy}
-          busy={busy}
-          onSend={onSend}
-          onCancel={onCancel}
-        />
-      </div>
-    </div>
-  )
-}
-
-function AgentEmptyNoProfile() {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-8 text-center">
-      <div className="text-2xl">✦</div>
-      <div className="text-sm font-medium text-white">No provider configured</div>
-      <div className="text-xs text-text-muted">
-        Go to Settings → Model Providers to add an Anthropic, OpenRouter, or Ollama profile, then come back.
-      </div>
+    <div className="flex h-full min-h-0 flex-col bg-base">
+      <AgentHeader
+        profile={state.profile}
+        threadTitle={threadTitle || (threadId ? 'Untitled thread' : undefined)}
+        onClose={() => setOpen(false)}
+        onNewThread={actions.onNewThread}
+        onShowThreads={() => state.setPanelView((v) => v === 'threads' ? 'chat' : 'threads')}
+        threadCount={state.threads.length}
+      />
+      {state.panelView === 'threads' ? <AgentThreadList threads={state.threads} activeThreadId={threadId} onOpen={actions.onOpenThread} onDelete={actions.onDeleteThread} /> : !state.profile ? <AgentEmptyNoProfile /> : <AgentMessages messages={state.messages} toolEvents={state.toolEvents} pendingApproval={state.pendingApproval} busy={state.busy} onApprove={() => void actions.onApprove()} onReject={() => void actions.onReject()} />}
+      <AgentComposer disabled={!state.profile || state.busy} busy={state.busy} onSend={onSend} onCancel={actions.onCancel} />
     </div>
   )
 }

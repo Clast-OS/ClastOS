@@ -83,6 +83,9 @@
 - POST /crossplot/trendline/classical — backend/api/crossplot.py:59
 - POST /crossplot/trendline/ml — backend/api/crossplot.py:70
 
+### Histogram
+- GET /histogram/data — backend/api/histogram.py:31
+
 ### Loading
 - POST /load/analyze — backend/api/loading_routes.py:26
 - POST /load/commit — backend/api/loading_commit.py:43
@@ -285,7 +288,11 @@ Tables split into `backend/database/tables/`:
 ## Agent Feature (src/renderer/features/agent/)
 - **api.ts** — backend client helpers for provider discovery, profile CRUD, secret-aware connection tests/model listing, and chat requests
 - **dispatchUiAction.ts** — imperative cross-store handler for agent-driven UI actions such as opening the import wizard and navigating to a well canvas
+- **crossplotUiAction.ts** — crossplot-specific agent UI dispatcher that opens Analysis tabs and applies live chart updates, filters, trendlines, and user-node endpoint overlay edits into `useCrossplotStore`
+- **crossplotUiActionSupport.ts** — payload normalization helpers for agent-driven crossplot axes, datasets, filters, and trendline objects
+- **histogramUiAction.ts** — histogram-specific agent UI dispatcher that opens Analysis Histogram tabs with resolved curve, dataset, interval, binning, grouping, and normalization config
 - **types.ts** — `AgentProfile`, `AgentProvider`, `AgentModel`, `AgentThread`, message, and event contracts
+- **context/buildUiStateSnapshot.ts** — now includes `crossplot_context` when a crossplot tab is active so follow-up commands can reuse the live chart, dataset scope, filters, trendlines, endpoint overlays, and selection tool
 - **agentProjectRefresh.ts** — refreshes the Project Browser store after completed `calculate_vshale` tool events that created curves, so operator-written datasets appear without a manual reload
 - **agentProjectRefresh.test.ts** — regression coverage for refreshing after successful Vshale writes and ignoring non-mutating tool events
 - **components/AgentPanel.tsx** — embedded right-side agent panel opened from the purple toolbar affordance; now tracks an event cursor so follow-up turns on existing threads subscribe only to unread SSE events, no-ops the OS-resume listener when unavailable, and reloads project-browser data after Vshale tool writes
@@ -301,7 +308,8 @@ Tables split into `backend/database/tables/`:
 - **components/ProviderProfileCard.tsx** — per-profile settings card with edit/default/test/delete actions
 - **components/ProviderModelPicker.tsx** — manual model input plus `/agent/models` discovery picker for saved profiles
 - **api.test.ts** — frontend regression coverage for secret-aware connect/model loading calls
-- **dispatchUiAction.test.ts** — frontend regression coverage for import-wizard and well-navigation agent UI actions
+- **dispatchUiAction.test.ts** — frontend regression coverage for import-wizard, well-navigation, and crossplot-opening/filter/trendline/endpoint agent UI actions
+- **context/buildUiStateSnapshot.test.ts** — regression coverage that an active crossplot contributes chart/axis/scope context to agent snapshots
 - **components/ModelProvidersSection.test.tsx** — render regression for the new settings section
 
 ## App Shell
@@ -328,6 +336,10 @@ Tables split into `backend/database/tables/`:
   - `requires_approval(...)` marker decorator scaffold for the deferred-tool approval migration
 - **manifest.py** — backend/agent/manifest.py:4
   - Live `/agent/manifest` source; derives tool names and kinds from the active PydanticAI registry instead of the deleted LangGraph schema builder
+- **tools/crossplot.py** — split registry entrypoint that combines read-only crossplot data tools with crossplot UI-control tools
+- **tools/crossplot_read_tools.py** — agent read tools for crossplot data, curve resolution, and mineral lines
+- **tools/crossplot_ui_tools.py** — operator tools that open/configure crossplots, manage dataset scope and filters, add trendlines, and set user-node endpoint overlays through renderer UI actions
+- **tools/crossplot_support.py** / **tools/crossplot_schemas.py** — shared scope resolution, snapshot-aware chart targeting, payload builders, and focused Pydantic models for the crossplot agent surface
 - **model_factory.py** — backend/agent/model_factory.py:32
   - Builds PydanticAI model/provider instances for the current saved profile kinds, including OpenAI-compatible providers (`openai_compatible`, `openrouter`, `ollama`, `qwen_model_studio`, `vllm`) plus native Anthropic and Google
 - **model_ops.py** — backend/agent/model_ops.py:94
@@ -341,7 +353,7 @@ Tables split into `backend/database/tables/`:
 - **approval_store.py** — backend/agent/approval_store.py:9
   - In-memory approval map with a fallback to the persisted thread store, allowing `/agent/tool-approvals/{id}` to recover thread lookups after the live process forgets its transient map
 - **tools/__init__.py** — backend/agent/tools/__init__.py:1
-  - Live per-domain tool registry for the PydanticAI runtime; now mounts project, inventory, curves, zones, catalog, crossplot, canvas, vault, import, metadata, UI-action, and petrophysics tool sets
+  - Live per-domain tool registry for the PydanticAI runtime; now mounts project, inventory, curves, zones, catalog, crossplot, histogram, canvas, vault, import, metadata, UI-action, and petrophysics tool sets
 - **tools/_common.py** — backend/agent/tools/_common.py:12
   - Shared helper layer for PydanticAI tools: active-project DB access, audit logging, name validation, and tool-kind metadata
 - **tools/schemas.py** — backend/agent/tools/schemas.py:1
@@ -354,6 +366,8 @@ Tables split into `backend/database/tables/`:
   - Migrated curve inventory/data/display tools for `list_curves`, `list_measurements`, `read_curve_data`, `get_well_depth_range`, `get_curve_display_defaults`, `get_well_auto_layout`, and `get_pwls_status`
 - **tools/crossplot.py** — backend/agent/tools/crossplot.py:12
   - Crossplot tools for data extraction, curve resolution, and mineral-line lookup
+- **tools/histogram.py** — backend/agent/tools/histogram.py:1
+  - Histogram operator tool for opening a single-curve Analysis Histogram with resolved curve, well/dataset scope, interval, and display settings
 - **tools/petrophysics.py** — backend/agent/tools/petrophysics.py:1
   - Operator tool `calculate_vshale`, which executes the existing petrophysics service through typed `RunContext[AgentDeps]` and is marked as `operator` kind for approval bypass
 - **tools/zones.py** — backend/agent/tools/zones.py:1
@@ -409,7 +423,7 @@ Tables split into `backend/database/tables/`:
   - Covers the exported `run_in_thread(...)` / `resume_in_thread(...)` bridge pausing on approval, resuming via persisted history, and falling back to the stored thread approval id even after the transient approval map/profile cache is cleared
 
 ## User Node Registry (backend/services/user_nodes/)
-- **models.py** — UI-defined user-node contract models: inputs, outputs, params, optional methods/param scopes, Python path, Wiki link, active state, and Agent execution permission
+- **models.py** — UI-defined user-node contract models: inputs, outputs, params, explicit endpoint roles, optional methods/param scopes, Python path, Wiki link, active state, and Agent execution permission
 - **record.py** — normalized registry record returned to API consumers, including methods, scope, code hash, validation errors, and `agent_visible`
 - **paths.py** — resolves the global library from `CLASTOS_USER_NODE_LIBRARY` or `~/ClastOS/UserNodes`, plus active project `UserNodes/`
 - **load.py** — parses `.node.json` contracts and validates linked Python files without executing them
@@ -437,7 +451,7 @@ Tables split into `backend/database/tables/`:
 ## User Nodes Frontend (src/renderer/features/user-nodes/)
 - **api.ts** — frontend client for list, dry-run, run-and-persist, and project contract save endpoints; normalizes numeric parameter drafts before contract save
 - **userNodeRegistryCache.ts** — in-memory cache of discovered/saved user-node contracts so workflow registration and canvas labels can resolve the saved editor name synchronously by id
-- **types.ts** — renderer mirror of user-node contracts, methods, scoped params, registry records, dry-run results, and editable numeric parameter drafts
+- **types.ts** — renderer mirror of user-node contracts, methods, scoped params, explicit endpoint roles, registry records, dry-run results, and editable numeric parameter drafts
 - **UserNodesSection.tsx** — read-only Settings panel showing discovered nodes, scope, validation state, and Agent visibility
 - **UserNodeCard.tsx** — per-node Settings card with validation state and edit entrypoint only; manual JSON test-run access is no longer exposed here
 - **UserNodeRunPanel.tsx** — JSON `context`/`inputs`/`params`/`outputConfig` form for dry-runs and explicit run-and-save execution, rendering focused error/print/output sections instead of raw transport JSON
@@ -452,7 +466,7 @@ Tables split into `backend/database/tables/`:
 - **UserNodeEditorRunPanel.test.tsx** — jsdom coverage that editor Preview dry-runs and Run & Save persists outputs then refreshes the Project Browser
 - **UserNodeContractForm.tsx** — Settings contract editor shell for metadata, activation, Agent permission, and structured row sections; now relies on the parent properties panel for scrolling instead of creating a nested scroll container, and stacks Python Output directly beneath the source editors
 - **UserNodeIoRows.tsx** — structured input/output row editor with matching hints, tighter row density, and smaller action chrome
-- **UserNodeParamRows.tsx** — structured parameter row editor with defaults, units, min/max, select options, partial negative-number input support, and tighter row density
+- **UserNodeParamRows.tsx** — structured parameter row editor with defaults, units, min/max, select options, explicit endpoint role selection, partial negative-number input support, and tighter row density
 - **UserNodeSourceEditors.tsx** — source tabs plus Monaco sizing for Python/Wiki editors; height trimmed so the stacked output panel stays visible without crowding the editor
 - **UserNodeRunOutput.tsx** — scrollable output renderer with a viewport-capped height for the editor output panel
 - **userNodeContractArrays.ts** — small helpers and defaults for contract row editing
@@ -481,7 +495,7 @@ Tables split into `backend/database/tables/`:
 - **runtimeError.ts** — execution error types
 - **runtimeValueCasts.ts** — value casting utilities
 - **runWorkflowNode.ts** — single-node execution dispatcher
-- **runWorkflow.ts** — sends backend-runnable workflow specs, including `user_node:{id}` nodes, to `/workflow/run`; now triggers persisted-curve project/canvas refresh via `workflowPersistRefresh.ts` after successful reruns
+- **runWorkflow.ts** — sends backend-runnable workflow specs, including `user_node:{id}`, `ml_pca`, and `ml_cluster_analysis` nodes, to `/workflow/run`; now triggers persisted-curve project/canvas refresh via `workflowPersistRefresh.ts` after successful reruns and launches renderer-side Crossplot view nodes after their scoped parents complete
 - **runWorkflowUserNode.test.ts** — coverage that renderer workflow runs include `user_node:{id}` specs
 - **runWorkflowPersistRefresh.test.ts** — jsdom regression proving workflow reruns remap plotted overwritten curves before the refresh event fan-out
 - **workflowRunnerClient.ts** — HTTP client for workflow runner
@@ -495,6 +509,8 @@ Tables split into `backend/database/tables/`:
 ## Workflow Backend Nodes (backend/workflow/nodes/)
 - **scope.py** — backend/workflow/nodes/scope.py:12
   - Oracle-backed scope execution now supports single `requirement` and multi `requirements[]` configs while keeping the legacy query fallback active
+- **ml.py** — backend/workflow/nodes/ml.py
+  - Backend workflow adapters for Principal Component Analysis and Cluster Analysis; both consume Scope Oracle feature rows and emit curve/model/summary outputs
 - **user_node.py** — dynamic backend workflow node for `user_node:{id}`; accepts one `scope` input and executes a verified user-node contract
 - **resolveScopedCurveDecision.ts** — curve binding strategy
 - **selectScopeDatasets.ts** — dataset selection helper
@@ -511,10 +527,13 @@ Tables split into `backend/database/tables/`:
 - **connectionValidator.test.ts** — validation tests
 
 ### Node Registry
-- **nodes/index.ts** — active node registry; exposes `Scope (Oracle)`, `Vshale`, and generic `user_node:{id}` draft registrations while filtering legacy plot-backed workflow nodes
+- **nodes/index.ts** — active node registry; exposes `Scope (Oracle)`, `Vshale`, `Principal Component Analysis`, `Cluster Analysis`, `Crossplot`, `Pickett Plot`, and generic `user_node:{id}` draft registrations while filtering legacy plot-backed workflow nodes
 - **nodes/types.ts** — node type definitions
 - **nodes/vshale.ts** — Vshale (alias-based)
+- **nodes/machineLearning.ts** — Machine Learning workflow registrations for PCA and Cluster Analysis with configurable Scope Oracle feature lists and algorithm parameters
 - **nodes/scope.ts** — Scope Oracle node with `Wells` and `Scope (v1)` outputs
+- **nodes/crossplot.ts** — Plot-category Crossplot launcher node with explicit X/Y curve inputs; seeds the existing Crossplot workspace from connected axes, its own outputs, or inherited parent scope
+- **nodes/pickett.ts** — Plot-category Pickett Plot launcher node duplicated from Crossplot with R_t/porosity inputs, log-log defaults, auto-scaled porosity limits, and Archie water-saturation line defaults
 - **nodes/userNode.ts** — generic renderer registration for user-node draft cards keyed by `user_node:{id}`, seeding labels and customization flags from the saved contract when available
 - **nodes/userNodeLabel.ts** — shared workflow label resolver that upgrades legacy `User Node <id>` labels to the saved contract name while preserving real custom workflow labels
 - **nodes/userNode.test.ts** — coverage for stable user-node workflow registration/config defaults
@@ -539,16 +558,18 @@ Tables split into `backend/database/tables/`:
 - **components/ScopeSummaryStats.tsx** — compact top summary cards for project/match/valid counts
 - **components/ScopeLivePreview.tsx** — live scope resolution preview with local estimates first, backend warnings/counts when available
 - **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs emitted outputs, hydrates from cached universes during refresh, and labels readiness for one target or multiple downstream nodes when a shared Scope fans out
+- **components/CrossplotScopePanel.tsx** — Workflow Crossplot/Pickett properties that mirror the Crossplot left panel with Datasets, Axes Configuration, Reference Lines, and Pickett Archie-line controls backed by inherited workflow scope and node config
+- **features/crossplot/components/panels/PickettLinesPanel.tsx** — Live Pickett plot panel for toggling saturation lines and editing Rw/a/m/n on the active chart
 - **components/ReadinessCard.tsx** — Scope readiness/action card with target-aware copy for one downstream consumer or shared fan-out
 - **components/ReadinessCard.test.tsx** — jsdom/server-render coverage for downstream target labels in Scope readiness copy
-- **components/UserNodeWorkflowProperties.tsx** — generic workflow properties panel for user nodes; always renders Vshale-style Models/Config tabs, keeps user params in Models, normalizes the card header to a short uppercase title (for example `VShale from SP` → `VSHALE`), routes declared min/max-style endpoint params plus legacy `gr_min` / `gr_max` contracts to the inline override preview, batches endpoint param updates into one `params` patch so dropdown source changes persist, and keeps Config save/output-only
+- **components/UserNodeWorkflowProperties.tsx** — generic workflow properties panel for user nodes; always renders Vshale-style Models/Config tabs, keeps user params in Models, normalizes the card header to a short uppercase title (for example `VShale from SP` → `VSHALE`), routes explicitly declared endpoint params to the inline override preview, batches endpoint param updates into one `params` patch so dropdown source changes persist, and keeps Config save/output-only
 - **components/UserNodeParamGroups.tsx** — grouped user-node parameter controls shared by the Models tab, with the same uppercase low-tracking section header style as the main card
 - **components/UserNodeScopePreview.tsx** — Vshale-style Scope row preview for user-node Models, with tighter search input spacing, equal-width `minmax(0,1fr)` columns, low-tracking uppercase headers, left-aligned bold data cells, and uniform column gaps
 - **components/UserNodeEndpointPreview.tsx** — endpoint-style user-node scope editor for declared min/max-style params, with 9 source options, tighter control sizing, filtered row counts, apply/clear bulk actions, undo/redo history, per-zone propagation stored in `params.endpoint_overrides`, and atomic source/manual/value patching for SP-style clean/shale endpoint dropdowns
 - **components/resolveUserNodeEndpointRows.ts** — resolves endpoint-preview rows for user nodes from the declared Curve input requirement, falling back to the legacy Vshale row resolver when no scoped input match is available
 - **components/UserNodeEndpointPreviewRows.tsx** — inline declared-endpoint/method row table for endpoint-style user nodes, reusing the shared endpoint value cell behavior with equal-width `minmax(0,1fr)` columns, low-tracking headers, left-aligned bold row values, and uniform column spacing
 - **components/UserNodeMethodOverrideCell.tsx** — dynamic method context-menu cell for endpoint-style user-node row overrides, styled to match the bold table-value treatment and humanizing fallback ids like `linear` to `Linear`
-- **components/userNodeEndpointConfig.ts** — detects declared min/max-style user-node endpoint params including legacy `gr_min` / `gr_max`, captures optional `scope: input:<id>` ownership, seeds source state from contract defaults, and humanizes endpoint-source option labels
+- **components/userNodeEndpointConfig.ts** — detects explicit `endpoint: min|max` user-node params without name guessing, captures optional `scope: input:<id>` ownership, seeds source state from contract defaults, and humanizes endpoint-source option labels
 - **components/UserNodeParamControl.tsx** — Vshale-style scalar/select/toggle control for user-node workflow parameters, now with uppercase compact labels, tighter input sizing, and endpoint-source labels like `Global P5` / `Default 150`
 - **components/userNodePropertiesModel.ts** — helper for deriving user-node method choices, method params, and input-scoped parameter groups
 - **components/UserNodeWorkflowProperties.test.tsx** — renderer coverage for method tabs, methodless contracts, normalized uppercase card titles, Models-only params, Scope preview rows, and curve-output naming defaults
@@ -735,6 +756,7 @@ Tables split into `backend/database/tables/`:
 - **curve_data.py** — curve data and depth-range queries
 - **workflow_scope.py** — M1 scope resolution against wells, datasets, aliases, and formation_tops
 - **workflow_vshale.py** — Vshale workflow execution; now honors `gr_min_source` / `gr_max_source`, manual endpoint inputs, and full-row endpoint overrides during workflow runs
+- **workflow_ml.py** — shared ML workflow execution service that builds Scope Oracle feature matrices, aligns curves by nearest depth tolerance, applies missing-value handling/standardization, and runs PCA or clustering
 - **workflow_vshale/scope_rows.py** — filters shared multi-requirement Scope contracts down to the Vshale input requirement before calculation
 - **workflow_vshale_endpoints.py** — shared Vshale endpoint-source resolution for manual/default/stat/global endpoint selection, full-row override lookup, and shorthand `gr_min` / `gr_max` normalization
 - **workflow_vshale_config.py** — normalizes shorthand Vshale config into the existing endpoint-source/manual shape before workflow execution

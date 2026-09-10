@@ -20,13 +20,14 @@ export function renderWellSprites(
     const sprites = spritePool.get(wellId) || [];
     const filterColorMap = new Map<string, string>();
     config.filters.forEach((f) => { if (f.color) filterColorMap.set(f.filterId, f.color); });
-    wellPoints.forEach((point) => {
-        const idx = pointToIndex.get(point)!;
-        if (idx >= sprites.length) {
+    wellPoints.forEach((point, wellIndex) => {
+        const idx = pointToIndex.get(point);
+        if (idx === undefined) return;
+        if (wellIndex >= sprites.length) {
             const sprite = new PIXI.Sprite(pointTexture);
             sprite.anchor.set(0.5); container.addChild(sprite); sprites.push(sprite); spritePool.set(wellId, sprites);
         }
-        const sprite = sprites[idx];
+        const sprite = sprites[wellIndex];
         sprite.texture = pointTexture;
         const px = xToPixel(point.x, viewport, config.xLog, config.xReversed ?? false, plotBounds);
         const py = yToPixel(point.y, viewport, config.yLog, config.yReversed ?? false, plotBounds);

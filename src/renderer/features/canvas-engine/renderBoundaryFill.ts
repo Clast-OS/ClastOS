@@ -19,6 +19,10 @@ export function renderBoundaryFill(
         g.endFill();
     } else if (fill.mode === 'reference') {
         const boundaryX = valueToPixel(fill.referenceValue ?? 0, curve.scaleMin, curve.scaleMax, track.width, 0, curve.scaleType, curve.scaleReversed);
+        if (curve.meta?.userNodeWellCanvasGuide) {
+            g.lineStyle(2, posColor, 0.6).moveTo(boundaryX, HEADER_HEIGHT).lineTo(boundaryX, canvasHeight);
+            return;
+        }
         buildRefSegments(points, boundaryX).forEach((seg) => {
             g.beginFill(seg.positive ? posColor : negColor, fillOpacity);
             g.moveTo(boundaryX, seg.pts[0].y);

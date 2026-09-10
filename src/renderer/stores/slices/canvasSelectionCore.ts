@@ -1,4 +1,5 @@
 import type { CanvasState } from './canvasStore.types';
+import { syncVisibleWellCanvasInstance } from '../syncVisibleWellCanvasInstance';
 
 type SetState = (partial: Partial<CanvasState> | ((state: CanvasState) => Partial<CanvasState>)) => void;
 
@@ -11,6 +12,7 @@ export function createSetActiveCanvas(set: SetState) {
             selectedCurveInstanceIds: [],
             isPropertiesPanelOpen: false,
         });
+        syncVisibleWellCanvasInstance(canvasId);
     };
 }
 

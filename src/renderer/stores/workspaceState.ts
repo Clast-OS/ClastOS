@@ -25,7 +25,14 @@ export interface WorkspaceState {
   setPropertiesWidth: (w: number) => void
   toggleExplorer: () => void
   toggleProperties: () => void
-  openPlotInWorkspace: (plotType: string, workspaceId?: string) => void
+  openPlotInWorkspace: (
+    plotType: string,
+    options?: { name?: string; config?: unknown }
+  ) => string | null
+  updatePlotInWorkspace: (
+    documentId: string,
+    options?: { name?: string; config?: unknown }
+  ) => boolean
 }
 
 export const DEFAULT_PANE_ID = 'pane-default'
@@ -76,5 +83,5 @@ type Actions = Pick<WorkspaceState,
   'createWorkspace' | 'deleteWorkspace' | 'renameWorkspace'
   | 'duplicateWorkspace' | 'setActiveWorkspace' | 'updateWorkspaceLayout'
   | 'setExplorerWidth' | 'setPropertiesWidth' | 'toggleExplorer'
-  | 'toggleProperties' | 'openPlotInWorkspace'
+  | 'toggleProperties' | 'openPlotInWorkspace' | 'updatePlotInWorkspace'
 >

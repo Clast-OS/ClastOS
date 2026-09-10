@@ -6,6 +6,7 @@
 import { DatasetPanel } from './panels/DatasetPanel';
 import { AxesPanel } from './panels/AxesPanel';
 import { ReferenceLinesPanel } from './panels/ReferenceLinesPanel';
+import { PickettLinesPanel } from './panels/PickettLinesPanel';
 
 export default function LeftPanel() {
   return (
@@ -13,6 +14,7 @@ export default function LeftPanel() {
       <DatasetPanel />
       <AxesPanel />
       <ReferenceLinesPanel />
+      <PickettLinesPanel />
     </div>
   );
 }

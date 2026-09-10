@@ -17,6 +17,7 @@ def test_project_contract_save_writes_and_returns_record(workflow_client, tmp_pa
         "wiki_page_path": "doc.md",
         "active": True,
         "outputs": [{"id": "summary", "label": "Summary", "type": "Summary"}],
+        "params": [{"id": "low", "label": "Low", "type": "number", "endpoint": "min"}],
     })
 
     assert res.status_code == 200
@@ -24,6 +25,7 @@ def test_project_contract_save_writes_and_returns_record(workflow_client, tmp_pa
     assert data["id"] == "calc"
     assert data["valid"] is True
     assert data["scope"] == "project"
+    assert data["params"][0]["endpoint"] == "min"
     assert (node_dir / "calc.node.json").exists()
 
 

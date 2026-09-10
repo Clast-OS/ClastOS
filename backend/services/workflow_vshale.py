@@ -46,9 +46,8 @@ def _compute_single(
         else valid & zone_mask
     )
     if not np.any(end_mask):
-        raise ValueError(
-            f"No GR samples available in the selected scope for well {well_name!r}."
-        )
+        zs = "; ".join(f"{i.get('zone_name','?')}:{i.get('top_md','?')}-{i.get('base_md','?')}" for i in intervals[:3])
+        raise ValueError(f"No valid GR samples for {well_name!r}. Depth: {float(depths[0]):.0f}-{float(depths[-1]):.0f}. Zones: [{zs}]")
     current = row_config(config, primary)
     current_stats = stats(values[end_mask])
     gr_min = resolve_endpoint("min", current, current_stats, current_stats)

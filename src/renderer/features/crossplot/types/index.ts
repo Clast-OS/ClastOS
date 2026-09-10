@@ -4,6 +4,12 @@ export type {
   CrossplotColorRamp,
   CrossplotConfig,
   CrossplotDataset,
+  CrossplotIntervalMode,
+  CrossplotUserNodeEndpointBinding,
+  CrossplotUserNodeEndpointHandle,
+  CrossplotUserNodeEndpointLine,
+  CrossplotUserNodeEndpointPoint,
+  PickettOverlayConfig,
 } from './chart';
 export type {
   CrossplotData,

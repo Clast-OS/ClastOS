@@ -1,4 +1,4 @@
-import type { OracleUniverse, ScopeReadiness, ScopeRequirement, ScopeSelection, ScopeV1Contract } from '../../workflow/contracts/scopeV1'
+import type { OracleUniverse, ScopeReadiness, ScopeRequirement, ScopeSelection, ScopeV1Contract } from '../workflow/editor/contracts/scopeV1'
 import type { UserNodeInput } from './types'
 
 export function requirementsFromInputs(inputs: UserNodeInput[]): ScopeRequirement[] {

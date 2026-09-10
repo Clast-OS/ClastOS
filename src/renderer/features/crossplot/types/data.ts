@@ -16,7 +16,7 @@ export interface CrossplotPoint {
 }
 
 export interface MineralLine {
-  name: string; color: string; points: { x: number; y: number }[];
+  name: string; color: string; label?: string; labelAt?: number; points: { x: number; y: number }[];
 }
 
 export interface CrossplotData {

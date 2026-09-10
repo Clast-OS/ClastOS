@@ -19,9 +19,20 @@ export async function runUserNode(
   })
 }
 
+export async function warmUserNode(nodeId: string): Promise<void> {
+  await fetchBackendJson(`/user-nodes/${nodeId}/warm`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  })
+}
+
 export async function runAndPersistUserNode(
   nodeId: string,
-  payload: UserNodeRunPayload,
+  payload: UserNodeRunPayload & {
+    outputConfig?: Record<string, unknown>
+    curveName?: string | null
+    writeEnabled?: boolean
+  },
 ): Promise<UserNodeRunResult> {
   return fetchBackendJson<UserNodeRunResult>(`/user-nodes/${nodeId}/run-and-persist`, {
     method: 'POST',
@@ -41,7 +52,7 @@ export async function runScopedUserNode(
 
 export async function runScopedAndPersistUserNode(
   nodeId: string,
-  payload: { scope: unknown; params?: Record<string, unknown>; outputConfig?: Record<string, unknown> },
+  payload: { scope: unknown; params?: Record<string, unknown>; outputConfig?: Record<string, unknown>; curveName?: string | null; writeEnabled?: boolean },
 ): Promise<UserNodeRunResult> {
   return fetchBackendJson<UserNodeRunResult>(`/user-nodes/${nodeId}/run-scoped-and-persist`, {
     method: 'POST',

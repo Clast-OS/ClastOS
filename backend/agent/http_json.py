@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import json
+import logging
+import time as _time
 from typing import Any, Dict, Optional
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+
+logger = logging.getLogger(__name__)
 
 
 class AgentHttpError(RuntimeError):
@@ -31,18 +35,43 @@ def _error_message(raw: str, fallback: str) -> str:
     return str(data.get("message") or data.get("detail") or fallback)
 
 
-def request_json(method: str, url: str, body: Optional[Dict[str, Any]], headers: Dict[str, str]) -> Dict[str, Any]:
+def _retryable(status: int) -> bool:
+    return status >= 500 or status == 429
+
+
+def request_json(
+    method: str, url: str, body: Optional[Dict[str, Any]], headers: Dict[str, str],
+    retries: int = 3,
+) -> Dict[str, Any]:
     payload = None if body is None else json.dumps(body).encode("utf-8")
     request = Request(url, data=payload, method=method.upper())
     for key, value in headers.items():
         request.add_header(key, value)
     if payload is not None and "Content-Type" not in headers:
         request.add_header("Content-Type", "application/json")
-    try:
-        with urlopen(request, timeout=30) as response:
-            return json.loads(response.read().decode("utf-8") or "{}")
-    except HTTPError as exc:
-        raw = exc.read().decode("utf-8", errors="replace")
-        raise AgentHttpError(exc.code, _error_message(raw, str(exc.reason))) from exc
-    except URLError as exc:
-        raise RuntimeError(str(exc.reason)) from exc
+
+    last_error: Exception | None = None
+    for attempt in range(1, retries + 1):
+        try:
+            with urlopen(request, timeout=30) as response:
+                return json.loads(response.read().decode("utf-8") or "{}")
+        except HTTPError as exc:
+            raw = exc.read().decode("utf-8", errors="replace")
+            last_error = AgentHttpError(exc.code, _error_message(raw, str(exc.reason)))
+            if not _retryable(exc.code) or attempt == retries:
+                raise last_error from exc
+            try:
+                wait = int(exc.headers.get("Retry-After", ""))
+            except (ValueError, TypeError):
+                wait = 2 ** (attempt - 1)
+            logger.warning("HTTP %d on %s, retrying in %ds (attempt %d/%d)", exc.code, url, wait, attempt, retries)
+            _time.sleep(wait)
+        except URLError as exc:
+            last_error = RuntimeError(str(exc.reason))
+            if attempt == retries:
+                raise last_error from exc
+            wait = 2 ** (attempt - 1)
+            logger.warning("URL error on %s, retrying in %ds (attempt %d/%d)", url, wait, attempt, retries)
+            _time.sleep(wait)
+
+    raise last_error or RuntimeError("Request failed after retries")

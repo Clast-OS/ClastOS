@@ -5,23 +5,28 @@ import duckdb
 from database.display_defaults import get_display_defaults
 from petrophysics import crossplot_templates
 
-from .crossplot_resolution import resolve_term_matches
+from .crossplot_resolution import alias_join_condition, resolve_term_matches
 from .crossplot_utils import is_porosity, is_uuid
 
 
-def resolve_curve(conn: duckdb.DuckDBPyConnection, term: str, well_ids: list[str]) -> dict:
+def resolve_curve(conn: duckdb.DuckDBPyConnection, term: str, well_ids: list[str], dataset_ids: list[str] | None = None) -> dict:
     if not term and well_ids:
         placeholders = ",".join(["?"] * len(well_ids))
-        sql = f"""SELECT DISTINCT COALESCE(pp.property_name, a.standard_mnemonic), COALESCE(a.standard_mnemonic, c.curve_name), SUM(c.point_count), MAX(COALESCE(a.quantity_type, pp.quantity_type)), MAX(c.unit) FROM curves c JOIN datasets d ON d.dataset_id = c.dataset_id LEFT JOIN aliases a ON (UPPER(c.curve_name)=UPPER(a.standard_mnemonic) OR UPPER(c.curve_name)=UPPER(a.original_name) OR UPPER(c.curve_name)=UPPER(a.mnemonic) OR UPPER(COALESCE(c.curve_name_original,''))=UPPER(a.standard_mnemonic) OR UPPER(COALESCE(c.curve_name_original,''))=UPPER(a.original_name) OR UPPER(COALESCE(c.curve_name_original,''))=UPPER(a.mnemonic)) LEFT JOIN pwls_properties pp ON pp.property_id = a.pwls_property_id WHERE c.well_id IN ({placeholders}) AND c.is_active = TRUE AND d.is_active = TRUE AND (a.standard_mnemonic IS NOT NULL OR pp.property_name IS NOT NULL) GROUP BY 1,2 ORDER BY 3 DESC LIMIT 20"""
-        rows = conn.execute(sql, well_ids).fetchall()
+        dataset_scope = dataset_ids or []
+        dataset_sql = f" AND c.dataset_id IN ({','.join(['?'] * len(dataset_scope))})" if dataset_scope else ""
+        measurement_key = "COALESCE(NULLIF(c.measurement, ''), COALESCE(a.quantity_type, pp.quantity_type), a.standard_mnemonic, c.curve_name)"
+        sql = f"""SELECT COALESCE(MAX(pp.property_name), REPLACE({measurement_key}, '_', ' '), MAX(a.standard_mnemonic), MIN(c.curve_name)), COALESCE(MAX(a.standard_mnemonic), MIN(c.curve_name)), SUM(c.point_count), {measurement_key}, MAX(c.unit) FROM curves c JOIN datasets d ON d.dataset_id = c.dataset_id LEFT JOIN aliases a ON ({alias_join_condition('c')}) LEFT JOIN pwls_properties pp ON pp.property_id = a.pwls_property_id WHERE c.well_id IN ({placeholders}) AND c.is_active = TRUE AND d.is_active = TRUE{dataset_sql} AND {measurement_key} IS NOT NULL GROUP BY {measurement_key} ORDER BY 3 DESC LIMIT 20"""
+        rows = conn.execute(sql, [*well_ids, *dataset_scope]).fetchall()
         matches = [{"well_id": "all", "well_name": "Suggested Types", "curve_id": row[1], "curve_name": row[1], "curve_name_original": None, "unit": row[4] or "", "point_count": int(row[2]), "resolved_via": "alias", "pwls_property": row[0], "quantity_type": row[3], "display_name": row[0]} for row in rows]
         return {"matches": matches}
     matches = []
+    dataset_scope = dataset_ids or []
     for well_id in well_ids:
         well_name = conn.execute("SELECT well_name FROM wells WHERE well_id = ?", [well_id]).fetchone()
-        for match in resolve_term_matches(conn, well_id, term, []):
+        for match in resolve_term_matches(conn, well_id, term, dataset_scope):
             defaults = get_display_defaults(conn, match.curve_name)
-            matches.append({"well_id": well_id, "well_name": well_name[0] if well_name else well_id, "curve_id": match.curve_id, "curve_name": match.curve_name, "curve_name_original": match.curve_name_original, "unit": match.unit, "point_count": match.point_count, "resolved_via": match.resolved_via, "pwls_property": match.pwls_property_name, "quantity_type": defaults.get("quantity_type"), "display_name": defaults.get("display_name", match.curve_name)})
+            quantity_type = match.quantity_type or defaults.get("quantity_type")
+            matches.append({"well_id": well_id, "well_name": well_name[0] if well_name else well_id, "curve_id": match.curve_id, "curve_name": match.curve_name, "curve_name_original": match.curve_name_original, "unit": match.unit, "point_count": match.point_count, "resolved_via": match.resolved_via, "pwls_property": match.pwls_property_name, "quantity_type": quantity_type, "display_name": defaults.get("display_name") or match.pwls_property_name or match.curve_name})
     return {"matches": matches}
 
 

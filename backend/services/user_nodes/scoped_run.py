@@ -23,11 +23,24 @@ def run_user_node_with_scope_and_persist(
     node_id: str,
     request: UserNodeScopedPersistInput,
 ) -> UserNodeRunResult:
-    payload = _workflow_payload(node_id, request)
-    return run_user_node_and_persist(
-        node_id,
-        UserNodePersistInput(**payload, output_config=request.output_config),
-    )
+    node = get_user_node(node_id)
+    if node is None:
+        raise ValueError("User node not found.")
+    with get_db.locked_connection() as conn:
+        payload = build_workflow_request(conn, node, request.scope, {
+            "params": request.params,
+            "timeout_seconds": request.timeout_seconds,
+        })
+        return run_user_node_and_persist(
+            node_id,
+            UserNodePersistInput(
+                **payload,
+                output_config=request.output_config,
+                curve_name=request.curve_name,
+                write_enabled=request.write_enabled,
+            ),
+            conn,
+        )
 
 
 def _workflow_payload(node_id: str, request: UserNodeScopedRunInput) -> dict:

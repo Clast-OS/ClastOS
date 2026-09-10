@@ -16,6 +16,7 @@ interface UseCanvasCallbacksCurveParams {
         wellName: string,
     ) => Promise<string>;
     setActiveCanvas: (canvasId: string) => void;
+    bindCanvasToView: (canvasId: string) => void;
     updatePrimaryViewport: (depthFrom: number, depthTo: number) => void;
     setError: (msg: string | null) => void;
     setJumpDepthDraft: (value: string) => void;
@@ -33,6 +34,7 @@ export function useCanvasCallbacksCurve(params: UseCanvasCallbacksCurveParams) {
         createCanvas,
         createCanvasFromTemplate,
         setActiveCanvas,
+        bindCanvasToView,
         updatePrimaryViewport,
         setError,
         setJumpDepthDraft,
@@ -43,6 +45,7 @@ export function useCanvasCallbacksCurve(params: UseCanvasCallbacksCurveParams) {
         if (templateId === 'empty') {
             const canvasId = createCanvas(nextCanvasName);
             setActiveCanvas(canvasId);
+            bindCanvasToView(canvasId);
             return;
         }
         if (!primaryWellId) {
@@ -53,6 +56,7 @@ export function useCanvasCallbacksCurve(params: UseCanvasCallbacksCurveParams) {
         void createCanvasFromTemplate(templateId, primaryWellId, effectiveWellName)
             .then((canvasId) => {
                 setActiveCanvas(canvasId);
+                bindCanvasToView(canvasId);
                 setError(null);
             })
             .catch((err: unknown) => {

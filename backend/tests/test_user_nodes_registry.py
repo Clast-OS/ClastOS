@@ -55,3 +55,23 @@ def test_user_nodes_endpoint_reports_invalid_python(workflow_client, tmp_path, m
     assert res.status_code == 200
     assert res.json()["valid"] is False
     assert "entrypoint" in res.json()["errors"][0]
+
+
+def test_active_valid_user_node_without_wiki_is_agent_visible(workflow_client, tmp_path, monkeypatch):
+    root = tmp_path / "global_nodes"
+    root.mkdir()
+    (root / "logic.py").write_text(
+        '"""ClastOS user node skill.\n\nIntent: test\n"""\n'
+        "def run(context, inputs, params):\n    return {'summary': {}}\n",
+        encoding="utf-8",
+    )
+    (root / "skill.node.json").write_text(
+        '{"id":"skill","name":"Skill","python_path":"logic.py","active":true}',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("CLASTOS_USER_NODE_LIBRARY", str(root))
+
+    res = workflow_client.get("/user-nodes", params={"agent_visible_only": True})
+
+    assert res.status_code == 200
+    assert [node["id"] for node in res.json()["nodes"]] == ["skill"]

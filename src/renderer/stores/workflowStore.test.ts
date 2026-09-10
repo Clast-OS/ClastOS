@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { useWorkflowStore } from './workflowStore'
 
 describe('workflowStore', () => {
@@ -62,5 +62,19 @@ describe('workflowStore', () => {
     state.updateNodeStatus(workflowId, vshaleId, 'running')
     state.applyNodeExecutionResult(workflowId, scopeId, { scope: { resolved: [] } })
     expect(useWorkflowStore.getState().getNode(workflowId, vshaleId)?.status).toBe('running')
+  })
+
+  it('does not notify subscribers when setting the already-active workflow', () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    state.setActiveWorkflow(workflowId)
+    const listener = vi.fn()
+    const unsubscribe = useWorkflowStore.subscribe(listener)
+
+    state.setActiveWorkflow(workflowId)
+
+    expect(listener).not.toHaveBeenCalled()
+    unsubscribe()
   })
 })

@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react'
-import { createRoot } from 'react-dom/client'
+import { cleanup, fireEvent, render, waitFor } from '../../test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UserNodeRunResult } from './types'
 import { userNodeFixture } from './userNodeTestFixture'
@@ -27,9 +26,8 @@ mockedVi.mock('./api', () => ({
   },
 }))
 
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
 afterEach(() => {
+  cleanup()
   document.body.innerHTML = ''
   state.calls = []
   state.persistCalls = []
@@ -38,42 +36,40 @@ afterEach(() => {
 
 async function renderPanel() {
   const { UserNodeRunPanel } = await import('./UserNodeRunPanel')
-  const host = document.createElement('div')
-  const root = createRoot(host)
-  document.body.appendChild(host)
-  await act(async () => { root.render(<UserNodeRunPanel node={userNodeFixture} />) })
-  return { host, root }
-}
-
-const clickButton = async (host: HTMLElement, label: string) => {
-  const button = Array.from(host.querySelectorAll('button')).find((item) => item.textContent?.includes(label))
-  await act(async () => button?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+  return render(<UserNodeRunPanel node={userNodeFixture} />)
 }
 
 describe('UserNodeRunPanel', () => {
   it('runs the user node and shows a quiet success message', async () => {
     state.result = { node_id: 'vsh', status: 'done', outputs: { summary: { ok: true } }, duration_ms: 4, validation_errors: [], persisted_outputs: [] }
-    const { host, root } = await renderPanel()
-    await clickButton(host, 'Run')
-    expect(state.calls).toEqual([['vsh', { context: { unit_system: 'm' }, inputs: {}, params: { gr_min: 10 } }]])
-    expect(host.textContent).toContain('Run completed successfully.')
-    await act(async () => root.unmount())
-  })
+    const view = await renderPanel()
+    fireEvent.click(view.getByRole('button', { name: 'Run' }))
+    await waitFor(() => expect(state.calls).toEqual([['vsh', { context: { unit_system: 'm' }, inputs: {}, params: { gr_min: 10 } }]]))
+    await waitFor(() => expect(view.container.textContent).toContain('Run completed successfully.'))
+    view.unmount()
+  }, 15000)
 
   it('runs and persists with output config', async () => {
-    state.result = { node_id: 'vsh', status: 'done', outputs: {}, duration_ms: 4, validation_errors: [], persisted_outputs: [{ curve_id: 'c1' }] }
-    const { host, root } = await renderPanel()
-    await clickButton(host, 'Run & Save')
-    expect(state.persistCalls[0][1].outputConfig).toEqual({ target: 'parent', suffix: '', onConflict: 'overwrite' })
-    expect(host.textContent).toContain('Run completed successfully.')
-    await act(async () => root.unmount())
-  })
+    state.result = {
+      node_id: 'vsh',
+      status: 'done',
+      outputs: {},
+      duration_ms: 4,
+      validation_errors: [],
+      persisted_outputs: [{ curve_id: 'c1', curve_name: 'VSH', well_id: 'well-1', dataset_id: 'dataset-1', source_curve_id: 'curve-1' }],
+    }
+    const view = await renderPanel()
+    fireEvent.click(view.getByRole('button', { name: 'Run & Save' }))
+    await waitFor(() => expect(state.persistCalls[0][1].outputConfig).toEqual({ target: 'parent', suffix: '', onConflict: 'overwrite' }))
+    await waitFor(() => expect(view.container.textContent).toContain('Run completed successfully.'))
+    view.unmount()
+  }, 15000)
 
   it('renders traceback responses', async () => {
     state.result = { node_id: 'vsh', status: 'error', outputs: null, traceback: 'RuntimeError: boom', duration_ms: 4, validation_errors: [], persisted_outputs: [] }
-    const { host, root } = await renderPanel()
-    await clickButton(host, 'Run')
-    expect(host.textContent).toContain('RuntimeError: boom')
-    await act(async () => root.unmount())
-  })
+    const view = await renderPanel()
+    fireEvent.click(view.getByRole('button', { name: 'Run' }))
+    await waitFor(() => expect(view.container.textContent).toContain('RuntimeError: boom'))
+    view.unmount()
+  }, 15000)
 })

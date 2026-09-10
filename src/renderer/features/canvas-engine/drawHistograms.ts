@@ -19,8 +19,8 @@ export function drawHistograms(
     const maxCountX = Math.max(...computeTotal(counts.x, bins), 1);
     const maxCountY = Math.max(...computeTotal(counts.y, bins), 1);
     const colorMap = new Map(config.datasets.map((d) => [d.wellId, d.color]));
-    if (config.showXHist) drawXHist(histXGraphics, counts.x, plotBounds, maxCountX, colorMap, config, bins);
-    if (config.showYHist) drawYHist(histYGraphics, counts.y, plotBounds, maxCountY, colorMap, config, bins);
+    if (config.showXHist !== false) drawXHist(histXGraphics, counts.x, plotBounds, maxCountX, colorMap, config, bins);
+    if (config.showYHist !== false) drawYHist(histYGraphics, counts.y, plotBounds, maxCountY, colorMap, config, bins);
 }
 
 function binPoints(
@@ -29,9 +29,9 @@ function binPoints(
     config: CrossplotConfig,
 ): { x: Map<string, number[]>, y: Map<string, number[]> } {
     const xC = new Map<string, number[]>(), yC = new Map<string, number[]>();
-    const vis = new Set(config.datasets.filter((d) => d.visible).map((d) => d.wellId));
+    const vis = new Set(config.datasets.filter((d) => d.visible !== false).map((d) => d.wellId));
     points.forEach((p) => {
-        if (!vis.has(p.well_id) || !p.passes_filters) return;
+        if (!vis.has(p.well_id) || p.passes_filters === false) return;
         if (p.x >= xMin && p.x <= xMax && p.y >= yMin && p.y <= yMax) {
             const xi = Math.floor(((p.x - xMin) / (xMax - xMin)) * bins);
             const yi = Math.floor(((p.y - yMin) / (yMax - yMin)) * bins);

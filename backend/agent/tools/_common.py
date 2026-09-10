@@ -7,6 +7,7 @@ from database.audit import log_action
 from database.connection import get_db
 from database.connection_project import get_active_project
 from database.project_entities import get_current_user
+from .context_guard import guard_context
 
 
 def conn():
@@ -51,5 +52,9 @@ def name_error(value: str | None, max_len: int = 128) -> str | None:
     return None
 
 
-def tool(function, *, kind: str = "read", requires_approval: bool = False, **kwargs) -> Tool:
-    return Tool(function, requires_approval=requires_approval, metadata={"kind": kind}, **kwargs)
+def tool(function, *, kind: str = "read", requires_approval: bool = False, required_context=(), **kwargs) -> Tool:
+    wrapped = guard_context(function, required_context)
+    meta = {"kind": kind}
+    if required_context:
+        meta["required_context"] = [label for label, _ in required_context]
+    return Tool(wrapped, requires_approval=requires_approval, metadata=meta, **kwargs)

@@ -47,3 +47,31 @@ it('clears a zone through the zonation edit API', async () => {
   expect(selectedNodeValue).toBe(null);
   await act(async () => root.unmount());
 });
+
+it('deletes a saved workflow through the workflow API', async () => {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  let refreshCount = 0;
+  const refresh = () => { refreshCount += 1; };
+  let selectedNodeValue: string | null | undefined;
+  const setDeleteConfirm = () => {};
+  const setSelectedNode = (value: string | null) => { selectedNodeValue = value; };
+  let handleDelete: ((confirm: DeleteConfirm) => Promise<void>) | null = null;
+  (window as any).electronAPI = { getBackendPort: async () => 4321 };
+  const fetchCalls: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
+  (globalThis as any).fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    fetchCalls.push({ input, init });
+    return { ok: true, text: async () => '' };
+  };
+  function Harness() {
+    const actions = useProjectBrowserDeleteActions(setDeleteConfirm as never, setSelectedNode, refresh, []);
+    useEffect(() => { handleDelete = actions.handleDelete; }, [actions.handleDelete]);
+    return null;
+  }
+  await act(async () => root.render(<Harness />));
+  await act(async () => handleDelete?.({ type: 'workflow', name: 'Workflow A', id: 'wf-1', nodeId: 'workflow-wf-1' }));
+  expect(fetchCalls).toEqual([{ input: 'http://127.0.0.1:4321/workflow/instances/wf-1', init: { method: 'DELETE', body: undefined, headers: undefined } }]);
+  expect(refreshCount).toBe(1);
+  expect(selectedNodeValue).toBe(null);
+  await act(async () => root.unmount());
+});

@@ -4,6 +4,7 @@ import type { InteractionHandlers } from './CanvasInteractions';
 import { setupCanvasPixi } from './setupCanvasPixi';
 import * as Core from './CanvasEngineCore';
 import type { CanvasTheme } from '../crossplot/types/theme';
+import { createCanvasResizeObserver } from './canvasResizeObserver';
 
 type CanvasEngineOptions = InteractionHandlers;
 interface DepthRange { depthFrom: number; depthTo: number; }
@@ -43,6 +44,8 @@ export class CanvasEngine {
             theme: null,
             isDirty: true,
             resizeObserver: null,
+            resizeTimerId: null,
+            resizeFrameId: null,
         };
         this.state.app.ticker.add(() => {
             if (this.state.renderingEnabled && this.state.isDirty) {
@@ -50,14 +53,7 @@ export class CanvasEngine {
                 this.state.isDirty = false;
             }
         });
-        this.state.resizeObserver = new ResizeObserver(() => {
-            const w = this.state.container.clientWidth;
-            const h = this.state.container.clientHeight;
-            if (w > 0 && h > 0 && this.state.renderingEnabled) {
-                this.state.app.renderer.resize(w, h);
-                Core.engineSetDirty(this.state);
-            }
-        });
+        this.state.resizeObserver = createCanvasResizeObserver(this.state);
         this.state.resizeObserver.observe(container);
         const view = this.state.app.view as HTMLCanvasElement;
         view.addEventListener('wheel', (e) => Core.engineOnWheel(this.state, e), { passive: false });

@@ -22,7 +22,7 @@ def _dump(result):
 
 async def list_curves(_ctx: RunContext[AgentDeps], params: WellIdInput) -> dict:
     curves = get_curves_for_well(_conn(), params.well_id)
-    return {"curves": [curve.model_dump() for curve in curves]}
+    return {"curves": [_dump(curve) for curve in curves]}
 
 
 async def list_measurements(_ctx: RunContext[AgentDeps]) -> dict:

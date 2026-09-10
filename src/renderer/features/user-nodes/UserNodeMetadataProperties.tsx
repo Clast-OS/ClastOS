@@ -7,7 +7,7 @@ const fields: Array<[keyof UserNodeEditorDraft, string]> = [
   ['id', 'Id'],
   ['name', 'Name'],
   ['version', 'Version'],
-  ['category', 'Category'],
+  ['category', 'Palette category'],
   ['python_path', 'Python path'],
   ['wiki_page_path', 'Wiki path'],
 ]

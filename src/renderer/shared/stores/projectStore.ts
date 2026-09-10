@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { fetchBackendJson } from '../../lib/backendClient';
 import { BackendRequestError } from '../../lib/backendErrors';
-import type { Well } from '../../features/project-browser/types';
+import type { SavedWorkflow, Well } from '../../features/project-browser/types';
 
 interface Project {
     project_id: string;
@@ -9,6 +9,10 @@ interface Project {
     location: string;
     coordinate_system: string;
     unit_system: 'ft' | 'm';
+}
+
+interface ProjectRefreshOptions {
+    invalidateCanvas?: boolean;
 }
 
 interface ProjectState {
@@ -24,9 +28,10 @@ interface ProjectState {
 
     // Data State
     wells: Well[];
+    workflows: SavedWorkflow[];
     setWells: (wells: Well[]) => void;
     refreshWells: () => Promise<void>;
-    refreshProjectBrowser: () => Promise<void>;
+    refreshProjectBrowser: (options?: ProjectRefreshOptions) => Promise<void>;
 
     // UI Shell State
     activeTool: 'select' | 'zoom' | 'pan' | 'export';
@@ -89,13 +94,18 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     setIsLoading: (loading) => set({ isLoading: loading }),
 
     wells: [],
+    workflows: [],
     setWells: (wells) => set({ wells }),
     refreshWells: async () => {
         await get().refreshProjectBrowser();
     },
-    refreshProjectBrowser: async () => {
+    refreshProjectBrowser: async (options) => {
         try {
-            const data = await fetchBackendJson<{ wells?: Well[]; project_id?: string | null }>('/projects/wells');
+            const data = await fetchBackendJson<{
+                wells?: Well[];
+                workflows?: SavedWorkflow[];
+                project_id?: string | null;
+            }>('/projects/wells');
             set((state) => {
                 const baseProject = state.activeProject ?? state.currentProject;
                 const shouldSyncProjectId = Boolean(data.project_id) && (!baseProject || baseProject.project_id !== data.project_id);
@@ -110,14 +120,18 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
                     : null;
                 return {
                     wells: data.wells || [],
+                    workflows: data.workflows || [],
                     activeProject: nextProject ?? state.activeProject,
                     currentProject: nextProject ?? state.currentProject,
                     isProjectOpen: nextProject ? true : state.isProjectOpen,
                 };
             });
-            window.dispatchEvent(new Event('clastos:well-loaded'));
+            window.dispatchEvent(new Event('clastos:project-browser-refreshed'));
+            if (options?.invalidateCanvas !== false) {
+                window.dispatchEvent(new Event('clastos:well-loaded'));
+            }
         } catch (err) {
-            set({ wells: [] });
+            set({ wells: [], workflows: [] });
         }
     },
 

@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react'
+import { SlashCommandMenu } from './SlashCommandMenu'
+import { useSlashCommandMenu } from './useSlashCommandMenu'
 
 interface Props {
   disabled: boolean
@@ -10,6 +12,7 @@ interface Props {
 export function AgentComposer({ disabled, busy, onSend, onCancel }: Props) {
   const [value, setValue] = useState('')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const slash = useSlashCommandMenu(value, setValue, disabled || busy)
 
   const submit = async () => {
     const next = value.trim()
@@ -19,6 +22,7 @@ export function AgentComposer({ disabled, busy, onSend, onCancel }: Props) {
   }
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (slash.onKeyDown(e)) return
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault()
       void submit()
@@ -27,6 +31,14 @@ export function AgentComposer({ disabled, busy, onSend, onCancel }: Props) {
 
   return (
     <div className="border-t border-borderColor p-4">
+      {slash.open && (
+        <SlashCommandMenu
+          commands={slash.commands}
+          activeIndex={slash.activeIndex}
+          onHover={slash.setActiveIndex}
+          onPick={slash.choose}
+        />
+      )}
       <textarea
         ref={textareaRef}
         value={value}

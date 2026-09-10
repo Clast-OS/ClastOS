@@ -6,6 +6,7 @@ import { resolveDropTarget, type CurveDropTarget } from './DropTargetResolver';
 import { rebuildTracks } from './CanvasEngineSetup';
 import { engineSetDirty } from './canvasEngineInternals';
 import { colorToHexNumber } from './crossplotColorUtils';
+import { engineRender } from './CanvasEngineEvents';
 
 interface DepthRange { depthFrom: number; depthTo: number; }
 
@@ -37,7 +38,9 @@ export function engineSetRenderingEnabled(state: CanvasEngineInternals, enabled:
     if (enabled) {
         const w = state.container.clientWidth, h = state.container.clientHeight;
         if (w > 0 && h > 0) state.app.renderer.resize(w, h);
-        engineSetDirty(state);
+        engineRender(state);
+        state.app.render();
+        state.isDirty = false;
     } else {
         state.crosshair.clear();
         state.cursorDepth = null;

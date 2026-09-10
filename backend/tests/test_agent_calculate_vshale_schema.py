@@ -39,7 +39,7 @@ def test_calculate_vshale_accepts_all_wells_token():
 
 
 def test_system_prompt_prefers_operator_tools():
-    assert "call `calculate_vshale` directly" in SYSTEM_PROMPT
-    assert "scope_oracle" not in SYSTEM_PROMPT
+    assert "user-node requests" in SYSTEM_PROMPT
+    assert "calculate_vshale` only when no SOP/user-node match exists" in SYSTEM_PROMPT
     assert "WorkflowSpec" not in SYSTEM_PROMPT
     assert "Gathering Information" not in SYSTEM_PROMPT

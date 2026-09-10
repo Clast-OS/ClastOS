@@ -2,6 +2,7 @@ from uuid import uuid4
 
 import duckdb
 
+from .crossplot_resolution import resolve_curve_by_measurement_for_well, resolve_curve_for_well
 from .crossplot_types import FilterMeta
 
 
@@ -29,10 +30,41 @@ def formation_ranges(conn: duckdb.DuckDBPyConnection, well_id: str, names: list[
     return ranges
 
 
-def build_filter_expression(filter_obj: dict, well_id: str, conn: duckdb.DuckDBPyConnection, select_parts: list[str], select_params: list[object], joins: list[str], join_params: list[object]) -> FilterMeta:
+def _resolve_filter_curve_id(
+    filter_obj: dict,
+    filter_type: str | None,
+    conn: duckdb.DuckDBPyConnection,
+    well_id: str,
+    dataset_ids: list[str],
+) -> str | None:
+    if filter_type == "curve_expression":
+        measurement = filter_obj.get("expressionMeasurement")
+        if measurement:
+            match, _ = resolve_curve_by_measurement_for_well(conn, well_id, measurement, dataset_ids)
+            if match:
+                return match.curve_id
+        curve_term = filter_obj.get("expressionCurveName")
+        if curve_term and curve_term != "Select curve...":
+            match, _ = resolve_curve_for_well(conn, well_id, curve_term, dataset_ids)
+            if match:
+                return match.curve_id
+    return filter_obj.get("clusterCurveId") or filter_obj.get("expressionCurveId") or filter_obj.get("curveId")
+
+
+def build_filter_expression(
+    filter_obj: dict,
+    well_id: str,
+    conn: duckdb.DuckDBPyConnection,
+    select_parts: list[str],
+    select_params: list[object],
+    joins: list[str],
+    join_params: list[object],
+    dataset_ids: list[str] | None = None,
+) -> FilterMeta:
     filter_id = filter_obj.get("filterId") or str(uuid4())
     safe_id = "".join(char if char.isalnum() or char == "_" else "_" for char in filter_id)
     logic, inverted, filter_type = filter_obj.get("logic", "AND").upper(), bool(filter_obj.get("inverted", False)), filter_obj.get("type")
+    dataset_scope = dataset_ids or []
     if not filter_obj.get("enabled", True):
         return FilterMeta(filter_id, logic, inverted, None, False, None)
     if filter_type == "well":
@@ -47,7 +79,7 @@ def build_filter_expression(filter_obj: dict, well_id: str, conn: duckdb.DuckDBP
             for start, stop in ranges: select_params.extend([start, stop])
             return FilterMeta(filter_id, logic, inverted, f"pass_{safe_id}", True, None)
     if filter_type in {"cluster", "curve_expression"}:
-        curve_id = filter_obj.get("clusterCurveId") or filter_obj.get("expressionCurveId") or filter_obj.get("curveId")
+        curve_id = _resolve_filter_curve_id(filter_obj, filter_type, conn, well_id, dataset_scope)
         if not curve_id: return FilterMeta(filter_id, logic, inverted, None, False, None)
         alias = f"{'cluster' if filter_type == 'cluster' else 'expr'}_{safe_id}"; joins.append(f"LEFT JOIN curve_data {alias} ON {alias}.curve_id = ? AND {alias}.depth = cd_x.depth"); join_params.append(curve_id)
         if filter_type == "cluster" and filter_obj.get("clusterIds"):

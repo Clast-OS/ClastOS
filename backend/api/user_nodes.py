@@ -4,7 +4,7 @@ from services.user_nodes import (
     UserNodeContract, UserNodePersistInput, UserNodeRunInput, UserNodeScopedPersistInput,
     UserNodeScopedRunInput, get_user_node, list_user_nodes, read_sources, run_user_node,
     run_user_node_and_persist, run_user_node_with_scope,
-    run_user_node_with_scope_and_persist, save_project_contract,
+    run_user_node_with_scope_and_persist, save_project_contract, warm_user_node,
 )
 
 router = APIRouter(prefix="/user-nodes", tags=["user-nodes"])
@@ -51,6 +51,14 @@ def post_project_contract(req: UserNodeContract):
 def run_node(node_id: str, req: UserNodeRunInput):
     try:
         return run_user_node(node_id, req)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{node_id}/warm")
+def warm_node(node_id: str):
+    try:
+        return warm_user_node(node_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
