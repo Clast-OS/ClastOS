@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 class ScopeRequirement(BaseModel):
     axis: Literal["measurement", "mnemonic"]
     value: str
-    source: Optional[str] = None
+    source: Optional[Literal["vshale_hint", "user_node_hint", "ml_hint", "manual_override"]] = None
 
 class ScopeIntervalSelection(BaseModel):
     mode: Literal["full_dataset", "zones"]
@@ -47,6 +47,7 @@ class ScopeV1Contract(BaseModel):
     node: str = "scope"
     emitted_at: datetime
     requirement: ScopeRequirement
+    requirements: List[ScopeRequirement] = []
     selection: ScopeSelection
     resolved: List[ResolvedScopeRow]
     readiness: ScopeReadiness

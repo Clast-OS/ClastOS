@@ -46,6 +46,11 @@ type CrossplotConfigKey =
   | 'pickettN'
   | 'selectedWellIds'
   | 'selectedDatasetIds'
+type AxisPanelDefaults = { log: boolean; max: number | null; min: number | null; reversed: boolean }
+const PICKETT_AXIS_PANEL_DEFAULTS: Record<AxisInputKey, AxisPanelDefaults> = {
+  x: { log: true, min: 0.2, max: 2000, reversed: false },
+  y: { log: true, min: 0.01, max: 1, reversed: false },
+}
 
 export function CrossplotScopePanel({ workflowId, nodeId }: Props) {
   const workflow = useWorkflowStore((state) => state.getWorkflow(workflowId))
@@ -159,6 +164,7 @@ export function CrossplotScopePanel({ workflowId, nodeId }: Props) {
         <AxesConfigurationSection
           config={node?.config ?? {}}
           colorCurves={axisCurveRows}
+          isPickettNode={isPickettNode}
           xCurves={xAxisCurves}
           xAxisTerm={xAxisValue}
           yCurves={yAxisCurves}
@@ -190,6 +196,7 @@ function LaunchButton({ disabled, label, onLaunch }: { disabled: boolean; label:
 function AxesConfigurationSection({
   colorCurves,
   config,
+  isPickettNode,
   onChange,
   xCurves,
   xAxisTerm,
@@ -198,6 +205,7 @@ function AxesConfigurationSection({
 }: {
   colorCurves: CurveOption[]
   config: Record<string, unknown>
+  isPickettNode: boolean
   onChange: (key: CrossplotConfigKey, value: boolean | number | string | string[] | null) => void
   xCurves: CurveOption[]
   xAxisTerm: string
@@ -221,9 +229,9 @@ function AxesConfigurationSection({
     <PanelSection title="Axes Configuration">
       <div className="space-y-4">
         <button type="button" onClick={swapAxes} className="w-full rounded-[6px] border border-slate-700 bg-slate-900/70 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 hover:bg-slate-800">Swap X/Y axes</button>
-        <AxisInputPanel axis="x" config={config} curves={xCurves} value={xAxisTerm} onChange={onChange} />
+        <AxisInputPanel axis="x" config={config} curves={xCurves} forcedDefaults={isPickettNode ? PICKETT_AXIS_PANEL_DEFAULTS.x : null} value={xAxisTerm} onChange={onChange} />
         <div className="h-px bg-slate-800/70" />
-        <AxisInputPanel axis="y" config={config} curves={yCurves} value={yAxisTerm} onChange={onChange} />
+        <AxisInputPanel axis="y" config={config} curves={yCurves} forcedDefaults={isPickettNode ? PICKETT_AXIS_PANEL_DEFAULTS.y : null} value={yAxisTerm} onChange={onChange} />
         <div className="h-px bg-slate-800/70" />
         <ColorAxisPanel
           colorBy={colorBy}
@@ -242,28 +250,30 @@ function AxisInputPanel({
   axis,
   config,
   curves,
+  forcedDefaults,
   onChange,
   value,
 }: {
   axis: AxisInputKey
   config: Record<string, unknown>
   curves: CurveOption[]
+  forcedDefaults: AxisPanelDefaults | null
   onChange: (key: CrossplotConfigKey, value: boolean | number | string | string[] | null) => void
   value: string
 }) {
   const curve = bestCurveMatch(curves, value)
-  const defaults = axisDefaults(axis, curve?.quantityType)
+  const defaults = forcedDefaults ?? axisDefaults(axis, curve?.quantityType)
   const logKey = `${axis}Log` as CrossplotConfigKey
   const reversedKey = `${axis}Reversed` as CrossplotConfigKey
   const minKey = `${axis}Min` as CrossplotConfigKey
   const maxKey = `${axis}Max` as CrossplotConfigKey
-  const log = typeof config[logKey] === 'boolean' ? Boolean(config[logKey]) : defaults.log
-  const reversed = typeof config[reversedKey] === 'boolean' ? Boolean(config[reversedKey]) : defaults.reversed
-  const min = typeof config[minKey] === 'number' || config[minKey] === null ? config[minKey] as number | null : defaults.min
-  const max = typeof config[maxKey] === 'number' || config[maxKey] === null ? config[maxKey] as number | null : defaults.max
+  const log = forcedDefaults ? defaults.log : typeof config[logKey] === 'boolean' ? Boolean(config[logKey]) : defaults.log
+  const reversed = forcedDefaults ? defaults.reversed : typeof config[reversedKey] === 'boolean' ? Boolean(config[reversedKey]) : defaults.reversed
+  const min = forcedDefaults ? defaults.min : typeof config[minKey] === 'number' || config[minKey] === null ? config[minKey] as number | null : defaults.min
+  const max = forcedDefaults ? defaults.max : typeof config[maxKey] === 'number' || config[maxKey] === null ? config[maxKey] as number | null : defaults.max
   const rangeLabel = `${formatAxisValue(min)} - ${formatAxisValue(max)}`
   const selectCurve = (next: CurveOption) => {
-    const nextDefaults = axisDefaults(axis, next.quantityType)
+    const nextDefaults = forcedDefaults ?? axisDefaults(axis, next.quantityType)
     onChange(`${axis}AxisTerm` as CrossplotConfigKey, next.name)
     onChange(logKey, nextDefaults.log)
     onChange(reversedKey, nextDefaults.reversed)

@@ -30,6 +30,7 @@ describe('buildNodePaletteGroups', () => {
     const groups = buildNodePaletteGroups(
       {
         Source: [workflowNode('scope', 'Scope', 'Source')],
+        'Machine Learning': [workflowNode('ml_pca', 'PCA', 'Machine Learning')],
         Computation: [workflowNode('vshale', 'Vshale', 'Computation')],
       },
       [
@@ -39,10 +40,11 @@ describe('buildNodePaletteGroups', () => {
       ],
     )
 
-    expect(groups.map((group) => group.category)).toEqual(['Source', 'Computation', 'Petrophysics'])
+    expect(groups.map((group) => group.category)).toEqual(['Source', 'Computation', 'Machine Learning', 'Petrophysics'])
     expect(groups[1].items.map((item) => item.kind === 'user' ? item.node.name : item.node.displayName))
       .toEqual(['Vshale', 'Bulk Density Tool'])
-    expect(groups[2].items.length).toBe(1)
+    expect(groups[2].items.map((item) => item.kind === 'workflow' ? item.node.displayName : item.node.name)).toEqual(['PCA'])
+    expect(groups[3].items.length).toBe(1)
   })
 
   it('keeps palette-created categories visible and groups assigned nodes there', () => {

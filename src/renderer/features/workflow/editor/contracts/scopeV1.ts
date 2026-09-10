@@ -1,7 +1,7 @@
 export interface ScopeRequirement {
   axis: 'measurement' | 'mnemonic';
   value: string;
-  source: 'vshale_hint' | 'user_node_hint' | 'manual_override' | null;
+  source: 'vshale_hint' | 'user_node_hint' | 'ml_hint' | 'manual_override' | null;
 }
 
 export interface ScopeIntervalSelection {

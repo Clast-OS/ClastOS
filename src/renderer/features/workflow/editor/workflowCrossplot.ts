@@ -25,6 +25,16 @@ type CrossplotDocumentConfig = {
 }
 type Axis = { curveId: string; curveName: string; quantityType: string | null }
 export type AxisPort = 'x' | 'y'
+const PICKETT_AXIS_DEFAULTS = {
+  xLog: true,
+  yLog: true,
+  xReversed: false,
+  yReversed: false,
+  xMin: 0.2,
+  xMax: 2000,
+  yMin: 0.01,
+  yMax: 1,
+}
 
 export function getWorkflowCrossplotScope(workflow: Workflow | undefined, nodeId: string) {
   return workflow ? connectedScope(workflow, nodeId) : null
@@ -103,6 +113,7 @@ export function launchWorkflowCrossplotNode(workflowId: string, nodeId: string) 
   if (yAxis) applyAxisDefaults(chart, 'y', yAxis.quantityType)
   applyAxisOverrides(chart, node, 'x')
   applyAxisOverrides(chart, node, 'y')
+  applyPickettAxisDefaults(chart, node)
   applyColorOverrides(chart, node, colorAxis)
   applyPickettOverlay(chart, node)
   const documentId = upsertCrossplotDocument(previousDocumentId(node), chart.name, documentConfig(chart))
@@ -349,10 +360,6 @@ function syncCrossplotStore(config: CrossplotDocumentConfig) {
     selectionTool: config.selectionTool,
     selectionColor: config.selectionColor,
     selectionAction: config.selectionAction,
-    crossplotData: new Map(),
-    crossplotLoading: {},
-    crossplotError: {},
-    distributionStats: new Map(),
   }))
 }
 
@@ -429,6 +436,11 @@ function applyColorOverrides(chart: CrossplotConfig, node: WorkflowNode, colorAx
 function applyPickettOverlay(chart: CrossplotConfig, node: WorkflowNode) {
   if (node.type !== WORKFLOW_PICKETT_NODE_TYPE) return
   chart.pickettOverlay = pickettOverlayFromConfig(node.config)
+}
+
+function applyPickettAxisDefaults(chart: CrossplotConfig, node: WorkflowNode) {
+  if (node.type !== WORKFLOW_PICKETT_NODE_TYPE) return
+  Object.assign(chart, PICKETT_AXIS_DEFAULTS)
 }
 
 function booleanConfig(node: WorkflowNode, key: string) {

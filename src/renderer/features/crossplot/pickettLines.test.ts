@@ -8,10 +8,9 @@ describe('Pickett saturation lines', () => {
       { xMin: 0.1, xMax: 10 },
     );
 
-    expect(lines.map((line) => line.name)).toEqual(['Sw 100%', 'Sw 50%', 'Sw 0%']);
+    expect(lines.map((line) => line.name)).toEqual(['Sw 100%', 'Sw 50%', 'Sw 1%']);
     expect(lines[0]?.points[0]).toEqual({ x: 0.1, y: 1 });
     expect(lines[1]?.points[0]?.y).toBeCloseTo(2);
-    expect(lines[2]?.label).toBe('Sw 0%');
     expect(lines[2]?.points[0]?.y).toBeCloseTo(100);
     const lastPoint = lines[0]?.points[lines[0].points.length - 1];
     expect(lastPoint?.x).toBeCloseTo(10);

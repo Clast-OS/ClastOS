@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { downstreamRequirements } from './scopeRequirementHints'
 import { PickettPlotNode } from '../nodes/pickett'
+import { PrincipalComponentAnalysisNode } from '../nodes/machineLearning'
 import type { UserNodeRecord } from '../../../user-nodes/types'
 import type { WorkflowNodeRegistration } from '../nodes/types'
 import type { WorkflowNode } from '../types'
@@ -49,6 +50,22 @@ describe('downstreamRequirements', () => {
       'measurement:effective_porosity',
     ])
   })
+
+  it('collects customizable Machine Learning feature requirements', () => {
+    const result = downstreamRequirements(
+      [{ id: 'e1', sourceNodeId: 'scope', sourcePortId: 'scope', targetNodeId: 'pca', targetPortId: 'scope' }],
+      [node('pca', 'ml_pca', { featureMeasurements: 'gamma_ray, RHOB, neutron_porosity' })],
+      'scope',
+      [],
+      (type) => type === 'ml_pca' ? PrincipalComponentAnalysisNode : undefined,
+    )
+
+    expect(result).toEqual([
+      { axis: 'measurement', value: 'gamma_ray', source: 'ml_hint' },
+      { axis: 'mnemonic', value: 'RHOB', source: 'ml_hint' },
+      { axis: 'measurement', value: 'neutron_porosity', source: 'ml_hint' },
+    ])
+  })
 })
 
 function record(): UserNodeRecord {
@@ -64,9 +81,9 @@ function record(): UserNodeRecord {
   }
 }
 
-function node(id: string, type: string): WorkflowNode {
+function node(id: string, type: string, config: Record<string, unknown> = {}): WorkflowNode {
   return {
-    id, type, position: { x: 0, y: 0 }, widthPx: 360, config: {},
+    id, type, position: { x: 0, y: 0 }, widthPx: 360, config,
     executionMode: 'eager', status: 'idle', error: null, outputs: {},
     outputConfig: { target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' },
     canvasState: 'none', canvasId: null, lastExecutedAt: null,

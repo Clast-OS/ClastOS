@@ -17,7 +17,7 @@ export function downstreamRequirements(
   for (const edge of edges.filter((item) => item.sourceNodeId === sourceNodeId)) {
     const node = nodes.find((item) => item.id === edge.targetNodeId)
     if (!node) continue
-    requirements.push(...registrationRequirements(getNodeByType(node.type)))
+    requirements.push(...registrationRequirements(getNodeByType(node.type), node))
     requirements.push(...userNodeRequirements(node.type, userNodes))
   }
   return uniqueRequirements(requirements)
@@ -47,14 +47,28 @@ export function uniqueRequirements(items: ScopeRequirement[]): ScopeRequirement[
   })
 }
 
-function registrationRequirements(reg: WorkflowNodeRegistration | undefined): ScopeRequirement[] {
-  return (reg?.scopeHints?.requiredMeasurements ?? []).map((value) => ({
+function registrationRequirements(reg: WorkflowNodeRegistration | undefined, node: WorkflowNode): ScopeRequirement[] {
+  const configured = configuredFeatureRequirements(node.config)
+  if (configured.length > 0) return configured
+  const values = reg?.scopeHints?.requiredMeasurements ?? []
+  const source = reg?.category === 'Machine Learning' ? 'ml_hint' : 'vshale_hint'
+  return values.map((value) => ({
     axis: 'measurement',
     value,
-    source: 'vshale_hint',
+    source,
   }))
 }
 
 function req(axis: ScopeRequirement['axis'], value: string): ScopeRequirement {
   return { axis, value, source: 'user_node_hint' }
+}
+
+function configuredFeatureRequirements(config: Record<string, unknown>): ScopeRequirement[] {
+  const raw = config.featureMeasurements
+  if (typeof raw !== 'string') return []
+  return raw.split(',').map((item) => item.trim()).filter(Boolean).map((value) => {
+    const [prefix, term] = value.includes(':') ? value.split(':', 2) : ['', value]
+    const axis = prefix === 'mnemonic' || (!prefix && !term.includes('_')) ? 'mnemonic' : 'measurement'
+    return { axis, value: term, source: 'ml_hint' }
+  })
 }

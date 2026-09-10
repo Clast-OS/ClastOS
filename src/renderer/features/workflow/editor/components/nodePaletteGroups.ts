@@ -26,7 +26,7 @@ const CATEGORY_ORDER = [
   'Source',
   'QC',
   'Computation',
-  'ML',
+  'Machine Learning',
   'Plot',
   'Visualization',
   'Output',

@@ -126,6 +126,43 @@ describe('runWorkflow', () => {
     }
   })
 
+  it('sends Machine Learning workflow nodes to the backend runner', async () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    useProjectStore.setState({ wells: [], refreshProjectBrowser: async () => {} })
+    Object.defineProperty(globalThis, 'window', {
+      value: { electronAPI: { getBackendPort: async () => 56706 } },
+      configurable: true,
+    })
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    const scopeId = state.addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const pcaId = state.addNode(workflowId, 'ml_pca', { x: 1, y: 0 }, { featureMeasurements: 'gamma_ray, RHOB', nComponents: 2 })
+    const clusterId = state.addNode(workflowId, 'ml_cluster_analysis', { x: 2, y: 0 }, { featureMeasurements: 'gamma_ray, RHOB', algorithm: 'kmeans', nClusters: 3 })
+    state.addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: pcaId, targetPortId: 'scope' })
+    state.addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: clusterId, targetPortId: 'scope' })
+    let body = ''
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/workflow/run')) body = String(init?.body ?? '')
+      return new Response(JSON.stringify({
+        status: 'done',
+        nodes: [
+          { node_id: scopeId, status: 'done', outputs: {} },
+          { node_id: pcaId, status: 'done', outputs: {} },
+          { node_id: clusterId, status: 'done', outputs: {} },
+        ],
+      }), { status: 200 })
+    }) as typeof fetch
+    try {
+      await runWorkflow(workflowId)
+      expect(body).toContain('"type":"ml_pca"')
+      expect(body).toContain('"type":"ml_cluster_analysis"')
+      expect(body).toContain('"featureMeasurements":"gamma_ray, RHOB"')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
   it('runs the upstream backend node and opens a renderer Crossplot node', async () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
     useProjectStore.setState({ wells: [], refreshProjectBrowser: async () => {} })

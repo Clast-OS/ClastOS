@@ -81,6 +81,11 @@ export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
 
       const model = Model.fromJson(workspace.layout)
       const tabId = `${plotType}-${Date.now()}`
+      const config = options === undefined
+        ? registration.defaultConfig()
+        : Object.prototype.hasOwnProperty.call(options, 'config')
+        ? options?.config
+        : undefined
 
       let tabsetId: string | null = null
       model.visitNodes((node) => {
@@ -92,7 +97,7 @@ export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
       if (tabsetId) {
         model.doAction(FlexActions.addNode({
           type: 'tab', id: tabId,
-          name: options?.name ?? registration.displayName, component: plotType, config: options?.config,
+          name: options?.name ?? registration.displayName, component: plotType, config,
         }, tabsetId, DockLocation.CENTER, -1, true))
 
         set((s) => ({
@@ -113,7 +118,7 @@ export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
               type: 'tabset', weight: 100, active: true,
               children: [{
                 type: 'tab', id: tabId,
-                name: options?.name ?? registration.displayName, component: plotType, config: options?.config,
+                name: options?.name ?? registration.displayName, component: plotType, config,
               }],
             }],
           },

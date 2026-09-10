@@ -60,7 +60,7 @@ export interface PlotRegistration {
   node: {
     inputs: WorkflowPort[]
     outputs: WorkflowPort[]
-    category: 'Source' | 'QC' | 'Visualization' | 'Computation' | 'ML' | 'Output'
+    category: 'Source' | 'QC' | 'Visualization' | 'Computation' | 'Machine Learning' | 'Output'
     color: string
     execute: (inputs: Record<string, unknown>, config: unknown) => Promise<Record<string, unknown>>
     validate: (inputs: Record<string, unknown>, config: unknown) => ValidationResult

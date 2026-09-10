@@ -25,7 +25,7 @@ export type WorkflowNodeCategory =
   | 'Plot'
   | 'Visualization'
   | 'Computation'
-  | 'ML'
+  | 'Machine Learning'
   | 'Output'
   | 'Utility'
   | 'Control'

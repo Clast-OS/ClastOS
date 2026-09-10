@@ -19,17 +19,31 @@ export const createFetchSlice: StateCreator<CrossplotState, [], [], FetchSlice> 
       const response = await fetch(dataUrl);
       if (!response.ok) return void set((state) => ({ crossplotLoading: { ...state.crossplotLoading, [chartId]: false }, crossplotError: { ...state.crossplotError, [chartId]: `API Error: ${response.status}` } }));
       const data = await response.json();
-      if (chart.xCurve && chart.yCurve) {
-        try {
-          const mineralResponse = await fetch(mineralUrl);
-          if (mineralResponse.ok) data.mineral_lines = (await mineralResponse.json()).lines;
-        } catch (error) {
-          console.warn('Mineral lines fetch failed', error);
-        }
-      }
       set((state) => ({ crossplotData: new Map(state.crossplotData).set(chartId, data), crossplotLoading: { ...state.crossplotLoading, [chartId]: false } }));
+      if (chart.showMineralLines) {
+        void fetchMineralLines(chartId, mineralUrl, set);
+      }
     } catch (error) {
       set((state) => ({ crossplotLoading: { ...state.crossplotLoading, [chartId]: false }, crossplotError: { ...state.crossplotError, [chartId]: error instanceof Error ? error.message : 'Fetch failed' } }));
     }
   },
 });
+
+async function fetchMineralLines(
+  chartId: string,
+  mineralUrl: string,
+  set: Parameters<StateCreator<CrossplotState>>[0],
+) {
+  try {
+    const mineralResponse = await fetch(mineralUrl);
+    if (!mineralResponse.ok) return;
+    const mineralData = await mineralResponse.json();
+    set((state) => {
+      const current = state.crossplotData.get(chartId);
+      if (!current) return state;
+      return { crossplotData: new Map(state.crossplotData).set(chartId, { ...current, mineral_lines: mineralData.lines }) };
+    });
+  } catch (error) {
+    console.warn('Mineral lines fetch failed', error);
+  }
+}

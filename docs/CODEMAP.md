@@ -495,7 +495,7 @@ Tables split into `backend/database/tables/`:
 - **runtimeError.ts** — execution error types
 - **runtimeValueCasts.ts** — value casting utilities
 - **runWorkflowNode.ts** — single-node execution dispatcher
-- **runWorkflow.ts** — sends backend-runnable workflow specs, including `user_node:{id}` nodes, to `/workflow/run`; now triggers persisted-curve project/canvas refresh via `workflowPersistRefresh.ts` after successful reruns and launches renderer-side Crossplot view nodes after their scoped parents complete
+- **runWorkflow.ts** — sends backend-runnable workflow specs, including `user_node:{id}`, `ml_pca`, and `ml_cluster_analysis` nodes, to `/workflow/run`; now triggers persisted-curve project/canvas refresh via `workflowPersistRefresh.ts` after successful reruns and launches renderer-side Crossplot view nodes after their scoped parents complete
 - **runWorkflowUserNode.test.ts** — coverage that renderer workflow runs include `user_node:{id}` specs
 - **runWorkflowPersistRefresh.test.ts** — jsdom regression proving workflow reruns remap plotted overwritten curves before the refresh event fan-out
 - **workflowRunnerClient.ts** — HTTP client for workflow runner
@@ -509,6 +509,8 @@ Tables split into `backend/database/tables/`:
 ## Workflow Backend Nodes (backend/workflow/nodes/)
 - **scope.py** — backend/workflow/nodes/scope.py:12
   - Oracle-backed scope execution now supports single `requirement` and multi `requirements[]` configs while keeping the legacy query fallback active
+- **ml.py** — backend/workflow/nodes/ml.py
+  - Backend workflow adapters for Principal Component Analysis and Cluster Analysis; both consume Scope Oracle feature rows and emit curve/model/summary outputs
 - **user_node.py** — dynamic backend workflow node for `user_node:{id}`; accepts one `scope` input and executes a verified user-node contract
 - **resolveScopedCurveDecision.ts** — curve binding strategy
 - **selectScopeDatasets.ts** — dataset selection helper
@@ -525,9 +527,10 @@ Tables split into `backend/database/tables/`:
 - **connectionValidator.test.ts** — validation tests
 
 ### Node Registry
-- **nodes/index.ts** — active node registry; exposes `Scope (Oracle)`, `Vshale`, `Crossplot`, `Pickett Plot`, and generic `user_node:{id}` draft registrations while filtering legacy plot-backed workflow nodes
+- **nodes/index.ts** — active node registry; exposes `Scope (Oracle)`, `Vshale`, `Principal Component Analysis`, `Cluster Analysis`, `Crossplot`, `Pickett Plot`, and generic `user_node:{id}` draft registrations while filtering legacy plot-backed workflow nodes
 - **nodes/types.ts** — node type definitions
 - **nodes/vshale.ts** — Vshale (alias-based)
+- **nodes/machineLearning.ts** — Machine Learning workflow registrations for PCA and Cluster Analysis with configurable Scope Oracle feature lists and algorithm parameters
 - **nodes/scope.ts** — Scope Oracle node with `Wells` and `Scope (v1)` outputs
 - **nodes/crossplot.ts** — Plot-category Crossplot launcher node with explicit X/Y curve inputs; seeds the existing Crossplot workspace from connected axes, its own outputs, or inherited parent scope
 - **nodes/pickett.ts** — Plot-category Pickett Plot launcher node duplicated from Crossplot with R_t/porosity inputs, log-log defaults, auto-scaled porosity limits, and Archie water-saturation line defaults
@@ -753,6 +756,7 @@ Tables split into `backend/database/tables/`:
 - **curve_data.py** — curve data and depth-range queries
 - **workflow_scope.py** — M1 scope resolution against wells, datasets, aliases, and formation_tops
 - **workflow_vshale.py** — Vshale workflow execution; now honors `gr_min_source` / `gr_max_source`, manual endpoint inputs, and full-row endpoint overrides during workflow runs
+- **workflow_ml.py** — shared ML workflow execution service that builds Scope Oracle feature matrices, aligns curves by nearest depth tolerance, applies missing-value handling/standardization, and runs PCA or clustering
 - **workflow_vshale/scope_rows.py** — filters shared multi-requirement Scope contracts down to the Vshale input requirement before calculation
 - **workflow_vshale_endpoints.py** — shared Vshale endpoint-source resolution for manual/default/stat/global endpoint selection, full-row override lookup, and shorthand `gr_min` / `gr_max` normalization
 - **workflow_vshale_config.py** — normalizes shorthand Vshale config into the existing endpoint-source/manual shape before workflow execution

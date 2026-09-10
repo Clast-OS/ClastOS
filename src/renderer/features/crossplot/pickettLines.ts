@@ -1,9 +1,9 @@
 import type { MineralLine } from './types/data';
 import type { PickettOverlayConfig } from './types/chart';
 
-export const DEFAULT_PICKETT_SATURATION_LINES = [1, 0.8, 0.6, 0.4, 0.2, 0];
+const MIN_DISPLAY_PICKETT_SATURATION = 0.01;
+export const DEFAULT_PICKETT_SATURATION_LINES = [1, 0.8, 0.6, 0.4, 0.2, MIN_DISPLAY_PICKETT_SATURATION];
 const PICKETT_LINE_COLORS = ['#38BDF8', '#10B981', '#F59E0B', '#F97316', '#EF4444', '#F8FAFC'];
-const DISPLAY_ZERO_SATURATION = 0.01;
 const DEFAULT_PICKETT_OVERLAY: PickettOverlayConfig = {
   enabled: true,
   rw: 0.1,
@@ -42,16 +42,22 @@ export function buildPickettSaturationLines(
   const xMin = Math.max(Math.min(range.xMin, range.xMax), 1e-6);
   const xMax = Math.max(Math.max(range.xMin, range.xMax), xMin * 1.01);
   const porosityScale = pickettPorosityScale(range);
-  return overlay.saturationLines
-    .filter((sw) => sw >= 0 && sw <= 1)
+  return normalizedSaturationLines(overlay.saturationLines)
     .map((sw, index) => ({
       name: pickettLineLabel(sw),
       color: PICKETT_LINE_COLORS[index % PICKETT_LINE_COLORS.length],
       label: pickettLineLabel(sw),
       labelAt: 0.72,
-      points: buildLinePoints(overlay, sw === 0 ? DISPLAY_ZERO_SATURATION : sw, xMin, xMax, porosityScale),
+      points: buildLinePoints(overlay, sw, xMin, xMax, porosityScale),
     }))
     .filter((line) => line.points.length >= 2);
+}
+
+function normalizedSaturationLines(lines: number[]) {
+  const normalized = lines
+    .map((sw) => sw === 0 ? MIN_DISPLAY_PICKETT_SATURATION : sw)
+    .filter((sw) => Number.isFinite(sw) && sw > 0 && sw <= 1);
+  return Array.from(new Set(normalized));
 }
 
 export function pickettPorosityScale(range: PickettLineRange) {

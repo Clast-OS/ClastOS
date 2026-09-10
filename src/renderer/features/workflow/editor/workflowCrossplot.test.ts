@@ -58,6 +58,10 @@ describe('workflow crossplot launcher', () => {
     expect(PickettPlotNode.defaultConfig.yAxisTerm).toBe('porosity')
     expect(PickettPlotNode.defaultConfig.xLog).toBe(true)
     expect(PickettPlotNode.defaultConfig.yLog).toBe(true)
+    expect(PickettPlotNode.defaultConfig.xMin).toBe(0.2)
+    expect(PickettPlotNode.defaultConfig.xMax).toBe(2000)
+    expect(PickettPlotNode.defaultConfig.yMin).toBe(0.01)
+    expect(PickettPlotNode.defaultConfig.yMax).toBe(1)
     expect(PickettPlotNode.defaultConfig.pickettEnabled).toBe(true)
     expect(PickettPlotNode.defaultConfig.pickettRw).toBe(0.1)
     expect(PickettPlotNode.defaultConfig.pickettM).toBe(2)
@@ -106,15 +110,51 @@ describe('workflow crossplot launcher', () => {
     expect(chart.yLog).toBe(true)
     expect(chart.xMin).toBe(0.2)
     expect(chart.xMax).toBe(2000)
-    expect(chart.yMin).toBe(null)
-    expect(chart.yMax).toBe(null)
+    expect(chart.yMin).toBe(0.01)
+    expect(chart.yMax).toBe(1)
     expect(chart.pickettOverlay?.enabled).toBe(true)
     expect(chart.pickettOverlay?.rw).toBe(0.1)
     expect(chart.pickettOverlay?.a).toBe(1)
     expect(chart.pickettOverlay?.m).toBe(2)
     expect(chart.pickettOverlay?.n).toBe(2)
-    expect(chart.pickettOverlay?.saturationLines).toEqual([1, 0.8, 0.6, 0.4, 0.2, 0])
+    expect(chart.pickettOverlay?.saturationLines).toEqual([1, 0.8, 0.6, 0.4, 0.2, 0.01])
     expect(state.getNode(workflowId, pickettId)?.status).toBe('done')
+  })
+
+  it('normalizes stale generic axis overrides when launching a Pickett plot', () => {
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    const rtId = state.addNode(workflowId, 'vshale', { x: 0, y: 0 })
+    const phiId = state.addNode(workflowId, 'vshale', { x: 0, y: 120 })
+    const pickettId = state.addNode(workflowId, 'plot_pickett', { x: 1, y: 0 })
+    const node = state.getNode(workflowId, pickettId)
+    state.updateNodeConfig(workflowId, pickettId, {
+      ...(node?.config ?? {}),
+      xLog: false,
+      yLog: false,
+      xMin: 0.17,
+      xMax: 9.28,
+      yMin: 0.45,
+      yMax: -0.15,
+      yReversed: true,
+    })
+    state.addEdge(workflowId, { sourceNodeId: rtId, sourcePortId: 'result', targetNodeId: pickettId, targetPortId: 'x' })
+    state.addEdge(workflowId, { sourceNodeId: phiId, sourcePortId: 'result', targetNodeId: pickettId, targetPortId: 'y' })
+    state.updateNodeOutputs(workflowId, rtId, { result: curveOutput('rt1', 'ILD', 'deep_resistivity') })
+    state.updateNodeOutputs(workflowId, phiId, { result: curveOutput('nphi1', 'NPHI', 'neutron_porosity') })
+    useCrossplotStore.setState({ crossplotData: new Map([['open-chart', crossplotDataFixture(17)]]) })
+
+    launchWorkflowCrossplotNode(workflowId, pickettId)
+    const chart = useCrossplotStore.getState().charts[0]
+
+    expect(useCrossplotStore.getState().crossplotData.get('open-chart')?.total_points).toBe(17)
+    expect(chart.xLog).toBe(true)
+    expect(chart.yLog).toBe(true)
+    expect(chart.xMin).toBe(0.2)
+    expect(chart.xMax).toBe(2000)
+    expect(chart.yMin).toBe(0.01)
+    expect(chart.yMax).toBe(1)
+    expect(chart.yReversed).toBe(false)
   })
 
   it('opens a Pickett plot with one connected axis and one scoped picker axis', () => {
@@ -321,6 +361,17 @@ describe('workflow crossplot launcher', () => {
     const rtId = state.addNode(workflowId, 'vshale', { x: 0, y: 0 })
     const phiId = state.addNode(workflowId, 'vshale', { x: 0, y: 120 })
     const pickettId = state.addNode(workflowId, 'plot_pickett', { x: 1, y: 0 })
+    const node = state.getNode(workflowId, pickettId)
+    state.updateNodeConfig(workflowId, pickettId, {
+      ...(node?.config ?? {}),
+      xLog: false,
+      yLog: false,
+      xMin: 0.17,
+      xMax: 9.28,
+      yMin: 0.45,
+      yMax: -0.15,
+      yReversed: true,
+    })
     state.addEdge(workflowId, { sourceNodeId: rtId, sourcePortId: 'result', targetNodeId: pickettId, targetPortId: 'x' })
     state.addEdge(workflowId, { sourceNodeId: phiId, sourcePortId: 'result', targetNodeId: pickettId, targetPortId: 'y' })
     state.updateNodeOutputs(workflowId, rtId, { result: curveOutput('rt1', 'RT', 'deep_resistivity') })
@@ -337,6 +388,14 @@ describe('workflow crossplot launcher', () => {
     expect(host.textContent).toContain('Pickett Lines')
     expect(host.textContent).toContain('Water saturation lines')
     expect(host.textContent).not.toContain('Reference Lines')
+    const logBoxes = Array.from(host.querySelectorAll('input[type="checkbox"]')).filter((item) => item.parentElement?.textContent?.includes('Log')) as HTMLInputElement[]
+    const reverseBoxes = Array.from(host.querySelectorAll('input[type="checkbox"]')).filter((item) => item.parentElement?.textContent?.includes('Reverse')) as HTMLInputElement[]
+    expect(logBoxes.map((box) => box.checked)).toEqual([true, true])
+    expect(reverseBoxes.map((box) => box.checked)).toEqual([false, false])
+    expect((host.querySelector('input[aria-label="X minimum"]') as HTMLInputElement).value).toBe('0.2')
+    expect((host.querySelector('input[aria-label="X maximum"]') as HTMLInputElement).value).toBe('2000')
+    expect((host.querySelector('input[aria-label="Y minimum"]') as HTMLInputElement).value).toBe('0.01')
+    expect((host.querySelector('input[aria-label="Y maximum"]') as HTMLInputElement).value).toBe('1')
     act(() => root.unmount())
     document.body.innerHTML = ''
   })
@@ -675,6 +734,18 @@ function curveOutput(curveId: string, curveName: string, measurement: string, da
     well_name: 'Well 1',
     dataset_id: datasetId,
     dataset_name: datasetId === 'd1' ? 'Main' : 'Workflow Output',
+  }
+}
+
+function crossplotDataFixture(totalPoints: number) {
+  return {
+    wells: [],
+    points: [],
+    total_points: totalPoints,
+    x_range: { min: 0.2, max: 2000 },
+    y_range: { min: 0.01, max: 1 },
+    c_range: { min: null, max: null },
+    ambiguous_matches: [],
   }
 }
 

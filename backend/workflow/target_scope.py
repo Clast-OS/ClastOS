@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from services.user_nodes import get_user_node
+from services.workflow_ml import feature_requirements
 from services.workflow_vshale.scope_rows import DEFAULT_REQUIREMENT
 
 
@@ -24,6 +25,8 @@ def _requirements(node) -> list[dict]:
     if node.type == "vshale":
         item = node.config.get("input_requirement") or node.config.get("inputRequirement")
         return [item if isinstance(item, dict) and item.get("value") else DEFAULT_REQUIREMENT]
+    if node.type in {"ml_pca", "ml_cluster_analysis"}:
+        return _ml_requirements(node.config)
     if not str(node.type).startswith("user_node:"):
         return []
     node_id = str(node.config.get("userNodeId") or str(node.type).split("user_node:", 1)[-1])
@@ -56,3 +59,24 @@ def _matches(row: dict, requirement: dict) -> bool:
     if axis == "mnemonic":
         return str(row.get("curve_name") or "").lower() == value
     return str(row.get("measurement") or row.get("quantity_type") or "").lower() == value
+
+
+def _feature_axis(value: str) -> str:
+    if value.startswith("mnemonic:"):
+        return "mnemonic"
+    if value.startswith("measurement:"):
+        return "measurement"
+    return "measurement" if "_" in value else "mnemonic"
+
+
+def _ml_requirements(config: dict) -> list[dict]:
+    raw = config.get("featureMeasurements")
+    if isinstance(raw, str) and raw.strip():
+        values = [item.strip() for item in raw.split(",") if item.strip()]
+    else:
+        values = feature_requirements(config, {})
+    result = []
+    for value in values:
+        axis = _feature_axis(value)
+        result.append({"axis": axis, "value": value.split(":", 1)[-1], "source": "ml_hint"})
+    return result
