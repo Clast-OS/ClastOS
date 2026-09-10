@@ -1,5 +1,6 @@
 from typing import Any, Literal
 
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -29,4 +30,4 @@ async def scope_oracle(body: OracleRequestBody) -> dict[str, Any]:
         universe = build_universe(conn, body.project_id, body.requirement.model_dump())
         return universe
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc

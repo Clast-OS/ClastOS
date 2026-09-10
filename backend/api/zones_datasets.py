@@ -1,4 +1,5 @@
 """Zone datasets CRUD routes."""
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException, Query
 from database.connection import get_db
 from services.zones import (
@@ -33,7 +34,7 @@ def list_all(well_id: str = Query(...)):
     try:
         return list_datasets(_conn(), well_id)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc
 
 
 @router.get("/{dataset_id}")
@@ -43,7 +44,7 @@ def get_one(dataset_id: str):
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc
 
 
 @router.patch("/{dataset_id}")
@@ -65,4 +66,4 @@ def delete(dataset_id: str):
         delete_dataset(_conn(), dataset_id)
         audit_zone(_conn(), "delete", dataset_id, description=f"Deleted zone dataset {dataset_id}")
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc

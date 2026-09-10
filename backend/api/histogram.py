@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-import json
 from typing import Optional
 
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException, Query
 
+from api.route_helpers import parse_json_filters as _parse_filters
+from api.route_helpers import require_project_connection as _get_connection
 from database.connection import get_db
-from database.connection_project import get_active_project
 from services.histogram_data import get_histogram_data
 
 router = APIRouter(prefix="/histogram", tags=["histogram"])
@@ -14,22 +15,6 @@ router = APIRouter(prefix="/histogram", tags=["histogram"])
 # The renderer still calls these; new clients should use the prefixed routes.
 # Hidden from OpenAPI; remove once the frontend migrates.
 legacy_router = APIRouter(include_in_schema=False)
-
-
-def _get_connection():
-    active_project = get_active_project()
-    if not active_project.get("project_id") or not active_project.get("project_path"):
-        raise HTTPException(status_code=400, detail="No project is open.")
-    return get_db.get_connection()
-
-
-def _parse_filters(raw_filters: Optional[str]) -> list[dict]:
-    if not raw_filters:
-        return []
-    try:
-        return json.loads(raw_filters)
-    except json.JSONDecodeError as exc:
-        raise HTTPException(status_code=400, detail="Invalid filters JSON") from exc
 
 
 @router.get("/data")
@@ -72,4 +57,4 @@ def histogram_data(
         except HTTPException:
             raise
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+            raise server_error(exc) from exc

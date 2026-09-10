@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -27,7 +28,7 @@ def patch_curve_measurement_route(
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Curve not found.")
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc
 
 
 @router.get("/measurements")
@@ -35,4 +36,4 @@ def list_measurements() -> list[dict[str, Any]]:
     try:
         return run_locked_db(get_measurement_vocabulary)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc

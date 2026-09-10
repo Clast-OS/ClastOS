@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException, Query
 
 from services.browse_pwls import browse_pwls
@@ -19,4 +20,4 @@ def browse_pwls_route(
     try:
         return run_locked_db(browse_pwls, parent, search, limit)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc

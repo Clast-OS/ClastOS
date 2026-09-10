@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 
 from services.preview_project_inventory import preview_project_inventory
@@ -16,4 +17,4 @@ def preview_project_inventory_route(req: InventoryPreviewRequest) -> dict[str, A
     try:
         return run_locked_db(preview_project_inventory, req)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc

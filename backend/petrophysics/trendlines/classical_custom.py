@@ -6,7 +6,14 @@ def safe_eval_equation(equation: str, x: np.ndarray) -> np.ndarray:
     allowed = {'x': x, 'exp': np.exp, 'log': np.log, 'log10': np.log10}
     allowed.update({'sqrt': np.sqrt, 'sin': np.sin, 'cos': np.cos, 'abs': np.abs})
     allowed.update({'pi': np.pi, 'e': np.e})
+    # Defense in depth (the API layer also caps length): unbounded power
+    # towers like 9**9**9**9 are a CPU-DoS on the evaluator.
+    if len(equation) > 500:
+        raise ValueError("Equation too long")
     node = ast.parse(equation, mode='eval')
+    power_count = sum(isinstance(child, ast.Pow) for child in ast.walk(node))
+    if power_count > 3:
+        raise ValueError("Too many exponentiations in equation")
     for child in ast.walk(node):
         if isinstance(child, ast.Call) and (not isinstance(child.func, ast.Name) or child.func.id not in allowed):
             raise ValueError("Invalid function in equation")

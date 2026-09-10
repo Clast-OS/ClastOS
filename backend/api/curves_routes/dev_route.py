@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 
 from api.curve_models import SetActiveProjectRequest
@@ -21,4 +22,4 @@ def dev_set_active_project(req: SetActiveProjectRequest) -> dict[str, str]:
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc

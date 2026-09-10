@@ -1,3 +1,4 @@
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
@@ -24,7 +25,7 @@ async def store_file(req: VaultStoreRequest) -> Dict[str, Any]:
     except FileNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e
 
 
 @router.get("/verify/{file_id}")
@@ -36,7 +37,7 @@ async def verify_file(file_id: str, project_path: Optional[str] = None) -> Dict[
         matches = vault.verify_file(path, file_id)
         return {"file_id": file_id, "is_verified": matches}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e
 
 
 @router.get("/files")
@@ -44,4 +45,4 @@ async def list_files() -> List[Dict[str, Any]]:
     try:
         return vault.list_vault_files()
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e

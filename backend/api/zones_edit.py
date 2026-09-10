@@ -1,4 +1,5 @@
 """Zone edit, undo, and journal routes."""
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException, Query
 from database.connection import get_db
 from services.zones import apply_ops, audit_zone, get_journal, undo_last, ZoneOpError
@@ -25,7 +26,7 @@ def edit(dataset_id: str, body: EditOpsBody):
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc
 
 
 @router.post("/{dataset_id}/undo")
@@ -39,7 +40,7 @@ def undo(dataset_id: str, actor: str = Query(default=None)):
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc
 
 
 @router.get("/{dataset_id}/journal")
@@ -47,4 +48,4 @@ def journal(dataset_id: str, limit: int = Query(default=50), offset: int = Query
     try:
         return get_journal(_conn(), dataset_id, limit, offset)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc

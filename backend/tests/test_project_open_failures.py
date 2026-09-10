@@ -10,7 +10,7 @@ WAL_ERROR = (
 )
 
 
-def test_discover_projects_logs_sanitized_wal_failure(tmp_path, monkeypatch, capsys):
+def test_discover_projects_logs_sanitized_wal_failure(tmp_path, monkeypatch, caplog):
     broken = tmp_path / "broken"
     broken.mkdir()
     (broken / "project.duckdb").write_text("")
@@ -19,10 +19,9 @@ def test_discover_projects_logs_sanitized_wal_failure(tmp_path, monkeypatch, cap
         lambda _path: (_ for _ in ()).throw(RuntimeError(WAL_ERROR)),
     )
     projects = discover_projects(str(tmp_path))
-    out = capsys.readouterr().out
     assert projects == []
-    assert WAL_ERROR in out
-    assert "INTERNAL Error" not in out
+    assert WAL_ERROR in caplog.text
+    assert "INTERNAL Error" not in caplog.text
 
 
 def test_open_project_surfaces_sanitized_wal_failure(tmp_path, monkeypatch):

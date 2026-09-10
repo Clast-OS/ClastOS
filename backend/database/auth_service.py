@@ -27,7 +27,7 @@ def get_or_create_user(conn: duckdb.DuckDBPyConnection) -> Dict[str, Any]:
     machine_name = get_current_machine_name()
     
     # Check for existing record
-    query = "SELECT * FROM users WHERE username = ? AND machine_name = ? AND is_active = TRUE"
+    query = "SELECT user_id, username, machine_name, role, created_date, last_active, is_active FROM users WHERE username = ? AND machine_name = ? AND is_active = TRUE"
     result = conn.execute(query, [username, machine_name]).fetchone()
     
     if result:

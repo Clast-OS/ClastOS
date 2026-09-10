@@ -34,7 +34,7 @@ def create_dataset(conn, well_id, name, kind, env_top, env_base, description=Non
 def list_datasets(conn, well_id: str) -> list:
     """Return all datasets for a well."""
     rows = conn.execute(
-        "SELECT * FROM zone_datasets WHERE well_id=? ORDER BY created_at", [well_id]
+        "SELECT id, well_id, name, kind, envelope_top_md, envelope_base_md, description, color_palette, created_at, updated_at FROM zone_datasets WHERE well_id=? ORDER BY created_at", [well_id]
     ).fetchall()
     cols = [d[0] for d in conn.description]
     return [dict(zip(cols, r)) for r in rows]
@@ -42,7 +42,7 @@ def list_datasets(conn, well_id: str) -> list:
 
 def get_dataset(conn, dataset_id: str) -> dict:
     """Return dataset + all slots."""
-    row = conn.execute("SELECT * FROM zone_datasets WHERE id=?", [dataset_id]).fetchone()
+    row = conn.execute("SELECT id, well_id, name, kind, envelope_top_md, envelope_base_md, description, color_palette, created_at, updated_at FROM zone_datasets WHERE id=?", [dataset_id]).fetchone()
     if row is None:
         raise KeyError(f"Dataset {dataset_id!r} not found")
     ds = _as_dict(conn, row)

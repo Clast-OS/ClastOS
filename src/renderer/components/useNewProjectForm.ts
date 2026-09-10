@@ -26,7 +26,7 @@ export function useNewProjectForm(
     const [error, setError] = useState('');
 
     const handleBrowse = useCallback(async () => {
-        const path = await (window as any).electronAPI.openFolder();
+        const path = await window.electronAPI.openFolder();
         if (path) setLocation(path);
     }, []);
 
@@ -36,7 +36,7 @@ export function useNewProjectForm(
         try {
             setIsLoading(true);
             setError('');
-            const port = await (window as any).electronAPI.getBackendPort();
+            const port = await window.electronAPI.getBackendPort();
             const res = await fetch(`http://127.0.0.1:${port}/projects/create`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },

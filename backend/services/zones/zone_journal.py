@@ -14,7 +14,7 @@ def _as_dict(conn, row) -> dict:
 def get_journal(conn, dataset_id: str, limit: int = 50, offset: int = 0) -> list:
     """Return journal entries newest-first."""
     rows = conn.execute(
-        "SELECT * FROM zone_edit_journal WHERE dataset_id=?"
+        "SELECT id, dataset_id, seq, op, before_json, after_json, actor, created_at FROM zone_edit_journal WHERE dataset_id=?"
         " ORDER BY seq DESC LIMIT ? OFFSET ?",
         [dataset_id, limit, offset],
     ).fetchall()
@@ -25,7 +25,7 @@ def get_journal(conn, dataset_id: str, limit: int = 50, offset: int = 0) -> list
 def undo_last(conn, dataset_id: str, actor=None) -> dict:
     """Pop last journal entry and restore before_json slots."""
     row = conn.execute(
-        "SELECT * FROM zone_edit_journal WHERE dataset_id=? ORDER BY seq DESC LIMIT 1",
+        "SELECT id, dataset_id, seq, op, before_json, after_json, actor, created_at FROM zone_edit_journal WHERE dataset_id=? ORDER BY seq DESC LIMIT 1",
         [dataset_id],
     ).fetchone()
     if row is None:

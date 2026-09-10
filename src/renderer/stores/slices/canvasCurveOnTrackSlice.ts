@@ -68,8 +68,9 @@ export const createCurveOnTrackSlice: StateCreator<CanvasState, [], [], CurveOnT
     applyCurveFill: (context: { panelId: string; track: Track; curve: CurveOnTrack }, fillType: string) => {
         const { activeCanvasId } = get();
         if (!activeCanvasId) return;
+        const mode = (['left', 'right', 'reference', 'between'] as const).find((m) => m === fillType);
         get().updateCurveProperties(activeCanvasId, context.panelId, context.track.trackId, context.curve.instanceId, {
-            fill: fillType === 'none' ? undefined : { mode: fillType as any },
+            fill: !mode ? undefined : { mode },
         });
     },
 });

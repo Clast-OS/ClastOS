@@ -1,9 +1,12 @@
 """Project metadata and discovery."""
+import logging
 import os
 import duckdb
 from typing import Dict, Any
 from .connection import get_db
 from .project_db_connect import open_project_database
+
+logger = logging.getLogger(__name__)
 
 
 def get_project_metadata(project_path: str) -> Dict[str, Any]:
@@ -45,7 +48,7 @@ def discover_projects(base_path: str) -> list[Dict[str, Any]]:
             try:
                 projects.append(get_project_metadata(item_path))
             except Exception as e:
-                print(f"Error reading project at {item_path}: {e}")
+                logger.warning("Error reading project at %s: %s", item_path, e)
     return projects
 
 

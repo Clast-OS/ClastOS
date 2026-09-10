@@ -52,7 +52,7 @@ export default function ProjectInspectorPanel({ context }: { context: Properties
       })
       .catch(() => {})
       .finally(() => setStatsLoading(false))
-  }, [context?.type, context?.type === 'db_curve' && (context as any)?.curveId, well?.well_id])
+  }, [context?.type, context?.type === 'db_curve' ? context.curveId : undefined, well?.well_id])
 
   // Build inspector objects
   let projectCurve: ProjectCurveInspector | null = null

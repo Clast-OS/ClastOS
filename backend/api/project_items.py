@@ -1,3 +1,4 @@
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from database.project_service import (
@@ -37,7 +38,7 @@ def rename_well(well_id: str, body: RenameRequest) -> Dict[str, Any]:
     except TypeError:
         raise HTTPException(status_code=404, detail="Well not found")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e
 
 
 @router.patch("/datasets/{dataset_id}/rename")
@@ -60,7 +61,7 @@ def rename_dataset(dataset_id: str, body: RenameRequest) -> Dict[str, Any]:
     except TypeError:
         raise HTTPException(status_code=404, detail="Dataset not found")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e
 
 
 @router.patch("/curves/{curve_id}/rename")
@@ -83,7 +84,7 @@ def rename_curve(curve_id: str, body: RenameRequest) -> Dict[str, Any]:
     except TypeError:
         raise HTTPException(status_code=404, detail="Curve not found")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e
 
 
 @router.patch("/zone-datasets/{dataset_id}/rename")
@@ -106,7 +107,7 @@ def rename_zone_dataset(dataset_id: str, body: RenameRequest) -> Dict[str, Any]:
     except TypeError:
         raise HTTPException(status_code=404, detail="Zone dataset not found")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e
 
 
 @router.post("/admin/cleanup-empty-curves")
@@ -115,7 +116,7 @@ def admin_cleanup_empty_curves() -> Dict[str, Any]:
         cleanup_empty_datasets(get_db.get_connection())
         return {"status": "success"}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e
 
 
 @router.delete("/wells/{well_id}")
@@ -132,7 +133,7 @@ def delete_well(well_id: str) -> Dict[str, Any]:
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Well not found")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e
 
 
 @router.delete("/datasets/{dataset_id}")
@@ -149,7 +150,7 @@ def delete_dataset(dataset_id: str) -> Dict[str, Any]:
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Dataset not found")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"{type(e).__name__}: {str(e)}")
+        raise server_error(e)
 
 
 @router.delete("/curves/{curve_id}")
@@ -166,4 +167,4 @@ def delete_curve(curve_id: str) -> Dict[str, Any]:
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Curve not found")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e

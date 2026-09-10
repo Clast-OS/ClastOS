@@ -13,7 +13,7 @@ interface Params {
     setLoading: (v: boolean) => void;
     setExpandedNodes: (v: Record<string, boolean>) => void;
     setContextMenu: (v: null) => void;
-    setDeleteConfirm: (v: null) => void;
+    setDeleteConfirm: (v: DeleteConfirm | null) => void;
     refreshProjectBrowser: () => Promise<void>;
 }
 
@@ -51,16 +51,16 @@ export function useProjectBrowserEffects({ containerRef, activeProject, wells, w
             if ((e.key !== 'Delete' && e.key !== 'Backspace') || !selectedNode || deleteConfirm || (e.target as HTMLElement).tagName === 'INPUT') return;
             if (selectedNode.startsWith('well-')) {
                 const well = wells.find((w) => `well-${w.well_id}` === selectedNode);
-                if (well) { e.preventDefault(); setDeleteConfirm({ type: 'well', name: well.well_name, id: well.well_id, nodeId: selectedNode } as any); }
+                if (well) { e.preventDefault(); setDeleteConfirm({ type: 'well', name: well.well_name, id: well.well_id, nodeId: selectedNode }); }
             } else if (selectedNode.startsWith('workflow-')) {
                 const workflowId = selectedNode.replace('workflow-', '');
                 const workflow = workflows.find((item) => item.workflow_id === workflowId);
-                if (workflow) { e.preventDefault(); setDeleteConfirm({ type: 'workflow', name: workflow.name, id: workflowId, nodeId: selectedNode } as any); }
+                if (workflow) { e.preventDefault(); setDeleteConfirm({ type: 'workflow', name: workflow.name, id: workflowId, nodeId: selectedNode }); }
             } else if (selectedNode.startsWith('dataset-')) {
                 const dsId = selectedNode.replace('dataset-', '');
                 for (const well of wells) {
                     const ds = well.datasets.find((d) => d.id === dsId);
-                    if (ds) { e.preventDefault(); setDeleteConfirm({ type: 'dataset', name: ds.name, id: dsId, nodeId: selectedNode } as any); break; }
+                    if (ds) { e.preventDefault(); setDeleteConfirm({ type: 'dataset', name: ds.name, id: dsId, nodeId: selectedNode }); break; }
                 }
             } else if (selectedNode.startsWith('curve-')) {
                 const parts = selectedNode.split('-');
@@ -69,7 +69,7 @@ export function useProjectBrowserEffects({ containerRef, activeProject, wells, w
                     for (const ds of well.datasets) {
                         if (ds.id === dsId) {
                             const curve = ds.curves.find((c) => c.name === curveName);
-                            if (curve) { e.preventDefault(); setDeleteConfirm({ type: 'curve', name: curveName, id: curve.curve_id, nodeId: selectedNode } as any); }
+                            if (curve) { e.preventDefault(); setDeleteConfirm({ type: 'curve', name: curveName, id: curve.curve_id, nodeId: selectedNode }); }
                         }
                     }
                 }
@@ -89,7 +89,7 @@ export function useProjectBrowserEffects({ containerRef, activeProject, wells, w
                                 datasetId,
                                 topMd: zone.top_md,
                                 baseMd: zone.base_md,
-                            } as any);
+                            });
                             return;
                         }
                     }

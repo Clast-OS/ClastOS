@@ -5,6 +5,10 @@ not raised and not swallowed silently.
 """
 from __future__ import annotations
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 def audit_zone(conn, action_type: str, object_id: str, object_name: str = "", description: str = "") -> None:
     try:
@@ -19,4 +23,4 @@ def audit_zone(conn, action_type: str, object_id: str, object_name: str = "", de
             object_name=object_name or object_id, description=description,
         )
     except Exception as exc:
-        print(f"[Audit] zone {action_type} log failed for {object_id}: {exc}")
+        logger.warning("Zone %s audit log failed for %s: %s", action_type, object_id, exc)

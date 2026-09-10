@@ -128,7 +128,8 @@ export function useScopeOracleEffects(
   }, [nodeId, setRequirement, setRequirements, userNodes]);
 
   // Expose restore on the setRequirement callback's closure
-  (setRequirement as any).__restoreFromHint = restoreFromHint;
+  // (typed to match the reader in useScopeOracleTargetInfo — no `any`).
+  (setRequirement as ((req: ScopeRequirement | null) => void) & { __restoreFromHint?: () => void }).__restoreFromHint = restoreFromHint;
 }
 
 async function fetchUniverse(projectId: string, requirement: ScopeRequirement) {

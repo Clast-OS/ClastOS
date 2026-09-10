@@ -1,5 +1,6 @@
 from typing import Any, Dict
 
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 
 from database.audit import log_action
@@ -14,7 +15,7 @@ async def get_trash() -> Dict[str, Any]:
     try:
         return {"status": "success", "items": list_trash_items(get_db.get_connection())}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e
 
 
 @router.post("/trash/empty")
@@ -37,7 +38,7 @@ async def restore_item(item_type: str, item_id: str) -> Dict[str, Any]:
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e
 
 
 def _log_restore(conn: Any, item_type: str, item_id: str, name: str) -> None:

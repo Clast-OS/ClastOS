@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException, Query
 
 from api.curve_models import CurveDataResponse, CurveMetadataResponse, WellDepthRangeResponse
@@ -19,7 +20,7 @@ def get_curves(well_id: UUID) -> list[CurveMetadataResponse]:
     try:
         return run_locked_db(get_curves_for_well, str(well_id))
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc
 
 
 @router.get("/curve-data/{curve_id}", response_model=CurveDataResponse)
@@ -38,7 +39,7 @@ def get_curve_data(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc
 
 
 @router.get("/wells/{well_id}/depth-range", response_model=WellDepthRangeResponse)
@@ -48,4 +49,4 @@ def get_well_depth_range_route(well_id: UUID) -> WellDepthRangeResponse:
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Well not found.")
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc

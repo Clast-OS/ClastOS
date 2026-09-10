@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { List } from 'react-window';
+import { List, type RowComponentProps } from 'react-window';
 
 interface EPSGEntry {
     code: string;
@@ -15,6 +15,10 @@ interface EpsgSearchListProps {
     value: string;
     onChange: (code: string) => void;
     onClose: () => void;
+}
+
+interface EpsgRowProps {
+    items: EPSGEntry[];
 }
 
 const EpsgSearchList: React.FC<EpsgSearchListProps> = ({ search, epsgData, value, onChange, onClose }) => {
@@ -36,8 +40,8 @@ const EpsgSearchList: React.FC<EpsgSearchListProps> = ({ search, epsgData, value
         return results.sort((a, b) => b.score - a.score).slice(0, 50).map(r => r.entry);
     }, [search, epsgData]);
 
-    const RowComponent = React.useCallback(({ index, style, ...data }: any) => {
-        const item = (data as any)[index];
+    const RowComponent = React.useCallback(({ index, style, items }: RowComponentProps<EpsgRowProps>) => {
+        const item = items[index];
         if (!item) return null;
         const isSelected = value === `EPSG:${item.code}`;
         return (
@@ -66,7 +70,7 @@ const EpsgSearchList: React.FC<EpsgSearchListProps> = ({ search, epsgData, value
             rowCount={searchResults.length}
             rowHeight={48}
             rowComponent={RowComponent}
-            rowProps={searchResults as any}
+            rowProps={{ items: searchResults }}
             className="custom-scrollbar"
         />
     );

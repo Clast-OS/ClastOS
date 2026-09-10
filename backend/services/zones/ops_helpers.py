@@ -21,7 +21,7 @@ def new_id() -> str:
 
 def ts() -> str:
     """Return current UTC time as ISO string."""
-    return datetime.datetime.utcnow().isoformat()
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
 def find_slot(slots: list, slot_id: str, op_idx: int = 0, op_type: str = "") -> dict:

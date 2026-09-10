@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from database.connection import get_db
@@ -39,7 +39,7 @@ def add_curve_to_canvas(project_id: str, canvas_id: str | None, well_id: str | N
             offset = 0 if placement == "left" else 1
             panel.setdefault("tracks", []).insert(index + offset, _track(curve_json, defaults))
         sanitized = sanitize_canvas_json(conn, project_id, canvas)
-        stamp = datetime.utcnow()
+        stamp = datetime.now(timezone.utc)
         conn.execute(
             "UPDATE canvas_documents SET canvas_json = ?, updated_at = ? WHERE canvas_id = ? AND project_id = ?",
             [json.dumps(sanitized), stamp, row[0], project_id],
@@ -73,4 +73,4 @@ def _track(curve: dict[str, Any], defaults: dict[str, Any]) -> dict[str, Any]:
 
 
 def _result(row, canvas: dict[str, Any], curve: dict[str, Any], status: str, stamp: datetime | None = None) -> dict[str, Any]:
-    return {"status": status, "canvas_id": row[0], "name": row[1], "canvas_json": canvas, "curve": curve, "updated_at": (stamp or datetime.utcnow()).isoformat()}
+    return {"status": status, "canvas_id": row[0], "name": row[1], "canvas_json": canvas, "curve": curve, "updated_at": (stamp or datetime.now(timezone.utc)).isoformat()}

@@ -7,6 +7,7 @@ import pytest
 from fastapi import HTTPException
 
 from api import histogram as histogram_api
+from api import route_helpers
 
 
 def test_histogram_route_uses_locked_connection(monkeypatch):
@@ -19,7 +20,7 @@ def test_histogram_route_uses_locked_connection(monkeypatch):
         yield conn
         calls.append("exit")
 
-    monkeypatch.setattr(histogram_api, "get_active_project", lambda: {"project_id": "project-1", "project_path": "/tmp/project-1"})
+    monkeypatch.setattr(route_helpers, "get_active_project", lambda: {"project_id": "project-1", "project_path": "/tmp/project-1"})
     monkeypatch.setattr(histogram_api.get_db, "locked_connection", fake_lock)
     monkeypatch.setattr(histogram_api.get_db, "get_connection", lambda: conn)
     monkeypatch.setattr(histogram_api, "get_histogram_data", lambda *args, **_kwargs: {"ok": args[0] is conn})
@@ -46,7 +47,7 @@ def test_histogram_route_uses_locked_connection(monkeypatch):
 
 
 def test_histogram_route_requires_open_project(monkeypatch):
-    monkeypatch.setattr(histogram_api, "get_active_project", lambda: {"project_id": None, "project_path": None})
+    monkeypatch.setattr(route_helpers, "get_active_project", lambda: {"project_id": None, "project_path": None})
 
     with pytest.raises(HTTPException) as exc_info:
         histogram_api.histogram_data(well_ids="well-1", curve="NPHI")

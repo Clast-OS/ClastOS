@@ -24,7 +24,7 @@ class TrendlineClassicalRequest(BaseModel):
     apply_to: str = "all"
     depths: Optional[list[str]] = None
     confidence_interval: float = 0.0
-    equation: Optional[str] = None
+    equation: Optional[str] = Field(default=None, max_length=200)
 
 
 class TrendlineMLRequest(BaseModel):

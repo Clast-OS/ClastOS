@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 
 from services.measurement_resolver import learn_alias
@@ -20,4 +21,4 @@ def post_learn_alias(req: LearnAliasRequest) -> dict[str, Any]:
     try:
         return run_locked_db(_learn_alias, req)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc

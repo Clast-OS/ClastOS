@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 
 from services.measurement_resolver import resolve_columns
@@ -24,4 +25,4 @@ def post_resolve_columns(req: ResolveColumnsRequest) -> dict[str, Any]:
     try:
         return run_locked_db(_resolve_columns, req)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc

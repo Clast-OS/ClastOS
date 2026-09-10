@@ -1,4 +1,5 @@
 """Compatibility endpoints for legacy formation tops API."""
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 from typing import Dict, Any
 from database.connection import get_db
@@ -15,4 +16,4 @@ def get_formation_tops(well_id: str) -> Dict[str, Any]:
         tops = get_formation_tops_for_well(conn, well_id)
         return {"formation_tops": tops}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e

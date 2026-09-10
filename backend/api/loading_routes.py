@@ -1,4 +1,5 @@
 """Loading pipeline routes — thin wrappers around service logic."""
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional
@@ -44,4 +45,4 @@ def analyze_file(request: AnalyzeRequest):
     except ActiveProjectRequiredError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except DatabaseLockError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise server_error(exc) from exc

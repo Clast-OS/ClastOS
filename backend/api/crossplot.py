@@ -1,11 +1,12 @@
-import json
 from typing import Optional
 
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException, Query
 
 from api.crossplot_models import ResolveCurveRequest, TrendlineClassicalRequest, TrendlineMLRequest
+from api.route_helpers import parse_json_filters as _parse_filters
+from api.route_helpers import require_project_connection as _get_connection
 from database.connection import get_db
-from database.connection_project import get_active_project
 from services import crossplot_service
 
 router = APIRouter(prefix="/crossplot", tags=["crossplot"])
@@ -13,22 +14,6 @@ router = APIRouter(prefix="/crossplot", tags=["crossplot"])
 # The renderer still calls these; new clients should use the prefixed routes.
 # Hidden from OpenAPI; remove once the frontend migrates.
 legacy_router = APIRouter(include_in_schema=False)
-
-
-def _get_connection():
-    active_project = get_active_project()
-    if not active_project.get("project_id") or not active_project.get("project_path"):
-        raise HTTPException(status_code=400, detail="No project is open.")
-    return get_db.get_connection()
-
-
-def _parse_filters(raw_filters: Optional[str]) -> list[dict]:
-    if not raw_filters:
-        return []
-    try:
-        return json.loads(raw_filters)
-    except json.JSONDecodeError as exc:
-        raise HTTPException(status_code=400, detail="Invalid filters JSON") from exc
 
 
 @router.get("/data")
@@ -40,7 +25,7 @@ def get_crossplot_data(well_ids: str = Query(...), dataset_ids: Optional[str] = 
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+            raise server_error(exc) from exc
 
 
 @router.get("/mineral-lines")
@@ -50,7 +35,7 @@ def get_crossplot_mineral_lines(x_curve: str = Query(...), y_curve: str = Query(
         try:
             return crossplot_service.get_mineral_lines(_get_connection(), x_curve, y_curve)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+            raise server_error(exc) from exc
 
 
 @router.post("/resolve-curve")
@@ -60,7 +45,7 @@ def resolve_curve(request: ResolveCurveRequest) -> dict:
         try:
             return crossplot_service.resolve_curve(_get_connection(), request.term, request.well_ids, request.dataset_ids)
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+            raise server_error(exc) from exc
 
 
 @router.post("/trendline/classical")
@@ -72,7 +57,7 @@ def trendline_classical(request: TrendlineClassicalRequest) -> dict:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+            raise server_error(exc) from exc
 
 
 @router.post("/trendline/ml")
@@ -84,4 +69,4 @@ def trendline_ml(request: TrendlineMLRequest) -> dict:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+            raise server_error(exc) from exc

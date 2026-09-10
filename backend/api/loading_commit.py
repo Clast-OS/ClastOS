@@ -1,4 +1,5 @@
 """Loading pipeline - Commit route for LAS and CSV files."""
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional
@@ -36,7 +37,7 @@ def _resolve_project(request_path: Optional[str]) -> str:
     try:
         get_db.get_connection()
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Database lock error: {str(e)}")
+        raise server_error(e)
     return project_path
 
 

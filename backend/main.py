@@ -1,3 +1,4 @@
+import logging
 import asyncio
 import os
 from collections.abc import AsyncIterator
@@ -5,6 +6,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+logger = logging.getLogger(__name__)
 from database.connection import get_db
 from database.pwls_sync import sync_pwls_in_background
 from services.db_orchestrator import get_orchestrator
@@ -17,16 +20,36 @@ def startup_event() -> None:
     get_db.initialize(':memory:')
     app.state.agent_context = agent_context_service
     agent_context_service.reset()
+    app.state.background_tasks = []
     if not _background_tasks_enabled():
         return
     sync_pwls_in_background(get_db.get_connection())
     orchestrator = get_orchestrator()
-    asyncio.create_task(orchestrator.start())
-    start_janitor(orchestrator)
+    orchestrator_task = asyncio.create_task(orchestrator.start())
+    orchestrator_task.add_done_callback(_log_task_end)
+    app.state.background_tasks.append(orchestrator_task)
+    app.state.background_tasks.append(start_janitor(orchestrator))
 async def shutdown_event() -> None:
+    for task in getattr(app.state, "background_tasks", []):
+        task.cancel()
+    for task in getattr(app.state, "background_tasks", []):
+        try:
+            await task
+        except (asyncio.CancelledError, Exception):
+            pass
+    app.state.background_tasks = []
     if _background_tasks_enabled():
         await get_orchestrator().stop()
     get_db.close()
+
+
+def _log_task_end(task: asyncio.Task) -> None:
+    try:
+        task.result()
+    except asyncio.CancelledError:
+        pass
+    except Exception as exc:
+        logger.error("Background task ended with error: %s", exc)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     startup_event()

@@ -2,7 +2,7 @@
 import os
 import uuid
 import shutil
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, Any, Optional
 from database.connection import get_db
 
@@ -54,8 +54,8 @@ def store_file(project_path: str, source_path: str, user_id: str = "SYSTEM", wel
     file_type = detect_file_type(vault_path)
     file_size = os.path.getsize(vault_path)
     conn = get_db.get_connection()
-    now = datetime.now()
+    now = datetime.now(timezone.utc)
     conn.execute("INSERT INTO vault_files (file_id, well_id, file_name, file_path, file_type, file_size_bytes, checksum_sha256, date_loaded, loaded_by, source_system, is_verified, last_verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [file_id, well_id, os.path.basename(source_path), os.path.join('vault', vault_filename), file_type, file_size, vault_hash, now, user_id, 'manual_upload', True, now])
-    row = conn.execute("SELECT * FROM vault_files WHERE file_id = ?", [file_id]).fetchone()
+    row = conn.execute("SELECT file_id, well_id, file_name, file_path, file_type, file_size_bytes, checksum_sha256, date_loaded, loaded_by, source_system, is_verified, last_verified, notes FROM vault_files WHERE file_id = ?", [file_id]).fetchone()
     cols = [desc[0] for desc in conn.description]
     return dict(zip(cols, row))

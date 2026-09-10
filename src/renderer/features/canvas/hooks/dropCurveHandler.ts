@@ -102,7 +102,7 @@ export async function handleDropCurve(params: DropParams) {
     }
     if (!targetTrackId) throw new Error('Could not determine a target track');
     const d = meta.display_defaults ?? { color_hex: 'var(--color-text-disabled)', scale_min: null, scale_max: null, scale_type: 'linear' as const, scale_reversed: false };
-    addCurveToTrack(canvas.canvasId, targetPanelId, targetTrackId, { curveId: payload.curveId, curveName: payload.curveName, wellId: payload.wellId, wellName: payload.wellName, color: d.color_hex, lineWidth: 2, opacity: 1, scaleMin: d.scale_min ?? 0, scaleMax: d.scale_max ?? 1, scaleType: d.scale_type, scaleReversed: d.scale_reversed, visible: true, unit: (meta as any).unit || payload.unit });
+    addCurveToTrack(canvas.canvasId, targetPanelId, targetTrackId, { curveId: payload.curveId, curveName: payload.curveName, wellId: payload.wellId, wellName: payload.wellName, color: d.color_hex, lineWidth: 2, opacity: 1, scaleMin: d.scale_min ?? 0, scaleMax: d.scale_max ?? 1, scaleType: d.scale_type, scaleReversed: d.scale_reversed, visible: true, unit: meta.unit || payload.unit });
     if (shouldInitializeViewport && Number.isFinite(meta.depth_from) && Number.isFinite(meta.depth_to) && meta.depth_from < meta.depth_to) {
         updatePanelViewport(canvas.canvasId, primaryPanel.panelId, {
             depthFrom: meta.depth_from,

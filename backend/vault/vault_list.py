@@ -17,6 +17,6 @@ def get_file_path(project_path: str, identifier: str) -> str:
 
 def list_vault_files() -> List[Dict[str, Any]]:
     conn = get_db.get_connection()
-    rows = conn.execute("SELECT * FROM vault_files ORDER BY date_loaded DESC").fetchall()
+    rows = conn.execute("SELECT file_id, well_id, file_name, file_path, file_type, file_size_bytes, checksum_sha256, date_loaded, loaded_by, source_system, is_verified, last_verified, notes FROM vault_files ORDER BY date_loaded DESC").fetchall()
     cols = [desc[0] for desc in conn.description]
     return [dict(zip(cols, row)) for row in rows]

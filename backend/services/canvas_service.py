@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from database.connection import get_db
@@ -40,7 +40,7 @@ def get_canvases_for_project() -> List[Dict[str, Any]]:
             raw_json = json.loads(row[3])
             canvas_json = sanitize_canvas_json(conn, project_id, raw_json)
             if canvas_json != raw_json:
-                conn.execute("UPDATE canvas_documents SET canvas_json = ?, updated_at = ? WHERE canvas_id = ? AND project_id = ?", [json.dumps(canvas_json), datetime.utcnow(), row[0], project_id])
+                conn.execute("UPDATE canvas_documents SET canvas_json = ?, updated_at = ? WHERE canvas_id = ? AND project_id = ?", [json.dumps(canvas_json), datetime.now(timezone.utc), row[0], project_id])
             responses.append({"canvas_id": row[0], "project_id": row[1], "name": row[2], "canvas_json": canvas_json, "created_at": serialize_timestamp(row[4]), "updated_at": serialize_timestamp(row[5])})
         return responses
 
@@ -57,7 +57,7 @@ def get_canvas_by_id(canvas_id: str) -> Dict[str, Any]:
         raw_json = json.loads(row[3])
         canvas_json = sanitize_canvas_json(conn, project_id, raw_json)
         if canvas_json != raw_json:
-            conn.execute("UPDATE canvas_documents SET canvas_json = ?, updated_at = ? WHERE canvas_id = ? AND project_id = ?", [json.dumps(canvas_json), datetime.utcnow(), row[0], project_id])
+            conn.execute("UPDATE canvas_documents SET canvas_json = ?, updated_at = ? WHERE canvas_id = ? AND project_id = ?", [json.dumps(canvas_json), datetime.now(timezone.utc), row[0], project_id])
         return {"canvas_id": row[0], "project_id": row[1], "name": row[2], "canvas_json": canvas_json, "created_at": serialize_timestamp(row[4]), "updated_at": serialize_timestamp(row[5])}
 
 
@@ -65,7 +65,7 @@ def create_canvas_record(canvas_id: str, name: str, canvas_json: Dict[str, Any])
     """Create a new canvas document."""
     project_id = get_active_project_id()
     with get_db.locked_connection() as conn:
-        timestamp = datetime.utcnow()
+        timestamp = datetime.now(timezone.utc)
         sanitized = sanitize_canvas_json(conn, project_id, canvas_json)
         conn.execute("INSERT INTO canvas_documents (canvas_id, project_id, name, canvas_json, created_at, updated_at, is_active) VALUES (?, ?, ?, ?, ?, ?, TRUE)", [canvas_id, project_id, name, json.dumps(sanitized), timestamp, timestamp])
         return {"canvas_id": canvas_id, "project_id": project_id, "name": name, "canvas_json": sanitized, "created_at": timestamp.isoformat(), "updated_at": timestamp.isoformat()}
@@ -75,7 +75,7 @@ def update_canvas_record(canvas_id: str, name: str, canvas_json: Dict[str, Any])
     """Update an existing canvas document."""
     project_id = get_active_project_id()
     with get_db.locked_connection() as conn:
-        timestamp = datetime.utcnow()
+        timestamp = datetime.now(timezone.utc)
         sanitized = sanitize_canvas_json(conn, project_id, canvas_json)
         updated = conn.execute("UPDATE canvas_documents SET name = ?, canvas_json = ?, updated_at = ? WHERE canvas_id = ? AND project_id = ? AND is_active = TRUE RETURNING created_at", [name, json.dumps(sanitized), timestamp, canvas_id, project_id]).fetchone()
         if updated is None:
@@ -87,7 +87,7 @@ def delete_canvas_record(canvas_id: str) -> str:
     """Soft-delete a canvas document. Returns canvas_id on success."""
     project_id = get_active_project_id()
     with get_db.locked_connection() as conn:
-        deleted = conn.execute("UPDATE canvas_documents SET is_active = FALSE, updated_at = ? WHERE canvas_id = ? AND project_id = ? AND is_active = TRUE RETURNING canvas_id", [datetime.utcnow(), canvas_id, project_id]).fetchone()
+        deleted = conn.execute("UPDATE canvas_documents SET is_active = FALSE, updated_at = ? WHERE canvas_id = ? AND project_id = ? AND is_active = TRUE RETURNING canvas_id", [datetime.now(timezone.utc), canvas_id, project_id]).fetchone()
         if deleted is None:
             raise CanvasNotFoundError("Canvas not found.")
         return canvas_id

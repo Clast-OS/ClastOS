@@ -1,3 +1,4 @@
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 from database.project_service import (
     initialize_project_folder, update_project_settings, open_project,
@@ -22,7 +23,7 @@ async def create_project(req: ProjectCreateRequest) -> Dict[str, Any]:
             req.location, req.name, req.coordinate_system, req.unit_system, req.user_id)
         return {"project_id": pid, "status": "success"}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e
 
 
 @router.patch("/settings")
@@ -34,7 +35,7 @@ async def update_settings(req: ProjectSettingsUpdateRequest) -> Dict[str, Any]:
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e
 
 
 @router.get("/discover")
@@ -55,7 +56,7 @@ async def open_proj(req: ProjectOpenRequest) -> Dict[str, Any]:
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Project not found")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e) from e
 
 
 @router.post("/close")

@@ -62,6 +62,6 @@ def test_failed_commit_rolls_back_dataset_and_fingerprint(monkeypatch):
     with pytest.raises(HTTPException) as exc_info:
         commit_import(req)
     assert exc_info.value.status_code == 500
-    assert "mid-commit failure" in exc_info.value.detail
+    assert exc_info.value.detail == "Internal server error"
     assert conn.execute("SELECT COUNT(*) FROM datasets").fetchone()[0] == 0
     assert conn.execute("SELECT COUNT(*) FROM file_fingerprints").fetchone()[0] == 0

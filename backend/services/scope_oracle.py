@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Any
 from .scope_oracle_sql import get_annotated_entities_sql, get_annotated_zones_sql
 
@@ -112,7 +112,7 @@ def build_universe(conn, project_id: str, requirement: Dict[str, str]) -> Dict[s
 
     return {
         "requirement": requirement,
-        "fetched_at": datetime.utcnow().isoformat() + "Z",
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
         "wells": list(wells_map.values()),
         "dataset_groups": list(dataset_groups_map.values()),
         "curve_groups": list(curve_groups_map.values()),

@@ -1,9 +1,12 @@
 import asyncio
 import json
 from pathlib import Path
+import logging
+
+logger = logging.getLogger(__name__)
 
 
-def start_janitor(orchestrator) -> None:
+def start_janitor(orchestrator) -> asyncio.Task:
     settings_path = Path(__file__).resolve().parent.parent / "config" / "settings.json"
     run_interval_minutes = 60
     if settings_path.exists():
@@ -22,7 +25,7 @@ def start_janitor(orchestrator) -> None:
         try:
             run_migration(get_db.get_connection())
         except Exception as e:
-            print(f"[Janitor] Migration error: {e}")
+            logger.warning("Janitor migration error: %s", e)
 
         while True:
             await asyncio.sleep(run_interval_minutes * 60)
@@ -32,6 +35,17 @@ def start_janitor(orchestrator) -> None:
                 if deleted.get("curves", 0) > 0 and orchestrator.is_idle:
                     conn.execute("CHECKPOINT")
             except Exception as e:
-                print(f"[Janitor] Cleanup error: {e}")
+                logger.warning("Janitor cleanup error: %s", e)
 
-    asyncio.create_task(_loop())
+    task = asyncio.create_task(_loop())
+    task.add_done_callback(_log_task_end)
+    return task
+
+
+def _log_task_end(task: asyncio.Task) -> None:
+    try:
+        task.result()
+    except asyncio.CancelledError:
+        pass
+    except Exception as exc:
+        logger.error("Janitor loop ended with error: %s", exc)

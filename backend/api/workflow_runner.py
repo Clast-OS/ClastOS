@@ -1,3 +1,4 @@
+from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 
 from api.workflow_models import (
@@ -24,7 +25,7 @@ def _workflow_error(exc: Exception) -> HTTPException:
         return HTTPException(status_code=400, detail=str(exc))
     if isinstance(exc, FileNotFoundError):
         return HTTPException(status_code=404, detail=str(exc))
-    return HTTPException(status_code=500, detail=str(exc))
+    return server_error(exc)
 
 
 @router.get("/manifest")

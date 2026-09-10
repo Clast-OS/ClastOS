@@ -1,5 +1,8 @@
 """Shared helpers for commit operations."""
 import uuid
+import logging
+
+logger = logging.getLogger(__name__)
 import numpy as np
 from typing import Optional, Tuple
 
@@ -17,7 +20,11 @@ def bulk_insert_curve_data(conn, curve_id: str, depths, values, flags, unit: str
     }
     temp_name = f"t_{uuid.uuid4().hex[:8]}"
     conn.register(temp_name, data_map)
-    conn.execute(f"INSERT INTO curve_data SELECT * FROM {temp_name}")
+    conn.execute(
+        "INSERT INTO curve_data "
+        "(curve_id, depth, depth_original, value, value_original, unit_original, quality_flag) "
+        f"SELECT curve_id, depth, depth_original, value, value_original, unit_original, quality_flag FROM {temp_name}"
+    )
     conn.unregister(temp_name)
 
 
@@ -40,7 +47,7 @@ def log_las_load(conn, user_id: str, well_id: str, well_name: str, filename: str
             description=f"Loaded LAS (lasio): {filename}",
         )
     except Exception as exc:
-        print(f"[Audit] LAS load log failed for well {well_id}: {exc}")
+        logger.warning("LAS load audit log failed for well %s: %s", well_id, exc)
 
 
 def create_well(conn, well_meta: dict, project_id: str, user_id: str) -> str:

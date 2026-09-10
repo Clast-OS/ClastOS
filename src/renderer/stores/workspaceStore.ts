@@ -29,7 +29,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
 )
 
 if (typeof window !== 'undefined') {
-  ;(window as any).__workspaceStore = useWorkspaceStore
+  ;(window as unknown as { __workspaceStore: typeof useWorkspaceStore }).__workspaceStore = useWorkspaceStore
 }
 
 export type { Workspace } from './workspaceState'

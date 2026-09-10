@@ -1,5 +1,8 @@
 """Data model migration: lifecycle_stage + created_at columns."""
 import duckdb
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def run_migration(conn: duckdb.DuckDBPyConnection) -> None:
@@ -16,5 +19,5 @@ def run_migration(conn: duckdb.DuckDBPyConnection) -> None:
                 f"ADD COLUMN IF NOT EXISTS {column} {col_def}"
             )
         except Exception as e:
-            print(f"[Migration] Failed to add {table}.{column}: {e}")
+            logger.warning("Migration failed to add %s.%s: %s", table, column, e)
             raise
