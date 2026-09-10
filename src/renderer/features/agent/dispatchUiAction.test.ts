@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dispatchAgentUiAction } from './dispatchUiAction'
 import { useImportWizardStore } from '../import-wizard'
 import { useCanvasStore } from '../../stores/canvasStore'
-import { useSelectionStore } from '../../shared/stores/selectionStore'
 import { useAppStore } from '../../shared/stores/appStore'
 import { useProjectStore } from '../../shared/stores/projectStore'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
@@ -46,7 +45,7 @@ describe('dispatchAgentUiAction', () => {
     expect(useAppStore.getState().currentView).toBe('wellCanvas')
     expect(setActiveWell).toHaveBeenCalledWith('well-1', 'A-1')
     expect(openWellCanvasForWell).toHaveBeenCalledWith('well-1', 'A-1')
-    expect(useSelectionStore.getState().selectedWellId).toBe('well-1')
+    expect(useAppStore.getState().selectedWellId).toBe('well-1')
   })
 
   it('reloads canvases after an agent canvas edit', async () => {

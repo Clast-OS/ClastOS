@@ -2,6 +2,7 @@
 from fastapi import APIRouter, HTTPException, Query
 from database.connection import get_db
 from services.zones import (
+    audit_zone,
     create_dataset, list_datasets, get_dataset, patch_dataset, delete_dataset,
     ZoneOpError,
 )
@@ -17,9 +18,12 @@ def _conn():
 @router.post("")
 def create(body: CreateDatasetBody):
     try:
-        return create_dataset(_conn(), body.well_id, body.name, body.kind,
-                              body.envelope_top_md, body.envelope_base_md,
-                              body.description)
+        created = create_dataset(_conn(), body.well_id, body.name, body.kind,
+                                 body.envelope_top_md, body.envelope_base_md,
+                                 body.description)
+        audit_zone(_conn(), "create", str(created.get("id", "")),
+                   str(body.name), f"Created zone dataset '{body.name}'")
+        return created
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -45,7 +49,10 @@ def get_one(dataset_id: str):
 @router.patch("/{dataset_id}")
 def patch(dataset_id: str, body: PatchDatasetBody):
     try:
-        return patch_dataset(_conn(), dataset_id, **body.model_dump(exclude_none=True))
+        patched = patch_dataset(_conn(), dataset_id, **body.model_dump(exclude_none=True))
+        audit_zone(_conn(), "rename", dataset_id, str(patched.get("name", "")),
+                   f"Patched zone dataset {dataset_id}")
+        return patched
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
@@ -56,5 +63,6 @@ def patch(dataset_id: str, body: PatchDatasetBody):
 def delete(dataset_id: str):
     try:
         delete_dataset(_conn(), dataset_id)
+        audit_zone(_conn(), "delete", dataset_id, description=f"Deleted zone dataset {dataset_id}")
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc

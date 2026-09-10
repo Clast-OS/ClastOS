@@ -21,11 +21,19 @@ def _commit_import(conn, req, table, slots, extra_table) -> dict[str, object]:
         duplicate = find_duplicate(conn, s_hash, c_hash)
         if duplicate:
             return duplicate
-    dataset_id = ensure_dataset(conn, req)
-    mapping = mapping_by_col(req.mapping)
-    report = validate_rows(conn, req.columns, mapping, req.rows)
-    stats = commit_typed_rows(conn, table, slots, extra_table, req.columns, mapping, req.rows, dataset_id, req.well_id, measurement_refs_json(req.mapping), report.get("row_flags"))
-    upsert_fingerprint(conn, s_hash, c_hash, req.dataset_type, req.columns, req.mapping, req.lab_vendor)
+    # Atomic commit: dataset + rows + fingerprint all land together or not
+    # at all. Previously a mid-commit failure left partial state behind.
+    conn.execute("BEGIN")
+    try:
+        dataset_id = ensure_dataset(conn, req)
+        mapping = mapping_by_col(req.mapping)
+        report = validate_rows(conn, req.columns, mapping, req.rows)
+        stats = commit_typed_rows(conn, table, slots, extra_table, req.columns, mapping, req.rows, dataset_id, req.well_id, measurement_refs_json(req.mapping), report.get("row_flags"))
+        upsert_fingerprint(conn, s_hash, c_hash, req.dataset_type, req.columns, req.mapping, req.lab_vendor)
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
     return {
         "dataset_id": dataset_id,
         "dataset_type": req.dataset_type,

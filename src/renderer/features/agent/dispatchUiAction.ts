@@ -1,6 +1,5 @@
 import { useImportWizardStore } from '../import-wizard'
 import { useCanvasStore } from '../../stores/canvasStore'
-import { useSelectionStore } from '../../shared/stores/selectionStore'
 import { useAppStore } from '../../shared/stores/appStore'
 import { useProjectStore } from '../../shared/stores/projectStore'
 import { syncZoneDatasetToCanvas } from './syncZoneDatasetToCanvas'
@@ -41,7 +40,7 @@ export async function dispatchAgentUiAction(action: AgentUiAction): Promise<void
     const wellName = named || known?.well_name || wellId
     useAppStore.getState().setCurrentView('wellCanvas')
     if (!wellId) return
-    useSelectionStore.getState().setSelection([], wellId, 'agent')
+    useAppStore.getState().setSelection([], wellId, 'agent')
     useCanvasStore.getState().setActiveWell(wellId, wellName)
     await useCanvasStore.getState().openWellCanvasForWell(wellId, wellName)
     return

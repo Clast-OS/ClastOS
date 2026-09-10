@@ -124,7 +124,9 @@ async def _handle_direct_crossplot_endpoint(message: str, deps: AgentDeps, push,
         "endpoint_term": match.group(2),
         "value": float(match.group(3)),
         "scope": "all",
-        "commit": True,
+        # Preview only: this side channel bypasses the tool approval queue,
+        # so it must never persist. The user commits explicitly in the UI.
+        "commit": False,
     }
     tool_call_id = f"{turn_id}_direct_crossplot_endpoint"
     await push("tool", {
@@ -158,7 +160,7 @@ async def _handle_direct_crossplot_endpoint(message: str, deps: AgentDeps, push,
     tool_results = [("set_crossplot_endpoint", value)]
     if validation := validate_tool_result("set_crossplot_endpoint", value):
         await push("validation", validation)
-    text = summarize_tool_result("set_crossplot_endpoint", value) or "Updated the active crossplot endpoint."
+    text = summarize_tool_result("set_crossplot_endpoint", value) or "Previewed the endpoint on the active crossplot (not committed — commit it in the UI to persist)."
     if suggestion := suggest_next(tool_results):
         text = f"{text}\n\n{suggestion}"
     await push("assistant", {"content": text, "tool_calls": []})

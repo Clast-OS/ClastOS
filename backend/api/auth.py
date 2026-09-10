@@ -6,7 +6,7 @@ from typing import Dict, Any
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.get("/current-user")
-async def get_current_user() -> Dict[str, Any]:
+def get_current_user() -> Dict[str, Any]:
     """Retrieve or create the current user based on OS session."""
     try:
         conn = get_db.get_connection()

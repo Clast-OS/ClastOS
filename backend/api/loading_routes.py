@@ -25,7 +25,7 @@ def debug_lasio():
 
 
 @router.post("/analyze")
-async def analyze_file(request: AnalyzeRequest):
+def analyze_file(request: AnalyzeRequest):
     try:
         project_path = resolve_project(request.project_path)
         full_path = get_file_path(project_path, request.vault_file_path)

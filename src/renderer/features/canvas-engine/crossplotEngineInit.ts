@@ -27,7 +27,7 @@ export function initCrossplotEngine(e: CrossplotEngine, container: HTMLDivElemen
     e.viewportHelper.setConfig(options as CrossplotConfig);
     e.viewportHelper.setPlotBounds(e.plotBounds);
     updateMask(e.plotMask, e.trendlineMask, e.plotBounds);
-    setupInteraction(e.app.view as HTMLCanvasElement, {
+    e.cleanupInteraction = setupInteraction(e.app.view as HTMLCanvasElement, {
         onDown: (ev) => e.onPointerDown(ev), onUp: (ev) => e.onPointerUp(ev),
         onMove: (ev) => e.onPointerMove(ev), onLeave: () => e.onPointerLeave(),
         onWheel: (ev) => e.onPointerWheel(ev), onDblClick: () => e.onPointerDblClick(),

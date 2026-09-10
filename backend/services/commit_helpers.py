@@ -39,8 +39,8 @@ def log_las_load(conn, user_id: str, well_id: str, well_name: str, filename: str
             object_type="well", object_id=well_id, object_name=well_name,
             description=f"Loaded LAS (lasio): {filename}",
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"[Audit] LAS load log failed for well {well_id}: {exc}")
 
 
 def create_well(conn, well_meta: dict, project_id: str, user_id: str) -> str:

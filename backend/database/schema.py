@@ -13,7 +13,7 @@ from database.tables import (
     create_vault_files_table, create_audit_log_table,
     create_workflows_table, create_canvas_documents_table,
     create_workflow_instances_table, create_workflow_executions_table,
-    create_workflow_runs_table, create_catalog_tables,
+    create_workflow_runs_table, create_workflow_run_records_table, create_catalog_tables,
     create_import_wizard_tables, seed_null_values, seed_curve_ranges,
     seed_display_defaults, seed_critical_aliases,
     create_zone_tables,
@@ -67,6 +67,7 @@ def init_schema(
     create_workflow_instances_table(conn)
     create_workflow_executions_table(conn)
     create_workflow_runs_table(conn)
+    create_workflow_run_records_table(conn)
 
     # Layer 0 / Layer 1 — semantic backbone + ImportWizard schema
     create_catalog_tables(conn)

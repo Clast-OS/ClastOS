@@ -39,6 +39,12 @@ def _retryable(status: int) -> bool:
     return status >= 500 or status == 429
 
 
+def _safe_url(url: str) -> str:
+    # Provider URLs can carry secrets in the query string (e.g. Google
+    # ?key=). Never let those reach the logs.
+    return url.split("?", 1)[0]
+
+
 def request_json(
     method: str, url: str, body: Optional[Dict[str, Any]], headers: Dict[str, str],
     retries: int = 3,
@@ -64,14 +70,14 @@ def request_json(
                 wait = int(exc.headers.get("Retry-After", ""))
             except (ValueError, TypeError):
                 wait = 2 ** (attempt - 1)
-            logger.warning("HTTP %d on %s, retrying in %ds (attempt %d/%d)", exc.code, url, wait, attempt, retries)
+            logger.warning("HTTP %d on %s, retrying in %ds (attempt %d/%d)", exc.code, _safe_url(url), wait, attempt, retries)
             _time.sleep(wait)
         except URLError as exc:
             last_error = RuntimeError(str(exc.reason))
             if attempt == retries:
                 raise last_error from exc
             wait = 2 ** (attempt - 1)
-            logger.warning("URL error on %s, retrying in %ds (attempt %d/%d)", url, wait, attempt, retries)
+            logger.warning("URL error on %s, retrying in %ds (attempt %d/%d)", _safe_url(url), wait, attempt, retries)
             _time.sleep(wait)
 
     raise last_error or RuntimeError("Request failed after retries")

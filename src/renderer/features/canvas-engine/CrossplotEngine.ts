@@ -35,13 +35,14 @@ export class CrossplotEngine {
     selectedDepths = new Set<string>(); viewportHelper!: CrossplotViewport;
     endpointDrag: { lineId: string; pointId: string } | null = null;
     readonly onKeyDown = makeKeyDownHandler(this);
+    cleanupInteraction: (() => void) | null = null;
 
     constructor(container: HTMLDivElement, options: CrossplotEngineOptions = {}) {
         initCrossplotEngine(this, container, options);
     }
 
     // ── Public API ────────────────────────────────────────────────────────────
-    public destroy(): void { window.removeEventListener('keydown', this.onKeyDown); this.app.destroy(true, { children: true, texture: true, baseTexture: true }); }
+    public destroy(): void { this.cleanupInteraction?.(); this.cleanupInteraction = null; this.app.destroy(true, { children: true, texture: true, baseTexture: true }); }
     public setTheme(theme: CanvasTheme | null): void { if (!theme?.background) return; try { const bg = colorToHexNumber(theme.background); if (this.app?.renderer?.background) this.app.renderer.background.color = bg; } catch { /**/ } this.render(); }
     public setData(data: CrossplotData, config: CrossplotConfig, reset = false, preserveViewport = false): void {
         const preservedViewport = preserveViewport && this.viewport ? { ...this.viewport } : null;

@@ -48,10 +48,10 @@ def get_wells_with_datasets(conn: duckdb.DuckDBPyConnection) -> List[Dict[str, A
 
 def soft_delete_well(conn: duckdb.DuckDBPyConnection, well_id: str) -> str:
     """Soft-delete a well. Returns well name."""
-    existing = conn.execute("SELECT well_name FROM wells WHERE well_id = ?", [well_id]).fetchone()
+    existing = conn.execute("SELECT well_name FROM wells WHERE well_id = ? AND is_active = TRUE", [well_id]).fetchone()
     if not existing:
         raise FileNotFoundError("Well not found")
-    conn.execute("UPDATE wells SET is_active = FALSE WHERE well_id = ?", [well_id])
+    conn.execute("UPDATE wells SET is_active = FALSE WHERE well_id = ? AND is_active = TRUE", [well_id])
     return existing[0]
 
 

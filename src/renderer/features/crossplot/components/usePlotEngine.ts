@@ -47,7 +47,7 @@ export function usePlotEngine(params: {
         if (!params.activeChartId || !chart) return;
         const next = { ...chart, userNodeEndpointLines: lines };
         params.updateChart(params.activeChartId, { userNodeEndpointLines: lines });
-        void commitUserNodeCrossplotEndpoints(next).catch(() => undefined);
+        void commitUserNodeCrossplotEndpoints(next).catch((err) => console.error('[crossplot] endpoint commit failed', err));
       },
     });
     return () => {

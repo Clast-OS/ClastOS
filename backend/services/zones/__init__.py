@@ -4,6 +4,7 @@ from .zone_journal import get_journal, undo_last
 from .apply_ops import apply_ops
 from .errors import ValidationError
 from .ops_helpers import ZoneOpError
+from .zone_audit import audit_zone
 
 __all__ = [
     "create_dataset",
@@ -16,4 +17,5 @@ __all__ = [
     "apply_ops",
     "ValidationError",
     "ZoneOpError",
+    "audit_zone",
 ]

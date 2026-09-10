@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 import uuid
 from typing import Any, Optional
@@ -18,7 +19,14 @@ def _read() -> list[dict[str, Any]]:
 
 
 def _write(items: list[dict[str, Any]]) -> None:
-    profile_path().write_text(json.dumps(items, indent=2, sort_keys=True))
+    # Plaintext secret store (see paths.agent_db_path docstring for the
+    # split-brain note): at minimum keep it owner-readable only.
+    path = profile_path()
+    path.write_text(json.dumps(items, indent=2, sort_keys=True))
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
 
 
 def sanitize(item: dict[str, Any]) -> dict[str, Any]:

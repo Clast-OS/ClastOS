@@ -8,7 +8,7 @@ router = APIRouter(prefix="/formation-tops", tags=["formation_tops_compat"])
 
 
 @router.get("/{well_id}")
-async def get_formation_tops(well_id: str) -> Dict[str, Any]:
+def get_formation_tops(well_id: str) -> Dict[str, Any]:
     """Compatibility endpoint: get formation tops from new dataset model."""
     try:
         conn = get_db.get_connection()

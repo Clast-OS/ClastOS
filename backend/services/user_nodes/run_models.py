@@ -10,7 +10,7 @@ class UserNodeRunInput(BaseModel):
     context: dict[str, Any] = Field(default_factory=dict)
     inputs: dict[str, Any] = Field(default_factory=dict)
     params: dict[str, Any] = Field(default_factory=dict)
-    timeout_seconds: float = 10.0
+    timeout_seconds: float = Field(default=10.0, ge=0.1, le=300.0)
 
 
 class UserNodeRunResult(BaseModel):
@@ -37,7 +37,7 @@ class UserNodePersistInput(UserNodeRunInput):
 class UserNodeScopedRunInput(BaseModel):
     scope: dict[str, Any] = Field(default_factory=dict)
     params: dict[str, Any] = Field(default_factory=dict)
-    timeout_seconds: float = 10.0
+    timeout_seconds: float = Field(default=10.0, ge=0.1, le=300.0)
 
 
 class UserNodeScopedPersistInput(UserNodeScopedRunInput):

@@ -16,7 +16,11 @@ from services.canvas_service import (
 )
 from services.service_errors import ActiveProjectRequiredError, CanvasNotFoundError
 
-router = APIRouter(tags=["canvases"])
+router = APIRouter(prefix="/canvases", tags=["canvases"])
+# Legacy aliases for the pre-prefix URL space (e.g. GET /canvases).
+# The renderer still calls these; new clients should use the prefixed routes.
+# Hidden from OpenAPI; remove once the frontend migrates.
+legacy_router = APIRouter(include_in_schema=False)
 
 
 class CanvasDocumentRequest(BaseModel):
@@ -39,7 +43,8 @@ class CanvasDocumentResponse(BaseModel):
     updated_at: Optional[str]
 
 
-@router.get("/canvases", response_model=List[CanvasDocumentResponse])
+@router.get("", response_model=List[CanvasDocumentResponse])
+@legacy_router.get("/canvases", response_model=List[CanvasDocumentResponse])
 def get_canvases() -> List[CanvasDocumentResponse]:
     try:
         return [CanvasDocumentResponse(**c) for c in get_canvases_for_project()]
@@ -47,7 +52,8 @@ def get_canvases() -> List[CanvasDocumentResponse]:
         raise _canvas_error(exc) from exc
 
 
-@router.get("/canvases/{canvas_id}", response_model=CanvasDocumentResponse)
+@router.get("/{canvas_id}", response_model=CanvasDocumentResponse)
+@legacy_router.get("/canvases/{canvas_id}", response_model=CanvasDocumentResponse)
 def get_canvas(canvas_id: UUID) -> CanvasDocumentResponse:
     try:
         return CanvasDocumentResponse(**get_canvas_by_id(str(canvas_id)))
@@ -55,7 +61,8 @@ def get_canvas(canvas_id: UUID) -> CanvasDocumentResponse:
         raise _canvas_error(exc) from exc
 
 
-@router.post("/canvases", response_model=CanvasDocumentResponse)
+@router.post("", response_model=CanvasDocumentResponse)
+@legacy_router.post("/canvases", response_model=CanvasDocumentResponse)
 def create_canvas(request: CanvasDocumentRequest) -> CanvasDocumentResponse:
     try:
         return CanvasDocumentResponse(**create_canvas_record(str(request.canvas_id), request.name, request.canvas_json))
@@ -63,7 +70,8 @@ def create_canvas(request: CanvasDocumentRequest) -> CanvasDocumentResponse:
         raise _canvas_error(exc) from exc
 
 
-@router.put("/canvases/{canvas_id}", response_model=CanvasDocumentResponse)
+@router.put("/{canvas_id}", response_model=CanvasDocumentResponse)
+@legacy_router.put("/canvases/{canvas_id}", response_model=CanvasDocumentResponse)
 def update_canvas(canvas_id: UUID, request: CanvasDocumentUpdateRequest) -> CanvasDocumentResponse:
     try:
         return CanvasDocumentResponse(**update_canvas_record(str(canvas_id), request.name, request.canvas_json))
@@ -71,7 +79,8 @@ def update_canvas(canvas_id: UUID, request: CanvasDocumentUpdateRequest) -> Canv
         raise _canvas_error(exc) from exc
 
 
-@router.delete("/canvases/{canvas_id}")
+@router.delete("/{canvas_id}")
+@legacy_router.delete("/canvases/{canvas_id}")
 def delete_canvas(canvas_id: UUID) -> Dict[str, str]:
     try:
         return {"status": "success", "canvas_id": delete_canvas_record(str(canvas_id))}

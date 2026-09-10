@@ -200,6 +200,7 @@ Tables split into `backend/database/tables/`:
 - formation_tops — backend/database/tables/formation_tops.py
 - vault_files, audit_log — backend/database/tables/vault_audit.py
 - workflows, canvas_documents, workflow_instances, workflow_executions, workflow_runs — backend/database/tables/workflows.py
+- workflow_run_records (durable RunRecord history, written by workflow/store.py) — backend/database/tables/workflow_run_records.py
 - Zone tables — backend/database/tables/zones/ (zone_datasets.py, zone_slots.py, zone_edit_journal.py)
 - Seed data — backend/database/tables/seed_*.py (7 files)
 - Catalog tables — backend/database/tables/tables_catalog.py

@@ -19,6 +19,10 @@ class AgentThreadStore:
     Threads, messages, and events survive process restarts.
     In-memory dicts are used as a write-through cache so SSE polling
     remains fast without DB reads on every tick.
+
+    Storage split (see paths.agent_db_path): this SQLite file lives at
+    ~/.clastos/agent_threads.db, independent of the active project's
+    DuckDB database. Agent history is therefore global, not per-project.
     """
 
     def __init__(self) -> None:

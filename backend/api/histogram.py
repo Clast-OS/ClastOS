@@ -9,7 +9,11 @@ from database.connection import get_db
 from database.connection_project import get_active_project
 from services.histogram_data import get_histogram_data
 
-router = APIRouter(tags=["histogram"])
+router = APIRouter(prefix="/histogram", tags=["histogram"])
+# Legacy aliases for the pre-prefix URL space (e.g. GET /histogram/data).
+# The renderer still calls these; new clients should use the prefixed routes.
+# Hidden from OpenAPI; remove once the frontend migrates.
+legacy_router = APIRouter(include_in_schema=False)
 
 
 def _get_connection():
@@ -28,7 +32,8 @@ def _parse_filters(raw_filters: Optional[str]) -> list[dict]:
         raise HTTPException(status_code=400, detail="Invalid filters JSON") from exc
 
 
-@router.get("/histogram/data")
+@router.get("/data")
+@legacy_router.get("/histogram/data")
 def histogram_data(
     well_ids: str = Query(...),
     curve: str = Query(...),

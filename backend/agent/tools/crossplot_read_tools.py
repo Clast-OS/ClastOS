@@ -21,6 +21,8 @@ async def get_crossplot_data(_ctx: RunContext[AgentDeps], params: CrossplotDataI
             None,
             params.depth_from,
             params.depth_to,
+            # Bound the LLM-facing payload: full-fidelity plots stay in the UI.
+            max_points=20_000,
         )
 
 

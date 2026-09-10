@@ -26,7 +26,10 @@ def validate_spec(spec: WorkflowSpec) -> None:
 
 
 def _node_type(spec: WorkflowSpec, node_id: str) -> str:
-    return next(node.type for node in spec.nodes if node.id == node_id)
+    try:
+        return next(node.type for node in spec.nodes if node.id == node_id)
+    except StopIteration:
+        raise WorkflowSpecError(f"Edge references an unknown node: {node_id}") from None
 
 
 def _port_type(ports, port_id: str) -> str:

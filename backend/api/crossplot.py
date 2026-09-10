@@ -8,7 +8,11 @@ from database.connection import get_db
 from database.connection_project import get_active_project
 from services import crossplot_service
 
-router = APIRouter(tags=["crossplot"])
+router = APIRouter(prefix="/crossplot", tags=["crossplot"])
+# Legacy aliases for the pre-prefix URL space (e.g. GET /crossplot/data).
+# The renderer still calls these; new clients should use the prefixed routes.
+# Hidden from OpenAPI; remove once the frontend migrates.
+legacy_router = APIRouter(include_in_schema=False)
 
 
 def _get_connection():
@@ -27,7 +31,8 @@ def _parse_filters(raw_filters: Optional[str]) -> list[dict]:
         raise HTTPException(status_code=400, detail="Invalid filters JSON") from exc
 
 
-@router.get("/crossplot/data")
+@router.get("/data")
+@legacy_router.get("/crossplot/data")
 def get_crossplot_data(well_ids: str = Query(...), dataset_ids: Optional[str] = Query(None), x_curve: str = Query(...), y_curve: str = Query(...), color_curve: Optional[str] = Query(None), depth_from: Optional[float] = Query(None), depth_to: Optional[float] = Query(None), zone_dataset_name: Optional[str] = Query(None), zone_names: Optional[str] = Query(None), filters: Optional[str] = Query(None)) -> dict:
     with get_db.locked_connection() as _:
         try:
@@ -38,7 +43,8 @@ def get_crossplot_data(well_ids: str = Query(...), dataset_ids: Optional[str] = 
             raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-@router.get("/crossplot/mineral-lines")
+@router.get("/mineral-lines")
+@legacy_router.get("/crossplot/mineral-lines")
 def get_crossplot_mineral_lines(x_curve: str = Query(...), y_curve: str = Query(...)) -> dict:
     with get_db.locked_connection() as _:
         try:
@@ -47,7 +53,8 @@ def get_crossplot_mineral_lines(x_curve: str = Query(...), y_curve: str = Query(
             raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-@router.post("/crossplot/resolve-curve")
+@router.post("/resolve-curve")
+@legacy_router.post("/crossplot/resolve-curve")
 def resolve_curve(request: ResolveCurveRequest) -> dict:
     with get_db.locked_connection() as _:
         try:
@@ -56,7 +63,8 @@ def resolve_curve(request: ResolveCurveRequest) -> dict:
             raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-@router.post("/crossplot/trendline/classical")
+@router.post("/trendline/classical")
+@legacy_router.post("/crossplot/trendline/classical")
 def trendline_classical(request: TrendlineClassicalRequest) -> dict:
     with get_db.locked_connection() as _:
         try:
@@ -67,7 +75,8 @@ def trendline_classical(request: TrendlineClassicalRequest) -> dict:
             raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-@router.post("/crossplot/trendline/ml")
+@router.post("/trendline/ml")
+@legacy_router.post("/crossplot/trendline/ml")
 def trendline_ml(request: TrendlineMLRequest) -> dict:
     with get_db.locked_connection() as _:
         try:

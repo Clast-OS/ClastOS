@@ -151,7 +151,7 @@ function updateCrossplotEndpoint(params: Record<string, unknown>): boolean {
   const next = { ...current, userNodeEndpointLines: nextLines }
   useCrossplotStore.getState().updateChart(chartId, { userNodeEndpointLines: nextLines })
   syncUserNodeCrossplotEndpointParams(next)
-  if (params.commit !== false) void commitUserNodeCrossplotEndpoints(next).catch(() => undefined)
+  if (params.commit !== false) void commitUserNodeCrossplotEndpoints(next).catch((err) => console.error('[crossplot] endpoint commit failed', err))
   return true
 }
 

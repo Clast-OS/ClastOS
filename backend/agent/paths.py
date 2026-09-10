@@ -18,6 +18,14 @@ def profile_path() -> Path:
 
 
 def agent_db_path() -> Path:
+    """Location of the agent thread store (SQLite).
+
+    NOTE — two-database split: agent threads/messages/events live HERE,
+    outside any project, while well/curve/project data lives in the
+    project's DuckDB file. Copying or backing up a project folder does
+    NOT carry agent history. Override with CLASTOS_AGENT_DB_PATH to
+    relocate (e.g. per-project) — no migration is performed.
+    """
     raw = os.getenv("CLASTOS_AGENT_DB_PATH")
     if raw:
         path = Path(raw)

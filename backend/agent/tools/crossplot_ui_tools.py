@@ -223,5 +223,6 @@ def get_crossplot_ui_tools() -> list:
         tool(add_crossplot_filter, kind="operator"),
         tool(clear_crossplot_filters, kind="operator"),
         tool(add_crossplot_trendline, kind="operator"),
-        tool(set_crossplot_endpoint, kind="operator"),
+        # Commits endpoint overlays to the chart: must stay approval-gated.
+        tool(set_crossplot_endpoint, kind="operator", requires_approval=True),
     ]

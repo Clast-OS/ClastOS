@@ -18,7 +18,7 @@ class RenameRequest(BaseModel):
 
 
 @router.patch("/wells/{well_id}/rename")
-async def rename_well(well_id: str, body: RenameRequest) -> Dict[str, Any]:
+def rename_well(well_id: str, body: RenameRequest) -> Dict[str, Any]:
     new_name = body.new_name.strip()
     if not new_name:
         raise HTTPException(status_code=400, detail="Name cannot be empty")
@@ -26,8 +26,8 @@ async def rename_well(well_id: str, body: RenameRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="Name too long (max 128 chars)")
     try:
         conn = get_db.get_connection()
-        old_name = conn.execute("SELECT well_name FROM wells WHERE well_id = ?", [well_id]).fetchone()[0]
-        conn.execute("UPDATE wells SET well_name = ? WHERE well_id = ?", [new_name, well_id])
+        old_name = conn.execute("SELECT well_name FROM wells WHERE well_id = ? AND is_active = TRUE", [well_id]).fetchone()[0]
+        conn.execute("UPDATE wells SET well_name = ? WHERE well_id = ? AND is_active = TRUE", [new_name, well_id])
         user = get_current_user(conn)
         if user:
             log_action(conn, user_id=user[0], username=user[1], action_type="rename",
@@ -41,7 +41,7 @@ async def rename_well(well_id: str, body: RenameRequest) -> Dict[str, Any]:
 
 
 @router.patch("/datasets/{dataset_id}/rename")
-async def rename_dataset(dataset_id: str, body: RenameRequest) -> Dict[str, Any]:
+def rename_dataset(dataset_id: str, body: RenameRequest) -> Dict[str, Any]:
     new_name = body.new_name.strip()
     if not new_name:
         raise HTTPException(status_code=400, detail="Name cannot be empty")
@@ -49,8 +49,8 @@ async def rename_dataset(dataset_id: str, body: RenameRequest) -> Dict[str, Any]
         raise HTTPException(status_code=400, detail="Name too long (max 128 chars)")
     try:
         conn = get_db.get_connection()
-        old_name = conn.execute("SELECT dataset_name FROM datasets WHERE dataset_id = ?", [dataset_id]).fetchone()[0]
-        conn.execute("UPDATE datasets SET dataset_name = ? WHERE dataset_id = ?", [new_name, dataset_id])
+        old_name = conn.execute("SELECT dataset_name FROM datasets WHERE dataset_id = ? AND is_active = TRUE", [dataset_id]).fetchone()[0]
+        conn.execute("UPDATE datasets SET dataset_name = ? WHERE dataset_id = ? AND is_active = TRUE", [new_name, dataset_id])
         user = get_current_user(conn)
         if user:
             log_action(conn, user_id=user[0], username=user[1], action_type="rename",
@@ -64,7 +64,7 @@ async def rename_dataset(dataset_id: str, body: RenameRequest) -> Dict[str, Any]
 
 
 @router.patch("/curves/{curve_id}/rename")
-async def rename_curve(curve_id: str, body: RenameRequest) -> Dict[str, Any]:
+def rename_curve(curve_id: str, body: RenameRequest) -> Dict[str, Any]:
     new_name = body.new_name.strip()
     if not new_name:
         raise HTTPException(status_code=400, detail="Name cannot be empty")
@@ -72,8 +72,8 @@ async def rename_curve(curve_id: str, body: RenameRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="Name too long (max 128 chars)")
     try:
         conn = get_db.get_connection()
-        old_name = conn.execute("SELECT curve_name FROM curves WHERE curve_id = ?", [curve_id]).fetchone()[0]
-        conn.execute("UPDATE curves SET curve_name = ?, curve_name_original = ? WHERE curve_id = ?", [new_name, new_name, curve_id])
+        old_name = conn.execute("SELECT curve_name FROM curves WHERE curve_id = ? AND is_active = TRUE", [curve_id]).fetchone()[0]
+        conn.execute("UPDATE curves SET curve_name = ?, curve_name_original = ? WHERE curve_id = ? AND is_active = TRUE", [new_name, new_name, curve_id])
         user = get_current_user(conn)
         if user:
             log_action(conn, user_id=user[0], username=user[1], action_type="rename",
@@ -87,7 +87,7 @@ async def rename_curve(curve_id: str, body: RenameRequest) -> Dict[str, Any]:
 
 
 @router.patch("/zone-datasets/{dataset_id}/rename")
-async def rename_zone_dataset(dataset_id: str, body: RenameRequest) -> Dict[str, Any]:
+def rename_zone_dataset(dataset_id: str, body: RenameRequest) -> Dict[str, Any]:
     new_name = body.new_name.strip()
     if not new_name:
         raise HTTPException(status_code=400, detail="Name cannot be empty")
@@ -110,7 +110,7 @@ async def rename_zone_dataset(dataset_id: str, body: RenameRequest) -> Dict[str,
 
 
 @router.post("/admin/cleanup-empty-curves")
-async def admin_cleanup_empty_curves() -> Dict[str, Any]:
+def admin_cleanup_empty_curves() -> Dict[str, Any]:
     try:
         cleanup_empty_datasets(get_db.get_connection())
         return {"status": "success"}
@@ -119,7 +119,7 @@ async def admin_cleanup_empty_curves() -> Dict[str, Any]:
 
 
 @router.delete("/wells/{well_id}")
-async def delete_well(well_id: str) -> Dict[str, Any]:
+def delete_well(well_id: str) -> Dict[str, Any]:
     try:
         conn = get_db.get_connection()
         name = soft_delete_well(conn, well_id)
@@ -136,7 +136,7 @@ async def delete_well(well_id: str) -> Dict[str, Any]:
 
 
 @router.delete("/datasets/{dataset_id}")
-async def delete_dataset(dataset_id: str) -> Dict[str, Any]:
+def delete_dataset(dataset_id: str) -> Dict[str, Any]:
     try:
         conn = get_db.get_connection()
         name = hard_delete_dataset(conn, dataset_id)
@@ -153,7 +153,7 @@ async def delete_dataset(dataset_id: str) -> Dict[str, Any]:
 
 
 @router.delete("/curves/{curve_id}")
-async def delete_curve(curve_id: str) -> Dict[str, Any]:
+def delete_curve(curve_id: str) -> Dict[str, Any]:
     try:
         conn = get_db.get_connection()
         name = hard_delete_curve(conn, curve_id)

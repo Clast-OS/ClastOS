@@ -33,6 +33,7 @@ from .workflows import (
     create_workflow_executions_table,
     create_workflow_runs_table,
 )
+from .workflow_run_records import create_workflow_run_records_table
 from .tables_catalog import create_catalog_tables
 from .tables_import_wizard import create_import_wizard_tables
 from .seed_functions import (
@@ -69,6 +70,7 @@ __all__ = [
     "create_workflow_instances_table",
     "create_workflow_executions_table",
     "create_workflow_runs_table",
+    "create_workflow_run_records_table",
     "create_catalog_tables",
     "create_import_wizard_tables",
     # Seed functions

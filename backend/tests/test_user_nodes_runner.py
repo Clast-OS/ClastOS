@@ -144,3 +144,23 @@ def test_user_node_runner_warm_preloads_module(tmp_path):
     assert warmed["status"] == "done"
     assert result["status"] == "done"
     assert counter.read_text(encoding="utf-8") == "1"
+
+
+def test_user_node_timeout_kills_worker(tmp_path):
+    script = tmp_path / "hang.py"
+    script.write_text(
+        "def run(context, inputs, params):\n"
+        "    import time\n"
+        "    time.sleep(30)\n"
+        "    return {'summary': {'ok': True}}\n",
+        encoding="utf-8",
+    )
+    client = subprocess_runner._WorkerClient(str(script), "run")
+    try:
+        result = client.run({}, timeout_seconds=0.3)
+        assert result["status"] == "error"
+        assert "timed out" in result["traceback"]
+        # Regression: the runaway worker must be reaped, not left running.
+        assert client._proc is None
+    finally:
+        client.close()

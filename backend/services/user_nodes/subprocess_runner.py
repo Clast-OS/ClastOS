@@ -32,10 +32,17 @@ class _WorkerClient:
                 except BrokenPipeError:
                     self.close()
                     continue
-                line = self._read_line(proc, timeout_seconds)
-                if line is not None:
-                    return json.loads(line)
-                self.close()
+                line, timed_out = self._read_line(proc, timeout_seconds)
+                if timed_out:
+                    # Kill the runaway worker: without this it keeps executing
+                    # user code indefinitely and poisons the reused slot.
+                    # Do NOT retry — the payload may already have side effects.
+                    self.close()
+                    return {"status": "error", "traceback": f"User node timed out after {timeout_seconds} seconds."}
+                if line is None:
+                    self.close()
+                    continue
+                return json.loads(line)
             return {"status": "error", "traceback": "User node worker exited unexpectedly."}
 
     def close(self) -> None:
@@ -63,15 +70,15 @@ class _WorkerClient:
             )
         return self._proc
 
-    def _read_line(self, proc: subprocess.Popen[str], timeout_seconds: float) -> str | None:
+    def _read_line(self, proc: subprocess.Popen[str], timeout_seconds: float) -> tuple[str | None, bool]:
         stream = proc.stdout
         if stream is None:
-            return None
+            return None, False
         ready, _, _ = select.select([stream], [], [], timeout_seconds)
         if not ready:
-            return json.dumps({"status": "error", "traceback": f"User node timed out after {timeout_seconds} seconds."})
+            return None, True
         line = stream.readline()
-        return line.strip() or None
+        return (line.strip() or None), False
 
 
 def run_python(

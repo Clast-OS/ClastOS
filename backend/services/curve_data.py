@@ -3,8 +3,13 @@ from __future__ import annotations
 from typing import Any, Optional
 
 import duckdb
-from services.curve_downsampling import downsample_curve_rows
+from services.curve_downsampling import MinMaxBucketDownsampler
 from services.curve_normalization import normalize_curve_values
+
+# Server-side ceiling: callers (including the agent) may request absurd
+# max_points. Output beyond this is truncated, never OOM-shaped.
+CURVE_MAX_POINTS = 100_000
+_FETCH_CHUNK = 50_000
 
 
 def get_curve_data_by_id(
@@ -24,13 +29,39 @@ def get_curve_data_by_id(
     eff_to = float(depth_to) if depth_to is not None else float(curve_row[4])
     if eff_from > eff_to:
         raise ValueError("depth_from must be less than or equal to depth_to.")
-    rows = conn.execute(
-        "SELECT depth, value, quality_flag FROM curve_data WHERE curve_id = ? AND depth >= ? AND depth <= ? ORDER BY depth",
+    max_points = max(1, min(int(max_points), CURVE_MAX_POINTS))
+    stats = conn.execute(
+        "SELECT COUNT(*), MIN(depth), MAX(depth) FROM curve_data WHERE curve_id = ? AND depth >= ? AND depth <= ?",
         [curve_id, eff_from, eff_to],
-    ).fetchall()
-    total = len(rows)
+    ).fetchone()
+    total = int(stats[0]) if stats else 0
     sampled = total > max_points
-    sampled_rows = downsample_curve_rows(rows, max_points) if sampled else rows
+    if not sampled:
+        rows = conn.execute(
+            "SELECT depth, value, quality_flag FROM curve_data WHERE curve_id = ? AND depth >= ? AND depth <= ? ORDER BY depth",
+            [curve_id, eff_from, eff_to],
+        ).fetchall()
+        sampled_rows = rows
+    elif stats[1] is None or stats[2] is None or float(stats[2]) - float(stats[1]) <= 0:
+        sampled_rows = conn.execute(
+            "SELECT depth, value, quality_flag FROM curve_data WHERE curve_id = ? AND depth >= ? AND depth <= ? ORDER BY depth LIMIT ?",
+            [curve_id, eff_from, eff_to, max_points],
+        ).fetchall()
+    else:
+        # Stream in chunks through the same min/max buckets: output is
+        # identical to the old fetchall path, memory stays O(max_points).
+        sampler = MinMaxBucketDownsampler(float(stats[1]), float(stats[2]), max_points)
+        cursor = conn.execute(
+            "SELECT depth, value, quality_flag FROM curve_data WHERE curve_id = ? AND depth >= ? AND depth <= ? ORDER BY depth",
+            [curve_id, eff_from, eff_to],
+        )
+        while True:
+            chunk = cursor.fetchmany(_FETCH_CHUNK)
+            if not chunk:
+                break
+            for row in chunk:
+                sampler.add(row)
+        sampled_rows = sampler.result()
     depths, values, quality_flags, null_count = normalize_curve_values(sampled_rows)
     ratio = float(total) / float(len(sampled_rows)) if sampled and sampled_rows else 1.0
     return {

@@ -54,11 +54,6 @@ class DuckDBConnectionManager:
                 self.initialize(self._db_path)
             return self._connection  # type: ignore
 
-    def get_read_only_connection(self) -> duckdb.DuckDBPyConnection:
-        if self._db_path == ':memory:':
-            return self.get_connection()
-        return duckdb.connect(self._db_path, read_only=True)
-
     def close(self) -> None:
         with self._lock:
             if self._connection is not None:

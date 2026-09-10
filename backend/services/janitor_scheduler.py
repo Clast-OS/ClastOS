@@ -16,15 +16,18 @@ def start_janitor(orchestrator) -> None:
         from services.migration import run_migration
         from services.janitor import cleanup_expired
 
-        conn = get_db.get_connection()
+        # Resolve the connection inside the loop: the active project (and its
+        # underlying handle) can change between iterations, and a handle
+        # captured once here would go stale after a project switch.
         try:
-            run_migration(conn)
+            run_migration(get_db.get_connection())
         except Exception as e:
             print(f"[Janitor] Migration error: {e}")
 
         while True:
             await asyncio.sleep(run_interval_minutes * 60)
             try:
+                conn = get_db.get_connection()
                 deleted = await cleanup_expired(conn)
                 if deleted.get("curves", 0) > 0 and orchestrator.is_idle:
                     conn.execute("CHECKPOINT")
