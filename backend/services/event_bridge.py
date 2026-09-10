@@ -18,12 +18,12 @@ class EventBridge:
             cls._instance._queue: asyncio.Queue[ClastOSEvent] = asyncio.Queue()
         return cls._instance
 
-    async def emit(self, event_type: str, payload: dict[str, Any] = {}) -> None:
-        await self._queue.put(ClastOSEvent(type=event_type, payload=payload))
+    async def emit(self, event_type: str, payload: dict[str, Any] | None = None) -> None:
+        await self._queue.put(ClastOSEvent(type=event_type, payload=dict(payload) if payload else {}))
 
     async def drain(self) -> list[ClastOSEvent]:
         events: list[ClastOSEvent] = []
-        while not self._queue.empty():
+        while True:
             try:
                 events.append(self._queue.get_nowait())
             except asyncio.QueueEmpty:

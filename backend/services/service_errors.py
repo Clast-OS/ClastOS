@@ -9,5 +9,9 @@ class ActiveProjectRequiredError(ServiceError):
     """Raised when an operation requires an active project."""
 
 
+class CanvasNotFoundError(ServiceError):
+    """Raised when a canvas document does not exist in the active project."""
+
+
 class DatabaseLockError(ServiceError):
     """Raised when a service cannot acquire the project database."""

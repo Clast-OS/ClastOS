@@ -14,6 +14,7 @@ from services.canvas_service import (
     update_canvas_record,
     delete_canvas_record,
 )
+from services.service_errors import ActiveProjectRequiredError, CanvasNotFoundError
 
 router = APIRouter(tags=["canvases"])
 
@@ -42,47 +43,45 @@ class CanvasDocumentResponse(BaseModel):
 def get_canvases() -> List[CanvasDocumentResponse]:
     try:
         return [CanvasDocumentResponse(**c) for c in get_canvases_for_project()]
-    except HTTPException:
-        raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise _canvas_error(exc) from exc
 
 
 @router.get("/canvases/{canvas_id}", response_model=CanvasDocumentResponse)
 def get_canvas(canvas_id: UUID) -> CanvasDocumentResponse:
     try:
         return CanvasDocumentResponse(**get_canvas_by_id(str(canvas_id)))
-    except HTTPException:
-        raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise _canvas_error(exc) from exc
 
 
 @router.post("/canvases", response_model=CanvasDocumentResponse)
 def create_canvas(request: CanvasDocumentRequest) -> CanvasDocumentResponse:
     try:
         return CanvasDocumentResponse(**create_canvas_record(str(request.canvas_id), request.name, request.canvas_json))
-    except HTTPException:
-        raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise _canvas_error(exc) from exc
 
 
 @router.put("/canvases/{canvas_id}", response_model=CanvasDocumentResponse)
 def update_canvas(canvas_id: UUID, request: CanvasDocumentUpdateRequest) -> CanvasDocumentResponse:
     try:
         return CanvasDocumentResponse(**update_canvas_record(str(canvas_id), request.name, request.canvas_json))
-    except HTTPException:
-        raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise _canvas_error(exc) from exc
 
 
 @router.delete("/canvases/{canvas_id}")
 def delete_canvas(canvas_id: UUID) -> Dict[str, str]:
     try:
         return {"status": "success", "canvas_id": delete_canvas_record(str(canvas_id))}
-    except HTTPException:
-        raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise _canvas_error(exc) from exc
+
+
+def _canvas_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, ActiveProjectRequiredError):
+        return HTTPException(status_code=400, detail=str(exc))
+    if isinstance(exc, CanvasNotFoundError):
+        return HTTPException(status_code=404, detail=str(exc))
+    return HTTPException(status_code=500, detail=str(exc))

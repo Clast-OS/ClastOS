@@ -162,6 +162,16 @@ app.on('window-all-closed', () => {
     }
 });
 
+// will-quit fires on every platform when the app actually quits (including
+// macOS Cmd+Q, where window-all-closed above intentionally does nothing).
+// Without this the Python sidecar is orphaned with zero windows open.
+app.on('will-quit', () => {
+    stopEventPolling();
+    if (backendManager) {
+        backendManager.stop();
+    }
+});
+
 app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
         createMainWindow();

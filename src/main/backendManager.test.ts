@@ -20,9 +20,36 @@ describe('createBackendManager', () => {
     const manager = createBackendManager('python', 'backend', { get: vi.fn(), set: vi.fn(), delete: vi.fn() });
     await manager.start();
     first.emit('close', 1);
-    await Promise.resolve();
-    expect(restartBackendProcess).toHaveBeenCalledOnce();
+    // Crash restarts are deferred by backoff — wait it out instead of one microtask.
+    await vi.waitFor(() => expect(restartBackendProcess).toHaveBeenCalledOnce(), { timeout: 5000 });
     expect(manager.getPort()).toBe(49182);
+  });
+
+  it('gives up restarting after repeated crashes in a short window', async () => {
+    vi.useFakeTimers();
+    try {
+      const procs: EventEmitter[] = [];
+      vi.mocked(startBackendProcess).mockImplementation(async () => {
+        const p = proc();
+        procs.push(p);
+        return { port: 49181, process: p as never };
+      });
+      vi.mocked(restartBackendProcess).mockImplementation(async () => {
+        const p = proc();
+        procs.push(p);
+        return { port: 49182, process: p as never };
+      });
+      const manager = createBackendManager('python', 'backend', { get: vi.fn(), set: vi.fn(), delete: vi.fn() });
+      await manager.start();
+      // Backoffs are 1s, 2s, 4s, 8s, 16s; the 6th crash inside 60s gives up.
+      for (const waitMs of [1000, 2000, 4000, 8000, 16000, 16000]) {
+        procs[procs.length - 1].emit('close', 1);
+        await vi.advanceTimersByTimeAsync(waitMs);
+      }
+      expect(restartBackendProcess).toHaveBeenCalledTimes(5);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does not restart after an intentional stop', async () => {
