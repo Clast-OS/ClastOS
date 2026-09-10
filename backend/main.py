@@ -44,7 +44,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="ClastOS Backend", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex='https?://.*',
+    # Local-only backend: the only legitimate browser origins are the dev
+    # Vite server and the packaged Electron renderer (file:// sends `null`).
+    # Never use a wildcard/regex here: auth is the OS user (auto-admin),
+    # so any allowed origin gets full API access.
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "file://", "null"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
