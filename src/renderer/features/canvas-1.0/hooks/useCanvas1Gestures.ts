@@ -31,15 +31,18 @@ export function useCanvas1Gestures(opts: GesturesOptions) {
   const zoneEscapeRef = useRef(opts.onZoneEscape);
   zoneEscapeRef.current = opts.onZoneEscape;
 
-  const zoomViewport = useCallback((viewport: Canvas1Viewport, anchor: number, factor: number) => {
-    const span = Math.max(MIN_SPAN, (viewport.depthTo - viewport.depthFrom) * factor);
-    const depthFrom = anchor - (anchor - viewport.depthFrom) * factor;
-    return { depthFrom, depthTo: depthFrom + span };
+  const zoomBy = useCallback((viewport: Canvas1Viewport, factor: number): Canvas1Viewport => {
+    const mid = (viewport.depthFrom + viewport.depthTo) / 2;
+    const next = Math.max(MIN_SPAN, (viewport.depthTo - viewport.depthFrom) * factor);
+    return { depthFrom: mid - next / 2, depthTo: mid + next / 2 };
   }, []);
 
   // React attaches root-level wheel listeners as passive, so a synthetic
   // onWheel can never preventDefault (browser logs spam and the page
   // scrolls). Bind natively with { passive: false } instead.
+  // Pan/zoom math matches the classic canvas (canvasHandleWheel.ts):
+  // Ctrl/Cmd zooms at the cursor 1.1/0.9 with min span 1; plain wheel pans
+  // 0.2× the raw pixel delta converted to depth units.
   const handleWheel = useCallback(
     (e: WheelEvent) => {
       const state = useCanvas1Store.getState();
@@ -47,20 +50,24 @@ export function useCanvas1Gestures(opts: GesturesOptions) {
       const container = opts.container;
       if (!viewport || !container) return;
       e.preventDefault();
+      const rect = container.getBoundingClientRect();
+      const visibleHeight = Math.max(1, rect.height - 108);
+      const span = viewport.depthTo - viewport.depthFrom;
       if (e.ctrlKey || e.metaKey) {
-        const rect = container.getBoundingClientRect();
-        const plotHeight = Math.max(1, rect.height - 108);
-        const anchor =
-          viewport.depthFrom + ((e.clientY - rect.top - 108) / plotHeight) * (viewport.depthTo - viewport.depthFrom);
-        state.setViewport(zoomViewport(viewport, anchor, e.deltaY > 0 ? 1.1 : 0.9));
+        const anchorRatio = Math.max(0, Math.min(1, (e.clientY - rect.top - 108) / visibleHeight));
+        const anchorDepth = viewport.depthFrom + span * anchorRatio;
+        const zoomFactor = e.deltaY > 0 ? 1.1 : 0.9;
+        const nextSpan = Math.max(span * zoomFactor, 1);
+        state.setViewport({
+          depthFrom: anchorDepth - nextSpan * anchorRatio,
+          depthTo: anchorDepth - nextSpan * anchorRatio + nextSpan,
+        });
       } else {
-        const rect = container.getBoundingClientRect();
-        const plotHeight = Math.max(1, rect.height - 108);
-        const shift = (e.deltaY / plotHeight) * (viewport.depthTo - viewport.depthFrom);
-        state.setViewport({ depthFrom: viewport.depthFrom + shift, depthTo: viewport.depthTo + shift });
+        const deltaDepth = (e.deltaY * 0.2) / (span / visibleHeight);
+        state.setViewport({ depthFrom: viewport.depthFrom + deltaDepth, depthTo: viewport.depthTo + deltaDepth });
       }
     },
-    [opts.container, zoomViewport],
+    [opts.container],
   );
 
   useEffect(() => {
@@ -90,7 +97,12 @@ export function useCanvas1Gestures(opts: GesturesOptions) {
       if (hit.instanceId) {
         const additive = e.ctrlKey || e.metaKey;
         const current = state.selection.curveInstanceId;
-        state.selectCurve(additive && current === hit.instanceId ? null : hit.instanceId, false);
+        // Shading strips select the fill for editing; curve rows and polylines
+        // select the curve. additive currently toggles the single selection.
+        state.selectCurve(
+          additive && current === hit.instanceId ? null : hit.instanceId,
+          hit.subItem === 'shading',
+        );
         state.selectTrack(hit.trackId);
       } else {
         state.selectTrack(hit.trackId);
@@ -132,8 +144,10 @@ export function useCanvas1Gestures(opts: GesturesOptions) {
         case 'Delete':
         case 'Backspace': {
           const sel = state.selection;
-          if (sel.curveInstanceId) state.removeCurve(sel.curveInstanceId);
-          else if (sel.trackId) state.removeTrack(sel.trackId);
+          if (sel.curveInstanceId) {
+            if (sel.shading) state.updateCurve(sel.curveInstanceId, { fill: { mode: 'none' } });
+            else state.removeCurve(sel.curveInstanceId);
+          } else if (sel.trackId) state.removeTrack(sel.trackId);
           break;
         }
         case 't':
@@ -199,19 +213,12 @@ export function useCanvas1Gestures(opts: GesturesOptions) {
         }
         case '+':
         case '=':
-          if (viewport) {
-            const mid = (viewport.depthFrom + viewport.depthTo) / 2;
-            setVp(zoomViewportRef(viewport, mid, 0.8));
-          }
+          if (viewport) setVp(zoomBy(viewport, 0.8));
           break;
         case '-':
-        case '_': {
-          if (!viewport) break;
-          const mid = (viewport.depthFrom + viewport.depthTo) / 2;
-          const next = Math.max(MIN_SPAN, span * 1.25);
-          setVp({ depthFrom: mid - next / 2, depthTo: mid + next / 2 });
+        case '_':
+          if (viewport) setVp(zoomBy(viewport, 1.25));
           break;
-        }
         case 'g':
         case 'G':
           opts.onJumpOpen();
@@ -220,14 +227,8 @@ export function useCanvas1Gestures(opts: GesturesOptions) {
           break;
       }
     },
-    [opts.onContextMenu, opts.onJumpOpen],
+    [opts.onContextMenu, opts.onJumpOpen, zoomBy],
   );
 
-  return { handlePointerDown, handleContextMenu, handleKeyDown, zoomViewport };
-}
-
-function zoomViewportRef(viewport: Canvas1Viewport, anchor: number, factor: number): Canvas1Viewport {
-  const span = Math.max(MIN_SPAN, (viewport.depthTo - viewport.depthFrom) * factor);
-  const depthFrom = anchor - (anchor - viewport.depthFrom) * factor;
-  return { depthFrom, depthTo: depthFrom + span };
+  return { handlePointerDown, handleContextMenu, handleKeyDown };
 }

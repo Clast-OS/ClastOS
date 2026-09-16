@@ -42,7 +42,26 @@ export function fetchCurveData(curveId: string, maxPoints = CANVAS1_CURVE_MAX_PO
   );
 }
 
-export function saveCanvasRecord(canvasId: string, name: string, doc: CanvasDocument): Promise<CanvasDocumentRecord> {
+/**
+ * Persist a canvas document.
+ *
+ * `create` mode POSTs directly — the canvas was generated client-side and
+ * cannot exist server-side yet, so a PUT probe would 404 by construction.
+ * `update` mode PUTs and self-heals to POST if the row vanished (e.g. the
+ * canvas now belongs to a different project scope).
+ */
+export function saveCanvasRecord(
+  canvasId: string,
+  name: string,
+  doc: CanvasDocument,
+  mode: 'create' | 'update' = 'update',
+): Promise<CanvasDocumentRecord> {
+  if (mode === 'create') {
+    return fetchBackendJson<CanvasDocumentRecord>('/canvases', {
+      method: 'POST',
+      body: JSON.stringify({ canvas_id: canvasId, name, canvas_json: doc }),
+    });
+  }
   return fetchBackendJson<CanvasDocumentRecord>(`/canvases/${encodeURIComponent(canvasId)}`, {
     method: 'PUT',
     body: JSON.stringify({ name, canvas_json: doc }),

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, screen, safeStorage, powerMonitor } from 'electron';
+import { app, BrowserWindow, globalShortcut, ipcMain, dialog, screen, safeStorage, powerMonitor } from 'electron';
 import * as path from 'path';
 import Store from 'electron-store';
 import { createBackendManager } from './backendManager';
@@ -146,6 +146,9 @@ app.whenReady().then(async () => {
         backendManager = createBackendManager(pythonExecutable, backendPath, store);
         await backendManager.start();
         createMainWindow();
+        globalShortcut.register('CommandOrControl+Shift+I', () => {
+            mainWindow?.webContents.toggleDevTools();
+        });
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         console.error(`Failed to start Python backend: ${message}`);
@@ -166,6 +169,7 @@ app.on('window-all-closed', () => {
 // macOS Cmd+Q, where window-all-closed above intentionally does nothing).
 // Without this the Python sidecar is orphaned with zero windows open.
 app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
     stopEventPolling();
     if (backendManager) {
         backendManager.stop();

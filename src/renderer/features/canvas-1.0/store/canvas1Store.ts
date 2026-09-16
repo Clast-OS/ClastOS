@@ -1,7 +1,7 @@
 import { create, type StoreApi } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
-import { deleteCanvasRecord, fetchCurveData, fetchWellAutoLayout, fetchWellDepthRange, listCanvases, saveCanvasRecord } from '../api';
+import { deleteCanvasRecord, fetchCurveData, fetchWellAutoLayout, fetchWellCurves, fetchWellDepthRange, listCanvases, saveCanvasRecord } from '../api';
 import { buildAutoLayoutCanvas } from '../render/builder';
 import type { Canvas1Viewport, CanvasDocument, CurveData, CurveOnTrack, Panel, Track } from '../types';
 
@@ -90,6 +90,55 @@ function newId(): string {
   return crypto.randomUUID();
 }
 
+function collectCurveIds(doc: CanvasDocument): string[] {
+  const ids = new Set<string>();
+  for (const panel of doc.panels ?? []) {
+    for (const track of panel.tracks ?? []) {
+      for (const curve of track.curves ?? []) {
+        if (curve.curveId) ids.add(curve.curveId);
+      }
+    }
+  }
+  return [...ids];
+}
+
+/**
+ * Filter curve ids down to those that still exist in the well catalogs
+ * (legacy loadCanvasCurves behavior). Prevents blind /curve-data requests
+ * for deleted curves from surfacing raw 404s in the console. Returns the
+ * valid ids plus the ids that no longer exist anywhere.
+ */
+async function filterKnownCurveIds(
+  curveIds: string[],
+  wellIds: ReadonlySet<string>,
+): Promise<{ known: Set<string>; missing: string[] }> {
+  if (curveIds.length === 0) return { known: new Set(), missing: [] };
+  const catalogs = await Promise.allSettled(
+    [...wellIds].map((wellId) => fetchWellCurves(wellId)),
+  );
+  const known = new Set<string>();
+  for (const result of catalogs) {
+    if (result.status !== 'fulfilled') continue;
+    for (const curve of result.value) known.add(curve.curve_id);
+  }
+  const knownIds = curveIds.filter((id) => known.has(id));
+  const missing = curveIds.filter((id) => !known.has(id));
+  return { known: new Set(knownIds), missing };
+}
+
+/** Well ids referenced by a document's curves, for catalog lookups. */
+function collectWellIds(doc: CanvasDocument): Set<string> {
+  const wellIds = new Set<string>();
+  for (const panel of doc.panels ?? []) {
+    for (const track of panel.tracks ?? []) {
+      for (const curve of track.curves ?? []) {
+        if (curve.wellId) wellIds.add(curve.wellId);
+      }
+    }
+  }
+  return wellIds;
+}
+
 function emptyPanel(name: string): Panel {
   return {
     panelId: newId(),
@@ -120,16 +169,15 @@ function mutateActive(
 }
 
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const inFlightSaves = new Set<string>();
+/** Canvases known to exist server-side; drives POST-first for new canvases. */
+const persistedCanvasIds = new Set<string>();
 
-function markDirty(
+function armSaveTimer(
   get: Canvas1Get,
   set: Canvas1Set,
   canvasId: string,
 ): void {
-  set((s) => ({
-    dirty: { ...s.dirty, [canvasId]: true },
-    saveStatus: { ...s.saveStatus, [canvasId]: 'saving' },
-  }));
   const existing = saveTimers.get(canvasId);
   if (existing) clearTimeout(existing);
   saveTimers.set(
@@ -141,29 +189,66 @@ function markDirty(
   );
 }
 
+function markDirty(
+  get: Canvas1Get,
+  set: Canvas1Set,
+  canvasId: string,
+): void {
+  set((s) => ({
+    dirty: { ...s.dirty, [canvasId]: true },
+    saveStatus: { ...s.saveStatus, [canvasId]: 'saving' },
+  }));
+  armSaveTimer(get, set, canvasId);
+}
+
+/**
+ * Persist the canvas, draining any edits that arrive mid-save.
+ *
+ * Terminates: the loop only continues when a real markDirty happened since
+ * the previous save. The in-flight guard collapses concurrent triggers
+ * (debounce timer, saveNow, mid-save edits) into one chain.
+ */
 async function persistCanvas(
   get: Canvas1Get,
   set: Canvas1Set,
   canvasId: string,
 ): Promise<void> {
-  const state = get();
-  const doc = state.documents.find((d) => d.canvasId === canvasId);
-  if (!doc) return;
+  if (inFlightSaves.has(canvasId)) return;
+  inFlightSaves.add(canvasId);
   try {
-    await saveCanvasRecord(canvasId, state.names[canvasId] ?? 'Canvas 1.0', doc);
-    if (get().dirty[canvasId]) {
-      void persistCanvas(get, set, canvasId);
-      return;
+    for (;;) {
+      const state = get();
+      const doc = state.documents.find((d) => d.canvasId === canvasId);
+      if (!doc) return;
+      // Consume the flag before saving: edits made during the request
+      // re-mark it and keep the drain loop going, nothing else does.
+      set((s) => ({ dirty: { ...s.dirty, [canvasId]: false } }));
+      try {
+        await saveCanvasRecord(
+          canvasId,
+          state.names[canvasId] ?? 'Canvas 1.0',
+          doc,
+          persistedCanvasIds.has(canvasId) ? 'update' : 'create',
+        );
+        persistedCanvasIds.add(canvasId);
+      } catch {
+        set((s) => ({
+          saveStatus: { ...s.saveStatus, [canvasId]: null },
+          error: 'Could not save canvas.',
+        }));
+        return;
+      }
+      if (!get().dirty[canvasId]) {
+        set((s) => ({
+          saveStatus: { ...s.saveStatus, [canvasId]: 'saved' },
+        }));
+        return;
+      }
     }
-    set((s) => ({
-      dirty: { ...s.dirty, [canvasId]: false },
-      saveStatus: { ...s.saveStatus, [canvasId]: 'saved' },
-    }));
-  } catch {
-    set((s) => ({
-      saveStatus: { ...s.saveStatus, [canvasId]: null },
-      error: 'Could not save canvas.',
-    }));
+  } finally {
+    inFlightSaves.delete(canvasId);
+    // Edits that landed during the final request get a debounced save.
+    if (get().dirty[canvasId]) armSaveTimer(get, set, canvasId);
   }
 }
 
@@ -207,6 +292,7 @@ export const useCanvas1Store = create<Canvas1State>((set, get) => ({
     set({ status: 'loading', error: null });
     try {
       const records = await listCanvases();
+      for (const r of records) persistedCanvasIds.add(r.canvas_id);
       set({
         documents: records.map((r) => r.canvas_json),
         names: Object.fromEntries(records.map((r) => [r.canvas_id, r.name])),
@@ -268,26 +354,21 @@ export const useCanvas1Store = create<Canvas1State>((set, get) => ({
       missingCurveIds: [],
     });
     try {
-      const curveIds = new Set<string>();
-      for (const panel of doc.panels ?? []) {
-        for (const track of panel.tracks ?? []) {
-          for (const curve of track.curves ?? []) {
-            if (curve.curveId) curveIds.add(curve.curveId);
-          }
-        }
-      }
-      // A single deleted curve must not fail the whole open: settle each
-      // fetch and keep going with the curves that exist.
+      // Validate against the curve catalog first (legacy behavior): deleted
+      // curves are reported as missing without a blind /curve-data 404.
+      const allIds = collectCurveIds(doc);
+      const { known, missing: catalogMissing } = await filterKnownCurveIds(allIds, collectWellIds(doc));
       const settled = await Promise.allSettled(
-        [...curveIds].map(async (id) => [id, toCurveData(await fetchCurveData(id))] as const),
+        [...known].map(async (id) => [id, toCurveData(await fetchCurveData(id))] as const),
       );
       const entries: Array<readonly [string, CurveData]> = [];
-      const missing: string[] = [];
+      const fetchMissing: string[] = [];
       for (const [index, result] of settled.entries()) {
-        const id = [...curveIds][index];
+        const id = [...known][index];
         if (result.status === 'fulfilled' && id) entries.push(result.value);
-        else if (id) missing.push(id);
+        else if (id) fetchMissing.push(id);
       }
+      const missing = [...new Set([...catalogMissing, ...fetchMissing])];
       const master = doc.masterViewport ?? INITIAL_VIEWPORT;
       set({
         curveData: new Map(entries),
@@ -338,27 +419,23 @@ export const useCanvas1Store = create<Canvas1State>((set, get) => ({
     if (!doc) return;
     set({ status: 'loading', error: null });
     try {
-      const curveIds = new Set<string>();
-      for (const panel of doc.panels ?? []) {
-        for (const track of panel.tracks ?? []) {
-          for (const curve of track.curves ?? []) {
-            if (curve.curveId) curveIds.add(curve.curveId);
-          }
-        }
-      }
+      // Catalog-first validation, matching openCanvas: no blind 404 fetches.
+      const allIds = collectCurveIds(doc);
+      const { known, missing: catalogMissing } = await filterKnownCurveIds(allIds, collectWellIds(doc));
       const settled = await Promise.allSettled(
-        [...curveIds].map(async (id) => [id, toCurveData(await fetchCurveData(id))] as const),
+        [...known].map(async (id) => [id, toCurveData(await fetchCurveData(id))] as const),
       );
-      const ids = [...curveIds];
+      const ids = [...known];
       set((s) => {
         const merged = new Map(s.curveData);
-        const missing: string[] = [];
+        const fetchMissing: string[] = [];
         settled.forEach((result, index) => {
           const id = ids[index];
           if (!id) return;
           if (result.status === 'fulfilled') merged.set(id, result.value[1]);
-          else missing.push(id);
+          else fetchMissing.push(id);
         });
+        const missing = [...new Set([...catalogMissing, ...fetchMissing])];
         return { curveData: merged, missingCurveIds: missing, status: 'idle' as const };
       });
     } catch (err) {

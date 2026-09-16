@@ -35,6 +35,8 @@ export interface CanvasHit {
   trackId: string | null;
   instanceId: string | null;
   depth: number | null;
+  /** Which header zone was hit: a curve row or a shading strip. */
+  subItem: 'curve' | 'shading' | null;
 }
 
 /** Zone slots per track, for Pixi-rendered zone blocks. */
@@ -64,6 +66,10 @@ export interface CanvasHost {
   setCrosshairEnabled(enabled: boolean): void;
   setZones(slotsByTrackId: ReadonlyMap<string, ZoneSlotView[]>): void;
   setFormationTops(tops: FormationTopView[]): void;
+  /** Project unit system driving depth ladders and the 1:N scale row. */
+  setUnitSystem(unit: 'ft' | 'm' | null): void;
+  /** Tints the crosshair green while a zones-creation gesture is armed. */
+  setZoneCreationActive(active: boolean): void;
 
   /** Depth under a client Y, or null outside the plot area. */
   depthAt(clientY: number): number | null;

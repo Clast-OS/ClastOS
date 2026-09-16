@@ -48,15 +48,87 @@ export function projectDepthToY(
   return clamp01((depth - depthFrom) / (depthTo - depthFrom)) * plotHeight;
 }
 
-/** Parse `#RRGGBB` / `#RGB` to a Pixi hex number. Falls back to gray. */
+/** Parse `#RRGGBB` / `#RGB` / `rgb()` / `var(--x)` to a Pixi hex number. */
 export function parseHexColor(color: string, fallback = 0x6b7280): number {
-  const hex = color.trim().replace(/^#/, '');
-  const full = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex;
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return fallback;
-  return parseInt(full, 16);
+  const candidate = (color ?? '').trim();
+  const resolved = candidate.startsWith('var(')
+    ? (typeof document === 'undefined'
+      ? ''
+      : (candidate.match(/^var\((--[^),]+)(?:,[^)]+)?\)$/)?.[1]
+        ? getComputedStyle(document.documentElement).getPropertyValue(
+          candidate.match(/^var\((--[^),]+)(?:,[^)]+)?\)$/)![1],
+        ).trim()
+        : ''))
+    : candidate;
+  const hexMatch = resolved.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hexMatch) {
+    const hex = hexMatch[1];
+    const full = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex;
+    return parseInt(full, 16);
+  }
+  const rgbMatch = resolved.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+  if (rgbMatch) {
+    const r = parseInt(rgbMatch[1] ?? '0', 10);
+    const g = parseInt(rgbMatch[2] ?? '0', 10);
+    const b = parseInt(rgbMatch[3] ?? '0', 10);
+    if (r >= 0 && r <= 255 && g >= 0 && g <= 255 && b >= 0 && b <= 255) return (r << 16) + (g << 8) + b;
+  }
+  return fallback;
 }
 
-const MAJOR_STEPS = [1, 2, 5, 10, 25, 50, 100, 200, 500, 1000];
+/** Legacy depth-tick ladder (feet). */
+export const DEPTH_LADDER_FT = [1, 2, 5, 10, 25, 50, 100, 200, 500, 1000];
+/** Legacy depth-tick ladder (meters; 20 replaces 25). */
+export const DEPTH_LADDER_M = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
+
+/** Smallest standard interval whose ticks sit ≥ minSpacingPx apart (legacy rule). */
+export function chooseDepthInterval(
+  pixelsPerUnit: number,
+  unitSystem: 'ft' | 'm' | null,
+  minSpacingPx = 120,
+): number {
+  const ladder = unitSystem === 'm' ? DEPTH_LADDER_M : DEPTH_LADDER_FT;
+  const minInterval = minSpacingPx / Math.max(pixelsPerUnit, 0.0001);
+  return ladder.find((i) => i >= minInterval) ?? ladder[ladder.length - 1] ?? 1000;
+}
+
+/** Classic horizontal grid interval (well-log standard decades). */
+export function resolveGridInterval(pixelsPerUnit: number): number {
+  if (pixelsPerUnit > 10) return 1;
+  if (pixelsPerUnit > 1) return 10;
+  if (pixelsPerUnit > 0.1) return 100;
+  return 1000;
+}
+
+/** Number formatting for header min/max labels (legacy formatScaleValue). */
+export function formatScaleValue(value: number): string {
+  if (!Number.isFinite(value)) return '-';
+  if (Math.abs(value) >= 100) return value.toFixed(0);
+  if (Math.abs(value) >= 10) return value.toFixed(1);
+  return value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+/** Number formatting for the live cursor value (legacy formatLiveValue). */
+export function formatLiveValue(value: number): string {
+  if (!Number.isFinite(value)) return '-';
+  if (Math.abs(value) >= 100) return value.toFixed(1);
+  return value.toFixed(2);
+}
+
+/** Luminance-based bright test used for readable shading labels. */
+export function isBrightColor(color: number): boolean {
+  const r = (color >> 16) & 0xff;
+  const g = (color >> 8) & 0xff;
+  const b = color & 0xff;
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.6;
+}
+
+/** Dark text on bright fills, light otherwise (legacy readableTextColor). */
+export function readableTextColor(color: number): number {
+  return isBrightColor(color) ? 0x0f172a : 0xe2e8f0;
+}
+
+const MAJOR_STEPS = DEPTH_LADDER_FT;
 
 /** Pick a depth-label interval so majors sit >= minSpacingPx apart. */
 export function pickDepthInterval(pixelsPerUnit: number, minSpacingPx = 120): number {
@@ -64,5 +136,5 @@ export function pickDepthInterval(pixelsPerUnit: number, minSpacingPx = 120): nu
   for (const step of MAJOR_STEPS) {
     if (step * pixelsPerUnit >= minSpacingPx) return step;
   }
-  return MAJOR_STEPS[MAJOR_STEPS.length - 1];
+  return MAJOR_STEPS[MAJOR_STEPS.length - 1] ?? 1000;
 }

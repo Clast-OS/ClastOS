@@ -6,6 +6,24 @@ Related checklist: `plans/Canvas_1.0_parity_checklist.md`.
 
 ## Locked decisions
 
+### D-16 — Legacy visual parity pass on the renderer (2026-09-16, built)
+`PixiStaticHost` rewritten to lift the classic tree's visual constants and
+algorithms verbatim: multi-well grouping by first-curve wellId with separator
+gap + blue centred separators, depth-track stacked header (8-char well name,
+unit, 1:N scale, DEPTH) with ft/m tick ladders (120px majors, /5 minors ≥6px),
+minimap strip with blue edge accent, classic curve headers (accent rect,
+2px scale line, centered name, min/unit/max, live value at cursor), shading
+strips (21px solid/split with readable labels), grid configs (major/minor/
+custom + log decade ticks + horizontal at resolved interval + z-order
+reserved), all fill modes via ported pure helpers (`fillSegments.ts`:
+buildRefSegments/buildPolySegments/interpolateValueAtDepth — crossover split
+polys), formation tops with confidence colors + depth labels, zone blocks in
+dom-overlay tint, crosshair green during zone creation, viewport clip rules
+and polyline hit-testing via segment distance (8px). Wheel math now matches
+canvasHandleWheel (0.2× pan, cursor-anchored 1.1/0.9 zoom, min span 1).
+Unit system comes from the project store. Checklist boxes stay unchecked
+pending the owner's side-by-side sign-off.
+
 ### D-09 — Naming: tree `features/canvas-1.0/`, plot type `canvas_1_0` (2026-09-10, decided in build)
 Resolves O-01. Display name "Canvas 1.0", Logs menu group, beside `well_canvas`.
 Rationale: the project name is Canvas_1.0; a `well_canvas_v2` key would read

@@ -696,7 +696,7 @@ Tables split into `backend/database/tables/`:
 - **types.ts/host.ts** — document model re-exported from canvas-engine; `CanvasHost` seam (mount/destroy/setters/cursor subscription)
 - **store/canvas1Store.ts** — list/open/viewport state with loading/error (reads only)
 - **api.ts** — same `/canvases` + `/curve-data` endpoints as classic canvas
-- **render/** — `scales.ts` (tested projection math), `pixiStaticHost.ts` (static single-panel render: ruler + grid + polylines)
+- **render/** — `scales.ts` (tested projection math, ladders, formatters), `fillSegments.ts` (ported fill polygon math), `pixiStaticHost.ts` (classic-parity render: multi-well groups, depth track headers, shading strips, grid configs, all fill modes, zones, tops, separators, minimap)
 - **components/** — `Canvas1View` (picker, loading/error/empty states, explicit host lifecycle), `Canvas1Properties` (summary)
 - Contract + parity tracking: plans/Canvas_1.0_decisions.md, plans/Canvas_1.0_parity_checklist.md
 - **WelcomeScreen.tsx** — App landing page (68 lines)

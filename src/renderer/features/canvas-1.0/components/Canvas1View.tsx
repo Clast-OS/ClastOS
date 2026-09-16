@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { formationTopsApi } from '../../../lib/formationTopsApi';
 import { useAppStore } from '../../../shared/stores/appStore';
+import { useProjectStore } from '../../../shared/stores/projectStore';
 import { CURVE_DRAG_MIME, DATASET_DRAG_MIME } from '../../../shared/types/drag';
 import type { CurveDragPayload, DatasetDragPayload } from '../../../shared/types/drag';
 import { fetchZoneDataset } from '../../wellCanvas/zonesApi';
@@ -43,6 +44,9 @@ export default function Canvas1View({ config, onConfigChange }: PlotComponentPro
     })),
   );
   const selectionColor = useAppStore((s) => s.selectionColor);
+  const selectionTrackId = useCanvas1Store((s) => s.selection.trackId);
+  const selectionCurveInstanceId = useCanvas1Store((s) => s.selection.curveInstanceId);
+  const unitSystem = useProjectStore((s) => s.activeProject?.unit_system ?? null);
 
   // State (not a ref) so the Pixi host re-mounts when React swaps the
   // container node between render branches (loading → empty → main).
@@ -100,7 +104,17 @@ export default function Canvas1View({ config, onConfigChange }: PlotComponentPro
     const host = new PixiStaticHost();
     hostRef.current = host;
     host.mount(el);
+    host.setUnitSystem(useProjectStore.getState().activeProject?.unit_system ?? null);
     const unsubscribe = host.onCursorDepth(setCursorDepth);
+    // A host created after documents/viewport already arrived (fast drop on
+    // an empty canvas, branch swap) would render blank until the next store
+    // change — push the current state into it immediately.
+    const snapshot = useCanvas1Store.getState();
+    if (snapshot.viewport) host.setViewport(snapshot.viewport);
+    const activeDoc = snapshot.documents.find((d) => d.canvasId === snapshot.activeCanvasId) ?? null;
+    if (activeDoc) host.setDocument(activeDoc, snapshot.curveData);
+    host.setCrosshairEnabled(snapshot.crosshairEnabled);
+    host.setUnitSystem(useProjectStore.getState().activeProject?.unit_system ?? null);
     return () => {
       unsubscribe();
       host.destroy();
@@ -154,6 +168,18 @@ export default function Canvas1View({ config, onConfigChange }: PlotComponentPro
       cancelled = true;
     };
   }, [wellId]);
+
+  useEffect(() => {
+    hostRef.current?.setUnitSystem(unitSystem);
+  }, [unitSystem]);
+
+  useEffect(() => {
+    hostRef.current?.setUiSelection(selectionTrackId, selectionCurveInstanceId);
+  }, [selectionTrackId, selectionCurveInstanceId]);
+
+  useEffect(() => {
+    hostRef.current?.setZoneCreationActive(zones.creation !== null);
+  }, [zones.creation]);
 
   const handleZoneCanvasClick = useCallback(
     (depth: number, trackId: string) => zones.handleCanvasClick(depth, trackId),
@@ -209,7 +235,6 @@ export default function Canvas1View({ config, onConfigChange }: PlotComponentPro
       setDragOver(false);
       setDropError(null);
       const host = hostRef.current;
-      const state = useCanvas1Store.getState();
       try {
         const curveRaw = e.dataTransfer.getData(CURVE_DRAG_MIME);
         const datasetRaw = e.dataTransfer.getData(DATASET_DRAG_MIME);
@@ -219,6 +244,10 @@ export default function Canvas1View({ config, onConfigChange }: PlotComponentPro
           const meta = catalog.find((c) => c.curve_id === payload.curveId);
           if (!meta) throw new Error(`${payload.curveName} is not available for this well.`);
           const curve = catalogToCurve(meta, payload.wellId, payload.wellName);
+          // Always read through getState(): a snapshot taken before
+          // createCanvas runs has activeCanvasId === null, so the curve
+          // would land on no canvas (the invisible-first-drop bug).
+          const state = useCanvas1Store.getState();
           if (!state.activeCanvasId) {
             state.createCanvas('Canvas 1.0');
             const createdId = useCanvas1Store.getState().activeCanvasId;
@@ -233,21 +262,26 @@ export default function Canvas1View({ config, onConfigChange }: PlotComponentPro
           if (!doc) return;
           const hit = host?.hitTest(e.clientX, e.clientY);
           const targetTrackId = hit?.trackId ?? doc.panels?.[0]?.tracks?.[0]?.trackId ?? null;
+          const live = useCanvas1Store.getState();
           if (targetTrackId) {
             const target = doc.panels?.flatMap((p) => p.tracks ?? []).find((t) => t.trackId === targetTrackId);
             if (target && (target.trackType === 'depth' || target.trackType === 'zones')) {
-              state.addTrack('curve');
-              const fresh = useCanvas1Store.getState().documents.find((d) => d.canvasId === state.activeCanvasId);
+              live.addTrack('curve');
+              const fresh = useCanvas1Store
+                .getState()
+                .documents.find((d) => d.canvasId === useCanvas1Store.getState().activeCanvasId);
               const created = fresh?.panels?.flatMap((p) => p.tracks ?? []).slice(-1)[0];
-              if (created) state.addCurve(created.trackId, curve);
+              if (created) live.addCurve(created.trackId, curve);
             } else {
-              state.addCurve(targetTrackId, curve);
+              live.addCurve(targetTrackId, curve);
             }
           } else {
-            state.addTrack('curve');
-            const fresh = useCanvas1Store.getState().documents.find((d) => d.canvasId === state.activeCanvasId);
+            live.addTrack('curve');
+            const fresh = useCanvas1Store
+              .getState()
+              .documents.find((d) => d.canvasId === useCanvas1Store.getState().activeCanvasId);
             const created = fresh?.panels?.flatMap((p) => p.tracks ?? []).slice(-1)[0];
-            if (created) state.addCurve(created.trackId, curve);
+            if (created) live.addCurve(created.trackId, curve);
           }
           await state.reloadCurveData();
           // Dropped onto an empty canvas: frame the new curve's own range so
@@ -260,15 +294,18 @@ export default function Canvas1View({ config, onConfigChange }: PlotComponentPro
         if (datasetRaw) {
           const payload = JSON.parse(datasetRaw) as DatasetDragPayload;
           if (payload.datasetType !== 'zonation') throw new Error('Only zonation datasets can be dropped on the canvas.');
-          if (!state.activeCanvasId) {
-            state.createCanvas('Canvas 1.0');
+          const live = useCanvas1Store.getState();
+          if (!live.activeCanvasId) {
+            live.createCanvas('Canvas 1.0');
           }
-          state.addTrack('zones');
-          const fresh = useCanvas1Store.getState().documents.find((d) => d.canvasId === state.activeCanvasId);
+          live.addTrack('zones');
+          const fresh = useCanvas1Store
+            .getState()
+            .documents.find((d) => d.canvasId === useCanvas1Store.getState().activeCanvasId);
           const created = fresh?.panels?.flatMap((p) => p.tracks ?? []).slice(-1)[0];
           if (created) {
             const ds = await fetchZoneDataset(payload.datasetId);
-            state.updateTrack(created.trackId, {
+            live.updateTrack(created.trackId, {
               label: ds.name,
               zoneDatasetId: ds.id,
               zoneDatasetName: ds.name,
