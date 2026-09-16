@@ -690,6 +690,15 @@ Tables split into `backend/database/tables/`:
 - WellContextMenu.tsx, TrackContextMenu.tsx, CurveContextMenu.tsx
 - useWellCanvasViewState.ts, useCanvasViewSelectors.ts
 - useCanvasViewLayoutSelectors.ts, useCanvasViewMiscSelectors.ts
+
+## Canvas 1.0 (features/canvas-1.0/) — preview, side-by-side with classic canvas
+- **plotRegistration.ts** — `canvas_1_0` registration ("Canvas 1.0", Logs group); classic `well_canvas` untouched
+- **types.ts/host.ts** — document model re-exported from canvas-engine; `CanvasHost` seam (mount/destroy/setters/cursor subscription)
+- **store/canvas1Store.ts** — list/open/viewport state with loading/error (reads only)
+- **api.ts** — same `/canvases` + `/curve-data` endpoints as classic canvas
+- **render/** — `scales.ts` (tested projection math), `pixiStaticHost.ts` (static single-panel render: ruler + grid + polylines)
+- **components/** — `Canvas1View` (picker, loading/error/empty states, explicit host lifecycle), `Canvas1Properties` (summary)
+- Contract + parity tracking: plans/Canvas_1.0_decisions.md, plans/Canvas_1.0_parity_checklist.md
 - **WelcomeScreen.tsx** — App landing page (68 lines)
 - **SettingsView.tsx** — Settings root shell
   - ProjectSettingsSection.tsx (GeneralSettings.tsx, UnitsSettings.tsx, AdvancedSettings.tsx)
