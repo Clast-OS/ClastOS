@@ -1,25 +1,15 @@
-import { useProjectStore } from '../../shared/stores/projectStore'
 import { usePlotInstanceStore } from '../../stores/plotInstanceStore'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
-import { crossplotDatasetSelectionId } from '../crossplot/crossplotDatasetSelectionId'
-import { resolveCrossplotWellColor } from '../crossplot/resolveCrossplotWellColor'
 import { useHistogramStore } from '../histogram/histogramStore'
-import type { CrossplotDataset } from '../crossplot/types'
 import type { HistogramConfig, HistogramEndpointMarker, HistogramUserNodeEndpointBinding } from '../histogram/types'
 import { runAndPersistUserNode, runScopedAndPersistUserNode } from './api'
 import type { UserNodeRecord, UserNodeRunResult } from './types'
 import { refreshProjectBrowserAfterUserNodePersist } from './userNodeProjectRefresh'
 import { useWorkflowStore } from '../workflow/store'
+import { inputRows, datasetSelections, endpointRows as scopedMarkerRows, scopedRowKeys } from './userNodePlotRows'
+import { isObject, paramValue, endpointParamsForInput } from './userNodePlotValues'
 
 type LaunchMode = 'direct' | 'scoped'
-type ScopedMarkerRow = {
-  key: string
-  wellId: string
-  wellName: string
-  zoneName: string
-  color: string
-  rowOverride: Record<string, unknown> | null
-}
 
 export interface UserNodeHistogramLaunchRequest {
   mode: LaunchMode
@@ -158,96 +148,6 @@ function histogramPlans(request: UserNodeHistogramLaunchRequest) {
   })
 }
 
-function inputRows(request: UserNodeHistogramLaunchRequest, input: UserNodeHistogramLaunchRequest['node']['inputs'][number]) {
-  const rows = readScopedRows(request.scope).filter((row) => matchesInput(row, input))
-  if (rows.length > 0) return rows
-  const direct = readCurveInput((request.inputs ?? {})[input.id])
-  return direct ? [direct] : []
-}
-
-function datasetSelections(rows: Record<string, unknown>[]) {
-  const selections: CrossplotDataset[] = []
-  rows.forEach((row) => {
-    const wellId = stringFromUnknown(row.well_id)
-    if (!wellId) return
-    const datasetId = stringFromUnknown(row.dataset_id)
-    const base = { wellId, datasetId }
-    const selectionId = crossplotDatasetSelectionId(base)
-    if (selections.some((item) => item.selectionId === selectionId)) return
-    selections.push({
-      selectionId,
-      wellId,
-      wellName: stringFromUnknown(row.well_name) || resolveWellName(wellId),
-      datasetId,
-      datasetName: stringFromUnknown(row.dataset_name) || resolveDatasetName(wellId, datasetId),
-      color: resolveCrossplotWellColor(selections, wellId),
-      visible: true,
-    })
-  })
-  return selections
-}
-
-function scopedMarkerRows(rows: Record<string, unknown>[], params: Record<string, unknown>): ScopedMarkerRow[] {
-  const overrides = isObject(params.endpoint_overrides) ? params.endpoint_overrides : {}
-  const datasets = datasetSelections(rows)
-  const byKey = new Map<string, ScopedMarkerRow>()
-  rows.forEach((row) => {
-    const wellId = stringFromUnknown(row.well_id)
-    if (!wellId) return
-    const wellName = stringFromUnknown(row.well_name) ?? resolveWellName(wellId)
-    const color = datasets.find((dataset) => dataset.wellId === wellId)?.color ?? '#06B6D4'
-    const zones = Array.isArray(row.zones) && row.zones.length > 0 ? row.zones : [{ zone_id: 'full', zone_name: 'Full interval' }]
-    zones.forEach((zone) => {
-      if (!isObject(zone)) return
-      const zoneId = stringFromUnknown(zone.zone_id) ?? 'full'
-      const key = `${wellId}:${zoneId}`
-      if (byKey.has(key)) return
-      byKey.set(key, {
-        key,
-        wellId,
-        wellName,
-        zoneName: stringFromUnknown(zone.zone_name) ?? 'Full interval',
-        color,
-        rowOverride: isObject(overrides[key]) ? overrides[key] : null,
-      })
-    })
-  })
-  if (byKey.size > 0) return Array.from(byKey.values())
-  return [{ key: 'default:full', wellId: 'default', wellName: 'Default', zoneName: 'All rows', color: '#06B6D4', rowOverride: null }]
-}
-
-function endpointParamsForInput(request: UserNodeHistogramLaunchRequest, inputIdValue: string) {
-  const input = request.node.inputs.find((item) => item.id === inputIdValue)
-  return request.node.params.filter((param) => param.type === 'number' && matchesInputParam(param, inputIdValue, input?.label ?? inputIdValue))
-}
-
-function matchesInputParam(
-  param: UserNodeHistogramLaunchRequest['node']['params'][number],
-  inputIdValue: string,
-  inputLabel: string,
-) {
-  if (param.scope === `input:${inputIdValue}`) return true
-  const paramTokens = tokens(`${param.id} ${param.label}`)
-  const inputTokens = tokens(`${inputIdValue} ${inputLabel}`)
-  return inputTokens.some((token) => paramTokens.includes(token))
-}
-
-function paramValue(
-  params: Record<string, unknown>,
-  param: UserNodeHistogramLaunchRequest['node']['params'][number],
-  rowOverride: Record<string, unknown> | null = null,
-) {
-  return numberFromUnknown(rowOverride?.[param.id])
-    ?? numberFromUnknown(rowOverride?.[`${param.id}_manual`])
-    ?? numberFromUnknown(params[param.id])
-    ?? numberFromUnknown(params[`${param.id}_manual`])
-    ?? numberFromUnknown(param.default)
-}
-
-function tokens(value: string) {
-  return value.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
-}
-
 function binding(request: UserNodeHistogramLaunchRequest, rows: Record<string, unknown>[]): HistogramUserNodeEndpointBinding {
   return {
     mode: request.mode,
@@ -262,24 +162,6 @@ function binding(request: UserNodeHistogramLaunchRequest, rows: Record<string, u
     workflowNodeId: request.workflowNodeId ?? null,
     scopedRowKeys: scopedRowKeys(rows),
   }
-}
-
-function scopedRowKeys(rows: Record<string, unknown>[]) {
-  const keys = new Set<string>()
-  rows.forEach((row) => {
-    const wellId = stringFromUnknown(row.well_id)
-    if (!wellId) return
-    const zones = Array.isArray(row.zones) ? row.zones : []
-    if (zones.length === 0) {
-      keys.add(`${wellId}:full`)
-      return
-    }
-    zones.forEach((zone) => {
-      if (!isObject(zone)) return
-      keys.add(`${wellId}:${stringFromUnknown(zone.zone_id) ?? 'full'}`)
-    })
-  })
-  return Array.from(keys)
 }
 
 function syncWorkflowNodeParams(binding: HistogramUserNodeEndpointBinding, params: Record<string, unknown>) {
@@ -301,43 +183,6 @@ function syncWorkflowNodeResult(binding: HistogramUserNodeEndpointBinding, resul
   })
 }
 
-function matchesInput(row: Record<string, unknown>, input: UserNodeHistogramLaunchRequest['node']['inputs'][number]) {
-  const requirements = input.requirements
-  if (requirements.measurements.length > 0 && typeof row.measurement === 'string' && !requirements.measurements.includes(row.measurement)) return false
-  if (requirements.curve_names.length > 0 && typeof row.curve_name === 'string' && !requirements.curve_names.includes(row.curve_name)) return false
-  if (requirements.dataset_types.length > 0 && typeof row.dataset_type === 'string' && !requirements.dataset_types.includes(row.dataset_type)) return false
-  return true
-}
-
-function readScopedRows(scope: unknown) {
-  return isObject(scope) && Array.isArray(scope.resolved)
-    ? scope.resolved.filter((item): item is Record<string, unknown> => isObject(item))
-    : []
-}
-
-function readCurveInput(value: unknown) {
-  return isObject(value) && typeof value.curve_id === 'string'
-    ? {
-      curve_id: value.curve_id,
-      curve_name: stringFromUnknown(value.curve_name) ?? value.curve_id,
-      well_id: stringFromUnknown(value.well_id),
-      well_name: stringFromUnknown(value.well_name),
-      dataset_id: stringFromUnknown(value.dataset_id),
-      dataset_name: stringFromUnknown(value.dataset_name),
-    }
-    : null
-}
-
-function resolveWellName(wellId: string) {
-  return useProjectStore.getState().wells.find((well) => well.well_id === wellId)?.well_name || wellId
-}
-
-function resolveDatasetName(wellId: string, datasetId: string | null) {
-  if (!datasetId) return 'All datasets'
-  const well = useProjectStore.getState().wells.find((item) => item.well_id === wellId)
-  return well?.datasets.find((dataset) => dataset.id === datasetId)?.name || datasetId
-}
-
 function upsertHistogramDocument(documentId: string | null, name: string, config: HistogramConfig) {
   const workspace = useWorkspaceStore.getState()
   const plotInstances = usePlotInstanceStore.getState()
@@ -357,19 +202,3 @@ function upsertHistogramDocument(documentId: string | null, name: string, config
   return nextDocumentId
 }
 
-function numberFromUnknown(value: unknown) {
-  if (typeof value === 'number' && Number.isFinite(value)) return value
-  if (typeof value === 'string') {
-    const parsed = Number(value)
-    return Number.isFinite(parsed) ? parsed : null
-  }
-  return null
-}
-
-function stringFromUnknown(value: unknown) {
-  return typeof value === 'string' && value ? value : null
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value != null
-}

@@ -41,7 +41,7 @@ describe('runWorkflow persisted curve refresh', () => {
     const vshaleId = state.addNode(workflowId, 'vshale', { x: 1, y: 0 }, { curveName: 'VSH_R', writeEnabled: true })
     state.addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: vshaleId, targetPortId: 'scope' })
     const originalFetch = globalThis.fetch
-    globalThis.fetch = (async () => new Response(JSON.stringify({ nodes: [{ node_id: scopeId, status: 'done', outputs: {} }, { node_id: vshaleId, status: 'done', outputs: { result: { curve_id: 'new', curve_name: 'VSH_R', well_id: 'well-1', replaced_curve_id: 'old' } } }] }), { status: 200 })) as typeof fetch
+    globalThis.fetch = (async () => new Response(JSON.stringify({ nodes: [{ node_id: scopeId, status: 'done', outputs: {} }, { node_id: vshaleId, status: 'done', outputs: { result: { curve_id: 'new', curve_name: 'VSH_R', well_id: 'well-1', dataset_id: 'ds1', replaced_curve_id: 'old' } } }] }), { status: 200 })) as typeof fetch
     try {
       await runWorkflow(workflowId)
       expect(retargetCurveProperties).toHaveBeenCalledWith('canvas', 'panel', 'track', 'i1', { curveId: 'new', curveName: 'VSH_R' })
