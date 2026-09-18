@@ -1,6 +1,11 @@
 import * as PIXI from 'pixi.js';
 
-import type { CanvasDocument } from '../types';
+import type {
+  Canvas1Selection,
+  CanvasDocument,
+  CurveData,
+} from '../types';
+import type { FormationTopView, ZoneSlotView } from '../host';
 import type { Point } from './fillSegments';
 
 export const DEPTH_TRACK_WIDTH = 80;
@@ -68,7 +73,18 @@ export interface PanelLayout {
 export interface RenderContext {
   root: PIXI.Container;
   doc: CanvasDocument | null;
+  data: ReadonlyMap<string, CurveData>;
+  selection: Canvas1Selection;
+  selectionTrackId: string | null;
+  selectionCurveInstanceId: string | null;
+  selectionColor: string;
+  crosshairEnabled: boolean;
+  hoverDepth: number | null;
+  zones: ReadonlyMap<string, ZoneSlotView[]>;
+  tops: FormationTopView[];
   unitSystem: 'ft' | 'm' | null;
+  zoneCreationActive: boolean;
+  containerWidth: number;
 }
 
 export function headerTemplate(template: 'classic' | 'compact' | undefined): { rowStart: number; rowHeight: number } {
