@@ -451,6 +451,10 @@ Tables split into `backend/database/tables/`:
 
 ## User Nodes Frontend (src/renderer/features/user-nodes/)
 - **api.ts** — frontend client for list, dry-run, run-and-persist, and project contract save endpoints; normalizes numeric parameter drafts before contract save
+- **userNodeWellCanvas.ts** — user-node Well Canvas plan building + launch orchestration + input resolution (528 lines)
+  - **userNodeWellCanvasTypes.ts** — shared binding/guide/plan interfaces and constants
+  - **userNodeWellCanvasGuides.ts** — pure guide/scope math: endpoint resolution, percentile stats, scoped row expansion, guide materialization
+  - **userNodeWellCanvasSync.ts** — binding round-trip: collectBindings from canvas meta, debounced rerun hook, workflow-node param/result sync, output-curve remap + preview
 - **userNodeRegistryCache.ts** — in-memory cache of discovered/saved user-node contracts so workflow registration and canvas labels can resolve the saved editor name synchronously by id
 - **types.ts** — renderer mirror of user-node contracts, methods, scoped params, explicit endpoint roles, registry records, dry-run results, and editable numeric parameter drafts
 - **UserNodesSection.tsx** — read-only Settings panel showing discovered nodes, scope, validation state, and Agent visibility
@@ -548,16 +552,10 @@ Tables split into `backend/database/tables/`:
 - **components/WorkflowNodePortPairRow.tsx** — paired input/output row renderer
 - **components/WorkflowRunStatusPanel.tsx** — execution status panel with SSE streaming
 - **components/ScopeQueryEditor.tsx** — sectioned guided Scope query editor that composes summary, input, wells, datasets, interval, and preview sections
-- **components/ScopeCurvesSection.tsx** — curve selector section using multi-select dropdowns for mnemonics and measurements
-- **components/ScopeWellsSection.tsx** — well selector section using the shared inline multi-select dropdown
-- **components/ScopeDatasetSection.tsx** — dataset selector section using the shared inline multi-select dropdown
-- **components/ScopeZoneModeSection.tsx** — interval section with zone_mode select, zone-dataset search picker, and zone-name multi-select; selecting a valid zone dataset now repopulates zone names and re-enables the zone picker
 - **components/ScopeSearchPicker.tsx** — reusable searchable single-select scope picker for zone-dataset selection; internal option clicks now stay stable during open-state transitions
 - **components/ScopeInlineMultiSelect.tsx** — reusable collapsible searchable multi-select picker for scope fields; internal option clicks now stay stable during open-state transitions
 - **components/ScopePickers.test.tsx** — jsdom regression tests for multi-select summary updates, zone-dataset single-select, and Scope Oracle curve-driven well/dataset narrowing
 - **components/scopePickerSummary.ts** — closed-state summary text helper for reconstructed Scope pickers
-- **components/ScopeSummaryStats.tsx** — compact top summary cards for project/match/valid counts
-- **components/ScopeLivePreview.tsx** — live scope resolution preview with local estimates first, backend warnings/counts when available
 - **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs emitted outputs, hydrates from cached universes during refresh, and labels readiness for one target or multiple downstream nodes when a shared Scope fans out
 - **components/CrossplotScopePanel.tsx** — Workflow Crossplot/Pickett properties that mirror the Crossplot left panel with Datasets, Axes Configuration, Reference Lines, and Pickett Archie-line controls backed by inherited workflow scope and node config
 - **features/crossplot/components/panels/PickettLinesPanel.tsx** — Live Pickett plot panel for toggling saturation lines and editing Rw/a/m/n on the active chart
@@ -577,13 +575,10 @@ Tables split into `backend/database/tables/`:
 - **components/UserNodeEndpointPreview.test.tsx** — renderer coverage for declared endpoint-param source labels, correct curve-input row resolution, row context-menu propagation affordances, filtered bulk-apply override state, SP clean/shale dropdown persistence into workflow `config.params`, and fallback method-label humanization
 - **components/scopeOptionMatchers.ts** — mnemonic / measurement match helpers used by Scope/Vshale preview filtering
 - **components/scopeQueryTypes.ts** — recovered ScopeQuery interface for wells/datasets/curves/zones
-- **components/useScopeOptions.ts** — project-browser-driven well, dataset, mnemonic, measurement, and zone option narrowing plus local preview counts for Scope, including `zoneNamesByDataset` for zone repopulation
 - **components/useScopeOracleSelectors.ts** — cross-filters Scope Oracle well/dataset/curve match lists from requirement-satisfying curve instances, so `Match` on wells or datasets respects the currently selected curve and dataset context
 - **components/useScopeOracleEffects.ts** — edge-driven requirement hydration plus fetch/cache management for the Scope Oracle universe; last successful universes are cached by project+requirement to avoid remount flicker in the properties dock
 - **plots/workflow/WorkflowProperties.test.tsx** — jsdom regression coverage that a cached Scope Oracle universe keeps the readiness card stable while the background refresh is still pending
 - **components/VshalePropertiesPanel.tsx** — custom Vshale properties panel with GR method/source controls, deferred inline well/zone search, memoized visible rows, filtered row counts, and direct row editing; left click edits manual endpoint values and right click opens row source/method menus
-- **components/VshaleEndpointsModal.tsx** — GR Endpoints modal with search, local row-level draft edits, and `Commit Changes` back into Vshale node config
-- **components/VshaleEndpointTable.tsx** — editable Vshale endpoint table with inline row controls for `GR Min`, `GR Max`, and `Method`
 - **components/VshalePreviewRows.tsx** — inline Vshale endpoint editor table with separate `Well` / `Zone` columns, same-row value / method editing, and blue overridden-row highlighting
 - **components/VshalePreviewRows.test.tsx** — jsdom regression test for inline Vshale source/method switching, propagation, reset-to-global behavior, and stale-scope guard coverage
 - **components/VshaleEndpointValueCell.tsx** — inline GR endpoint cell; left click enters manual numeric edit, right click selects computed sources, supports `Reset to global`, and can propagate the current source selection up/down the filtered table
@@ -629,16 +624,15 @@ Tables split into `backend/database/tables/`:
   - crossplotEngineRenderCore.ts, crossplotEngineSelections.ts, crossplotEngineTypes.ts
   - CrossplotEngineOptions.ts, crossplotEngineInit.ts
 - **CanvasEngine.ts** — Main class
-  - CanvasEngineCore.ts, CanvasEngineEvents.ts, CanvasEngineHelpers.ts
+  - CanvasEngineCore.ts, CanvasEngineEvents.ts
   - CanvasEngineSetup.ts, CanvasEngineState.ts, canvasEngineInternals.ts
-  - CanvasInteractions.ts, CanvasRenderer.ts, canvasEngineTypes.ts
+  - CanvasInteractions.ts, CanvasRenderer.ts
   - canvasHandleMouseLeave.ts, canvasHandleMouseMove.ts
   - canvasHandlePointerDown.ts, canvasHandleWheel.ts
 - **CurveTrack.ts** — Track rendering
   - curveTrackBuildRefSegments.ts, curveTrackGridPositions.ts, curveTrackHitTest.ts
-  - curveTrackRenderCurve.ts, curveTrackRenderDepth.ts, curveTrackRenderFill.ts
   - curveTrackRenderFillBetween.ts, curveTrackRenderGrid.ts, curveTrackRenderHeader.ts
-  - curveTrackRenderShadingHeader.ts, curveTrackTypes.ts, curveTrackUtils.ts
+  - curveTrackTypes.ts, curveTrackUtils.ts
 - **DepthTrack.ts** — Depth track rendering
   - DepthTrackBackground.ts, DepthTrackConstants.ts, DepthTrackLabels.ts
   - DepthTrackMinimap.ts, DepthTrackRenderer.ts
@@ -694,10 +688,11 @@ Tables split into `backend/database/tables/`:
 ## Canvas 1.0 (features/canvas-1.0/) — preview, side-by-side with classic canvas
 - **plotRegistration.ts** — `canvas_1_0` registration ("Canvas 1.0", Logs group); classic `well_canvas` untouched
 - **types.ts/host.ts** — document model re-exported from canvas-engine; `CanvasHost` seam (mount/destroy/setters/cursor subscription)
-- **store/canvas1Store.ts** — list/open/viewport state with loading/error (reads only)
+- **store/** — `canvas1Store.ts` (documents/open/save state; 514 lines), `canvasPersistence.ts` (debounced drain-loop save engine), `loadDocumentCurveData.ts` (catalog-first curve loading: open replaces the cache, reload merges)
 - **api.ts** — same `/canvases` + `/curve-data` endpoints as classic canvas
-- **render/** — `scales.ts` (tested projection math, ladders, formatters), `fillSegments.ts` (ported fill polygon math), `pixiStaticHost.ts` (classic-parity render: multi-well groups, depth track headers, shading strips, grid configs, all fill modes, zones, tops, separators, minimap)
-- **components/** — `Canvas1View` (picker, loading/error/empty states, explicit host lifecycle), `Canvas1Properties` (summary)
+- **render/** — `pixiHostContext.ts` (shared palette/layout types/RenderContext), `pixiStaticHost.ts` (host lifecycle + render loop + hit testing, 358 lines), `pixiWellLayout.ts` (well grouping/x-offsets), `pixiDepthTrack.ts` (depth track renderer), `pixiTracks.ts` (curve/zone track drawing: grids, shading strips, fill modes, polylines), `pixiOverlays.ts` (selection bands, tops, crosshair, separators), `scales.ts`, `fillSegments.ts`
+- **components/** — `Canvas1View` (picker, loading/error/empty states, gesture wiring; 234 lines), `Canvas1Toolbar`, `Canvas1Properties` (document/track/zones sections), `Canvas1CurveSection` (curve/shading properties), `Canvas1ContextMenu`, `Canvas1JumpDialog`
+- **hooks/** — `useCanvas1HostSync.ts` (Pixi host lifecycle + store→host sync), `useCanvas1Drops.ts` (curve/zonation drop handling), `useCanvas1Zones.ts`, `useCanvas1Gestures.ts`
 - Contract + parity tracking: plans/Canvas_1.0_decisions.md, plans/Canvas_1.0_parity_checklist.md
 - **WelcomeScreen.tsx** — App landing page (68 lines)
 - **SettingsView.tsx** — Settings root shell
@@ -913,12 +908,7 @@ Tables split into `backend/database/tables/`:
 ### Frontend — Scope Node UI (WP11)
 - Decomposed `ScopeQueryEditor.tsx` (228→52 lines) into:
   - components/scopeQueryTypes.ts — ScopeQuery interface + PatchFn + INPUT_CLS / LABEL_CLS
-  - components/ScopeWellsSection.tsx — field/operator/basin/name_like/name_in
-  - components/ScopeDatasetSection.tsx — name_in / name_like
-  - components/ScopeZoneModeSection.tsx — zone_mode segmented control + dataset name + zone names + MD range
-  - components/ScopeCurvesSection.tsx — mnemonics / measurement_in / require_all
   - components/useScopeResolvePreview.ts — debounced POST /scope/resolve hook used as a silent enhancement for Preview
-  - components/ScopeLivePreview.tsx — displays local scope estimates first, backend counts/warnings when available
 - **Auto-attach**: workflow/autoAttachScope.ts — adds Scope node when compute node is dropped on empty canvas
 
 ## Test Coverage
