@@ -27,7 +27,6 @@ import type {
   Track,
 } from '../types';
 import {
-  chooseDepthInterval,
   formatLiveValue,
   formatScaleValue,
   parseHexColor,
@@ -45,34 +44,32 @@ import {
   isInvalidSample,
   type Point,
 } from './fillSegments';
-
-const DEPTH_TRACK_WIDTH = 80;
-const HEADER_HEIGHT = 108;
-const MINIMAP_WIDTH = 8;
-const TRACK_TITLE_HEIGHT = 18;
-const SHADING_ROW_HEIGHT = 21;
-const CURVE_HIT_DISTANCE = 8;
-const DEFAULT_WELL_SEPARATOR_GAP = 48;
-
-// Classic palette (DepthTrackBackground / CurveTrack / renderGrid).
-const BACKGROUND = 0x0f1117;
-const HEADER_BG = 0x161b22;
-const HEADER_BORDER = 0x2d3748;
-const SELECTION_BORDER = 0x3b82f6;
-const TITLE_DIVIDER = 0x233042;
-const GRID_COLOR = 0x1e2530;
-const DEPTH_BODY_BG = 0x0f172a;
-const DEPTH_HEADER_BG = 0x121826;
-const DEPTH_TITLE_BG = 0x0f172a;
-const DEPTH_SCALE_BG = 0x111827;
-const MINOR_TICK = 0x2e4b6a;
-const MAJOR_TICK = 0x3d5a7a;
-const MINIMAP_BG = 0x111827;
-const MINIMAP_VIEW = 0x3b82f6;
-const CROSSHAIR_COLOR = 0x3b82f6;
-const ZONE_CROSSHAIR_COLOR = 0x10b981;
-const SECONDARY_LABEL = 0x64748b;
-const SELECTION_COLOR_FALLBACK = '#8B5CF6';
+import {
+  BACKGROUND,
+  CROSSHAIR_COLOR,
+  CURVE_HIT_DISTANCE,
+  DEFAULT_WELL_SEPARATOR_GAP,
+  DEPTH_TRACK_WIDTH,
+  GRID_COLOR,
+  HEADER_BG,
+  HEADER_BORDER,
+  HEADER_HEIGHT,
+  SELECTION_BORDER,
+  SELECTION_COLOR_FALLBACK,
+  SHADING_ROW_HEIGHT,
+  TITLE_DIVIDER,
+  TRACK_TITLE_HEIGHT,
+  ZONE_CROSSHAIR_COLOR,
+  headerTemplate,
+  labelStyle,
+  panelLabelStyle,
+  uiLabelStyle,
+  type CurvePoints,
+  type PanelLayout,
+  type TrackLayout,
+} from './pixiHostContext';
+import { drawDepthTracks } from './pixiDepthTrack';
+import { layoutPanelWells } from './pixiWellLayout';
 
 const CAPABILITIES: CanvasHostCapabilities = {
   staticRender: true,
@@ -81,58 +78,6 @@ const CAPABILITIES: CanvasHostCapabilities = {
   trackOps: true,
   zoneTracks: true,
 };
-
-interface CurvePoints {
-  instanceId: string;
-  trackId: string;
-  wellId: string;
-  panelIndex: number;
-  points: Point[];
-}
-
-interface TrackLayout {
-  trackId: string;
-  wellId: string;
-  wellName: string;
-  isDepthTrack: boolean;
-  x: number;
-  width: number;
-}
-
-interface WellLayout {
-  wellId: string;
-  wellName: string;
-  depthTrackX: number;
-}
-
-interface PanelLayout {
-  panelIndex: number;
-  top: number;
-  height: number;
-  plotHeight: number;
-  depthFrom: number;
-  depthTo: number;
-  pixelsPerUnit: number;
-  tracks: TrackLayout[];
-  wells: WellLayout[];
-}
-
-function labelStyle(size: number, fill: number, weight: '400' | '500' | '600' | '700' = '600'): PIXI.TextStyle {
-  return new PIXI.TextStyle({ fontFamily: 'JetBrains Mono', fontSize: size, fontWeight: weight, fill });
-}
-
-function uiLabelStyle(size: number, fill: number, weight: '400' | '500' | '600' | '700' = '600'): PIXI.TextStyle {
-  return new PIXI.TextStyle({ fontFamily: 'Inter', fontSize: size, fontWeight: weight, fill });
-}
-
-function panelLabelStyle(): PIXI.TextStyle {
-  return new PIXI.TextStyle({ fontFamily: 'Inter', fontSize: 9, fontWeight: '600', fill: SECONDARY_LABEL, letterSpacing: 1.2 });
-}
-
-/** Classic header row geometry per template. */
-function headerTemplate(template: 'classic' | 'compact' | undefined): { rowStart: number; rowHeight: number } {
-  return template === 'compact' ? { rowStart: 22, rowHeight: 24 } : { rowStart: 22, rowHeight: 28 };
-}
 
 export class PixiStaticHost implements CanvasHost {
   readonly capabilities = CAPABILITIES;
@@ -403,8 +348,8 @@ export class PixiStaticHost implements CanvasHost {
         wells: [],
       };
       this.layouts.push(layout);
-      this.layoutWells(layout, panel.tracks ?? []);
-      this.drawDepthTracks(layout, height);
+      layoutPanelWells(this.doc, layout, panel.tracks ?? []);
+      drawDepthTracks({ root: this.root, doc: this.doc, unitSystem: this.unitSystem }, layout, height);
       for (const track of panel.tracks ?? []) {
         const tl = layout.tracks.find((t) => t.trackId === track.trackId);
         if (!tl || tl.isDepthTrack) continue;
@@ -415,171 +360,6 @@ export class PixiStaticHost implements CanvasHost {
       this.drawCrosshair(layout);
       this.drawWellSeparators(layout, height);
     });
-  }
-
-  /** Group tracks by wellId (first-appearance order) and assign x offsets. */
-  private layoutWells(layout: PanelLayout, tracks: Track[]): void {
-    const gap = this.doc?.wellSeparatorWidth ?? DEFAULT_WELL_SEPARATOR_GAP;
-    const wellOrder: string[] = [];
-    const wellMap = new Map<string, { wellName: string; tracks: Track[] }>();
-    let lastWellId = '__default__';
-    let lastWellName = '';
-    for (const track of tracks) {
-      const firstCurve = (track.curves ?? []).find((c) => c.wellId);
-      if (firstCurve) {
-        lastWellId = firstCurve.wellId;
-        lastWellName = firstCurve.wellName ?? '';
-      }
-      let entry = wellMap.get(lastWellId);
-      if (!entry) {
-        entry = { wellName: lastWellName, tracks: [] };
-        wellMap.set(lastWellId, entry);
-        wellOrder.push(lastWellId);
-      }
-      entry.tracks.push(track);
-    }
-
-    let cx = 0;
-    for (let wi = 0; wi < wellOrder.length; wi += 1) {
-      const wellId = wellOrder[wi] ?? '__default__';
-      const group = wellMap.get(wellId);
-      if (!group) continue;
-      layout.wells.push({ wellId, wellName: group.wellName, depthTrackX: cx });
-      const dt: TrackLayout = {
-        trackId: `__depth__${wellId}`,
-        wellId,
-        wellName: group.wellName,
-        isDepthTrack: true,
-        x: cx,
-        width: DEPTH_TRACK_WIDTH,
-      };
-      layout.tracks.push(dt);
-      cx += DEPTH_TRACK_WIDTH;
-      for (const track of group.tracks) {
-        const width = Math.max(60, track.width || 180);
-        layout.tracks.push({ trackId: track.trackId, wellId, wellName: group.wellName, isDepthTrack: false, x: cx, width });
-        cx += width;
-      }
-      if (wi < wellOrder.length - 1) cx += gap;
-    }
-  }
-
-  /** Classic depth track: stacked header rows, ruler ladder, minimap strip. */
-  private drawDepthTracks(layout: PanelLayout, canvasHeight: number): void {
-    const { depthFrom, depthTo, pixelsPerUnit } = layout;
-    const span = depthTo - depthFrom;
-    for (const well of layout.wells) {
-      const x = well.depthTrackX;
-      const g = new PIXI.Graphics();
-
-      // Body background.
-      g.beginFill(DEPTH_BODY_BG, 0.95);
-      g.drawRect(x, layout.top + HEADER_HEIGHT, DEPTH_TRACK_WIDTH - MINIMAP_WIDTH, canvasHeight - layout.top - HEADER_HEIGHT);
-      g.endFill();
-      // Header background + border.
-      g.lineStyle(1, HEADER_BORDER, 1);
-      g.beginFill(DEPTH_HEADER_BG);
-      g.drawRect(x, layout.top, DEPTH_TRACK_WIDTH, HEADER_HEIGHT);
-      g.endFill();
-      g.lineStyle(0);
-      g.beginFill(DEPTH_TITLE_BG);
-      g.drawRect(x, layout.top, DEPTH_TRACK_WIDTH - MINIMAP_WIDTH, 32);
-      g.endFill();
-      g.beginFill(DEPTH_SCALE_BG);
-      g.drawRect(x, layout.top + 32, DEPTH_TRACK_WIDTH - MINIMAP_WIDTH, 24);
-      g.endFill();
-      g.lineStyle(1, TITLE_DIVIDER, 1);
-      g.moveTo(x, layout.top + 32).lineTo(x + DEPTH_TRACK_WIDTH, layout.top + 32);
-      g.moveTo(x, layout.top + 56).lineTo(x + DEPTH_TRACK_WIDTH, layout.top + 56);
-      // Minimap edge accent.
-      g.lineStyle(1, MINIMAP_VIEW, 0.8);
-      g.moveTo(x + DEPTH_TRACK_WIDTH - MINIMAP_WIDTH - 1, layout.top);
-      g.lineTo(x + DEPTH_TRACK_WIDTH - MINIMAP_WIDTH - 1, layout.top + Math.min(HEADER_HEIGHT + layout.plotHeight, canvasHeight));
-      this.root.addChild(g);
-
-      // Header rows: well name → unit → scale ratio → DEPTH label.
-      const headerWidth = DEPTH_TRACK_WIDTH - MINIMAP_WIDTH;
-      const wellName = well.wellName?.trim() || 'MD';
-      const title = new PIXI.Text(wellName.length > 8 ? `${wellName.substring(0, 7)}…` : wellName, labelStyle(12, 0xe5e7eb, '700'));
-      title.anchor.set(0.5, 0);
-      title.x = x + headerWidth / 2;
-      title.y = layout.top + 6;
-      this.root.addChild(title);
-      const unit = new PIXI.Text(this.unitSystem ? `(${this.unitSystem.toUpperCase()})` : '(--)', labelStyle(10, 0x94a3b8, '400'));
-      unit.anchor.set(0.5, 0);
-      unit.x = x + headerWidth / 2;
-      unit.y = layout.top + 22;
-      this.root.addChild(unit);
-      const pixelsPerInch = 96;
-      const pixelsPerCm = pixelsPerInch / 2.54;
-      const pixelsPerReference = this.unitSystem === 'm' ? pixelsPerCm : pixelsPerInch;
-      const unitsPerReference = this.unitSystem === 'm' ? 100 : this.unitSystem === 'ft' ? 12 : 1;
-      const rawScale = (pixelsPerReference / Math.max(pixelsPerUnit, 0.001)) * unitsPerReference;
-      const roundedScale = rawScale < 10 ? Math.round(rawScale) : Math.round(rawScale / 10) * 10;
-      const scaleText = new PIXI.Text(`1:${Math.max(1, roundedScale)}`, labelStyle(11, 0xe2e8f0));
-      scaleText.anchor.set(0.5, 0);
-      scaleText.x = x + headerWidth / 2;
-      scaleText.y = layout.top + 38;
-      this.root.addChild(scaleText);
-      const depthLabel = new PIXI.Text('DEPTH', uiLabelStyle(10, 0x94a3b8));
-      depthLabel.anchor.set(0.5, 0);
-      depthLabel.x = x + headerWidth / 2;
-      depthLabel.y = layout.top + 66;
-      this.root.addChild(depthLabel);
-
-      // Ruler ladder: minor (18px, /5 of major, ≥6px spacing) then major.
-      if (span > 0) {
-        const majorInterval = chooseDepthInterval(pixelsPerUnit, this.unitSystem);
-        const minorInterval = majorInterval / 5;
-        const rightEdge = x + headerWidth - 4;
-        const ticks = new PIXI.Graphics();
-        const minorPx = minorInterval * pixelsPerUnit;
-        if (minorPx >= 6) {
-          const start = Math.ceil(depthFrom / minorInterval);
-          const end = Math.floor(depthTo / minorInterval);
-          ticks.lineStyle(1, MINOR_TICK, 1);
-          for (let i = start; i <= end; i += 1) {
-            if (i % 5 === 0) continue;
-            const depth = i * minorInterval;
-            const y = layout.top + HEADER_HEIGHT + (depth - depthFrom) * pixelsPerUnit;
-            if (y <= layout.top + HEADER_HEIGHT || y >= layout.top + HEADER_HEIGHT + layout.plotHeight) continue;
-            ticks.moveTo(rightEdge - 18, y);
-            ticks.lineTo(rightEdge, y);
-          }
-        }
-        const majorStart = Math.ceil(depthFrom / majorInterval);
-        const majorEnd = Math.floor(depthTo / majorInterval);
-        ticks.lineStyle(1, MAJOR_TICK, 1);
-        for (let i = majorStart; i <= majorEnd; i += 1) {
-          const depth = i * majorInterval;
-          const y = layout.top + HEADER_HEIGHT + (depth - depthFrom) * pixelsPerUnit;
-          if (y <= layout.top + HEADER_HEIGHT || y >= layout.top + HEADER_HEIGHT + layout.plotHeight) continue;
-          ticks.moveTo(x + 4, y);
-          ticks.lineTo(rightEdge, y);
-          const label = new PIXI.Text(depth.toFixed(0), labelStyle(11, 0xe2e8f0));
-          label.x = x + Math.max(0, (headerWidth - label.width) / 2);
-          label.y = y - 7;
-          this.root.addChild(label);
-        }
-        this.root.addChild(ticks);
-      }
-
-      // Minimap strip.
-      const full = this.doc?.masterViewport;
-      const mm = new PIXI.Graphics();
-      mm.beginFill(MINIMAP_BG);
-      mm.drawRect(x + DEPTH_TRACK_WIDTH - MINIMAP_WIDTH, layout.top + HEADER_HEIGHT, MINIMAP_WIDTH, layout.plotHeight);
-      mm.endFill();
-      if (full && full.depthTo > full.depthFrom) {
-        const fullSpan = Math.max(full.depthTo - full.depthFrom, 1);
-        const y0 = layout.top + HEADER_HEIGHT + ((depthFrom - full.depthFrom) / fullSpan) * layout.plotHeight;
-        const y1 = layout.top + HEADER_HEIGHT + ((depthTo - full.depthFrom) / fullSpan) * layout.plotHeight;
-        mm.beginFill(MINIMAP_VIEW, 0.55);
-        mm.drawRect(x + DEPTH_TRACK_WIDTH - MINIMAP_WIDTH, Math.max(y0, layout.top + HEADER_HEIGHT), MINIMAP_WIDTH, Math.max(4, y1 - y0));
-        mm.endFill();
-      }
-      this.root.addChild(mm);
-    }
   }
 
   /** Selected-depth bands in the shared selection color (classic @0.15). */
