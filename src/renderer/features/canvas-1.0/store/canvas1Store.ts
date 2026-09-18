@@ -1,12 +1,21 @@
 import { create, type StoreApi } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
-import { deleteCanvasRecord, fetchWellAutoLayout, fetchWellDepthRange, listCanvases, saveCanvasRecord } from '../api';
+import { deleteCanvasRecord, fetchWellAutoLayout, fetchWellDepthRange, listCanvases } from '../api';
 import { loadDocumentCurveData } from './loadDocumentCurveData';
+import {
+  cancelSaveTimer,
+  clearAllSaveTimers,
+  markDirty,
+  persistCanvas,
+  rememberPersistedCanvasIds,
+} from './canvasPersistence';
 import { buildAutoLayoutCanvas } from '../render/builder';
 import type { Canvas1Viewport, CanvasDocument, CurveData, CurveOnTrack, Panel, Track } from '../types';
 
 export type Canvas1Status = 'idle' | 'loading' | 'error';
+
+const INITIAL_VIEWPORT: Canvas1Viewport = { depthFrom: 0, depthTo: 1000 };
 
 export interface Canvas1SelectionState {
   trackId: string | null;
@@ -54,9 +63,6 @@ interface Canvas1State {
   reset: () => void;
 }
 
-const INITIAL_VIEWPORT: Canvas1Viewport = { depthFrom: 0, depthTo: 1000 };
-const SAVE_DEBOUNCE_MS = 2000;
-
 function newId(): string {
   return crypto.randomUUID();
 }
@@ -88,90 +94,6 @@ function mutateActive(
   );
   set({ documents: next });
   markDirty(get, set, activeCanvasId);
-}
-
-const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const inFlightSaves = new Set<string>();
-/** Canvases known to exist server-side; drives POST-first for new canvases. */
-const persistedCanvasIds = new Set<string>();
-
-function armSaveTimer(
-  get: Canvas1Get,
-  set: Canvas1Set,
-  canvasId: string,
-): void {
-  const existing = saveTimers.get(canvasId);
-  if (existing) clearTimeout(existing);
-  saveTimers.set(
-    canvasId,
-    setTimeout(() => {
-      saveTimers.delete(canvasId);
-      void persistCanvas(get, set, canvasId);
-    }, SAVE_DEBOUNCE_MS),
-  );
-}
-
-function markDirty(
-  get: Canvas1Get,
-  set: Canvas1Set,
-  canvasId: string,
-): void {
-  set((s) => ({
-    dirty: { ...s.dirty, [canvasId]: true },
-    saveStatus: { ...s.saveStatus, [canvasId]: 'saving' },
-  }));
-  armSaveTimer(get, set, canvasId);
-}
-
-/**
- * Persist the canvas, draining any edits that arrive mid-save.
- *
- * Terminates: the loop only continues when a real markDirty happened since
- * the previous save. The in-flight guard collapses concurrent triggers
- * (debounce timer, saveNow, mid-save edits) into one chain.
- */
-async function persistCanvas(
-  get: Canvas1Get,
-  set: Canvas1Set,
-  canvasId: string,
-): Promise<void> {
-  if (inFlightSaves.has(canvasId)) return;
-  inFlightSaves.add(canvasId);
-  try {
-    for (;;) {
-      const state = get();
-      const doc = state.documents.find((d) => d.canvasId === canvasId);
-      if (!doc) return;
-      // Consume the flag before saving: edits made during the request
-      // re-mark it and keep the drain loop going, nothing else does.
-      set((s) => ({ dirty: { ...s.dirty, [canvasId]: false } }));
-      try {
-        await saveCanvasRecord(
-          canvasId,
-          state.names[canvasId] ?? 'Canvas 1.0',
-          doc,
-          persistedCanvasIds.has(canvasId) ? 'update' : 'create',
-        );
-        persistedCanvasIds.add(canvasId);
-      } catch {
-        set((s) => ({
-          saveStatus: { ...s.saveStatus, [canvasId]: null },
-          error: 'Could not save canvas.',
-        }));
-        return;
-      }
-      if (!get().dirty[canvasId]) {
-        set((s) => ({
-          saveStatus: { ...s.saveStatus, [canvasId]: 'saved' },
-        }));
-        return;
-      }
-    }
-  } finally {
-    inFlightSaves.delete(canvasId);
-    // Edits that landed during the final request get a debounced save.
-    if (get().dirty[canvasId]) armSaveTimer(get, set, canvasId);
-  }
 }
 
 function primaryPanel(doc: CanvasDocument): Panel | null {
@@ -214,7 +136,7 @@ export const useCanvas1Store = create<Canvas1State>((set, get) => ({
     set({ status: 'loading', error: null });
     try {
       const records = await listCanvases();
-      for (const r of records) persistedCanvasIds.add(r.canvas_id);
+      rememberPersistedCanvasIds(records.map((r) => r.canvas_id));
       set({
         documents: records.map((r) => r.canvas_json),
         names: Object.fromEntries(records.map((r) => [r.canvas_id, r.name])),
@@ -532,15 +454,12 @@ export const useCanvas1Store = create<Canvas1State>((set, get) => ({
   saveNow: () => {
     const { activeCanvasId } = get();
     if (!activeCanvasId) return;
-    const existing = saveTimers.get(activeCanvasId);
-    if (existing) clearTimeout(existing);
-    saveTimers.delete(activeCanvasId);
+    cancelSaveTimer(activeCanvasId);
     void persistCanvas(get, set, activeCanvasId);
   },
 
   reset: () => {
-    for (const timer of saveTimers.values()) clearTimeout(timer);
-    saveTimers.clear();
+    clearAllSaveTimers();
     set({
       documents: [],
       names: {},
