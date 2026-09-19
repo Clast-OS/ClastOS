@@ -22,9 +22,9 @@ def zone_ranges(conn: duckdb.DuckDBPyConnection, well_id: str, dataset_name: str
 
 def build_crossplot_query(x_curve_id: str, y_curve_id: str, color_curve_id: str | None, filters: list[dict], depth_from: float | None, depth_to: float | None, well_id: str, conn: duckdb.DuckDBPyConnection, zone_dataset_name: str | None = None, zone_names: list[str] | None = None, dataset_ids: list[str] | None = None) -> QueryResult:
     select_parts, select_params = ["cd_x.depth AS depth", "cd_x.value AS x", "cd_y.value AS y"], []
-    joins, join_params = [nearest_depth_join("cd_y", "JOIN")], [y_curve_id, DEPTH_MATCH_TOLERANCE]
+    joins, join_params = [nearest_depth_join("cd_y", "JOIN")], [y_curve_id, DEPTH_MATCH_TOLERANCE, DEPTH_MATCH_TOLERANCE]
     where_parts, where_params = ["cd_x.curve_id = ?", "cd_x.quality_flag < 3", "cd_y.quality_flag < 3", "cd_x.value IS NOT NULL", "cd_y.value IS NOT NULL"], [x_curve_id]
-    if color_curve_id: joins.append(nearest_depth_join("cd_c", "LEFT JOIN")); join_params.extend([color_curve_id, DEPTH_MATCH_TOLERANCE]); select_parts.append("CASE WHEN cd_c.quality_flag < 3 AND cd_c.value IS NOT NULL THEN cd_c.value ELSE NULL END AS c")
+    if color_curve_id: joins.append(nearest_depth_join("cd_c", "LEFT JOIN")); join_params.extend([color_curve_id, DEPTH_MATCH_TOLERANCE, DEPTH_MATCH_TOLERANCE]); select_parts.append("CASE WHEN cd_c.quality_flag < 3 AND cd_c.value IS NOT NULL THEN cd_c.value ELSE NULL END AS c")
     else: select_parts.append("NULL AS c")
     if depth_from is not None: where_parts.append("cd_x.depth >= ?"); where_params.append(depth_from)
     if depth_to is not None: where_parts.append("cd_x.depth <= ?"); where_params.append(depth_to)
@@ -42,13 +42,13 @@ def build_crossplot_query(x_curve_id: str, y_curve_id: str, color_curve_id: str 
 
 
 def nearest_depth_join(alias: str, join_type: str) -> str:
-    return f"""{join_type} LATERAL (
+    asof_keyword = "ASOF LEFT JOIN" if join_type == "LEFT JOIN" else "ASOF JOIN"
+    return f"""{asof_keyword} (
         SELECT depth, value, quality_flag
         FROM curve_data
-        WHERE curve_id = ? AND ABS(depth - cd_x.depth) <= ?
-        ORDER BY ABS(depth - cd_x.depth), depth
-        LIMIT 1
-    ) {alias} ON TRUE"""
+        WHERE curve_id = ?
+        ORDER BY depth
+    ) {alias} ON {alias}.depth <= cd_x.depth + ? AND ABS({alias}.depth - cd_x.depth) <= ?"""
 
 
 def extract_points(rows: list[tuple], filter_meta: list[FilterMeta]) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, list[list[str]]]:
