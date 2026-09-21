@@ -1,45 +1,17 @@
-import pytest
-from pydantic import ValidationError
-
-from agent.manifest import manifest, tool_kind
+from agent.manifest import manifest
 from agent.system_prompt import SYSTEM_PROMPT
-from services.petrophysics_operator import VshaleOperatorInput
 
 
-def test_manifest_and_kind_include_calculate_vshale():
+def test_manifest_routes_computation_through_sop_native_nodes():
     names = {item["name"] for item in manifest()}
-    assert "calculate_vshale" in names
-    assert tool_kind("calculate_vshale") == "operator"
+    assert "calculate_vshale" not in names
+    assert {"list_sops", "resolve_sop", "preview_sop_plan", "execute_sop_plan"} <= names
+    assert {"list_user_node_capabilities", "search_user_node_capabilities"} <= names
 
 
-def test_calculate_vshale_schema_uses_typed_fields():
-    params = VshaleOperatorInput.model_json_schema()
-    assert params["properties"]["gr_min"]["type"] == "number"
-    assert params["properties"]["gr_max"]["type"] == "number"
-    assert params["properties"]["well_names_or_ids"]["type"] == "array"
-    assert params["properties"]["well_names_or_ids"]["minItems"] == 1
-    assert "Required." in params["properties"]["well_names_or_ids"]["description"]
-    assert params["properties"]["output_dataset"]["default"] == "Vsh_Results"
-    assert "well_names_or_ids" in params["required"]
-
-
-def test_calculate_vshale_rejects_empty_well_list():
-    with pytest.raises(ValidationError):
-        VshaleOperatorInput.model_validate({
-            "gr_min": 10,
-            "gr_max": 100,
-            "well_names_or_ids": [],
-        })
-
-
-def test_calculate_vshale_accepts_all_wells_token():
-    assert VshaleOperatorInput.model_validate({
-        "gr_min": 10, "gr_max": 100, "well_names_or_ids": ["all"],
-    }).well_names_or_ids == ["all"]
-
-
-def test_system_prompt_prefers_operator_tools():
+def test_system_prompt_forbids_direct_calculation():
+    assert "calculate_vshale" not in SYSTEM_PROMPT
+    assert "Never compute petrophysical properties directly" in SYSTEM_PROMPT
     assert "user-node requests" in SYSTEM_PROMPT
-    assert "calculate_vshale` only when no SOP/user-node match exists" in SYSTEM_PROMPT
     assert "WorkflowSpec" not in SYSTEM_PROMPT
     assert "Gathering Information" not in SYSTEM_PROMPT

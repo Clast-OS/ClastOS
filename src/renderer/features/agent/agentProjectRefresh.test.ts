@@ -7,21 +7,6 @@ describe('refreshProjectBrowserForToolEvent', () => {
     useProjectStore.setState({ refreshProjectBrowser: async () => undefined })
   })
 
-  it('refreshes project browser after successful Vshale writes', () => {
-    const refreshProjectBrowser = vi.fn(async () => undefined)
-    useProjectStore.setState({ refreshProjectBrowser })
-    refreshProjectBrowserForToolEvent({
-      kind: 'tool',
-      at: 1,
-      payload: {
-        name: 'calculate_vshale',
-        status: 'completed',
-        content: '{"status":"success","curves_created":1}',
-      },
-    })
-    expect(refreshProjectBrowser).toHaveBeenCalledOnce()
-  })
-
   it('refreshes project browser after SOP persisted outputs', () => {
     const refreshProjectBrowser = vi.fn(async () => undefined)
     useProjectStore.setState({ refreshProjectBrowser })
@@ -37,14 +22,14 @@ describe('refreshProjectBrowserForToolEvent', () => {
     expect(refreshProjectBrowser).toHaveBeenCalledWith({ invalidateCanvas: false })
   })
 
-  it('ignores started Vshale events and read-only tool completions', () => {
+  it('ignores started SOP events and read-only tool completions', () => {
     let refreshCount = 0
     const refreshProjectBrowser = async () => { refreshCount += 1 }
     useProjectStore.setState({ refreshProjectBrowser })
     refreshProjectBrowserForToolEvent({
       kind: 'tool',
       at: 1,
-      payload: { name: 'calculate_vshale', status: 'started', content: '{"args":{}}' },
+      payload: { name: 'execute_sop_plan', status: 'started', content: '{"args":{}}' },
     })
     refreshProjectBrowserForToolEvent({
       kind: 'tool',

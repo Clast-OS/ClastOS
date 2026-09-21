@@ -2,8 +2,6 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from services.petrophysics_operator import VshaleOperatorInput
-
 from .crossplot_schemas import (
     CrossplotAxesInput,
     CrossplotDatasetInput,
@@ -187,6 +185,6 @@ __all__ = [
     "LearnAliasInput", "NavigateWellInput", "PathInput", "ProjectPathInput", "RenameCurveInput",
     "RenameDatasetInput", "RenameWellInput", "RenameZoneDatasetInput", "ResolveColumnsInput",
     "UndoZoneEditInput",
-    "UpdateCurveMeasurementInput", "VaultStoreInput", "ViewInput", "VshaleOperatorInput",
+    "UpdateCurveMeasurementInput", "VaultStoreInput", "ViewInput",
     "WellIdInput", "ZoneCreateInput", "ZoneEditInput", "ZonePatchInput",
 ]

@@ -28,6 +28,9 @@ def execute_sop_plan(
     approved_hash = _scope_hash(preview)
     results, persisted, errors = [], [], []
     for step in preview["steps"]:
+        if step.get("kind") == "skill":
+            results.append({"node_id": step["node_id"], "result": _skill_guidance(step)})
+            continue
         for scope in step["scopes"]:
             try:
                 result = _run_step(conn, step, scope, write_enabled)
@@ -45,6 +48,18 @@ def execute_sop_plan(
         "preview": preview, "results": results,
         "persisted_outputs": persisted, "errors": errors or None,
         "visual_outputs": visual_specs(sop, persisted),
+    }
+
+
+def _skill_guidance(step: dict) -> dict:
+    return {
+        "status": "guidance",
+        "skill_id": step["node_id"][len("skill:"):],
+        "name": step.get("name") or "",
+        "track": step.get("track") or "general",
+        "skip_when": step.get("skip_when") or "",
+        "needs": step.get("needs") or [],
+        "next": step.get("next") or [],
     }
 
 

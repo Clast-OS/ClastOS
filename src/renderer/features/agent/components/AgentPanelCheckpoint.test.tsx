@@ -71,19 +71,19 @@ describe('AgentPanel checkpoint rendering', () => {
     queuedEvents.push(
       { kind: 'tool', payload: { status: 'started', name: 'list_wells' }, at: 1 },
       { kind: 'tool', payload: { status: 'completed', name: 'list_wells' }, at: 2 },
-      { kind: 'checkpoint', payload: { count: 2, tools: [{ tool: 'list_wells' }, { tool: 'calculate_vshale' }] }, at: 3 },
+      { kind: 'checkpoint', payload: { count: 2, tools: [{ tool: 'list_wells' }, { tool: 'execute_sop_plan' }] }, at: 3 },
       { kind: 'assistant', payload: { content: 'VShale computed.' }, at: 4 },
       { kind: 'done', payload: {}, at: 5 },
     )
     await renderPanel()
-    expect(screen.getByText('Completed 2 steps: list_wells, calculate_vshale')).toBeTruthy()
+    expect(screen.getByText('Completed 2 steps: list_wells, execute_sop_plan')).toBeTruthy()
   })
 
   it('preserves assistant message ordering after checkpoint', async () => {
     queuedEvents.push(
       { kind: 'tool', payload: { status: 'started', name: 'list_wells' }, at: 1 },
       { kind: 'tool', payload: { status: 'completed', name: 'list_wells' }, at: 2 },
-      { kind: 'checkpoint', payload: { count: 2, tools: [{ tool: 'list_wells' }, { tool: 'calculate_vshale' }] }, at: 3 },
+      { kind: 'checkpoint', payload: { count: 2, tools: [{ tool: 'list_wells' }, { tool: 'execute_sop_plan' }] }, at: 3 },
       { kind: 'assistant', payload: { content: 'VShale computed.' }, at: 4 },
       { kind: 'done', payload: {}, at: 5 },
     )

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from services.sops import list_sops
+from services.skills import list_skills
 from services.user_nodes.capabilities import list_capabilities
 from database.project_entities import get_wells_with_datasets
 
@@ -8,6 +9,7 @@ from database.project_entities import get_wells_with_datasets
 def command_index(conn) -> list[dict]:
     rows = _builtins()
     rows.extend(_sops())
+    rows.extend(_skills())
     rows.extend(_nodes())
     rows.extend(_project_objects(conn))
     return sorted(rows, key=lambda item: (item["type"], item["trigger"].lower()))
@@ -37,6 +39,13 @@ def _nodes() -> list[dict]:
     return [
         _cmd(f"/node {item['node_id']}", "Node", str(item.get("name") or item["node_id"]))
         for item in list_capabilities()
+    ]
+
+
+def _skills() -> list[dict]:
+    return [
+        _cmd(f"/skill {item['id']}", "Skill", str(item.get("name") or item["id"]))
+        for item in list_skills()
     ]
 
 

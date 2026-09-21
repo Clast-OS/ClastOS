@@ -330,7 +330,7 @@ Tables split into `backend/database/tables/`:
 
 ## Agent Backend (backend/agent/)
 - **system_prompt.py** — backend/agent/system_prompt.py:1
-  - Shared operator-first prompt for the live PydanticAI runtime; explicitly routes Vshale requests to `calculate_vshale` and removes workflow-spec/scoping language from the default prompt
+  - Shared SOP-first prompt for the live PydanticAI runtime; routes all petrophysical computation through SOP/user-node native nodes via `preview_sop_plan`/`execute_sop_plan` and removes direct-calculation language from the default prompt
 - **deps.py** — backend/agent/deps.py:6
   - `AgentDeps` dataclass used by the live PydanticAI runtime (`project_id`, `user`, `thread_id`, `active_project_path`)
 - **approval.py** — backend/agent/approval.py:5
@@ -354,11 +354,22 @@ Tables split into `backend/database/tables/`:
 - **approval_store.py** — backend/agent/approval_store.py:9
   - In-memory approval map with a fallback to the persisted thread store, allowing `/agent/tool-approvals/{id}` to recover thread lookups after the live process forgets its transient map
 - **tools/__init__.py** — backend/agent/tools/__init__.py:1
-  - Live per-domain tool registry for the PydanticAI runtime; now mounts project, inventory, curves, zones, catalog, crossplot, histogram, canvas, vault, import, metadata, UI-action, and petrophysics tool sets
+  - Live per-domain tool registry for the PydanticAI runtime; now mounts project, inventory, curves, zones, catalog, crossplot, histogram, canvas, vault, import, metadata, UI-action, SOP, and skill tool sets (no direct calculation tool — the `petrophysics` domain routes to SOP native nodes plus crossplot/histogram)
 - **tools/_common.py** — backend/agent/tools/_common.py:12
   - Shared helper layer for PydanticAI tools: active-project DB access, audit logging, name validation, and tool-kind metadata
 - **tools/schemas.py** — backend/agent/tools/schemas.py:1
-  - Shared PydanticAI tool input models for the live registry, covering crossplot, import, metadata, canvas, vault, UI-action, and petrophysics inputs in addition to the earlier read-only models
+  - Shared PydanticAI tool input models for the live registry, covering crossplot, import, metadata, canvas, vault, and UI-action inputs in addition to the earlier read-only models
+- **tools/sops.py** — backend/agent/tools/sops.py:1
+  - Sole computation path for the agent: `list_sops` / `resolve_sop` / `preview_sop_plan` / `execute_sop_plan` plus `list/search_user_node_capabilities`; native `built_in:vshale` executes through the shared workflow Vshale implementation
+- **tools/skills.py** — backend/agent/tools/skills.py:1
+  - Read-only database-investigation playbook tools: `list_skills` (id, track, needs, skip_when, next, scope) and `get_skill` (full playbook); in the `data` and `chat` domains
+- **services/skills/** — backend/services/skills/ (paths.py, registry.py)
+  - Project `Skills/*.skill.md` discovery with seed-overridable roots (`backend/services/skills/seed/`, `$CLASTOS_SKILL_LIBRARY`, `<project>/Skills/`); project wins on id match. Tiny frontmatter parser, no new dependencies. Full catalog: docs/DB_INVESTIGATION_SKILLS.md
+- **services/frontmatter.py** — backend/services/frontmatter.py:1
+  - Shared flat frontmatter parser (`key: value`, `[a, b]` lists, `- item` lines) for skills and Markdown SOPs; no YAML dependency by design
+- **services/sops/** — SOPs steer skills via ordered `allowed_skills`: planner resolves each skill and blocks on unknown ids, missing `needs`, or misordered needs; execute returns skill steps as `guidance` results. SOPs are editable Markdown (`*.sop.md` frontmatter + notes) with `*.sop.json` kept for structured policies; seed steering SOP `new-field-intake` ships in `backend/services/sops/seed/`
+- **slash_index.py** — backend/agent/slash_index.py:1
+  - Command palette index now also lists `/skill <id>` entries from the skill registry alongside SOP, node, and project-object commands
 - **tools/project.py** — backend/agent/tools/project.py:1
   - Project/context tools for `get_app_context`, `get_current_user`, `get_project_inventory`, `list_projects`, `read_project_metadata`, and deferred `open_project` / `close_project`
 - **tools/inventory.py** — backend/agent/tools/inventory.py:1
@@ -369,8 +380,8 @@ Tables split into `backend/database/tables/`:
   - Crossplot tools for data extraction, curve resolution, and mineral-line lookup
 - **tools/histogram.py** — backend/agent/tools/histogram.py:1
   - Histogram operator tool for opening a single-curve Analysis Histogram with resolved curve, well/dataset scope, interval, and display settings
-- **tools/petrophysics.py** — backend/agent/tools/petrophysics.py:1
-  - Operator tool `calculate_vshale`, which executes the existing petrophysics service through typed `RunContext[AgentDeps]` and is marked as `operator` kind for approval bypass
+- **workflow/nodes/user_node.py** — backend/workflow/nodes/user_node.py:1
+  - Dynamic backend workflow node for `user_node:{id}`; lazily imports the user-node service inside `execute_user_node` so first-touch through `services.user_nodes` cannot deadlock the `workflow <-> services.user_nodes` import cycle
 - **tools/zones.py** — backend/agent/tools/zones.py:1
   - Zone tools for dataset reads plus deferred create/patch/delete/edit/undo operations
 - **tools/catalog.py** — backend/agent/tools/catalog.py:1
@@ -397,9 +408,12 @@ Tables split into `backend/database/tables/`:
 - **tests/agent_tool_runtime.py** — backend/tests/agent_tool_runtime.py:1
   - PydanticAI-native test helper that invokes real registered tools with typed inputs, replacing the deleted `tool_exec` compatibility path in backend tests
 - **tests/test_agent_tools.py** — backend/tests/test_agent_tools.py:1
-  - Regression coverage for the live manifest shape and tool-kind map; locks down that workflow/scoping tools are no longer registered in the agent runtime
-- **tests/test_agent_calculate_vshale_schema.py** — regression coverage for manifest/kind/schema exposure of the live PydanticAI Vshale operator tool, the required-well validation, and the operator-first prompt guidance
-- **tests/test_agent_calculate_vshale_exec.py** — regression coverage for invoking the live `calculate_vshale` tool directly and returning aggregated table-ready results, including singular `well_name` alias input
+  - Regression coverage for the live manifest shape and tool-kind map; locks down that workflow/scoping tools are no longer registered in the agent runtime, plus that no direct `calculate_vshale` tool exists
+- **tests/test_agent_calculate_vshale_schema.py** — regression coverage that the manifest and system prompt route computation through SOP/user-node native nodes with no direct-calculation fallback
+- **tests/test_skills_registry.py** — backend/tests/test_skills_registry.py:1
+  - Covers the 12 seed investigation skills (tracks, frontmatter, case-insensitive lookup), project-over-seed precedence, the `list_skills`/`get_skill` agent tools, and `/skill` slash entries
+- **tests/test_sop_skill_steering.py** — backend/tests/test_sop_skill_steering.py:1
+  - Covers SOP-steered skill runs: ordered skill preview steps, unknown/missing/misordered skill blockers, guidance-only and mixed skill-plus-node execution, JSON-over-MD and project-over-seed precedence
 - **tests/test_agent_errors.py** — backend/tests/test_agent_errors.py:1
   - Covers provider error text plus the new PydanticAI model-probe behavior in `connect_profile(...)`
 - **tests/test_calculate_vshale_batch_concurrency.py** — backend/tests/test_calculate_vshale_batch_concurrency.py:6
@@ -410,8 +424,6 @@ Tables split into `backend/database/tables/`:
   - Covers the new PydanticAI runtime scaffold emitting tool-start/tool-complete events before the final assistant message
 - **tests/test_approval_deferred.py** — backend/tests/test_approval_deferred.py:15
   - Covers deferred approval pause + resume using native `DeferredToolRequests`/`DeferredToolResults` through `resume_turn(...)`
-- **tests/test_runtime_pydantic_vshale.py** — backend/tests/test_runtime_pydantic_vshale.py:11
-  - Runs the real migrated `calculate_vshale` PydanticAI tool against the workflow fixtures and asserts the existing SSE event ordering
 - **tests/test_runtime_pydantic_inventory.py** — backend/tests/test_runtime_pydantic_inventory.py:10
   - Runs `list_wells` through the default PydanticAI tool registry to confirm the new read-only inventory wave is active without injected test-only tools
 - **tests/test_runtime_pydantic_curve_reads.py** — backend/tests/test_runtime_pydantic_curve_reads.py:11

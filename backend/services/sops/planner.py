@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from services.skills import get_skill
 from services.sops.builtins import builtin_capability
 from services.sops.params import endpoint_params, policy_for_node
 from services.sops.registry import resolve_sop
@@ -21,6 +22,11 @@ def preview_sop_plan(conn, command: str, well_names_or_ids: list[str] | None = N
     blockers, steps = [*blockers, *_zone_blockers(sop, zones)], []
     for node_ref in sop.get("allowed_nodes", []):
         step, errors = _step(conn, node_ref, capabilities, selected_wells, zones, sop)
+        blockers.extend(errors)
+        if step:
+            steps.append(step)
+    for skill_ref in sop.get("allowed_skills", []):
+        step, errors = _skill_step(skill_ref, sop)
         blockers.extend(errors)
         if step:
             steps.append(step)
@@ -55,6 +61,35 @@ def _step(conn, node_ref: str, capabilities: dict, wells: list[str], zones: dict
         "warnings": warnings,
         "outputs": capability["outputs"],
     }, blockers
+
+
+def _skill_step(skill_ref: str, sop: dict):
+    skill = get_skill(skill_ref)
+    if skill is None:
+        return None, [f"Allowed skill {skill_ref!r} was not found."]
+    ordered = [str(item) for item in (sop.get("allowed_skills") or [])]
+    errors = []
+    for need in skill.get("needs", []):
+        if need not in ordered:
+            errors.append(f"SOP lists {skill['id']!r} which needs {need!r} not in this SOP.")
+        elif ordered.index(need) > ordered.index(skill["id"]):
+            errors.append(f"SOP lists {need!r} after {skill['id']!r}; needs must come first.")
+    if errors:
+        return None, errors
+    return {
+        "node_ref": f"skill:{skill['id']}",
+        "node_id": f"skill:{skill['id']}",
+        "name": skill["name"],
+        "kind": "skill",
+        "track": skill.get("track") or "general",
+        "skip_when": skill.get("skip_when") or "",
+        "needs": list(skill.get("needs", [])),
+        "uses_tools": list(skill.get("uses_tools", [])),
+        "next": list(skill.get("next", [])),
+        "scopes": [],
+        "warnings": [],
+        "outputs": [],
+    }, []
 
 
 def _zone_dataset(sop: dict) -> str | None:

@@ -11,24 +11,6 @@ export function refreshProjectBrowserForToolEvent(event: AgentEvent): void {
     refreshAfterSop(payload.content)
     return
   }
-  if (payload.name !== 'calculate_vshale') return
-  if (hasProjectTreeWrite(payload.content)) void useProjectStore.getState().refreshProjectBrowser()
-}
-
-function hasProjectTreeWrite(content: unknown): boolean {
-  if (typeof content !== 'string') return false
-  try {
-    const data = JSON.parse(content) as Record<string, unknown>
-    const status = data.status
-    const curvesCreated = data.curves_created
-    return (
-      (status === 'success' || status === 'partial_failure') &&
-      typeof curvesCreated === 'number' &&
-      curvesCreated > 0
-    )
-  } catch {
-    return false
-  }
 }
 
 function refreshAfterSop(content: unknown): void {

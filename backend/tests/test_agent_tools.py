@@ -12,10 +12,15 @@ def test_agent_manifest_excludes_workflow_tools():
 
 
 def test_agent_manifest_classifies_live_kinds():
-    assert tool_kind("calculate_vshale") == "operator"
+    assert tool_kind("execute_sop_plan") == "operator"
     assert tool_kind("rename_well") == "write"
     assert tool_kind("list_wells") == "read"
     assert tool_kind("delete_curve") == "destructive"
+
+
+def test_agent_manifest_has_no_direct_calculation_tool():
+    names = {item["name"] for item in manifest()}
+    assert "calculate_vshale" not in names
 
 
 def test_agent_get_project_inventory_returns_counts(workflow_client):

@@ -35,12 +35,6 @@ def validate_tool_result(name: str, value: Any) -> dict | None:
 
 
 def _extract_curves(name: str, payload: dict) -> list[tuple[str, list[float]]]:
-    if name in ("calculate_vshale",):
-        result = []
-        for k, v in payload.items():
-            if isinstance(v, dict) and "values" in v:
-                result.append((k, v["values"]))
-        return result
     if name in ("read_curve_data",):
         vals = payload.get("values") or payload.get("data", [])
         return [(payload.get("curve_name", "curve"), vals)] if isinstance(vals, list) else []

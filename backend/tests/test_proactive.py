@@ -41,7 +41,7 @@ def test_suggest_next_blocked_suppressed():
 
 
 def test_suggest_next_error_suppressed():
-    result = suggest_next([("calculate_vshale", {"status": "error"})])
+    result = suggest_next([("list_wells", {"status": "error"})])
     assert result is None
 
 
