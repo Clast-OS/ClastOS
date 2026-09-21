@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-from services.user_nodes import get_user_node, run_user_node_and_persist
-from services.user_nodes.run_models import UserNodePersistInput
-from services.user_nodes.workflow_input import build_workflow_request
 from workflow.defs import NodeDef, PortDef
 from workflow.errors import NodeRuntimeError
 
@@ -30,6 +27,14 @@ def build_user_node_def(node_type: str) -> NodeDef:
 
 
 def execute_user_node(conn, node_id: str, config: dict, inputs: dict, output_config: dict) -> dict:
+    # Lazy imports: services.user_nodes.run_models pulls workflow.spec, which
+    # re-enters this package via workflow.manifest. Top-level imports here
+    # would deadlock that cycle whenever workflow is first reached through
+    # services.user_nodes instead of the other way around.
+    from services.user_nodes import get_user_node, run_user_node_and_persist
+    from services.user_nodes.run_models import UserNodePersistInput
+    from services.user_nodes.workflow_input import build_workflow_request
+
     node = get_user_node(str(config.get("userNodeId") or node_id))
     if node is None:
         raise NodeRuntimeError("user_node_missing", "User node contract was not found.")
