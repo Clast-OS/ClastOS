@@ -1,0 +1,183 @@
+"""DLIS load tests: /load/analyze, /load/commit, and the agent analyze_dlis tool."""
+import os
+import uuid
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from database.connection import get_db
+from tests.dlis_fixture_files import write_dlis, write_two_logical_file_dlis
+
+pytest.importorskip("dliswriter")
+
+client = TestClient(__import__("main").app)
+
+
+@pytest.fixture
+def test_project(tmp_path):
+    project_path = str(tmp_path / "test_project")
+    os.makedirs(project_path)
+    db_path = os.path.join(project_path, "project.duckdb")
+    import duckdb
+    from database.schema import init_schema
+    conn = duckdb.connect(db_path)
+    init_schema(conn, lightweight=True)
+    get_db.initialize(db_path)
+    user_id = str(uuid.uuid4())
+    conn.execute(
+        "INSERT INTO users (user_id, username, machine_name, role)"
+        " VALUES (?, 'tester', 'test-machine', 'admin')",
+        [user_id],
+    )
+    conn.execute(
+        "INSERT INTO projects (project_id, project_name, coordinate_system,"
+        " depth_reference, unit_system, created_by, software_version)"
+        " VALUES (?, 'Test Project', 'EPSG:4326', 'KB', 'm', ?, '0.1.0')",
+        [str(uuid.uuid4()), user_id],
+    )
+    return project_path
+
+
+def _stage_dlis(test_project, file_name="test.dlis", writer=write_dlis, **kwargs):
+    vault_dir = os.path.join(test_project, "vault")
+    os.makedirs(vault_dir, exist_ok=True)
+    writer(os.path.join(vault_dir, file_name), **kwargs)
+    conn = get_db.get_connection()
+    user_id = conn.execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
+    conn.execute(
+        "INSERT INTO vault_files (file_id, file_name, file_path, file_type,"
+        " file_size_bytes, checksum_sha256, loaded_by)"
+        " VALUES (?, ?, ?, 'dlis', 100, 'mock-hash', ?)",
+        [file_name, file_name, f"vault/{file_name}", user_id],
+    )
+    return conn
+
+
+def test_analyze_lists_logical_files_and_channels(test_project):
+    _stage_dlis(test_project)
+    response = client.post(
+        "/load/analyze",
+        json={"vault_file_path": "test.dlis", "project_path": test_project},
+    )
+    assert response.status_code == 200
+    parser_result = response.json()["parser_result"]
+    assert parser_result["file_type"] == "dlis"
+    assert parser_result["well_metadata"]["WELL"] == "TEST-WELL"
+    assert {curve["mnemonic_original"] for curve in parser_result["curves"]} == {"DEPT", "GR"}
+    assert parser_result["logical_files"][0]["frames"][0]["channels"] == ["DEPT", "GR"]
+
+
+def test_analyze_second_logical_file(test_project):
+    _stage_dlis(test_project, file_name="two.dlis", writer=write_two_logical_file_dlis)
+    response = client.post(
+        "/load/analyze",
+        json={"vault_file_path": "two.dlis", "project_path": test_project,
+              "logical_file_index": 1},
+    )
+    assert response.status_code == 200
+    parser_result = response.json()["parser_result"]
+    assert parser_result["well_metadata"]["WELL"] == "WELL-B"
+    assert parser_result["selected_frame"] == "FRAME-1"
+
+
+def test_analyze_unknown_frame_is_plain_english(test_project):
+    _stage_dlis(test_project)
+    response = client.post(
+        "/load/analyze",
+        json={"vault_file_path": "test.dlis", "project_path": test_project,
+              "frame_name": "NOPE"},
+    )
+    assert response.status_code == 400
+    assert "NOPE" in response.json()["detail"]
+
+
+def test_commit_writes_well_dataset_curves_and_data(test_project):
+    conn = _stage_dlis(test_project)
+    response = client.post(
+        "/load/commit",
+        json={"project_path": test_project, "vault_file_path": "test.dlis",
+              "filename": "test.dlis"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "complete"
+    assert body["stats"]["curves_written"] == 2
+
+    well = conn.execute("SELECT well_id, well_name FROM wells WHERE well_name = 'TEST-WELL'").fetchone()
+    assert well is not None
+    dataset = conn.execute(
+        "SELECT dataset_id, dataset_type, dataset_name FROM datasets WHERE well_id = ?",
+        [well[0]],
+    ).fetchone()
+    assert dataset[1] == "DLIS"
+    assert dataset[2] == "Raw DLIS"
+    rows = conn.execute(
+        "SELECT COUNT(*) FROM curve_data WHERE curve_id IN"
+        " (SELECT curve_id FROM curves WHERE dataset_id = ?)",
+        [dataset[0]],
+    ).fetchone()[0]
+    assert rows == 20
+    depths = conn.execute(
+        "SELECT DISTINCT depth FROM curve_data WHERE curve_id IN"
+        " (SELECT curve_id FROM curves WHERE dataset_id = ?)"
+        " ORDER BY depth",
+        [dataset[0]],
+    ).fetchall()
+    assert [row[0] for row in depths] == pytest.approx(np.arange(100.0, 105.0, 0.5).tolist())
+
+
+def test_commit_reuses_existing_well(test_project):
+    conn = _stage_dlis(test_project)
+    first = client.post(
+        "/load/commit",
+        json={"project_path": test_project, "vault_file_path": "test.dlis",
+              "filename": "test.dlis"},
+    )
+    second = client.post(
+        "/load/commit",
+        json={"project_path": test_project, "vault_file_path": "test.dlis",
+              "filename": "test.dlis"},
+    )
+    assert first.status_code == 200 and second.status_code == 200
+    assert first.json()["stats"]["wells_created"] == 1
+    assert second.json()["stats"]["wells_created"] == 0
+    assert conn.execute("SELECT COUNT(*) FROM wells").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(*) FROM datasets").fetchone()[0] == 2
+
+
+def test_agent_analyze_dlis_tool(workflow_client):
+    from database.connection_project import get_active_project
+    from tests.agent_tool_runtime import invoke_tool, tool_kind
+
+    assert tool_kind("analyze_dlis") == "read"
+    project_path = get_active_project()["project_path"]
+    conn = get_db.get_connection()
+    vault_dir = os.path.join(project_path, "vault")
+    os.makedirs(vault_dir, exist_ok=True)
+    write_dlis(os.path.join(vault_dir, "agent.dlis"), well="AGENT-WELL")
+    user_id = conn.execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
+    conn.execute(
+        "INSERT INTO vault_files (file_id, file_name, file_path, file_type,"
+        " file_size_bytes, checksum_sha256, loaded_by)"
+        " VALUES (?, ?, ?, 'dlis', 100, 'mock-hash', ?)",
+        ["agent.dlis", "agent.dlis", "vault/agent.dlis", user_id],
+    )
+    result = invoke_tool("analyze_dlis", {"vault_file_path": "agent.dlis"})
+    assert result["parser_result"]["well_metadata"]["WELL"] == "AGENT-WELL"
+    assert "job_id" in result
+
+
+def test_agent_analyze_dlis_redirects_las(workflow_client):
+    from tests.agent_tool_runtime import invoke_tool
+
+    conn = get_db.get_connection()
+    user_id = conn.execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
+    conn.execute(
+        "INSERT INTO vault_files (file_id, file_name, file_path, file_type,"
+        " file_size_bytes, checksum_sha256, loaded_by)"
+        " VALUES (?, ?, ?, 'las', 100, 'mock-hash', ?)",
+        ["fake.las", "fake.las", "vault/fake.las", user_id],
+    )
+    result = invoke_tool("analyze_dlis", {"vault_file_path": "fake.las"})
+    assert result["status"] == "use_analyze_las"

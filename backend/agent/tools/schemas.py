@@ -114,6 +114,24 @@ class AnalyzeLasInput(BaseModel):
     vault_file_path: str
 
 
+class InventoryDlisInput(BaseModel):
+    well_hints: dict[str, str] = Field(default_factory=dict)
+    family_hints: dict[str, list[str]] = Field(default_factory=dict)
+
+
+class AnalyzeDlisInput(BaseModel):
+    vault_file_path: str
+    logical_file_index: int = 0
+    frame_name: str | None = None
+
+
+class CommitLogInput(BaseModel):
+    vault_file_path: str
+    file_name: str
+    logical_file_index: int = 0
+    frame_name: str | None = None
+
+
 class ImportCommitInput(BaseModel):
     dataset_type: str
     file_name: str
@@ -177,12 +195,11 @@ class UndoZoneEditInput(DatasetIdInput):
 
 
 __all__ = [
-    "AnalyzeLasInput", "BrowsePwlsInput", "CanvasIdInput", "CanvasInput", "CrossplotDataInput",
+    "AnalyzeLasInput", "AnalyzeDlisInput", "BrowsePwlsInput", "CanvasIdInput", "CanvasInput", "CrossplotDataInput",
     "CrossplotLinesInput", "CrossplotResolveInput", "CrossplotOpenInput", "CrossplotDatasetInput",
     "CrossplotAxesInput", "CrossplotDisplayInput", "CrossplotIntervalInput", "CrossplotFilterInput",
     "CrossplotTrendlineInput", "CurveDataInput", "CurveDisplayInput", "HistogramDatasetInput", "HistogramOpenInput",
-    "CurveIdInput", "DatasetIdInput", "FileIdInput", "ImportCommitInput", "JournalInput",
-    "LearnAliasInput", "NavigateWellInput", "PathInput", "ProjectPathInput", "RenameCurveInput",
+    "CurveIdInput", "CommitLogInput", "DatasetIdInput", "FileIdInput", "ImportCommitInput", "InventoryDlisInput", "JournalInput",    "LearnAliasInput", "NavigateWellInput", "PathInput", "ProjectPathInput", "RenameCurveInput",
     "RenameDatasetInput", "RenameWellInput", "RenameZoneDatasetInput", "ResolveColumnsInput",
     "UndoZoneEditInput",
     "UpdateCurveMeasurementInput", "VaultStoreInput", "ViewInput",

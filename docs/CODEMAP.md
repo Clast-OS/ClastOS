@@ -205,6 +205,13 @@ Tables split into `backend/database/tables/`:
 - Seed data — backend/database/tables/seed_*.py (7 files)
 - Catalog tables — backend/database/tables/tables_catalog.py
   - `measurement_pwls_map`, `quantity_units`, `lab_column_aliases`, `fields`, `curve_health_defaults`, `field_curve_health_overrides`
+  - `curves` inventory rollups: `family` (PWLS-anchored), `valid_count`, `total_count` via `ALTER … ADD COLUMN IF NOT EXISTS` (stamped at commit, backfilled in background)
+- **services/curve_family.py** — backend/services/curve_family.py:1
+  - PWLS-first family resolver (mnemonic → `pwls_curve_aliases` → property → parent walk → first map hit; explicit `MNEMONIC_OVERRIDES` for PWLS bad entries like LLD → ratio) plus `valid_count` (flag ≠ missing)
+- **services/project_coverage.py** — backend/services/project_coverage.py:1
+  - `GET /project/coverage` source: one GROUP BY over committed `family`/`valid_count`/`total_count` rollups (well × family cells + well headers; per-curve detail on `?well_id=`); same source as explorer Coverage nodes and the agent tool
+- **services/coverage_backfill.py** — backend/services/coverage_backfill.py:1
+  - Bounded background backfill of `family`/`valid_count`/`total_count` for pre-existing curves (daemon thread, locked connection); fired after LAS/DLIS commits
 - Import wizard tables — backend/database/tables/tables_import_wizard.py
   - `rca_basic_properties`, `scal_relative_permeability`, `scal_curve_data`, sidecars, `correction_log`, `file_fingerprints`
 - Session tables — backend/database/tables/tables_sessions.py
@@ -363,17 +370,33 @@ Tables split into `backend/database/tables/`:
   - Sole computation path for the agent: `list_sops` / `resolve_sop` / `preview_sop_plan` / `execute_sop_plan` plus `list/search_user_node_capabilities`; native `built_in:vshale` executes through the shared workflow Vshale implementation
 - **tools/skills.py** — backend/agent/tools/skills.py:1
   - Read-only database-investigation playbook tools: `list_skills` (id, track, needs, skip_when, next, scope) and `get_skill` (full playbook); in the `data` and `chat` domains
+- **tools/archive.py** — backend/agent/tools/archive.py:1
+  - Bulk-intake tools for the dedicated big-archive session: background `start_archive_recon` / `get_recon_status` (operator/read; compact per-well summary out, no paging), plus paginated `scan_archive`, batched `hash_archive_files` (operator) and `sweep_las_headers` (operator, max 25) for ad-hoc use; `data` domain only
+- **tools/dlis.py** — backend/agent/tools/dlis.py:1
+  - Read-only `inventory_dlis_holdings` (vault filenames plus caller well/family hints, per-well disposition `load_las_side` vs `load_dlis`; in `data` and `chat`) plus `analyze_dlis` frame preview (logical-file/frame selection, LAS-compatible result for the shared resolve/commit path; `data` only). No other DLIS parse tool exists
+- **services/dlis_inventory.py** — backend/services/dlis_inventory.py:1
+  - DLIS holdings scoping: groups vault DLIS/LIS rows per well via linked well, user hint, then filename stem; never reads file bytes; emits `dlis_holdings` coverage rows (`declared_not_measured`) until `analyze_dlis` measures them
+- **loaders/dlis_parser.py** — backend/loaders/dlis_parser.py:1
+  - dlisio-backed DLIS parse: lists every logical file (D-028), selects one depth-indexed frame, returns LAS-compatible curves/depths with preview truncation; multi-sample channels are skipped by name, never silently; all dlisio reads stay inside the open-file block
+- **services/dlis_parser_service.py / commit_dlis_service.py** — backend/services/dlis_parser_service.py:1
+  - `parse_dlis_file` re-export plus `commit_dlis` (one frame → `Raw DLIS` dataset, `dataset_type DLIS`, well dedup, alias auto-measurement); `/load/analyze` and `/load/commit` route `.dlis`/`.lis` holdings through them
 - **services/skills/** — backend/services/skills/ (paths.py, registry.py)
   - Project `Skills/*.skill.md` discovery with seed-overridable roots (`backend/services/skills/seed/`, `$CLASTOS_SKILL_LIBRARY`, `<project>/Skills/`); project wins on id match. Tiny frontmatter parser, no new dependencies. Full catalog: docs/DB_INVESTIGATION_SKILLS.md
 - **services/frontmatter.py** — backend/services/frontmatter.py:1
   - Shared flat frontmatter parser (`key: value`, `[a, b]` lists, `- item` lines) for skills and Markdown SOPs; no YAML dependency by design
-- **services/sops/** — SOPs steer skills via ordered `allowed_skills`: planner resolves each skill and blocks on unknown ids, missing `needs`, or misordered needs; execute returns skill steps as `guidance` results. SOPs are editable Markdown (`*.sop.md` frontmatter + notes) with `*.sop.json` kept for structured policies; seed steering SOP `new-field-intake` ships in `backend/services/sops/seed/`
+- **services/sops/** — SOPs steer skills via ordered `allowed_skills`: planner resolves each skill and blocks on unknown ids, missing `needs`, or misordered needs; execute returns skill steps as `guidance` results. SOPs are editable Markdown (`*.sop.md` frontmatter + notes) with `*.sop.json` kept for structured policies; seed steering SOPs `new-field-intake` (full chain) and `big-archive-intake` (bulk LAS spine) ship in `backend/services/sops/seed/`
+- **agent/sop_execution_summary.py** — guidance-only executions summarize as an ordered investigation runbook (never "saved 0 curves"); mixed runs report node scopes plus the runbook
+- **agent/slash_loop.py** — SOP executions yielding guidance stages chain into the chat loop (`get_skill` stage 1) so the runbook is worked, not just reported; pure node/computation SOPs still answer once. Chained intake kickoffs carry 11 investigation-only tools (stages 1-5, read-only) to stay inside small-provider token limits; manifest/load stages follow with approval-gated tools
+- **services/archive_intake/** — backend/services/archive_intake/ (scan.py, las_sweep.py, recon.py)
+  - Read-only bulk intake for external archives: paginated `scan_archive` (histogram + file pages), batched `hash_files` (full MD5 under threshold, head/tail sample above, digests cached under project `metadata/`), batched `sweep_las_headers` (preview parse, per-file errors incl. DLIS refusal), header-only `sweep_las_headlines` (~V/~W/~C without data arrays; full Well_logs survey in seconds). Refuses relative paths and the project folder itself. `start_recon`/`recon_status` run the whole survey (walk, survey-grade 5MB-threshold hash, headline sweep, per-well family summary) on a background thread; `wait_recon_status` blocks server-side until done so the model makes one call instead of a polling loop
 - **slash_index.py** — backend/agent/slash_index.py:1
   - Command palette index now also lists `/skill <id>` entries from the skill registry alongside SOP, node, and project-object commands
 - **tools/project.py** — backend/agent/tools/project.py:1
   - Project/context tools for `get_app_context`, `get_current_user`, `get_project_inventory`, `list_projects`, `read_project_metadata`, and deferred `open_project` / `close_project`
 - **tools/inventory.py** — backend/agent/tools/inventory.py:1
-  - Migrated well/dataset inventory tools for `list_wells` and `list_datasets`
+  - `list_wells`, `list_datasets`, plus `get_coverage_matrix` (well-by-family coverage from committed rollups; same source as explorer Coverage nodes)
+- **CoverageNode.tsx** — src/renderer/features/project-browser/components/CoverageNode.tsx:1
+  - Read-only per-well Coverage child node: lazy `/project/coverage?well_id=` fetch on expand, family rows (curves, depth span, % valid), invalidated by the `clastos:project-browser-refreshed` event
 - **tools/curves.py** — backend/agent/tools/curves.py:1
   - Migrated curve inventory/data/display tools for `list_curves`, `list_measurements`, `read_curve_data`, `get_well_depth_range`, `get_curve_display_defaults`, `get_well_auto_layout`, and `get_pwls_status`
 - **tools/crossplot.py** — backend/agent/tools/crossplot.py:12
@@ -387,7 +410,7 @@ Tables split into `backend/database/tables/`:
 - **tools/catalog.py** — backend/agent/tools/catalog.py:1
   - Catalog tools for `resolve_columns`, `browse_pwls`, and deferred `learn_alias`
 - **tools/import_las.py** — backend/agent/tools/import_las.py:14
-  - Import tools for LAS preview analysis and deferred typed import commit
+  - Import tools for LAS preview analysis and deferred typed import commit; `analyze_las` refuses DLIS identifiers/paths with an inventoried-not-parsed redirect to `inventory_dlis_holdings`; `commit_log` commits one vault LAS/DLIS file as log curves via `/load/commit` (DLIS with chosen logical file/frame), approval-gated
 - **tools/canvas.py** — backend/agent/tools/canvas.py:1
   - Canvas tools for reads plus deferred create/update/delete operations
 - **tools/metadata.py** — backend/agent/tools/metadata.py:19
@@ -414,6 +437,14 @@ Tables split into `backend/database/tables/`:
   - Covers the 12 seed investigation skills (tracks, frontmatter, case-insensitive lookup), project-over-seed precedence, the `list_skills`/`get_skill` agent tools, and `/skill` slash entries
 - **tests/test_sop_skill_steering.py** — backend/tests/test_sop_skill_steering.py:1
   - Covers SOP-steered skill runs: ordered skill preview steps, unknown/missing/misordered skill blockers, guidance-only and mixed skill-plus-node execution, JSON-over-MD and project-over-seed precedence
+- **tests/test_archive_intake.py** — backend/tests/test_archive_intake.py:1
+  - Covers paginated archive scan plus histogram/extension filter, root guards, batched hashing with cache reuse, LAS header sweep incl. per-file DLIS refusal, the archive agent tools, a full background recon session, and the `big-archive-intake` seed SOP end to end
+- **tests/test_commit_log.py** — backend/tests/test_commit_log.py:1
+  - Covers agent `commit_log` end to end: synthetic DLIS frame (analyze + commit, well/dataset/curves created) and LAS file commit
+- **tests/test_dlis_inventory.py** — backend/tests/test_dlis_inventory.py:1
+  - Covers filename/user-hint/linked-well grouping, LAS-sibling vs DLIS-load disposition, `declared_not_measured` coverage rows, the `inventory_dlis_holdings` tool, `analyze_las` DLIS refusal, and the `parse_las_file` `.dlis`/`.lis` guard
+- **tests/test_dlis_parser.py / test_dlis_load.py** — backend/tests/test_dlis_parser.py:1
+  - Parser: synthetic dliswriter fixtures (built at test time, never committed) covering channel values/units, preview truncation, logical-file and frame selection, index-less frames, and plain-English failures. Load: `/load/analyze` + `/load/commit` end to end (well/dataset/curve writes, well reuse), the `analyze_dlis` agent tool, and its LAS redirect
 - **tests/test_agent_errors.py** — backend/tests/test_agent_errors.py:1
   - Covers provider error text plus the new PydanticAI model-probe behavior in `connect_profile(...)`
 - **tests/test_calculate_vshale_batch_concurrency.py** — backend/tests/test_calculate_vshale_batch_concurrency.py:6

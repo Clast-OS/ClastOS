@@ -6,6 +6,7 @@ from typing import Optional
 
 from services.las_parser_service import detect_file_type
 from services.commit_las_service import commit_las
+from services.commit_dlis_service import commit_dlis
 from services.commit_csv_service import commit_formation_csv
 from services.commit_helpers import get_commit_context
 from database.connection import get_db
@@ -24,6 +25,24 @@ class CommitRequest(BaseModel):
     data_start_row: int = 2
     depth_unit: str = "m"
     project_unit: str = "m"
+    logical_file_index: int = 0
+    frame_name: Optional[str] = None
+
+
+def _is_dlis_request(vault_file_path: str) -> bool:
+    lowered = (vault_file_path or "").lower()
+    if lowered.endswith((".dlis", ".lis")):
+        return True
+    try:
+        row = get_db.get_connection().execute(
+            "SELECT file_type, file_name FROM vault_files WHERE file_id = ? OR file_path = ?",
+            [vault_file_path, vault_file_path],
+        ).fetchone()
+    except Exception:
+        return False
+    if not row:
+        return False
+    return (row[0] or "").lower() == "dlis" or (row[1] or "").lower().endswith((".dlis", ".lis"))
 
 
 def _resolve_project(request_path: Optional[str]) -> str:
@@ -59,5 +78,16 @@ def commit_load(req: CommitRequest):
             )
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
+    elif _is_dlis_request(req.vault_file_path):
+        try:
+            return commit_dlis(
+                conn, project_path, req.vault_file_path, req.filename,
+                user_id, project_id, req.logical_file_index, req.frame_name,
+            )
+        except (FileNotFoundError, RuntimeError, ValueError) as e:
+            raise HTTPException(status_code=400, detail=str(e))
     else:
-        return commit_las(conn, project_path, req.vault_file_path, req.filename, user_id, project_id)
+        try:
+            return commit_las(conn, project_path, req.vault_file_path, req.filename, user_id, project_id)
+        except (RuntimeError, ValueError) as e:
+            raise HTTPException(status_code=400, detail=str(e))

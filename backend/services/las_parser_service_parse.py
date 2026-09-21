@@ -3,7 +3,16 @@ import numpy as np
 from typing import Dict, Any
 
 
+DLIS_REFUSAL = (
+    "DLIS files are inventoried, not parsed, by parse_las_file (LAS only): "
+    "scope holdings with inventory_dlis_holdings, then parse the frame with "
+    "parse_dlis_file or the analyze_dlis agent tool."
+)
+
+
 def parse_las_file(full_path: str, preview_only: bool = False) -> Dict[str, Any]:
+    if full_path.lower().endswith((".dlis", ".lis")):
+        raise RuntimeError(DLIS_REFUSAL)
     import lasio
     try:
         las = lasio.read(full_path)

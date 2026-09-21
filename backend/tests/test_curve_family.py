@@ -1,0 +1,93 @@
+import duckdb
+
+from database.connection import get_db
+from database.schema import init_schema
+from services.curve_family import OTHER, resolve_family, valid_count
+from services.coverage_backfill import backfill_missing_coverage
+from tests.agent_tool_runtime import invoke_tool
+from tests.workflow_fixtures import workflow_client  # noqa: F401
+
+
+def _mem():
+    conn = duckdb.connect(":memory:")
+    init_schema(conn)
+    return conn
+
+
+def test_resolve_family_pwls_chains():
+    conn = _mem()
+    assert resolve_family(conn, "GR") == "GR"
+    assert resolve_family(conn, "RHOB") == "DENSITY"
+    assert resolve_family(conn, "NPHI") == "NEUTRON"
+    assert resolve_family(conn, "DT") == "SONIC_DTC"
+    assert resolve_family(conn, "DTS") == "SONIC_DTS"
+    assert resolve_family(conn, "LLS") == "RES_MED"
+    assert resolve_family(conn, "MSFL") == "RES_SHALLOW"
+    assert resolve_family(conn, "CALI") == "CALIPER"
+    assert resolve_family(conn, "PEF") == "PE"
+    assert resolve_family(conn, "SP") == "SP"
+
+
+def test_resolve_family_lld_override_and_unknown():
+    conn = _mem()
+    assert resolve_family(conn, "LLD") == "RES_DEEP"
+    assert resolve_family(conn, "XYZNOPE") == OTHER
+    assert resolve_family(conn, "") == OTHER
+    assert resolve_family(conn, None) == OTHER
+
+
+def test_valid_count_ignores_missing_flag():
+    assert valid_count([0, 0, 3, 1, 3, 4]) == 4
+    assert valid_count([]) == 0
+
+
+def test_commit_stamps_family_and_counts(workflow_client, tmp_path):
+    from tests.test_commit_log import LAS_TEXT
+
+    src = tmp_path / "fam.las"
+    src.write_text(LAS_TEXT)
+    user_id = get_db.get_connection().execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
+    from database.connection_project import get_active_project
+    from vault.vault_store import store_file
+
+    stored = store_file(get_active_project()["project_path"], str(src), user_id)
+    invoke_tool("commit_log", {"vault_file_path": stored["file_path"], "file_name": "fam.las"})
+    row = get_db.get_connection().execute(
+        "SELECT family, valid_count, total_count FROM curves WHERE curve_name = 'GR'"
+        " ORDER BY date_loaded DESC LIMIT 1"
+    ).fetchone()
+    assert row[0] == "GR"
+    assert row[1] == 3 and row[2] == 3
+
+
+def test_backfill_fills_null_rows(workflow_client):
+    conn = get_db.get_connection()
+    conn.execute("UPDATE curves SET family = NULL, valid_count = NULL WHERE curve_name = 'GAMMA'")
+    result = backfill_missing_coverage(batch=100)
+    assert result["filled"] >= 2
+    assert result["remaining"] == 0
+    rows = conn.execute("SELECT family, valid_count, total_count FROM curves WHERE curve_name = 'GAMMA'").fetchall()
+    assert rows and all(row[1] == 5 and row[2] == 5 for row in rows)
+
+
+def test_coverage_endpoint_matrix_and_detail(workflow_client):
+    client = workflow_client
+    matrix = client.get("/project/coverage").json()
+    assert "wells" in matrix and len(matrix["wells"]) >= 2
+    assert "curves" not in matrix
+    well_id = matrix["wells"][0]["well_id"]
+    detail = client.get(f"/project/coverage?well_id={well_id}").json()
+    assert detail["wells"][0]["well_id"] == well_id
+    assert "curves" in detail and len(detail["curves"]) >= 1
+    assert "family" in detail["wells"][0]["families"][0]
+
+
+def test_coverage_agent_tool(workflow_client):
+    from tests.agent_tool_runtime import invoke_tool
+
+    result = invoke_tool("get_coverage_matrix", {})
+    assert len(result["wells"]) >= 2
+    well_id = result["wells"][0]["well_id"]
+    scoped = invoke_tool("get_coverage_matrix", {"well_id": well_id})
+    assert scoped["wells"][0]["well_id"] == well_id
+    assert "curves" in scoped

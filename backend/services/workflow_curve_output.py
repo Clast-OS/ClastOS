@@ -4,6 +4,7 @@ import uuid
 import numpy as np
 
 from services.commit_helpers import bulk_insert_curve_data, get_commit_context
+from services.curve_family import resolve_family, valid_count
 from services.dataset_naming import get_unique_dataset_name
 
 
@@ -20,13 +21,15 @@ def save_curve_output(conn, curve: dict, config: dict, output_config: dict) -> d
     conn.execute(
         "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_name_original, "
         "curve_type, unit_original, unit, depth_from, depth_to, point_count, min_value, max_value, "
-        "mean_value, version_number, loaded_by, parent_curve_id, processing_note) "
-        "VALUES (?, ?, ?, ?, ?, 'workflow', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "mean_value, version_number, loaded_by, parent_curve_id, processing_note, "
+        "family, valid_count, total_count) "
+        "VALUES (?, ?, ?, ?, ?, 'workflow', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             curve_id, dataset_id, curve["well_id"], curve_name, curve_name, curve["unit"], curve["unit"],
             float(curve["depth"][0]), float(curve["depth"][-1]), int(np.isfinite(values).sum()),
             float(np.nanmin(values)), float(np.nanmax(values)), float(np.nanmean(values)), version_number,
             user_id, parent_curve_id or curve.get("source_curve_id"), f"Workflow output for {project_id}",
+            resolve_family(conn, curve_name), int(np.isfinite(values).sum()), int(values.size),
         ],
     )
     bulk_insert_curve_data(conn, curve_id, np.asarray(curve["depth"], dtype=float), values, flags, curve["unit"])

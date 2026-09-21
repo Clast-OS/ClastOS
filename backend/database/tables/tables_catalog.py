@@ -189,6 +189,23 @@ def create_catalog_tables(conn) -> None:
     except Exception:
         pass
 
+    # `curves` carries precomputed inventory rollups so coverage views are
+    # one GROUP BY with no curve_data scan: family stamped from PWLS at
+    # commit time, valid/total counts stamped alongside. Backfilled in
+    # background for pre-existing rows (services.coverage_backfill).
+    try:
+        conn.execute("ALTER TABLE curves ADD COLUMN family TEXT")
+    except Exception:
+        pass
+    try:
+        conn.execute("ALTER TABLE curves ADD COLUMN valid_count INTEGER")
+    except Exception:
+        pass
+    try:
+        conn.execute("ALTER TABLE curves ADD COLUMN total_count INTEGER")
+    except Exception:
+        pass
+
     try:
         conn.execute("""
             UPDATE pwls_curve_tool_map

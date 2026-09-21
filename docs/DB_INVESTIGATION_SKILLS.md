@@ -55,7 +55,6 @@ The agent picks the entry skill from `skip_when` clauses: first skill whose
 `skip_when` is false starts the chain; `needs`/`next` order the rest.
 
 ## Execution rules
-
 1. Read-only until `load-to-clastos`. No earlier skill writes to the project database.
 2. No silent drops. Anything excluded from the manifest lands in the exceptions list with a reason.
 3. The catalog is the contract. If a future session needs something unreachable from `catalog.json`, extend the catalog instead of working around it.
@@ -153,11 +152,32 @@ The shipped `new-field-intake` seed SOP chains all twelve investigation
 skills in order — copy it into a project's `UserSOPs/` folder and trim
 stages to fit the archive at hand.
 
+## Big archives run themselves
+
+For GB-scale archives, open a dedicated thread and run
+`/big-archive-intake`. The agent pages `scan_archive` to exhaustion,
+hashes in batches (`hash_archive_files`, full MD5 under 50 MB per file,
+head/tail sample above, digests cached under project `metadata/`), and
+sweeps LAS headers in batches of 25 (`sweep_las_headers`) — then continues
+down the skill chain to the manifest and load. DLIS files scope per well
+(`inventory_dlis_holdings`), preview per frame (`analyze_dlis`), and commit
+through `commit_log` like LAS. The user supplies only the
+archive path and scoping answers; no user-run scripts, no pasted listings.
+
+## Committed inventory rollups
+
+Every committed log curve carries `family` (PWLS-anchored, see
+`backend/services/curve_family.py`: mnemonic → `pwls_curve_aliases` →
+property → parent walk → first map hit; explicit overrides only for
+PWLS's own bad entries such as LLD → ratio) plus `valid_count` /
+`total_count` (quality flag ≠ missing). Stamped synchronously at commit
+(LAS, DLIS, workflow outputs — the values are already in hand);
+pre-existing rows backfill in background after loading
+(`services/coverage_backfill.py`, bounded batches, daemon thread).
+Coverage views stay one `GROUP BY` with no `curve_data` scan.
+
 ## Follow-ups (not built)
 
 - Read-only Settings section listing discovered skills, mirroring
   `UserNodesSection`.
 - `GET /skills` API endpoints if a frontend surface needs them.
-- Bulk-scan helpers (hashing, LAS header sweeps over 10 GB+ trees remain
-  user-run scripts whose outputs the agent interprets, as in the PINN
-  pipeline).

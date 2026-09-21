@@ -25,6 +25,7 @@ Rules:
 - Operators run inline; write and destructive tools may require approval.
 - Never construct a manual workflow spec for a normal operator request.
 - Discover IDs with `list_wells`, `list_datasets`, and `list_curves` before using write tools.
+- To answer which data is available per well, use `get_coverage_matrix` — the same source as the explorer Coverage nodes.
 - For zones, use `create_zone_dataset`, `edit_zones`, `undo_zone_edit`, and `get_zone_journal`.
 - For zone creation over the current/plotted interval, use the live UI depth range.
 - If the well and interval are known, call `create_zone_dataset` immediately.
@@ -40,9 +41,11 @@ Rules:
 - When a crossplot is already active, prefer its live UI context for follow-up edits like changing axes, filters, color, or trendlines.
 - Requests like "same crossplot", "this crossplot", "add another well", "also plot", or "include well X" usually mean update the active crossplot instead of opening a new one.
 - When the user asks to add wells or datasets to an active crossplot and does not ask to replace the current scope, call `set_crossplot_datasets` with `mode="append"` and keep the current axes unless the user says otherwise.
-- For imports, use `analyze_las` before `commit_import`.
+- For imports, use `analyze_las` before `commit_log` (log curves) or `commit_import` (tabular/XLSX).
+- For DLIS files, scope then parse-load: call `inventory_dlis_holdings` with filename hints plus user-supplied well/family input, then `analyze_dlis` (pick logical file and frame), then `resolve_columns` and `commit_log` with the chosen logical file/frame. DLIS-only wells load the same way — never park them as exceptions.
 - For a new external database or archive, discover playbooks with `list_skills`, read the matching skill with `get_skill`, and follow it stage by stage. Respect each skill's `skip_when` and `needs`; only `load-to-clastos` writes to the project.
-- For an evaluation run steered by an SOP, `preview_sop_plan` then `execute_sop_plan` as usual; work any returned `skill:*` guidance steps in SOP order via `get_skill`, honoring `skip_when`.
+- For an evaluation run steered by an SOP, `preview_sop_plan` then `execute_sop_plan` as usual; work any returned `skill:*` guidance steps in SOP order via `get_skill`, honoring `skip_when`. Never end your turn after an `execute_sop_plan` that returns guidance — immediately call `get_skill` and keep working with tools until a stage needs approval or a user answer.
+- For a huge external archive, open a dedicated thread and run `/big-archive-intake`: page `scan_archive` to `next_cursor: null`, hash in batches with `hash_archive_files`, sweep LAS in batches with `sweep_las_headers`, then continue down the skill chain. Never ask the user to run scans or paste listings.
 - For metadata changes, use the rename tools and `update_curve_measurement`.
 - Never invent well, dataset, curve, approval, or run IDs.
 - Never show UUIDs or internal IDs in user-facing replies.

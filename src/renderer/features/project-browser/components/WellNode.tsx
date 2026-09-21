@@ -6,6 +6,7 @@ import type { Curve, Dataset, Well } from '../types';
 import type { AppView } from '../../../shared/stores/appStore';
 import DatasetNode from './DatasetNode';
 import CanvasFolder from './CanvasFolder';
+import CoverageNode from './CoverageNode';
 
 interface FormationTopNode {
     depth: number;
@@ -59,6 +60,7 @@ const WellNode: React.FC<Props> = ({ well, canvases, selectedNode, expandedNodes
             {isExpanded && well.datasets.map((dataset) => (
                 <DatasetNode key={dataset.id} dataset={dataset} well={well} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onDragStart={onDatasetDragStart} onInspect={onDatasetInspect} onContextMenu={onContextMenu} onToggleNode={onToggleNode} onCurveDragStart={onCurveDragStart} onCurveInspect={onCurveInspect} onSelectNode={onSelectNode} fetchFormationTops={fetchFormationTops} />
             ))}
+            {isExpanded && <CoverageNode wellId={well.well_id} wellName={well.well_name} selectedNode={selectedNode} expandedNodes={expandedNodes} onToggleNode={onToggleNode} />}
         </div>
     );
 };

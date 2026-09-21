@@ -4,7 +4,7 @@ name: LAS header survey
 track: inventory
 needs: [db-recon]
 skip_when: The archive contains no LAS files.
-uses_tools: [analyze_las, list_vault_files]
+uses_tools: [sweep_las_headers, analyze_las, list_vault_files]
 next: [curve-inventory, tabular-inventory]
 ---
 
@@ -12,7 +12,14 @@ next: [curve-inventory, tabular-inventory]
 
 Goal: parse every LAS header without loading curve data. Cheap, fast, high-signal.
 
-## Do
+## Agent-executed path (big archives)
+
+Call `sweep_las_headers` in batches over the archive LAS files (max 25
+per call; follow `remaining` until exhausted). Collect well name,
+start/stop/step, null value, unit system, and curve list per file from
+the tool output.
+
+## Vault path (files already staged)
 
 - For each LAS file run `analyze_las` on its vault copy (store first with `store_vault_file` if not yet in the vault).
 - Collect per file: well name, start/stop/step, null value, unit system, curve count, tool strings.

@@ -39,7 +39,7 @@ def _wait_done(thread_id: str):
 def test_chat_loop_runs_and_resumes_deferred_turn(monkeypatch):
     approval = ToolCallPart("danger", {"name": "a"}, tool_call_id=f"a-{uuid.uuid4()}")
     message_history = [ModelRequest(parts=[UserPromptPart(content="hello")])]
-    async def fake_run_turn(_profile, _message, _deps, push, history=None):
+    async def fake_run_turn(_profile, _message, _deps, push, history=None, tools=None):
         assert history == []
         await push("approval_required", {"approval_id": approval.tool_call_id, "name": "danger", "arguments": approval.args})
         return _Result(DeferredToolRequests(approvals=[approval]), message_history)
@@ -68,7 +68,7 @@ def test_chat_loop_runs_and_resumes_deferred_turn(monkeypatch):
 
 
 def test_chat_loop_accepts_direct_action_turn(monkeypatch):
-    async def fake_run_turn(_profile, _message, _deps, push, history=None):
+    async def fake_run_turn(_profile, _message, _deps, push, history=None, tools=None):
         assert history == []
         await push("assistant", {"content": "Prepared RHOB histogram for 1 well.", "tool_calls": []})
         await push("done", {})

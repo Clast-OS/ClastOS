@@ -3,12 +3,12 @@ from agent.tools import get_tools, get_tools_for_domain
 FULL_TOOL_COUNT = len(get_tools())
 
 TOOL_COUNTS = {
-    "sop": 15,
+    "sop": 16,
     "petrophysics": 20,
-    "data": 22,
+    "data": 32,
     "canvas": 6,
     "admin": 31,
-    "chat": 10,
+    "chat": 12,
 }
 
 

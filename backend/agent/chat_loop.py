@@ -21,7 +21,7 @@ def cancel_thread(thread_id: str) -> None:
     cancel_flag(thread_id).set()
 
 
-def _run_async(thread_id, profile, message, approved):
+def _run_async(thread_id, profile, message, approved, tools=None):
     from database.connection_project import get_active_project
     active = get_active_project()
     thread = thread_store.get(thread_id) or thread_store.create(profile["id"], thread_id, project_id=active.get("project_id", ""))
@@ -30,7 +30,7 @@ def _run_async(thread_id, profile, message, approved):
     logger.info("[thread=%s] start | profile=%s | message=%s", thread_id[:8], profile.get("name", "?"), (message or "")[:80])
     try:
         deps = build_deps(thread_id, profile)
-        runner = run_turn(profile, message, deps, push, history=history) if message is not None else resume_turn(
+        runner = run_turn(profile, message, deps, push, history=history, tools=tools) if message is not None else resume_turn(
             profile, deps, push, approval_id=thread["_approval_id"], approved=approved, history=history,
         )
         result = asyncio.run(runner)

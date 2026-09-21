@@ -1,24 +1,264 @@
-from dataclasses import dataclass, field
+"""DLIS parsing via dlisio — logical files, frames, channels.
+
+One file may hold several logical files (D-028: every logical file is
+listed so the caller can choose). Within a logical file the caller picks
+one frame; its channels load as curves with the index channel as depths.
+"""
+from __future__ import annotations
+
+import os
+from typing import Any
+
+import numpy as np
+
+PREVIEW_ROWS = 500
+
+DEPTH_INDEX_TYPES = frozenset({
+    "BOREHOLE-DEPTH", "VERTICAL-DEPTH", "MEASURED-DEPTH",
+    "BOREHOLE-TIME", "VERTICAL-TIME",
+})
 
 
-@dataclass
-class DLISParseResult:
-    file_type: str = "dlis"
-    storage_unit_label: int | None = None
-    logical_record_segment_length: int | None = None
-    warnings: list[str] = field(default_factory=list)
-    errors: list[str] = field(default_factory=list)
+def _require_dlisio() -> Any:
+    try:
+        from dlisio import dlis as dlis_mod
+    except ImportError as exc:
+        raise RuntimeError(
+            "DLIS support needs the 'dlisio' package. "
+            "Install it with: pip install dlisio"
+        ) from exc
+    return dlis_mod
 
 
-class DLISParser:
-    def parse(self, content: bytes) -> DLISParseResult:
-        result = DLISParseResult()
-        if len(content) < 4:
-            result.errors.append("DLIS header requires at least 4 bytes.")
-            return result
-        if content[:2] != b"\x20\x00":
-            result.errors.append("Invalid DLIS storage unit label.")
-            return result
-        result.storage_unit_label = int.from_bytes(content[:2], "big")
-        result.logical_record_segment_length = int.from_bytes(content[2:4], "big")
-        return result
+def _frame_name(frame: Any) -> str:
+    fingerprint = getattr(frame, "fingerprint", "") or ""
+    if "-I." in fingerprint:
+        tail = fingerprint.split("-I.", 1)[1]
+        return tail.split("-O.", 1)[0]
+    text = repr(frame)
+    if text.startswith("Frame(") and text.endswith(")"):
+        return text[len("Frame("):-1]
+    return text or "FRAME"
+
+
+def _describe_logical_file(logical_file: Any, index: int) -> dict[str, Any]:
+    header = getattr(logical_file, "fileheader", None)
+    frames = []
+    for frame in getattr(logical_file, "frames", []) or []:
+        channels = getattr(frame, "channels", []) or []
+        frames.append({
+            "name": _frame_name(frame),
+            "description": getattr(frame, "description", None),
+            "index_type": getattr(frame, "index_type", None),
+            "index_channel": getattr(frame, "index", None),
+            "channels": [ch.name for ch in channels],
+            "row_count": _frame_row_count(frame),
+        })
+    return {
+        "index": index,
+        "id": getattr(header, "id", None),
+        "frames": frames,
+    }
+
+
+def _frame_row_count(frame: Any) -> int | None:
+    try:
+        index_min = frame.index_min
+        index_max = frame.index_max
+        if index_min is None or index_max is None:
+            return None
+        values = np.asarray(frame.curves()[frame.index], dtype=float)
+    except Exception:
+        return None
+    finite = values[np.isfinite(values)]
+    return int(finite.size) if finite.size else 0
+
+
+def _well_name(logical_file: Any, full_path: str) -> str:
+    for origin in getattr(logical_file, "origins", []) or []:
+        name = getattr(origin, "well_name", None)
+        if name:
+            return str(name)
+    header = getattr(logical_file, "fileheader", None)
+    header_id = getattr(header, "id", None) if header else None
+    if header_id:
+        return str(header_id)
+    stem = os.path.splitext(os.path.basename(full_path))[0]
+    return stem.strip() or "Unknown"
+
+
+def _well_metadata(logical_file: Any, full_path: str, depths: np.ndarray) -> dict[str, Any]:
+    origin = next(iter(getattr(logical_file, "origins", []) or []), None)
+    meta: dict[str, Any] = {
+        "WELL": _well_name(logical_file, full_path),
+        "UWI": str(getattr(origin, "well_id", "") or "") if origin else "",
+        "COMP": str(getattr(origin, "company", "") or "") if origin else "",
+        "FLD": str(getattr(origin, "field_name", "") or "") if origin else "",
+        "CTRY": "",
+        "NULL": None,
+    }
+    if depths.size:
+        step = float(np.median(np.diff(depths))) if depths.size > 1 else 0.0
+        meta.update({
+            "STRT": float(depths[0]),
+            "STOP": float(depths[-1]),
+            "STEP": step,
+            "STRT_UNIT": "",
+        })
+    else:
+        meta.update({"STRT": 0.0, "STOP": 0.0, "STEP": 0.0, "STRT_UNIT": ""})
+    return meta
+
+
+def _select_frame(logical_file: Any, frame_name: str | None) -> Any:
+    frames = list(getattr(logical_file, "frames", []) or [])
+    if not frames:
+        raise RuntimeError("This logical file holds no frames, so there is nothing to load.")
+    if frame_name:
+        for frame in frames:
+            if _frame_name(frame) == frame_name:
+                return frame
+        available = ", ".join(_frame_name(frame) for frame in frames)
+        raise RuntimeError(
+            f"Frame '{frame_name}' was not found. Available frames: {available}."
+        )
+    for frame in frames:
+        if getattr(frame, "index_type", None) in DEPTH_INDEX_TYPES:
+            return frame
+    return frames[0]
+
+
+def _channel_values(field_values: np.ndarray) -> np.ndarray | None:
+    """Scalar float values, or None for multi-sample channels (v1 skips those)."""
+    values = np.asarray(field_values)
+    if values.ndim == 0:
+        return None
+    if values.ndim > 1:
+        if values.shape[1:] == (1,):
+            values = values.reshape(values.shape[0])
+        else:
+            return None
+    try:
+        return values.astype(float)
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_dlis_file(
+    full_path: str,
+    logical_file_index: int = 0,
+    frame_name: str | None = None,
+    preview_only: bool = False,
+) -> dict[str, Any]:
+    """Parse one DLIS frame into the shared LAS-compatible result shape."""
+    dlis_mod = _require_dlisio()
+    if not os.path.isfile(full_path):
+        raise FileNotFoundError(f"DLIS file not found: {full_path}")
+    try:
+        context = dlis_mod.load(full_path)
+    except Exception as exc:
+        raise RuntimeError(
+            f"Could not read DLIS file '{os.path.basename(full_path)}': {exc}"
+        ) from exc
+    # NOTE: every dlisio object below borrows the open physical file, so all
+    # describe/select/read work must happen inside this block. Only plain
+    # python/numpy data leaves it.
+    with context as physical_file:
+        logical_files = list(physical_file)
+        if not logical_files:
+            raise RuntimeError("No logical files were found in this DLIS file.")
+        if logical_file_index < 0 or logical_file_index >= len(logical_files):
+            raise RuntimeError(
+                f"Logical file {logical_file_index} is out of range "
+                f"(0-{len(logical_files) - 1})."
+            )
+        described = [_describe_logical_file(item, pos) for pos, item in enumerate(logical_files)]
+        logical_file = logical_files[logical_file_index]
+        frame = _select_frame(logical_file, frame_name)
+        index_mnemonic = getattr(frame, "index", None)
+        if not index_mnemonic or index_mnemonic == "FRAMENO":
+            available = ", ".join(info["name"] for info in described[logical_file_index]["frames"])
+            raise RuntimeError(
+                f"Frame '{_frame_name(frame)}' has no depth index channel. "
+                f"Pick a depth-indexed frame. Available frames: {available}."
+            )
+        try:
+            table = frame.curves(strict=False)
+        except Exception as exc:
+            raise RuntimeError(
+                f"Could not read frame '{_frame_name(frame)}': {exc}"
+            ) from exc
+        fields = list(table.dtype.names or [])
+        if index_mnemonic not in fields:
+            raise RuntimeError(
+                f"Index channel '{index_mnemonic}' has no data in "
+                f"frame '{_frame_name(frame)}'."
+            )
+        channels = list(getattr(frame, "channels", []) or [])
+        field_by_position = {pos + 1: name for pos, name in enumerate(fields[1:])}
+        index_dtype = np.asarray(table[index_mnemonic]).dtype
+        if index_dtype.kind not in "iuf":
+            raise RuntimeError(
+                f"Index channel '{index_mnemonic}' in frame '{_frame_name(frame)}' "
+                f"is not a numeric depth index. Depth-indexed frames only."
+            )
+        depths = np.asarray(table[index_mnemonic], dtype=float).ravel()
+        order = np.argsort(depths, kind="stable")
+        depths = depths[order]
+
+        curves_data: list[dict[str, Any]] = []
+        skipped: list[dict[str, Any]] = []
+        warnings: list[str] = []
+        null_count = 0
+        for pos, channel in enumerate(channels, start=1):
+            field = field_by_position.get(pos, channel.name)
+            values = _channel_values(table[field][order]) if field in fields else None
+            if values is None:
+                skipped.append({"mnemonic": channel.name, "reason": "multi-sample channel"})
+                continue
+            finite = np.isfinite(values)
+            null_count += int(np.sum(~finite))
+            if np.any(finite):
+                v_min = float(np.min(values[finite]))
+                v_max = float(np.max(values[finite]))
+                v_mean = float(np.mean(values[finite]))
+            else:
+                v_min, v_max, v_mean = 0.0, 0.0, 0.0
+            flags = np.where(finite, 0, 3).astype(np.int32)
+            curve_info: dict[str, Any] = {
+                "mnemonic_original": str(channel.name),
+                "mnemonic_standard": str(channel.name),
+                "unit_original": str(getattr(channel, "units", "") or ""),
+                "description": str(getattr(channel, "long_name", "") or ""),
+                "data": {"min": v_min, "max": v_max, "mean": v_mean},
+            }
+            if preview_only:
+                preview_len = min(PREVIEW_ROWS, len(values))
+                curve_info["data"]["values"] = [
+                    float(v) if np.isfinite(v) else None for v in values[:preview_len]
+                ]
+                curve_info["data"]["quality_flags"] = [
+                    0 if np.isfinite(v) else 3 for v in values[:preview_len]
+                ]
+            else:
+                curve_info["data"]["values"] = values
+                curve_info["data"]["quality_flags"] = flags
+            curves_data.append(curve_info)
+        if skipped:
+            names = ", ".join(item["mnemonic"] for item in skipped)
+            warnings.append(
+                f"Skipped multi-sample channels (not loadable as depth curves): {names}."
+            )
+        return {
+            "file_type": "dlis",
+            "logical_files": described,
+            "selected_logical_file": logical_file_index,
+            "selected_frame": _frame_name(frame),
+            "curves": curves_data,
+            "well_metadata": _well_metadata(logical_file, full_path, depths),
+            "null_summary": {"declared_null_count": int(null_count)},
+            "skipped_channels": skipped,
+            "warnings": warnings,
+            "errors": [],
+            "primary_depths": depths[:PREVIEW_ROWS].tolist() if preview_only else depths,
+        }

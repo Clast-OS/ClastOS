@@ -50,6 +50,19 @@ def log_las_load(conn, user_id: str, well_id: str, well_name: str, filename: str
         logger.warning("LAS load audit log failed for well %s: %s", well_id, exc)
 
 
+def log_dlis_load(conn, user_id: str, well_id: str, well_name: str, filename: str) -> None:
+    """Write audit log entry for DLIS load."""
+    try:
+        from database.audit import log_action
+        log_action(
+            conn, user_id=user_id, username="SYSTEM", action_type="load",
+            object_type="well", object_id=well_id, object_name=well_name,
+            description=f"Loaded DLIS (dlisio): {filename}",
+        )
+    except Exception as exc:
+        logger.warning("DLIS load audit log failed for well %s: %s", well_id, exc)
+
+
 def create_well(conn, well_meta: dict, project_id: str, user_id: str) -> str:
     """Insert a new well record and return its ID."""
     well_id = str(uuid.uuid4())
