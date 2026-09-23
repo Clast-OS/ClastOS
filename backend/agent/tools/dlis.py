@@ -1,9 +1,10 @@
 import uuid
 
 from pydantic_ai import RunContext
+from pydantic_ai.exceptions import ModelRetry
 
 from agent.deps import AgentDeps
-from services.dlis_parser_service import parse_dlis_file
+from services.dlis_parser_service import describe_dlis_file
 from vault.vault import get_file_path
 
 from ._common import active_project, conn, tool
@@ -34,9 +35,11 @@ async def inventory_dlis_holdings(_ctx: RunContext[AgentDeps], params: Inventory
 
 
 async def analyze_dlis(_ctx: RunContext[AgentDeps], params: AnalyzeDlisInput) -> dict:
-    """Preview-parse one DLIS frame: logical files, channels, null summary.
+    """Describe DLIS holdings from headers only: logical files, frames, channels.
 
-    Follow with ``resolve_columns`` and ``commit_import`` (approval-gated),
+    Reads metadata plus one index array per frame — no channel bulk data —
+    so multi-MB files describe in milliseconds. Suggests the default frame;
+    follow with ``resolve_columns`` and ``commit_import`` (approval-gated),
     or the direct ``/load/commit`` route with the chosen logical file/frame.
     """
     identifier = params.vault_file_path
@@ -60,12 +63,14 @@ async def analyze_dlis(_ctx: RunContext[AgentDeps], params: AnalyzeDlisInput) ->
         }
     project_path = active_project().get("project_path", "")
     full_path = get_file_path(project_path, identifier)
-    result = parse_dlis_file(
-        full_path,
-        logical_file_index=params.logical_file_index,
-        frame_name=params.frame_name,
-        preview_only=True,
-    )
+    try:
+        result = describe_dlis_file(
+            full_path,
+            logical_file_index=params.logical_file_index,
+            frame_name=params.frame_name,
+        )
+    except (FileNotFoundError, RuntimeError, ValueError) as exc:
+        raise ModelRetry(str(exc)) from exc
     return {"job_id": str(uuid.uuid4()), "parser_result": result, "vault_file_path": identifier}
 
 

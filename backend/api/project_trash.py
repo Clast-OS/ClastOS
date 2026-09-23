@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 
 from database.audit import log_action
 from database.connection import get_db
-from database.project_service import get_current_user, list_trash_items, restore_trash_item
+from database.project_service import get_current_user, list_trash_items, purge_trash, restore_trash_item
 
 router = APIRouter(prefix="/projects", tags=["project-trash"])
 
@@ -20,10 +20,14 @@ async def get_trash() -> Dict[str, Any]:
 
 @router.post("/trash/empty")
 async def empty_trash() -> Dict[str, Any]:
-    raise HTTPException(
-        status_code=501,
-        detail="Permanent purge needs project compaction; inactive rows are preserved for now.",
-    )
+    """Permanently purge all soft-deleted wells, datasets, curves, and data."""
+    try:
+        conn = get_db.get_connection()
+        purged = purge_trash(conn)
+        _log_purge(conn, purged)
+        return {"status": "success", "purged": purged}
+    except Exception as e:
+        raise server_error(e) from e
 
 
 @router.post("/trash/{item_type}/{item_id}/restore")
@@ -54,4 +58,26 @@ def _log_restore(conn: Any, item_type: str, item_id: str, name: str) -> None:
         object_id=item_id,
         object_name=name,
         description=f"Restored {item_type} from trash: {name}",
+    )
+
+
+def _log_purge(conn: Any, purged: Dict[str, Any]) -> None:
+    user = get_current_user(conn)
+    if not user:
+        return
+    log_action(
+        conn,
+        user_id=user[0],
+        username=user[1],
+        action_type="purge",
+        object_type="trash",
+        object_id="trash",
+        object_name="trash",
+        description=(
+            f"Emptied trash: purged {purged.get('wells', 0)} wells,"
+            f" {purged.get('datasets', 0)} datasets,"
+            f" {purged.get('curves', 0)} curves,"
+            f" {purged.get('data_rows', 0)} data rows;"
+            f" retained {purged.get('retained', {})}"
+        ),
     )

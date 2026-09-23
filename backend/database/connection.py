@@ -9,6 +9,7 @@ logger = logging.getLogger(__name__)
 from database.connection_project import set_active_project
 from database.project_db_connect import open_project_database
 from database.schema import init_schema
+from services.migration import run_migration
 
 
 class DuckDBConnectionManager:
@@ -36,6 +37,9 @@ class DuckDBConnectionManager:
                 self._db_path = db_path
                 logger.info("Connection established, initializing schema...")
                 init_schema(self._connection)
+                # CREATE IF NOT EXISTS never heals legacy constraints (e.g. the
+                # old NOT NULL on curve_data values that rejects null curves).
+                run_migration(self._connection)
             except Exception as e:
                 logger.error("Error during initialization: %s: %s", type(e).__name__, e)
                 self._connection = None

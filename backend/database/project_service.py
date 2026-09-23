@@ -5,7 +5,7 @@ from .project_entities import (
     get_wells_with_datasets, soft_delete_well, hard_delete_dataset,
     hard_delete_curve, delete_text_curve_row, get_text_curve_rows,
     get_current_user, get_project_id_and_name, list_trash_items,
-    restore_trash_item,
+    purge_trash, restore_trash_item,
 )
 
 __all__ = [
@@ -15,5 +15,5 @@ __all__ = [
     "get_wells_with_datasets", "soft_delete_well", "hard_delete_dataset",
     "hard_delete_curve", "delete_text_curve_row", "get_text_curve_rows",
     "get_current_user", "get_project_id_and_name", "list_trash_items",
-    "restore_trash_item",
+    "purge_trash", "restore_trash_item",
 ]

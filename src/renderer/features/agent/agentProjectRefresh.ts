@@ -11,6 +11,34 @@ export function refreshProjectBrowserForToolEvent(event: AgentEvent): void {
     refreshAfterSop(payload.content)
     return
   }
+  if (payload.name === 'commit_log' || payload.name === 'commit_import' || payload.name === 'load_files_from_folder') {
+    refreshAfterCommit(payload.name, payload.content)
+  }
+}
+
+function parseToolContent(content: unknown): Record<string, unknown> | null {
+  try {
+    const data = typeof content === 'string' ? JSON.parse(content) : content
+    return typeof data === 'object' && data !== null ? data as Record<string, unknown> : null
+  } catch {
+    return null
+  }
+}
+
+function refreshAfterCommit(toolName: string, content: unknown): void {
+  const data = parseToolContent(content)
+  if (!data) return
+  if (data.status === 'failed' || data.status === 'rejected' || data.status === 'error') return
+  if (toolName === 'load_files_from_folder') {
+    // Dry runs only vault; refresh only when something actually committed.
+    const results = data.results
+    if (!Array.isArray(results) || !results.some((r) => (r as { status?: unknown }).status === 'committed')) return
+  } else if (toolName === 'commit_log') {
+    if (data.status !== 'complete') return
+  } else if (!('dataset_id' in data)) {
+    return
+  }
+  void useProjectStore.getState().refreshProjectBrowser({ invalidateCanvas: false })
 }
 
 function refreshAfterSop(content: unknown): void {

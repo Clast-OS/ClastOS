@@ -144,6 +144,144 @@ def _channel_values(field_values: np.ndarray) -> np.ndarray | None:
         return None
 
 
+def _header_number(value: Any) -> float | None:
+    """Best-effort float for header metadata; None when absent or non-numeric."""
+    try:
+        return float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
+
+def _describe_frame_header(frame: Any) -> dict[str, Any]:
+    """Frame structure without channel data: names, units, index span.
+
+    index_min/index_max read one index array per frame — orders cheaper than
+    the full frame read, and the only data touched in header mode.
+    """
+    channels = []
+    for channel in getattr(frame, "channels", []) or []:
+        channels.append({
+            "name": str(getattr(channel, "name", "") or ""),
+            "unit": str(getattr(channel, "units", "") or ""),
+            "description": str(getattr(channel, "long_name", "") or ""),
+        })
+    index_channel = getattr(frame, "index", None)
+    index_unit = ""
+    for channel in getattr(frame, "channels", []) or []:
+        if getattr(channel, "name", None) == index_channel:
+            index_unit = str(getattr(channel, "units", "") or "")
+            break
+    return {
+        "name": _frame_name(frame),
+        "description": getattr(frame, "description", None),
+        "index_type": getattr(frame, "index_type", None),
+        "index_channel": index_channel,
+        "depth_indexed": getattr(frame, "index_type", None) in DEPTH_INDEX_TYPES,
+        "index_unit": index_unit,
+        "index_min": _header_number(getattr(frame, "index_min", None)),
+        "index_max": _header_number(getattr(frame, "index_max", None)),
+        "channels": channels,
+    }
+
+
+def _describe_logical_file_header(logical_file: Any, index: int) -> dict[str, Any]:
+    header = getattr(logical_file, "fileheader", None)
+    return {
+        "index": index,
+        "id": getattr(header, "id", None),
+        "frames": [
+            _describe_frame_header(frame)
+            for frame in getattr(logical_file, "frames", []) or []
+        ],
+    }
+
+
+def _suggest_frame(described: dict[str, Any], frame_name: str | None) -> dict[str, Any]:
+    """Default frame choice without data: named frame, else first depth-indexed."""
+    frames = described.get("frames", []) or []
+    if not frames:
+        raise RuntimeError("This logical file holds no frames, so there is nothing to load.")
+    if frame_name:
+        for frame in frames:
+            if frame.get("name") == frame_name:
+                return frame
+        available = ", ".join(frame.get("name", "?") for frame in frames)
+        raise RuntimeError(
+            f"Frame '{frame_name}' was not found. Available frames: {available}."
+        )
+    for frame in frames:
+        if frame.get("depth_indexed"):
+            return frame
+    return frames[0]
+
+
+def _header_well_metadata(
+    logical_file: Any, full_path: str, frame: dict[str, Any],
+) -> dict[str, Any]:
+    origin = next(iter(getattr(logical_file, "origins", []) or []), None)
+    return {
+        "WELL": _well_name(logical_file, full_path),
+        "UWI": str(getattr(origin, "well_id", "") or "") if origin else "",
+        "COMP": str(getattr(origin, "company", "") or "") if origin else "",
+        "FLD": str(getattr(origin, "field_name", "") or "") if origin else "",
+        "CTRY": "",
+        "STRT": frame.get("index_min") if frame.get("index_min") is not None else 0.0,
+        "STOP": frame.get("index_max") if frame.get("index_max") is not None else 0.0,
+        "STEP": None,
+        "STRT_UNIT": frame.get("index_unit") or "",
+        "NULL": None,
+    }
+
+
+def describe_dlis_file(
+    full_path: str,
+    logical_file_index: int = 0,
+    frame_name: str | None = None,
+) -> dict[str, Any]:
+    """Header-only DLIS describe: logical files, frames, channels, well identity.
+
+    Reads metadata objects plus one index array per frame — no channel bulk
+    data, no statistics, no preview rows. For agent previews and frame
+    picking; commit keeps full-parsing via parse_dlis_file.
+    """
+    dlis_mod = _require_dlisio()
+    if not os.path.isfile(full_path):
+        raise FileNotFoundError(f"DLIS file not found: {full_path}")
+    try:
+        context = dlis_mod.load(full_path)
+    except Exception as exc:
+        raise RuntimeError(
+            f"Could not read DLIS file '{os.path.basename(full_path)}': {exc}"
+        ) from exc
+    # NOTE: every dlisio object below borrows the open physical file, so all
+    # describe work must happen inside this block. Only plain python leaves it.
+    with context as physical_file:
+        logical_files = list(physical_file)
+        if not logical_files:
+            raise RuntimeError("No logical files were found in this DLIS file.")
+        if logical_file_index < 0 or logical_file_index >= len(logical_files):
+            raise RuntimeError(
+                f"Logical file {logical_file_index} is out of range "
+                f"(0-{len(logical_files) - 1})."
+            )
+        described = [
+            _describe_logical_file_header(item, pos)
+            for pos, item in enumerate(logical_files)
+        ]
+        logical_file = logical_files[logical_file_index]
+        suggested = _suggest_frame(described[logical_file_index], frame_name)
+        return {
+            "file_type": "dlis",
+            "logical_files": described,
+            "suggested_logical_file": logical_file_index,
+            "suggested_frame": suggested.get("name"),
+            "well_metadata": _header_well_metadata(logical_file, full_path, suggested),
+            "header_only": True,
+            "warnings": [],
+            "errors": [],
+        }
+
+
 def parse_dlis_file(
     full_path: str,
     logical_file_index: int = 0,
@@ -195,6 +333,11 @@ def parse_dlis_file(
                 f"frame '{_frame_name(frame)}'."
             )
         channels = list(getattr(frame, "channels", []) or [])
+        index_unit = ""
+        for channel in channels:
+            if getattr(channel, "name", None) == index_mnemonic:
+                index_unit = str(getattr(channel, "units", "") or "")
+                break
         field_by_position = {pos + 1: name for pos, name in enumerate(fields[1:])}
         index_dtype = np.asarray(table[index_mnemonic]).dtype
         if index_dtype.kind not in "iuf":
@@ -254,6 +397,8 @@ def parse_dlis_file(
             "logical_files": described,
             "selected_logical_file": logical_file_index,
             "selected_frame": _frame_name(frame),
+            "index_mnemonic": index_mnemonic,
+            "index_unit": index_unit,
             "curves": curves_data,
             "well_metadata": _well_metadata(logical_file, full_path, depths),
             "null_summary": {"declared_null_count": int(null_count)},

@@ -7,6 +7,14 @@ from services.sops import list_sops
 from services.user_nodes.capabilities import list_capabilities
 
 
+def _command_re() -> "re.Pattern[str]":
+    # A slash-command is a standalone /token. A /token embedded in a longer
+    # path (/Users/..., /data/wells/...) is never a command: the token must
+    # end at a word boundary, so backtracking mid-word (/User from /Users)
+    # or stopping before a slash is rejected by the trailing lookahead.
+    return re.compile(r"(?<!\S)/[A-Za-z0-9_.:-]+(?![A-Za-z0-9_.:/-])")
+
+
 def extract_slash_command(conn, message: str) -> str:
     text = message.strip()
     if not text:
@@ -15,12 +23,12 @@ def extract_slash_command(conn, message: str) -> str:
     for trigger in _triggers(conn):
         if _pad(trigger) in padded:
             return trigger
-    match = re.search(r"(?<!\S)/[A-Za-z0-9_.:-]+", text)
+    match = _command_re().search(text)
     return match.group(0) if match else text
 
 
 def has_slash_command(text: str) -> bool:
-    return re.search(r"(?<!\S)/[A-Za-z0-9_.:-]+", text.strip()) is not None
+    return _command_re().search(text.strip()) is not None
 
 
 def _triggers(conn) -> list[str]:

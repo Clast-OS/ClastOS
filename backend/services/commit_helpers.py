@@ -7,12 +7,13 @@ import numpy as np
 from typing import Optional, Tuple
 
 
-def bulk_insert_curve_data(conn, curve_id: str, depths, values, flags, unit: str) -> None:
+def bulk_insert_curve_data(conn, curve_id: str, depths, values, flags, unit: str, depths_original=None) -> None:
     """Bulk insert curve data using DuckDB's register/unregister."""
+    raw = depths if depths_original is None else depths_original
     data_map = {
         "curve_id": np.full(len(values), curve_id, dtype=object),
         "depth": depths,
-        "depth_original": depths,
+        "depth_original": raw,
         "value": np.where(np.isnan(values), 0.0, values).astype(float),
         "value_original": values.astype(float),
         "unit_original": np.full(len(values), unit, dtype=object),

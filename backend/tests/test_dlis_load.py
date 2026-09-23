@@ -168,6 +168,30 @@ def test_agent_analyze_dlis_tool(workflow_client):
     assert "job_id" in result
 
 
+def test_agent_analyze_dlis_is_header_only(workflow_client, tmp_path):
+    from tests.agent_tool_runtime import invoke_tool
+
+    path = write_two_logical_file_dlis(tmp_path / "two.dlis")
+    user_id = get_db.get_connection().execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
+    from database.connection_project import get_active_project
+    from vault.vault_store import store_file
+    stored = store_file(get_active_project()["project_path"], path, user_id)
+
+    result = invoke_tool("analyze_dlis", {"vault_file_path": stored["file_path"]})
+
+    parsed = result["parser_result"]
+    assert parsed["header_only"] is True
+    assert len(parsed["logical_files"]) == 2
+    assert parsed["suggested_frame"] == "FRAME-0"
+    assert parsed["well_metadata"]["WELL"] == "WELL-A"
+    assert parsed["well_metadata"]["STRT"] == 100.0
+    frames = parsed["logical_files"][1]["frames"]
+    assert [ch["name"] for ch in frames[0]["channels"]] == ["DEPT", "GR"]
+    dumped = repr(result)
+    assert "quality_flags" not in dumped
+    assert "primary_depths" not in dumped
+
+
 def test_agent_analyze_dlis_redirects_las(workflow_client):
     from tests.agent_tool_runtime import invoke_tool
 

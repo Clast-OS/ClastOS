@@ -42,7 +42,7 @@ def test_commit_log_loads_dlis_frame(workflow_client, tmp_path):
     user_id = get_db.get_connection().execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
     stored = store_file(get_active_project()["project_path"], src, user_id)
     preview = invoke_tool("analyze_dlis", {"vault_file_path": stored["file_path"]})
-    assert preview["parser_result"]["selected_frame"] == "TEST-FRAME"
+    assert preview["parser_result"]["suggested_frame"] == "TEST-FRAME"
     result = invoke_tool("commit_log", {"vault_file_path": stored["file_path"], "file_name": "run.dlis"})
     assert result["status"] == "complete"
     assert result["stats"]["curves_written"] >= 2

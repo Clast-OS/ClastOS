@@ -35,6 +35,35 @@ def test_parse_well_section_drops_unparseable_depths():
     assert bad["WELL"] == "W"
 
 
+def test_parse_las_file_coerces_embedded_unit_depths(tmp_path):
+    """lasio returns 'in  78840.0' for STRT.0.1 in headers — extract the number."""
+    from services.las_parser_service_parse import parse_las_file
+
+    path = tmp_path / "embedded_unit.las"
+    path.write_text(
+        "~VERSION INFORMATION\n"
+        " VERS. 2.0 : CWLS LOG ASCII STANDARD - VERSION 2.0\n"
+        " WRAP. NO : ONE LINE PER DEPTH STEP\n"
+        "~WELL INFORMATION\n"
+        " STRT.0.1 in          78840.00000 : START DEPTH\n"
+        " STOP.0.1 in        1388160.00000 : STOP DEPTH\n"
+        " STEP.0.1 in             60.00000 : STEP\n"
+        " NULL.                    -999.25 : NULL VALUE\n"
+        " WELL.                   15/9-F-4 : WELL\n"
+        "~CURVE INFORMATION\n"
+        " DEPT.0.1 in : DEPTH\n"
+        " GR  .API    : GAMMA RAY\n"
+        "~A\n"
+        " 78840.0 10.0\n"
+        " 78900.0 11.0\n",
+        encoding="utf-8",
+    )
+    result = parse_las_file(str(path), preview_only=True)
+    assert result["well_metadata"]["STRT"] == 78840.0
+    assert result["well_metadata"]["STOP"] == 1388160.0
+    assert result["well_metadata"]["STEP"] == 60.0
+
+
 def test_aggregate_tolerates_malformed_depth_headers(workflow_client):
     rows = [
         {"path": "weird.las", "well": "WEIRD-1", "start": "999.25+", "stop": "2000.0F", "mnemonics": ["GR"]},

@@ -50,6 +50,7 @@
 ### Project Trash
 - GET /projects/trash — backend/api/project_trash.py:12
 - POST /projects/trash/empty — backend/api/project_trash.py:20
+  - Permanently purges inactive wells/datasets/curves/data via `purge_trash` (counts + retained report); vault archive rows kept with cleared well links
 - POST /projects/trash/{item_type}/{item_id}/restore — backend/api/project_trash.py:28
 
 ### Project Text Curves
@@ -69,6 +70,10 @@
   - Lists top-level inactive wells, datasets, and curves for the project-browser Trash view without duplicating curves hidden by an inactive parent dataset/well
 - **trash_restore.py** — backend/database/project_entities/trash_restore.py:5
   - Restores soft-deleted wells, datasets, or curves by reactivating the item and required active-tree parents
+- **trash_purge.py** — backend/database/project_entities/trash_purge.py:1
+  - Empty-Trash purge in staged commits (DuckDB parent-side FK checks ignore same-transaction child deletes; nested IN-subqueries over lineage joins crash the 1.4.x planner, so id sets are flat IN-lists); doomed curves ancestor to active curves are retained with data and reported
+- **depth_units.py** — backend/services/depth_units.py:1
+  - File-depth to project-unit conversion on LAS/DLIS commit (m/ft/in/tenth-inch/cm/mm; unknown units pass through); originals stay in `depth_original`
 - **test_project_entity_deletes.py** — backend/tests/test_project_entity_deletes.py:36
   - Regression coverage for soft-deleting cross-dataset refs plus same-dataset lineage chains
 - **test_project_entity_file_delete.py** — backend/tests/test_project_entity_file_delete.py:10
@@ -378,11 +383,11 @@ Tables split into `backend/database/tables/`:
 - **tools/archive.py** — backend/agent/tools/archive.py:1
   - Bulk-intake tools for the dedicated big-archive session: background `start_archive_recon` / `get_recon_status` (operator/read; compact per-well summary out, no paging), plus paginated `scan_archive`, batched `hash_archive_files` (operator) and `sweep_las_headers` (operator, max 25) for ad-hoc use; `data` domain only
 - **tools/dlis.py** — backend/agent/tools/dlis.py:1
-  - Read-only `inventory_dlis_holdings` (vault filenames plus caller well/family hints, per-well disposition `load_las_side` vs `load_dlis`; in `data` and `chat`) plus `analyze_dlis` frame preview (logical-file/frame selection, LAS-compatible result for the shared resolve/commit path; `data` only). No other DLIS parse tool exists
+  - Read-only `inventory_dlis_holdings` (vault filenames plus caller well/family hints, per-well disposition `load_las_side` vs `load_dlis`; in `data` and `chat`) plus header-only `analyze_dlis` describe (logical files, frames, channel names, suggested frame; no channel bulk data; `data` only). No other DLIS parse tool exists
 - **services/dlis_inventory.py** — backend/services/dlis_inventory.py:1
   - DLIS holdings scoping: groups vault DLIS/LIS rows per well via linked well, user hint, then filename stem; never reads file bytes; emits `dlis_holdings` coverage rows (`declared_not_measured`) until `analyze_dlis` measures them
 - **loaders/dlis_parser.py** — backend/loaders/dlis_parser.py:1
-  - dlisio-backed DLIS parse: lists every logical file (D-028), selects one depth-indexed frame, returns LAS-compatible curves/depths with preview truncation; multi-sample channels are skipped by name, never silently; all dlisio reads stay inside the open-file block
+  - dlisio-backed DLIS parse: lists every logical file (D-028), selects one depth-indexed frame, returns LAS-compatible curves/depths with preview truncation; multi-sample channels are skipped by name, never silently; all dlisio reads stay inside the open-file block. `describe_dlis_file` gives the header-only variant (frames/channels/suggested frame, one index array per frame max) for agent previews
 - **services/dlis_parser_service.py / commit_dlis_service.py** — backend/services/dlis_parser_service.py:1
   - `parse_dlis_file` re-export plus `commit_dlis` (one frame → `Raw DLIS` dataset, `dataset_type DLIS`, well dedup, alias auto-measurement); `/load/analyze` and `/load/commit` route `.dlis`/`.lis` holdings through them
 - **services/skills/** — backend/services/skills/ (paths.py, registry.py)
@@ -415,7 +420,7 @@ Tables split into `backend/database/tables/`:
 - **tools/catalog.py** — backend/agent/tools/catalog.py:1
   - Catalog tools for `resolve_columns`, `browse_pwls`, and deferred `learn_alias`
 - **tools/import_las.py** — backend/agent/tools/import_las.py:14
-  - Import tools for LAS preview analysis and deferred typed import commit; `analyze_las` refuses DLIS identifiers/paths with an inventoried-not-parsed redirect to `inventory_dlis_holdings`; `commit_log` commits one vault LAS/DLIS file as log curves via `/load/commit` (DLIS with chosen logical file/frame), approval-gated; `load_files_from_folder` vaults then commits every LAS/DLIS file in one folder in one call (dry_run vaults without committing), resolving the acting user for the `vault_files.loaded_by` FK
+  - Import tools for LAS preview analysis and deferred typed import commit; `analyze_las` is header-only (512KB read, no data arrays) and refuses DLIS identifiers/paths with an inventoried-not-parsed redirect to `inventory_dlis_holdings`; `commit_log` commits one vault LAS/DLIS file as log curves via `/load/commit` (DLIS with chosen logical file/frame), approval-gated; `load_files_from_folder` vaults (checksum-reused, no duplicate vault rows) then commits every LAS/DLIS file in one folder in one call with a header preview per entry (dry_run vaults without committing), resolving the acting user for the `vault_files.loaded_by` FK
 - **tools/canvas.py** — backend/agent/tools/canvas.py:1
   - Canvas tools for reads plus deferred create/update/delete operations
 - **tools/metadata.py** — backend/agent/tools/metadata.py:19

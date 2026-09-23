@@ -64,6 +64,37 @@ def test_load_folder_commits_las_and_dlis(workflow_client, tmp_path):
         assert (Path(get_active_project()["project_path"]) / rel).exists()
 
 
+def test_load_folder_dry_run_includes_header_preview(workflow_client, tmp_path):
+    folder = tmp_path / "logs"
+    folder.mkdir()
+    _write_las(folder / "preview.las", "PREVIEW-WELL")
+
+    result = invoke_tool("load_files_from_folder", {"folder_path": str(folder), "dry_run": True})
+
+    entry = result["results"][0]
+    assert entry["status"] == "vaulted_not_committed"
+    assert entry["well"] == "PREVIEW-WELL"
+    assert entry["curves"] == 2  # DEPT + GR, headers only, no follow-up analyze needed
+    assert entry["start"] == 1000.0
+    assert entry["stop"] == 1001.0
+
+
+def test_load_folder_dry_run_reuses_vaulted_bytes(workflow_client, tmp_path):
+    folder = tmp_path / "logs"
+    folder.mkdir()
+    _write_las(folder / "repeat.las", "REPEAT-WELL")
+    conn = get_db.get_connection()
+
+    first = invoke_tool("load_files_from_folder", {"folder_path": str(folder), "dry_run": True})
+    count = conn.execute("SELECT COUNT(*) FROM vault_files WHERE file_name = 'repeat.las'").fetchone()[0]
+    second = invoke_tool("load_files_from_folder", {"folder_path": str(folder), "dry_run": True})
+
+    assert second["results"][0].get("vaulted") == "reused"
+    assert second["results"][0]["vault_file_path"] == first["results"][0]["vault_file_path"]
+    again = conn.execute("SELECT COUNT(*) FROM vault_files WHERE file_name = 'repeat.las'").fetchone()[0]
+    assert again == count
+
+
 def test_load_folder_dry_run_vaults_without_committing(workflow_client, tmp_path):
     folder = tmp_path / "logs"
     folder.mkdir()

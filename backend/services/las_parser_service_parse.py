@@ -1,6 +1,8 @@
 """LAS file parsing using lasio."""
+import re
+from typing import Any, Dict
+
 import numpy as np
-from typing import Dict, Any
 
 
 DLIS_REFUSAL = (
@@ -8,6 +10,108 @@ DLIS_REFUSAL = (
     "scope holdings with inventory_dlis_holdings, then parse the frame with "
     "parse_dlis_file or the analyze_dlis agent tool."
 )
+
+
+def _to_float(value: Any, default: float) -> float:
+    """Coerce a lasio header value to float, extracting embedded numerics.
+
+    Real-world headers like ``STRT.0.1 in  78840.0`` make lasio return the
+    value as ``'in  78840.0'`` (unit split on the wrong token). Take the
+    trailing numeric token instead of crashing the whole analyze/commit.
+    """
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        pass
+    matches = re.findall(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", str(value))
+    for token in reversed(matches):
+        try:
+            return float(token)
+        except ValueError:
+            continue
+    return default
+
+
+HEADER_BYTES = 1 << 19
+
+
+def _header_number(head_part: str) -> float | None:
+    """Last numeric token before the ':' of a header line, or None.
+
+    Handles embedded-unit depths like ``STRT.0.1 in  78840.0`` (yields
+    78840.0) while staying honest about truly missing values like
+    ``STOP.M  :`` (yields None instead of a phantom zero).
+    """
+    matches = re.findall(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", head_part)
+    for token in reversed(matches):
+        try:
+            return float(token)
+        except ValueError:
+            continue
+    return None
+
+
+def parse_las_headers(full_path: str) -> Dict[str, Any]:
+    """Header-only LAS parse: ~V/~W/~C sections, first 512KB, no data arrays.
+
+    Milliseconds on multi-MB files (lasio reads the whole file). Returns the
+    same well_metadata/curve shape as parse_las_file minus data statistics,
+    for agent previews and archive surveys. Full arrays stay behind
+    parse_las_file, which the import wizard and commit path keep using.
+    """
+    if full_path.lower().endswith((".dlis", ".lis")):
+        raise RuntimeError(DLIS_REFUSAL)
+    from loaders.las_header_utils import parse_header_line
+    from loaders.las_section_splitter import split_sections
+
+    try:
+        with open(full_path, "rb") as handle:
+            head = handle.read(HEADER_BYTES).decode("utf-8", errors="replace")
+    except OSError as exc:
+        raise RuntimeError(f"Could not read file headers: {exc}") from exc
+    sections = split_sections(head)
+    if "WELL" not in sections or "CURVE" not in sections:
+        raise RuntimeError("No WELL/CURVE header in the first 512KB of file.")
+    meta: Dict[str, Any] = {}
+    strt_unit = ""
+    for line in sections["WELL"].splitlines():
+        item = parse_header_line(line)
+        if not item:
+            continue
+        mnem, unit, val, _desc = item
+        if mnem in ("STRT", "STOP", "STEP", "NULL"):
+            number = _header_number(val)
+            if number is not None:
+                meta[mnem] = number
+            if mnem == "STRT":
+                strt_unit = unit
+        else:
+            meta[mnem] = val
+    curves = []
+    for line in sections["CURVE"].splitlines():
+        item = parse_header_line(line)
+        if item:
+            curves.append({
+                "mnemonic_original": item[0],
+                "unit_original": item[1],
+                # Raw value token (e.g. the "in" of "DEPT.0.1 in"): lasio
+                # drops it, so unit converters read the pair, not unit alone.
+                "unit_value": item[2],
+                "description": item[3],
+            })
+    well_metadata = {
+        "WELL": str(meta.get("WELL", "Unknown")),
+        "UWI": str(meta.get("UWI", "")),
+        "COMP": str(meta.get("COMP", "")),
+        "FLD": str(meta.get("FLD", "")),
+        "CTRY": str(meta.get("CTRY", "")),
+        "STRT": meta.get("STRT", 0.0),
+        "STOP": meta.get("STOP", 0.0),
+        "STEP": meta.get("STEP", 0.0),
+        "STRT_UNIT": strt_unit or "M",
+        "NULL": meta.get("NULL", -999.25),
+    }
+    return {"well_metadata": well_metadata, "curves": curves, "header_only": True}
 
 
 def parse_las_file(full_path: str, preview_only: bool = False) -> Dict[str, Any]:
@@ -19,7 +123,7 @@ def parse_las_file(full_path: str, preview_only: bool = False) -> Dict[str, Any]
     except Exception as e:
         raise RuntimeError(f"lasio failed to read file: {str(e)}")
     well_meta = {item.mnemonic: item.value for item in las.well}
-    mapped_meta = {"WELL": str(well_meta.get("WELL", "Unknown")), "UWI": str(well_meta.get("UWI", "")), "COMP": str(well_meta.get("COMP", "")), "FLD": str(well_meta.get("FLD", "")), "CTRY": str(well_meta.get("CTRY", "")), "STRT": float(well_meta.get("STRT", 0)), "STOP": float(well_meta.get("STOP", 0)), "STEP": float(well_meta.get("STEP", 0)), "STRT_UNIT": str(well_meta.get("UNIT", "M")), "NULL": float(well_meta.get("NULL", -999.25))}
+    mapped_meta = {"WELL": str(well_meta.get("WELL", "Unknown")), "UWI": str(well_meta.get("UWI", "")), "COMP": str(well_meta.get("COMP", "")), "FLD": str(well_meta.get("FLD", "")), "CTRY": str(well_meta.get("CTRY", "")), "STRT": _to_float(well_meta.get("STRT", 0), 0.0), "STOP": _to_float(well_meta.get("STOP", 0), 0.0), "STEP": _to_float(well_meta.get("STEP", 0), 0.0), "STRT_UNIT": str(well_meta.get("UNIT", "M")), "NULL": _to_float(well_meta.get("NULL", -999.25), -999.25)}
     depth_curve = None
     for c in las.curves:
         if c.mnemonic.upper() in ("DEPT", "DEPTH"):

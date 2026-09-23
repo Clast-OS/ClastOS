@@ -8,7 +8,7 @@ from agent.deps import AgentDeps
 from api.import_commit import ImportCommitRequest, commit_import as commit_import_api
 from api.loading_commit import CommitRequest, commit_load
 from fastapi import HTTPException
-from services.las_parser_service import parse_las_file
+from services.las_parser_service import parse_las_headers
 from vault.vault import get_file_path
 
 from ._common import active_project, audit, conn, tool, user
@@ -41,7 +41,56 @@ def _dlis_refusal(vault_file_path: str) -> dict:
     }
 
 
+def _summarize_parse(result: dict) -> dict:
+    """Compact agent-facing parse summary: identity and stats, no data arrays.
+
+    Header-only parses carry no per-curve data statistics; full parses do.
+    Either way nothing array-shaped reaches the model window. The
+    import-wizard UI still gets full arrays via POST /load/analyze.
+    """
+    meta = result.get("well_metadata", {}) or {}
+    curves = []
+    for curve in result.get("curves", []) or []:
+        data = curve.get("data", {}) or {}
+        entry: dict = {
+            "mnemonic_original": curve.get("mnemonic_original"),
+            "unit_original": curve.get("unit_original"),
+            "description": curve.get("description", ""),
+        }
+        if data.get("min") is not None:
+            entry.update({
+                "min": data.get("min"),
+                "max": data.get("max"),
+                "mean": data.get("mean"),
+                "preview_points": len(data.get("values") or []),
+            })
+        curves.append(entry)
+    depths = result.get("primary_depths") or []
+    summary: dict = {
+        "well_metadata": meta,
+        "curve_count": len(curves),
+        "curves": curves,
+        "header_only": bool(result.get("header_only", False)),
+        "null_summary": result.get("null_summary", {}) or {"declared_null": meta.get("NULL")},
+    }
+    if depths:
+        summary.update({
+            "depth_points_previewed": len(depths),
+            "depth_from": depths[0],
+            "depth_to": depths[-1],
+        })
+    else:
+        summary.update({"depth_from": meta.get("STRT"), "depth_to": meta.get("STOP")})
+    return summary
+
+
 async def analyze_las(_ctx: RunContext[AgentDeps], params: AnalyzeLasInput) -> dict:
+    """Preview a vault LAS file from headers only: well, depth range, curves.
+
+    Reads the first 512KB (no data arrays), so multi-MB files preview in
+    milliseconds. Returns a compact summary plus duplicate-well info.
+    Commit the file with commit_log when approved.
+    """
     identifier = params.vault_file_path
     file_type = _vault_file_type(identifier)
     lowered = identifier.lower()
@@ -51,8 +100,19 @@ async def analyze_las(_ctx: RunContext[AgentDeps], params: AnalyzeLasInput) -> d
     full_path = get_file_path(project_path, identifier)
     if full_path.lower().endswith((".dlis", ".lis")):
         return _dlis_refusal(identifier)
-    result = parse_las_file(full_path, preview_only=True)
-    return {"job_id": str(uuid.uuid4()), "parser_result": result, "vault_file_path": identifier}
+    try:
+        summary = _summarize_parse(parse_las_headers(full_path))
+    except RuntimeError as exc:
+        raise ModelRetry(str(exc)) from exc
+    duplicate: dict | None = None
+    meta = summary["well_metadata"]
+    if meta.get("WELL") or meta.get("UWI"):
+        try:
+            from services.loading_service import check_duplicate_well
+            duplicate = check_duplicate_well(conn(), meta.get("WELL"), meta.get("UWI"))
+        except Exception:
+            duplicate = None
+    return {"job_id": str(uuid.uuid4()), "parser_result": summary, "duplicate_well": duplicate, "vault_file_path": identifier}
 
 
 async def commit_import(_ctx: RunContext[AgentDeps], params: ImportCommitInput) -> dict:
@@ -105,14 +165,82 @@ def _classify_file(path: Path) -> str:
     return "dlis" if path.suffix.lower() in (".dlis", ".lis") else "las"
 
 
+def _preview_vault_entry(project_path: str, vault_file_path: str, entry: dict) -> dict:
+    """Attach a header-only preview (well, depths, curve count) to a folder entry.
+
+    Reads headers, never data arrays, so the dry-run answer is complete in
+    this one call and the model needs no follow-up analyze calls — each of
+    which costs a full local-model turn.
+    """
+    from vault.vault import get_file_path
+
+    lowered = vault_file_path.lower()
+    try:
+        full_path = get_file_path(project_path, vault_file_path)
+    except (ValueError, FileNotFoundError, OSError):
+        return entry
+    try:
+        if lowered.endswith((".dlis", ".lis")):
+            from services.dlis_parser_service import describe_dlis_file
+            described = describe_dlis_file(full_path)
+            meta = described.get("well_metadata", {}) or {}
+            suggested = next(
+                (f for lf in described.get("logical_files", []) or []
+                 for f in lf.get("frames", []) or []
+                 if f.get("name") == described.get("suggested_frame")),
+                {},
+            )
+            entry.update({
+                "well": meta.get("WELL", "Unknown"),
+                "start": meta.get("STRT"), "stop": meta.get("STOP"),
+                "curves": len(suggested.get("channels", []) or []),
+                "suggested_frame": described.get("suggested_frame"),
+            })
+        else:
+            summary = _summarize_parse(parse_las_headers(full_path))
+            meta = summary["well_metadata"]
+            entry.update({
+                "well": meta.get("WELL", "Unknown"),
+                "start": meta.get("STRT"), "stop": meta.get("STOP"),
+                "step": meta.get("STEP"),
+                "curves": summary["curve_count"],
+            })
+    except (RuntimeError, ValueError, OSError):
+        entry["preview_error"] = "header preview failed; commit will report the cause"
+    return entry
+
+
+def _reuse_vault_entry(conn, source: Path) -> dict | None:
+    """Reuse the vault row when these exact bytes are already vaulted.
+
+    Repeat dry-runs otherwise copy + re-hash multi-MB files every time and
+    pile duplicate vault rows. Content-identical by SHA-256, so reuse is safe.
+    """
+    from vault.vault_store import compute_sha256
+
+    try:
+        digest = compute_sha256(str(source))
+    except OSError:
+        return None
+    row = conn.execute(
+        "SELECT file_path FROM vault_files WHERE checksum_sha256 = ? AND file_name = ?",
+        [digest, source.name],
+    ).fetchone()
+    if not row:
+        return None
+    return {"file_path": row[0], "reused": True}
+
+
 async def load_files_from_folder(_ctx: RunContext[AgentDeps], params: FolderLoadInput) -> dict:
     """Load every LAS/DLIS file in one folder into the active project.
 
     One call replaces the per-file store -> analyze -> commit chain: each file
-    is vaulted first (byte-for-byte with SHA-256), then committed through the
-    same /load/commit pipeline the import wizard uses. Duplicate wells are
+    is vaulted first (byte-for-byte with SHA-256, reused when already
+    vaulted), previewed from headers only, then committed through the same
+    /load/commit pipeline the import wizard uses. Duplicate wells are
     reused, not re-created. DLIS files commit their default depth-indexed
-    frame. dry_run=True vaults without committing so the user can preview.
+    frame. dry_run=True vaults without committing; the header preview in each
+    entry is the whole answer, no follow-up analyze calls needed.
     """
     project_path = active_project().get("project_path", "")
     if not project_path:
@@ -130,9 +258,15 @@ async def load_files_from_folder(_ctx: RunContext[AgentDeps], params: FolderLoad
     for path in files:
         entry: dict = {"file_name": path.name}
         try:
-            stored = store_file(project_path, str(path), acting_user)
+            reused = _reuse_vault_entry(get_project_db.get_connection(), path)
+            if reused is not None:
+                stored = reused
+                entry["vaulted"] = "reused"
+            else:
+                stored = store_file(project_path, str(path), acting_user)
             entry["vault_file_path"] = stored["file_path"]
             entry["file_type"] = _classify_file(path)
+            _preview_vault_entry(project_path, stored["file_path"], entry)
             if params.dry_run:
                 entry["status"] = "vaulted_not_committed"
             else:

@@ -37,12 +37,17 @@ const TrashSection: React.FC<Props> = ({ activeProjectId, refreshToken, onRestor
 
     const empty = useCallback(async () => {
         try {
-            await emptyTrash();
+            const purged = await emptyTrash();
+            const retained = purged.retained?.wells ?? 0;
+            setMessage(`Purged ${purged.wells} wells, ${purged.datasets} datasets, ${purged.curves} curves`
+                + (retained > 0 ? ` — ${retained} well(s) retained, still referenced by active curves` : ''));
+            await load();
+            onRestored();
         } catch (error) {
-            const fallback = 'Empty Trash needs a safe project compaction step first.';
+            const fallback = 'Empty Trash failed.';
             setMessage(error instanceof BackendRequestError ? error.message : fallback);
         }
-    }, []);
+    }, [load, onRestored]);
     const labelFor = (item: TrashItem) => item.type === 'dataset' && item.child_count !== undefined
         ? `${item.type} · ${item.child_count} curves`
         : item.type;
