@@ -1,6 +1,8 @@
 """Tests for agent model discovery routes."""
 import os
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 from main import app
@@ -34,3 +36,19 @@ def test_agent_models_post_injects_api_key(monkeypatch, tmp_path):
     assert res.status_code == 200
     assert res.json()["models"][0]["id"] == "gpt-4.1"
     assert seen["api_key"] == "secret"
+
+
+def test_agent_models_route_translates_provider_failures(monkeypatch, tmp_path):
+    os.environ["CLASTOS_AGENT_PROFILE_PATH"] = str(tmp_path / "agent_profiles.json")
+    profile = client.post("/agent/profiles", json={
+        "name": "llama.cpp", "provider_kind": "llama_cpp",
+        "base_url": "http://127.0.0.1:8080/v1", "model": "bonsai-2-27b",
+    }).json()
+
+    def dead_server(_profile):
+        raise RuntimeError("[Errno 61] Connection refused")
+
+    monkeypatch.setattr("api.agent.list_models", dead_server)
+    res = client.post("/agent/models", json={"profile_id": profile["id"]})
+    assert res.status_code == 502
+    assert "Could not reach the provider" in res.json()["detail"]

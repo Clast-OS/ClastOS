@@ -9,9 +9,39 @@ from pydantic_ai.providers.openai import OpenAIProvider
 
 from .providers import provider_meta
 
-DEFAULT_KEYS = {"ollama": "ollama", "vllm": "vllm"}
+DEFAULT_KEYS = {"ollama": "ollama", "vllm": "vllm", "llama_cpp": "llama_cpp"}
 GOOGLE_KINDS = {"google", "google_ai_studio"}
-OPENAI_COMPAT = {"openai", "openai_compatible", "openrouter", "ollama", "qwen", "qwen_model_studio", "vllm", "kilo_gateway"}
+OPENAI_COMPAT = {"openai", "openai_compatible", "openrouter", "ollama", "qwen", "qwen_model_studio", "vllm", "kilo_gateway", "llama_cpp"}
+
+# Providers cap completion output well below what a long tool-call turn
+# needs unless the client asks for more; until a profile opts out, ask
+# for a generous completion budget on every request.
+DEFAULT_MAX_TOKENS = 16384
+
+
+def model_settings(profile: dict[str, Any]) -> dict[str, Any]:
+    """Per-request model settings.
+
+    max_tokens defaults high (long agent turns truncate mid-response at
+    provider defaults); a profile's explicit max_tokens wins, and 0 or an
+    invalid value falls back to the provider default (no setting sent).
+
+    Ollama thinking models burn the entire completion budget reasoning before
+    emitting anything, which surfaces as "token limit exceeded before any
+    response"; verified against gemma4 that reasoning_effort=none suppresses
+    it, so tool turns disable thinking for Ollama profiles.
+    """
+    raw = profile.get("max_tokens")
+    try:
+        value = int(raw) if raw is not None else DEFAULT_MAX_TOKENS
+    except (TypeError, ValueError):
+        value = DEFAULT_MAX_TOKENS
+    settings: dict[str, Any] = {}
+    if value > 0:
+        settings["max_tokens"] = value
+    if _kind(profile) == "ollama":
+        settings["openai_reasoning_effort"] = "none"
+    return settings
 
 
 def _kind(profile: dict[str, Any]) -> str:
@@ -24,7 +54,7 @@ def _base_url(profile: dict[str, Any]) -> str:
 
 
 def _compat_url(kind: str, base_url: str) -> str:
-    if not base_url or base_url.endswith("/v1") or kind not in {"ollama", "vllm"}:
+    if not base_url or base_url.endswith("/v1") or kind not in {"ollama", "vllm", "llama_cpp"}:
         return base_url
     return f"{base_url}/v1"
 

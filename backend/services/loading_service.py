@@ -1,4 +1,5 @@
 """Loading service — project resolution and duplicate well detection."""
+import os
 from typing import Optional
 
 from database.connection import get_db
@@ -7,7 +8,7 @@ from services.service_errors import ActiveProjectRequiredError, DatabaseLockErro
 
 
 def resolve_project(request_path: Optional[str]) -> str:
-    """Resolve project path and ensure DB connection."""
+    """Resolve project path and ensure DB connection matches that project."""
     project_path = request_path
     if not project_path:
         active = get_active_project()
@@ -15,10 +16,25 @@ def resolve_project(request_path: Optional[str]) -> str:
     if not project_path:
         raise ActiveProjectRequiredError("No project is open.")
     try:
-        get_db.get_connection()
+        ensure_project_connection(project_path)
     except Exception as e:
         raise DatabaseLockError(f"Database lock error: {str(e)}") from e
     return project_path
+
+
+def ensure_project_connection(project_path: str) -> None:
+    """Point the global DuckDB handle at project_path when it differs.
+
+    Vault lookup and commit both read through get_db. An explicit
+    project_path must win over a stale active-project handle (e.g. the
+    Electron app reopened another project between store and analyze).
+    """
+    db_path = os.path.join(project_path, "project.duckdb")
+    if not os.path.exists(db_path):
+        raise ActiveProjectRequiredError(f"Project database not found at {db_path}.")
+    if getattr(get_db, "_db_path", None) == db_path and get_db._connection is not None:
+        return
+    get_db.initialize(db_path)
 
 
 def check_duplicate_well(conn, well_name: Optional[str], uwi: Optional[str]) -> Optional[dict]:

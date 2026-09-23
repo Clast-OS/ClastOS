@@ -29,6 +29,15 @@ def _run_async(thread_id, profile, message, approved, tools=None):
     push = lambda k, p: push_event(thread_store, approval_store, cancel_flag, thread_id, k, p)
     logger.info("[thread=%s] start | profile=%s | message=%s", thread_id[:8], profile.get("name", "?"), (message or "")[:80])
     try:
+        if profile.get("provider_kind") == "llama_cpp" and profile.get("auto_start"):
+            try:
+                from .local_server import ensure_local_server
+
+                push("status", {"message": "Starting local model server…"})
+                ensure_local_server(profile)
+            except Exception as exc:
+                finish_thread(thread_store, thread_id, "error", {"message": provider_error_text(exc)})
+                return
         deps = build_deps(thread_id, profile)
         runner = run_turn(profile, message, deps, push, history=history, tools=tools) if message is not None else resume_turn(
             profile, deps, push, approval_id=thread["_approval_id"], approved=approved, history=history,

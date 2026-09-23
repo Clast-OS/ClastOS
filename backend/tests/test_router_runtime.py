@@ -38,7 +38,10 @@ async def test_route_turn_valid_domain_narrows_tools():
         tools, domain, prompt = await _route_turn("list wells", PROFILE, [], None, None, None)
     assert domain == "data"
     assert prompt
-    assert len(tools) == 32
+    # Domain routing narrows the full toolset and keeps the data-domain import tools.
+    assert tools is not None and len(tools) < FULL_TOOL_COUNT
+    names = {tool.name for tool in tools}
+    assert {"list_wells", "analyze_las", "commit_log", "load_files_from_folder"} <= names
 
 
 @pytest.mark.asyncio

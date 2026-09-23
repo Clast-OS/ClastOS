@@ -1,7 +1,7 @@
 import { fetchBackend } from '../../lib/fetchBackend'
 import { fetchBackendJson } from '../../lib/backendJson'
 import { BackendRequestError } from '../../lib/backendErrors'
-import type { AgentModel, AgentProfile, AgentProvider, AgentThread, AgentThreadSummary, ChatStartResponse } from './types'
+import type { AgentModel, AgentProfile, AgentProvider, AgentThread, AgentThreadSummary, ChatStartResponse, LocalServerStatus } from './types'
 import type { UIStateSnapshot } from './context/types'
 
 export const listProviders = async () => {
@@ -57,6 +57,15 @@ export const listModels = async (profileId: string, apiKey?: string) => {
     )).models
   }
 }
+
+export const getLocalServerStatus = async (profileId: string) =>
+  fetchBackendJson<LocalServerStatus>(`/agent/profiles/${profileId}/local-server/status`)
+
+export const startLocalServer = async (profileId: string) =>
+  fetchBackendJson<LocalServerStatus & { started?: boolean }>(`/agent/profiles/${profileId}/local-server/start`, { method: 'POST', body: '{}' })
+
+export const stopLocalServer = async (profileId: string) =>
+  fetchBackendJson<{ stopped: boolean }>(`/agent/profiles/${profileId}/local-server/stop`, { method: 'POST', body: '{}' })
 
 /** Save api_key to Electron secure storage (never written to backend profile JSON). */
 export const saveSecret = async (profileId: string, apiKey: string) => {

@@ -9,6 +9,21 @@ export interface AgentProfile {
   is_default: boolean
   has_secret: boolean
   supports_tools?: boolean
+  max_tokens?: number
+  auto_start?: boolean
+  local_server_binary?: string
+  local_gguf_path?: string
+  local_extra_args?: string
+  local_mmproj_path?: string
+  local_ctx_size?: number | null
+  local_ngl?: number | null
+}
+
+export interface LocalServerStatus {
+  running: boolean
+  auto_start: boolean
+  port: number
+  pid: number | null
 }
 
 export interface AgentProvider {

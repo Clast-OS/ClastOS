@@ -10,6 +10,7 @@ from .approval_text import approval_text
 from .context_prompt import build_ui_context
 from .deps import AgentDeps
 from .memory import apply_sliding_window
+from .model_factory import model_settings
 from .prompt_rules import BASE_PROMPT, DOMAIN_INSTRUCTIONS
 from .router import classify_intent
 from .tools import get_tools_for_domain
@@ -63,6 +64,7 @@ async def run_turn(profile, message, deps, push, *, tools=None, history=None, de
     result = await build_agent(profile, system_prompt=system_prompt, tools=tools, model=model).run(
         message, deps=deps, message_history=history, deferred_tool_results=deferred,
         event_stream_handler=event_stream_handler(push, record),
+        model_settings=model_settings(profile),
     )
     elapsed = _time.time() - start
     if isinstance(result.output, DeferredToolRequests):

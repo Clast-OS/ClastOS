@@ -110,6 +110,11 @@ class VaultStoreInput(BaseModel):
     well_id: str | None = None
 
 
+class FolderLoadInput(BaseModel):
+    folder_path: str
+    dry_run: bool = False
+
+
 class AnalyzeLasInput(BaseModel):
     vault_file_path: str
 
@@ -199,7 +204,7 @@ __all__ = [
     "CrossplotLinesInput", "CrossplotResolveInput", "CrossplotOpenInput", "CrossplotDatasetInput",
     "CrossplotAxesInput", "CrossplotDisplayInput", "CrossplotIntervalInput", "CrossplotFilterInput",
     "CrossplotTrendlineInput", "CurveDataInput", "CurveDisplayInput", "HistogramDatasetInput", "HistogramOpenInput",
-    "CurveIdInput", "CommitLogInput", "DatasetIdInput", "FileIdInput", "ImportCommitInput", "InventoryDlisInput", "JournalInput",    "LearnAliasInput", "NavigateWellInput", "PathInput", "ProjectPathInput", "RenameCurveInput",
+    "CurveIdInput", "CommitLogInput", "DatasetIdInput", "FileIdInput", "FolderLoadInput", "ImportCommitInput", "InventoryDlisInput", "JournalInput",    "LearnAliasInput", "NavigateWellInput", "PathInput", "ProjectPathInput", "RenameCurveInput",
     "RenameDatasetInput", "RenameWellInput", "RenameZoneDatasetInput", "ResolveColumnsInput",
     "UndoZoneEditInput",
     "UpdateCurveMeasurementInput", "VaultStoreInput", "ViewInput",

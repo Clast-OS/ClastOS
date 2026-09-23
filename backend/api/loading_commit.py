@@ -9,6 +9,7 @@ from services.commit_las_service import commit_las
 from services.commit_dlis_service import commit_dlis
 from services.commit_csv_service import commit_formation_csv
 from services.commit_helpers import get_commit_context
+from services.loading_service import ensure_project_connection
 from database.connection import get_db
 from database.connection_project import get_active_project
 
@@ -54,9 +55,9 @@ def _resolve_project(request_path: Optional[str]) -> str:
     if not project_path:
         raise HTTPException(status_code=400, detail="No project is open.")
     try:
-        get_db.get_connection()
+        ensure_project_connection(project_path)
     except Exception as e:
-        raise server_error(e)
+        raise server_error(e) from e
     return project_path
 
 

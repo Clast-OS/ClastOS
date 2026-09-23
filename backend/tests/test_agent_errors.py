@@ -3,6 +3,8 @@ from agent.error_text import provider_error_text
 from agent.http_json import AgentHttpError
 from agent.model_ops import connect_profile, list_models
 
+import pytest
+
 
 def test_connect_profile_requires_api_key_for_openrouter():
     result = connect_profile({"provider_kind": "openrouter", "base_url": "https://openrouter.ai/api/v1"})
@@ -84,3 +86,41 @@ def test_list_models_returns_qwen_fallbacks_when_models_endpoint_fails(monkeypat
     })
     assert models[0]["id"] == "qwen-plus"
     assert any(model["id"] == "qwen3-coder-plus" for model in models)
+
+
+def test_list_models_marks_llama_cpp_models_tool_capable(monkeypatch):
+    def fake_request(_method, _url, _body, _headers):
+        return {"data": [{"id": "bonsai-2-27b", "object": "model", "owned_by": "llama_cpp"}]}
+
+    monkeypatch.setattr("agent.model_ops.request_json", fake_request)
+    models = list_models({"provider_kind": "llama_cpp", "base_url": "http://127.0.0.1:8080/v1"})
+    assert models[0]["id"] == "bonsai-2-27b"
+    assert models[0]["supports_tools"] is True
+
+
+def test_connect_profile_connects_llama_cpp_without_api_key(monkeypatch):
+    monkeypatch.setattr("agent.model_ops.list_models", lambda _profile: [
+        {"id": "bonsai-2-27b", "name": "bonsai-2-27b", "supports_tools": True},
+    ])
+    monkeypatch.setattr("agent.model_ops._probe_model", lambda _profile, _models: None)
+    result = connect_profile({"provider_kind": "llama_cpp", "base_url": "http://127.0.0.1:8080/v1", "model": "bonsai-2-27b"})
+    assert result["status"] == "connected"
+    assert result["selected_model_supports_tools"] is True
+
+
+def test_list_models_llama_cpp_server_down_raises_friendly_error(monkeypatch):
+    def refused(_method, _url, _body, _headers):
+        raise RuntimeError("[Errno 61] Connection refused")
+
+    monkeypatch.setattr("agent.model_ops.request_json", refused)
+    with pytest.raises(RuntimeError, match="Could not reach the llama.cpp server"):
+        list_models({"provider_kind": "llama_cpp", "base_url": "http://127.0.0.1:8080/v1"})
+
+
+def test_list_models_llama_cpp_reraises_non_network_errors(monkeypatch):
+    def server_error(_method, _url, _body, _headers):
+        raise AgentHttpError(500, "boom")
+
+    monkeypatch.setattr("agent.model_ops.request_json", server_error)
+    with pytest.raises(AgentHttpError):
+        list_models({"provider_kind": "llama_cpp", "base_url": "http://127.0.0.1:8080/v1"})

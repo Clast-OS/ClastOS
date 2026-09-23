@@ -118,6 +118,9 @@
 - GET /agent/models — backend/api/agent.py:21
 - POST /agent/models — backend/api/agent.py:54
 - POST /agent/profiles/{profile_id}/connect — backend/api/agent.py:25
+- GET /agent/profiles/{profile_id}/local-server/status — backend/api/agent_routes/local_server_route.py:11
+- POST /agent/profiles/{profile_id}/local-server/start — backend/api/agent_routes/local_server_route.py:16
+- POST /agent/profiles/{profile_id}/local-server/stop — backend/api/agent_routes/local_server_route.py:26
 - POST /agent/profiles/{profile_id}/oauth/start — backend/api/agent.py:31
 - POST /agent/profiles/{profile_id}/oauth/complete — backend/api/agent.py:35
 - DELETE /agent/profiles/{profile_id}/auth — backend/api/agent.py:39
@@ -294,7 +297,7 @@ Tables split into `backend/database/tables/`:
   - Import wizard state: file parsing, fingerprint hits, column mapping, validation, commit flow
 
 ## Agent Feature (src/renderer/features/agent/)
-- **api.ts** — backend client helpers for provider discovery, profile CRUD, secret-aware connection tests/model listing, and chat requests
+- **api.ts** — backend client helpers for provider discovery, profile CRUD, secret-aware connection tests/model listing, local-server start/stop/status, and chat requests
 - **dispatchUiAction.ts** — imperative cross-store handler for agent-driven UI actions such as opening the import wizard and navigating to a well canvas
 - **crossplotUiAction.ts** — crossplot-specific agent UI dispatcher that opens Analysis tabs and applies live chart updates, filters, trendlines, and user-node endpoint overlay edits into `useCrossplotStore`
 - **crossplotUiActionSupport.ts** — payload normalization helpers for agent-driven crossplot axes, datasets, filters, and trendline objects
@@ -312,7 +315,7 @@ Tables split into `backend/database/tables/`:
 - **components/AgentPanelToolCalls.test.tsx** — regression coverage that assistant messages containing only tool-call scaffolding text are hidden while the final post-tool answer remains visible
 - **components/toolEventSummary.test.ts** — regression coverage for grouped tool rows and hidden background-step counting
 - **components/ModelProvidersSection.tsx** — settings section for provider discovery, profile creation/editing, defaulting, connection testing, and deletion; clears Electron-stored secrets on profile delete
-- **components/ProviderProfileForm.tsx** — provider-driven profile editor for preset metadata, base URL, model, and API key
+- **components/ProviderProfileForm.tsx** — provider-driven profile editor for preset metadata, base URL, model, and API key; shows a llama.cpp-only auto-start section (binary/GGUF/mmproj paths, context size, GPU layers, extra args, plus Start now/Stop and live running status)
 - **components/ProviderProfileCard.tsx** — per-profile settings card with edit/default/test/delete actions
 - **components/ProviderModelPicker.tsx** — manual model input plus `/agent/models` discovery picker for saved profiles
 - **api.test.ts** — frontend regression coverage for secret-aware connect/model loading calls
@@ -349,9 +352,11 @@ Tables split into `backend/database/tables/`:
 - **tools/crossplot_ui_tools.py** — operator tools that open/configure crossplots, manage dataset scope and filters, add trendlines, and set user-node endpoint overlays through renderer UI actions
 - **tools/crossplot_support.py** / **tools/crossplot_schemas.py** — shared scope resolution, snapshot-aware chart targeting, payload builders, and focused Pydantic models for the crossplot agent surface
 - **model_factory.py** — backend/agent/model_factory.py:32
-  - Builds PydanticAI model/provider instances for the current saved profile kinds, including OpenAI-compatible providers (`openai_compatible`, `openrouter`, `ollama`, `qwen_model_studio`, `vllm`) plus native Anthropic and Google
+  - Builds PydanticAI model/provider instances for the current saved profile kinds, including OpenAI-compatible providers (`openai_compatible`, `openrouter`, `ollama`, `qwen_model_studio`, `vllm`, `llama_cpp`) plus native Anthropic and Google
 - **model_ops.py** — backend/agent/model_ops.py:94
-  - Provider connect tests still list models via provider APIs, but now probe a real PydanticAI model before reporting success when the selected model is tool-capable
+  - Provider connect tests still list models via provider APIs, but now probe a real PydanticAI model before reporting success when the selected model is tool-capable; `llama_cpp` profiles list models as tool-capable because llama.cpp `/v1/models` omits vLLM-style `supported_parameters`, auto-start the configured local server before listing when `auto_start` is set, and fail fast with an actionable "start llama-server" message when the local server is unreachable
+- **local_server.py** — backend/agent/local_server.py:1
+  - On-demand `llama-server` supervisor for `llama_cpp` profiles with `auto_start` (`local_server_binary`, `local_gguf_path`, `local_mmproj_path`, `local_ctx_size`, `local_ngl`, `local_extra_args`); reuses a listening port, spawns detached (`start_new_session`) so the model survives backend restarts, appends `--jinja` for agent tool calls, waits for `/models` readiness, and raises plain-English errors for missing binary/GGUF/projector/port conflicts. Triggered from `list_models`, chat start, and the explicit local-server start/stop/status routes.
 - **streaming.py** — backend/agent/streaming.py:10
   - Translates PydanticAI function-tool call/result events into the existing SSE payloads, tags deferred approvals with the live tool kind, and emits `ui_action` events for frontend-dispatchable tool results
 - **runtime.py** — backend/agent/runtime.py:13
@@ -410,7 +415,7 @@ Tables split into `backend/database/tables/`:
 - **tools/catalog.py** — backend/agent/tools/catalog.py:1
   - Catalog tools for `resolve_columns`, `browse_pwls`, and deferred `learn_alias`
 - **tools/import_las.py** — backend/agent/tools/import_las.py:14
-  - Import tools for LAS preview analysis and deferred typed import commit; `analyze_las` refuses DLIS identifiers/paths with an inventoried-not-parsed redirect to `inventory_dlis_holdings`; `commit_log` commits one vault LAS/DLIS file as log curves via `/load/commit` (DLIS with chosen logical file/frame), approval-gated
+  - Import tools for LAS preview analysis and deferred typed import commit; `analyze_las` refuses DLIS identifiers/paths with an inventoried-not-parsed redirect to `inventory_dlis_holdings`; `commit_log` commits one vault LAS/DLIS file as log curves via `/load/commit` (DLIS with chosen logical file/frame), approval-gated; `load_files_from_folder` vaults then commits every LAS/DLIS file in one folder in one call (dry_run vaults without committing), resolving the acting user for the `vault_files.loaded_by` FK
 - **tools/canvas.py** — backend/agent/tools/canvas.py:1
   - Canvas tools for reads plus deferred create/update/delete operations
 - **tools/metadata.py** — backend/agent/tools/metadata.py:19
@@ -418,7 +423,7 @@ Tables split into `backend/database/tables/`:
 - **tools/ui_actions.py** — backend/agent/tools/ui_actions.py:13
   - UI-action tools for `switch_view`, `navigate_to_well`, `open_import_wizard`, `open_settings`, and `open_agent_panel`
 - **tools/vault.py** — backend/agent/tools/vault.py:1
-  - Vault tools for reads plus deferred `store_vault_file`
+  - Vault tools for reads plus deferred `store_vault_file`; store now resolves the acting user for the `vault_files.loaded_by` FK instead of a literal that may not exist in `users`
 - **error_text.py** — plain-English error mapper for provider/runtime failures, including recursion-limit failures from stalled workflow planning loops
 - **chat_loop.py** — backend/agent/chat_loop.py:1
   - PydanticAI-backed thread bridge for the existing `/agent/chat` API surface; now reloads serialized model history from `runtime_store`, resumes deferred approvals from persisted `approval_id` state, and clears resolved approvals after completion/error
@@ -441,6 +446,8 @@ Tables split into `backend/database/tables/`:
   - Covers paginated archive scan plus histogram/extension filter, root guards, batched hashing with cache reuse, LAS header sweep incl. per-file DLIS refusal, the archive agent tools, a full background recon session, and the `big-archive-intake` seed SOP end to end
 - **tests/test_commit_log.py** — backend/tests/test_commit_log.py:1
   - Covers agent `commit_log` end to end: synthetic DLIS frame (analyze + commit, well/dataset/curves created) and LAS file commit
+- **tests/test_agent_folder_load.py** — backend/tests/test_agent_folder_load.py:1
+  - Covers agent `load_files_from_folder` end to end: LAS + DLIS committed from one folder, dry-run vaults without committing, failed-file isolation with non-log files untouched, missing-dir and no-project guards, and duplicate-well reuse
 - **tests/test_dlis_inventory.py** — backend/tests/test_dlis_inventory.py:1
   - Covers filename/user-hint/linked-well grouping, LAS-sibling vs DLIS-load disposition, `declared_not_measured` coverage rows, the `inventory_dlis_holdings` tool, `analyze_las` DLIS refusal, and the `parse_las_file` `.dlis`/`.lis` guard
 - **tests/test_dlis_parser.py / test_dlis_load.py** — backend/tests/test_dlis_parser.py:1

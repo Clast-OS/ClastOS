@@ -9,6 +9,11 @@ from agent.slash_dispatch import dispatch_slash
 from database.connection import get_db
 from database.connection_project import get_active_project
 
+# Tools every chained stage turn needs beyond the stage's own uses_tools:
+# get_skill to honor the skill contract, and the recon pollers so a stage
+# that wants archive-wide numbers can reuse the kickoff survey.
+_STAGE_BASE_TOOLS = ("get_skill", "wait_recon_status", "get_recon_status")
+
 
 def run_slash_in_thread(profile_id: str, thread_id: str, message: str) -> None:
     active = get_active_project()
@@ -43,7 +48,7 @@ def _extract_intake_params(message: str) -> dict:
 
 
 def _start_recon_session(params: dict) -> dict | None:
-    """Start the recon survey server-side so the chained turn polls instead of choosing."""
+    """Start the recon survey server-side so stage turns poll instead of choosing."""
     if not params.get("root"):
         return None
     try:
@@ -63,80 +68,198 @@ def _guidance_steps(result: dict) -> list[dict]:
 
 
 def _continue_guidance(profile_id: str, thread_id: str, message: str, result: dict) -> None:
-    """Chain SOP guidance stages into the LLM loop so the runbook is worked, not just reported."""
+    """Chain SOP guidance stages into the LLM loop so the runbook is worked, not just reported.
+
+    The runbook is executed as one small turn per stage: each turn carries only
+    that stage's tools, which keeps the prompt inside a small local model's
+    context window (the 23-tool mega-turn silently lost its tail on Ollama's
+    OpenAI endpoint). Archive reconnaissance is not a model turn at all: the
+    survey runs server-side and its holdings report is posted deterministically.
+    """
     if result.get("tool_name") != "execute_sop_plan":
         return
     guides = _guidance_steps(result)
     if not guides:
         return
-    from agent.chat_loop import _run_async
-    from agent.store import get_profile
+    from services.archive_intake.recon import stages_covered_by_survey
+
+    params = _extract_intake_params(message)
+    session = _start_recon_session(params)
+    stage_ids = [(guide.get("skill_id") or "").strip() for guide in guides]
+    covered: set[str] = set()
+    survey_note = ""
+    if session is not None:
+        outcome = _await_survey(thread_id, session)
+        if outcome == "failed":
+            return  # survey failed: reported to the user, chain stops
+        if outcome == "ok":
+            covered = set(stages_covered_by_survey(stage_ids))
+        else:
+            # Survey still running: do not skip its stages; the first stage turn
+            # blocks on wait_recon_status instead of rescanning.
+            survey_note = (
+                f" Survey session {session['session_id']} is still running: calling "
+                "wait_recon_status on it blocks until the archive summary is ready — "
+                "use it instead of rescanning."
+            )
+    first = next((i for i, sid in enumerate(stage_ids) if sid not in covered), len(stage_ids))
+    _stage_turns(profile_id, thread_id, guides, params, session, first, survey_note)
+
+
+def _await_survey(thread_id: str, session: dict) -> str:
+    """Block until the kickoff survey finishes, then post its holdings report.
+
+    Returns "ok" (report posted, covered stages can be skipped), "pending"
+    (still running: stage turns must poll), or "failed" (already reported).
+    """
+    from services.archive_intake.recon import wait_recon_status
+
+    try:
+        status = wait_recon_status(session["session_id"], timeout_seconds=300)
+    except Exception as exc:  # unknown session / filesystem error
+        _assistant(thread_id, f"Archive survey failed to report: {provider_error_text(exc)}")
+        return "failed"
+    if "failed" in str(status.get("phase", "")):
+        _assistant(
+            thread_id,
+            f"Archive survey session {session['session_id']} failed during "
+            f"{status.get('phase')}. Nothing was scanned end to end, so the intake "
+            "stops here — check the archive path and backend logs, then rerun "
+            "/big-intake.",
+        )
+        return "failed"
+    summary = status.get("summary")
+    if summary is None:
+        _assistant(
+            thread_id,
+            f"Archive survey session {session['session_id']} is still running "
+            f"({status.get('phase') or 'starting'}). Stage turns will poll it with "
+            "wait_recon_status instead of rescanning.",
+        )
+        return "pending"
+    _assistant(thread_id, _survey_report(summary))
+    return "ok"
+
+
+def _survey_report(summary: dict) -> str:
+    """Render the per-well LAS/DLIS holdings so the report needs no model generation."""
+    wells = summary.get("wells") or []
+    lines = [
+        f"Archive survey complete — {summary.get('root') or ''}.",
+        (
+            f"Files: {summary.get('total_files', 0)} ({_gb(summary.get('total_bytes'))}) · "
+            f"LAS swept: {summary.get('las_swept', 0)} ({summary.get('las_errors', 0)} parse errors) · "
+            f"duplicate groups: {summary.get('duplicate_groups', 0)} · wells: {len(wells)}."
+        ),
+        "Per-well LAS and DLIS holdings:",
+    ]
+    for well in wells:
+        depths = _depths(well)
+        families = ", ".join(well.get("families") or []) or "none swept"
+        lines.append(
+            f"- {well.get('well') or 'Unknown'} — LAS {well.get('n_las', 0)}, "
+            f"DLIS {well.get('n_dlis', 0)} — {depths} — curves: {families}."
+        )
+    return "\n".join(lines)
+
+
+def _gb(total_bytes) -> str:
+    try:
+        value = float(total_bytes or 0)
+    except (TypeError, ValueError):
+        return "0 GB"
+    return f"{value / 1_000_000_000:.2f} GB"
+
+
+def _depths(well: dict) -> str:
+    start, stop = well.get("depth_from"), well.get("depth_to")
+    if isinstance(start, (int, float)) and isinstance(stop, (int, float)):
+        return f"depths {start:g}-{stop:g}"
+    return "depths n/a"
+
+
+def _seed_tools_by_name() -> dict[str, list[str]]:
+    from services.skills import list_skills
+
+    return {
+        (skill.get("id") or "").strip(): [str(name) for name in skill.get("uses_tools") or []]
+        for skill in list_skills()
+    }
+
+
+def _stage_tools(stage_id: str, tools_by_name: dict[str, list[str]]) -> list:
+    """Build the toolset for one stage: its skill contract plus the base pollers."""
     from agent.tools import (
         get_archive_tools, get_catalog_tools, get_curve_tools, get_dlis_tools,
         get_import_tools, get_inventory_tools, get_skill_tools, get_sop_tools,
         get_vault_tools,
     )
 
-    first = (guides[0].get("skill_id") or "").strip()
-    params = _extract_intake_params(message)
+    names = set(_STAGE_BASE_TOOLS)
+    names.update(tools_by_name.get(stage_id) or [])
+    pool = (
+        *get_skill_tools(), *get_archive_tools(), *get_inventory_tools(),
+        *get_curve_tools(), *get_catalog_tools(), *get_dlis_tools(),
+        *get_vault_tools(), *get_import_tools(), *get_sop_tools(),
+    )
+    return [tool for tool in pool if tool.name in names]
+
+
+def _stage_prompt(guides: list[dict], index: int, params: dict, survey_note: str) -> str:
+    stage_id = (guides[index].get("skill_id") or "?").strip()
     grounding = " ".join(
         part for part in [
             f"Archive root: {params['root']}." if params["root"] else "",
             f"Wells: {params['wells']}." if params["wells"] else "",
         ] if part
     )
-    session = _start_recon_session(params)
-    if session is not None:
-        covered = ", ".join(
-            (guide.get("skill_id") or "?").strip() for guide in guides[:3]
-        )
-        follow_up = (
-            f"Work this intake runbook stage by stage ({len(guides)} stages), in order. {grounding} "
-            f"The first stages — {covered} — are already covered: "
-            f"a background survey is running — session {session['session_id']} "
-            f"({session['status']}). Call wait_recon_status on it once, report the "
-            f"per-well LAS and DLIS holdings, and mark {covered} done from "
-            "the survey summary — do not scan, hash, or sweep again. Then work the "
-            "remaining stages in order, calling get_skill on each stage id before "
-            "using its tools."
-        )
-    else:
-        follow_up = (
-            f"Work this intake runbook stage by stage ({len(guides)} stages), in order. {grounding} "
-            f"Begin at stage 1 ({first}): call get_skill {first}, then start exactly "
-            "one background survey with start_archive_recon and wait for it in one "
-            "call with wait_recon_status — never poll get_recon_status in a loop. "
-            "Then work the remaining stages in order, calling get_skill on each "
-            "stage id before using its tools."
-        )
-    follow_up += (
-        " Stage order: "
-        + ", ".join((guide.get("skill_id") or "?").strip() for guide in guides)
-        + ". Honor skip_when. When every remaining stage is done, or a stage needs "
-        "approval or a user answer, write a summary of what each stage found and "
-        "what is still blocked. Never end silently."
+    order = " -> ".join((guide.get("skill_id") or "?").strip() for guide in guides)
+    head = f"Continue the runbook. {grounding} Full stage order: {order}. Honor each stage's skip_when.{survey_note} "
+    approval = (
+        " For the load stage: every commit_log / commit_import / store_vault_file call "
+        "needs the user's approval, so present the batch plan and wait."
+        if stage_id.startswith("load") else ""
     )
-    # Every non-approval stage tool goes in: a stage the model cannot call
-    # is a stage it can only narrate. Writes stay approval-gated so the
-    # load stage still stops for the user inside the chained turn.
-    kickoff_names = {
-        "get_skill", "list_skills", "start_archive_recon", "wait_recon_status",
-        "get_recon_status", "scan_archive", "hash_archive_files",
-        "sweep_las_headers", "list_vault_files", "store_vault_file",
-        "analyze_las", "analyze_dlis", "inventory_dlis_holdings",
-        "resolve_columns", "browse_pwls", "learn_alias", "commit_log",
-        "commit_import", "list_wells", "list_datasets", "list_curves",
-        "read_curve_data", "get_coverage_matrix", "list_sops",
-    }
-    kickoff = [
-        tool for tool in (
-            *get_skill_tools(), *get_archive_tools(), *get_inventory_tools(),
-            *get_curve_tools(), *get_catalog_tools(), *get_dlis_tools(),
-            *get_vault_tools(), *get_import_tools(), *get_sop_tools(),
-        )
-        if tool.name in kickoff_names
-    ]
-    _run_async(thread_id, get_profile(profile_id), follow_up, None, tools=kickoff)
+    return (
+        f"{head}Your current stage: {index + 1} of {len(guides)} — {stage_id}. "
+        f"Call get_skill {stage_id} first, then use only its listed tools to complete the stage."
+        f"{approval} When the stage is done, write one short paragraph: what the stage found "
+        "(with concrete numbers) and what the next stage is. Do not skip ahead, do not redo "
+        "earlier stages, never end silently."
+    )
+
+
+def _stage_turns(profile_id: str, thread_id: str, guides: list[dict], params: dict,
+                 session: dict | None, index: int, survey_note: str = "") -> None:
+    """Run the remaining stages one turn each, stopping on error, cancel, or approval."""
+    from agent.chat_loop import _run_async
+    from agent.store import get_profile
+
+    tools_by_name = _seed_tools_by_name()
+    while index < len(guides):
+        stage_id = (guides[index].get("skill_id") or "?").strip()
+        follow_up = _stage_prompt(guides, index, params, survey_note)
+        _user(thread_id, follow_up)
+        before = len((thread_store.get(thread_id) or {}).get("events") or [])
+        _run_async(thread_id, get_profile(profile_id), follow_up, None,
+                   tools=_stage_tools(stage_id, tools_by_name))
+        outcome = _turn_outcome(before, thread_id)
+        if outcome != "ok":
+            return  # error/cancel already reported; approval pauses for the user
+        index += 1
+
+
+def _turn_outcome(events_before: int, thread_id: str) -> str:
+    """Classify the turn that just finished from the events it appended."""
+    events = (thread_store.get(thread_id) or {}).get("events") or []
+    kinds = [event.get("kind") for event in events[events_before:]]
+    if "error" in kinds:
+        return "error"
+    if "cancelled" in kinds:
+        return "cancelled"
+    if "approval_required" in kinds:
+        return "approval"
+    return "ok"
 
 
 def _user(thread_id: str, message: str) -> None:

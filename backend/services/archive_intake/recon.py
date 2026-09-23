@@ -22,6 +22,20 @@ from services.curve_family import resolve_family
 
 logger = logging.getLogger(__name__)
 
+# Seed stages the background survey fully covers: LAS holdings, duplicate
+# groups, and LAS headers all come out of one walk of the archive tree.
+SURVEY_COVERED_STAGES = ("db-recon", "db-dedup", "las-headers")
+
+
+def stages_covered_by_survey(stage_ids: list[str]) -> list[str]:
+    """Prefix of the runbook the background survey already satisfies."""
+    covered: list[str] = []
+    for stage in stage_ids:
+        if stage not in SURVEY_COVERED_STAGES:
+            break
+        covered.append(stage)
+    return covered
+
 DATA_EXTS = {"las", "dlis", "lis", "asc", "csv", "xlsx", "xls"}
 LAS_EXTS = {"las"}
 
@@ -151,6 +165,10 @@ def _aggregate(files: list[dict], swept: list[dict]) -> list[dict]:
             if mnemonic and mnemonic.upper() not in ("DEPT", "DEPTH"):
                 slot["families"].add(_family(mnemonic))
         start, stop = row.get("start"), row.get("stop")
+        # Headers with garbage numerics parse to None; a defensive numeric
+        # filter keeps one weird file from crashing the whole survey.
+        start = start if isinstance(start, (int, float)) else None
+        stop = stop if isinstance(stop, (int, float)) else None
         if start is not None and stop is not None:
             slot["depth_from"] = start if slot["depth_from"] is None else min(slot["depth_from"], start)
             slot["depth_to"] = stop if slot["depth_to"] is None else max(slot["depth_to"], stop)

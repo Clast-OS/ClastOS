@@ -30,6 +30,10 @@ PROVIDERS: dict[str, dict[str, Any]] = {
         "label": "vLLM", "stability": "GA",
         "base_url": "http://127.0.0.1:8001/v1", "supports_oauth": False, "requires_api_key": False,
     },
+    "llama_cpp": {
+        "label": "llama.cpp", "stability": "GA",
+        "base_url": "http://127.0.0.1:8080/v1", "supports_oauth": False, "requires_api_key": False,
+    },
     "qwen_model_studio": {
         "label": "Qwen Model Studio", "stability": "Beta",
         "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "supports_oauth": False, "requires_api_key": True,

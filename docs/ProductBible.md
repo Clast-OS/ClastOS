@@ -1215,7 +1215,7 @@ PROJECT -> IDLE (project closed)
 | Component library | shadcn/ui | Command palette, agent bar, side panel |
 | Log display canvas | Pixi.js (WebGL) | 50-curve display at 60fps. Sub-100ms target. |
 | Backend | Python | DuckDB, data loading, petrophysics computation, AI integration |
-| AI layer | Vendor-agnostic | OpenAI, Anthropic, or local Ollama. User chooses in Settings. |
+| AI layer | Vendor-agnostic | OpenAI, Anthropic, local Ollama, or a local llama.cpp server (`llama_cpp` provider). User chooses in Settings. |
 
 ### 7.7 Known Future Complexity
 Flagged — decisions deferred to Phase 3:

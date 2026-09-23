@@ -18,6 +18,19 @@ def parse_version_section(section: str) -> Tuple[str, bool]:
     return version, wrap
 
 
+def _coerce_depth(value: Any) -> Any:
+    """Numeric STRT/STOP/STEP/NULL or None — never a string.
+
+    Real-world headers occasionally read like ``STRT.M 999.25+ :``; callers
+    aggregate these with min()/max(), so an unparseable value must degrade
+    to None (excluded from the span), not poison the comparison.
+    """
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def parse_well_section(section: str) -> Dict[str, Any]:
     """Parse ~W section into metadata dict."""
     metadata = {}
@@ -26,10 +39,9 @@ def parse_well_section(section: str) -> Dict[str, Any]:
         if item:
             mnem, unit, val, desc = item
             if mnem in ['STRT', 'STOP', 'STEP', 'NULL']:
-                try:
-                    metadata[mnem] = float(val)
-                except ValueError:
-                    metadata[mnem] = val
+                coerced = _coerce_depth(val)
+                if coerced is not None:
+                    metadata[mnem] = coerced
             else:
                 metadata[mnem] = val
             if unit:

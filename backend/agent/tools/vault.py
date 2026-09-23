@@ -5,7 +5,7 @@ from agent.deps import AgentDeps
 from database.connection_project import get_active_project
 from vault.vault import list_vault_files, store_file, verify_file
 
-from ._common import audit, conn, tool
+from ._common import audit, conn, tool, user
 from .schemas import FileIdInput, VaultStoreInput
 
 
@@ -26,7 +26,12 @@ async def verify_vault_file(_ctx: RunContext[AgentDeps], params: FileIdInput) ->
 
 
 async def store_vault_file(_ctx: RunContext[AgentDeps], params: VaultStoreInput) -> dict:
-    result = store_file(_project_path(), params.source_file_path, "agent", params.well_id)
+    from database.connection import get_db
+
+    # vault_files.loaded_by FKs to users(user_id): use the acting user, not a
+    # literal that may not exist in the users table.
+    acting_user = user(get_db.get_connection())[0]
+    result = store_file(_project_path(), params.source_file_path, acting_user, params.well_id)
     audit(conn(), "store", "vault_file", result.get("file_id", ""), params.source_file_path, f"Agent stored vault file: {params.source_file_path}")
     return result
 

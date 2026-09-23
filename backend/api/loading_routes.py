@@ -48,7 +48,10 @@ def debug_lasio():
 def analyze_file(request: AnalyzeRequest):
     try:
         project_path = resolve_project(request.project_path)
-        full_path = get_file_path(project_path, request.vault_file_path)
+        try:
+            full_path = get_file_path(project_path, request.vault_file_path)
+        except (ValueError, FileNotFoundError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
         if _is_dlis(project_path, request.vault_file_path):
             result = parse_dlis_file(
                 full_path,

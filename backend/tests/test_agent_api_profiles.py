@@ -15,6 +15,16 @@ def test_agent_providers_include_openrouter():
     assert "openrouter" in kinds
 
 
+def test_agent_providers_include_llama_cpp():
+    res = client.get("/agent/providers")
+    assert res.status_code == 200
+    kinds = [item["kind"] for item in res.json()["providers"]]
+    assert "llama_cpp" in kinds
+    meta = next(item for item in res.json()["providers"] if item["kind"] == "llama_cpp")
+    assert meta["requires_api_key"] is False
+    assert meta["base_url"] == "http://127.0.0.1:8080/v1"
+
+
 def test_agent_profile_crud_hides_api_key(tmp_path):
     os.environ["CLASTOS_AGENT_PROFILE_PATH"] = str(tmp_path / "agent_profiles.json")
     body = {

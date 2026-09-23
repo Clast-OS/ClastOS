@@ -70,6 +70,39 @@ def list_models(profile: dict[str, Any]) -> list[dict[str, Any]]:
             names.extend(name for name in QWEN_FALLBACK_MODELS if name != selected)
             return [{"id": name, "name": name, "supports_tools": True} for name in names]
 
+    if kind == "llama_cpp":
+        # Auto-start first when configured: a stopped local server is the
+        # normal state, not an error. Failures here already carry
+        # plain-English guidance (missing binary/GGUF, port busy, ...).
+        from .local_server import ensure_local_server
+
+        try:
+            ensure_local_server(profile)
+        except RuntimeError:
+            raise
+        except Exception as exc:
+            raise RuntimeError(f"Auto-start failed: {exc}") from exc
+        try:
+            data = request_json("GET", f"{base}/models", None, _auth_headers(profile))
+        except Exception as exc:
+            detail = str(exc).lower()
+            if not any(marker in detail for marker in ("connection refused", "connection reset", "timed out", "timeout")):
+                raise
+            # A local server that is not running is the common first-run state, so
+            # fail fast with an actionable message instead of a raw errno string.
+            raise RuntimeError(
+                f"Could not reach the llama.cpp server at {base}. "
+                "Make sure llama-server is running with your GGUF, then load models again."
+            ) from exc
+        models = data.get("data") or data.get("models") or []
+        # llama.cpp /v1/models omits vLLM-style supported_parameters, so the generic
+        # branch below would mark every model non-tool-capable. The server itself
+        # accepts OpenAI-style tools whenever the model's chat template allows it,
+        # so treat listed models as tool-capable (same precedent as Ollama above).
+        return [{"id": m.get("id") or m.get("name"), "name": m.get("name") or m.get("id"),
+                 "supports_tools": True}
+                for m in models]
+
     # OpenAI-compatible (openrouter, vllm, openai_compatible, kilo_gateway, etc.)
     try:
         data = request_json("GET", f"{base}/models", None, _auth_headers(profile))

@@ -18,6 +18,13 @@ class AgentProfileBody(BaseModel):
     capabilities: List[str] = Field(default_factory=list)
     is_default: bool = False
     api_key: Optional[str] = None
+    auto_start: bool = False
+    local_server_binary: str = ""
+    local_gguf_path: str = ""
+    local_extra_args: str = ""
+    local_mmproj_path: str = ""
+    local_ctx_size: Optional[int] = None
+    local_ngl: Optional[int] = None
 
 
 class AgentProfilePatch(BaseModel):
@@ -31,6 +38,13 @@ class AgentProfilePatch(BaseModel):
     capabilities: Optional[List[str]] = None
     is_default: Optional[bool] = None
     api_key: Optional[str] = None
+    auto_start: Optional[bool] = None
+    local_server_binary: Optional[str] = None
+    local_gguf_path: Optional[str] = None
+    local_extra_args: Optional[str] = None
+    local_mmproj_path: Optional[str] = None
+    local_ctx_size: Optional[int] = None
+    local_ngl: Optional[int] = None
 
 
 class AgentConnectBody(BaseModel):
