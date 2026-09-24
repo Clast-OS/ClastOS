@@ -78,8 +78,8 @@ def resolve_family(conn, mnemonic: str | None) -> str:
 
 
 def valid_count(flags) -> int:
-    """Samples whose quality flag is not missing (3)."""
+    """Samples marked good (quality flag 0)."""
     try:
-        return int(sum(1 for flag in flags if int(flag) != 3))
+        return int(sum(1 for flag in flags if int(flag) == 0))
     except TypeError:
         return 0

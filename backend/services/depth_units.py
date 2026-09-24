@@ -6,6 +6,7 @@ unconverted (never a phantom rescale) and report applied=False.
 """
 from __future__ import annotations
 
+import itertools
 import re
 
 import numpy as np
@@ -74,16 +75,27 @@ def file_depth_unit_las(full_path: str, result: dict, well_meta: dict) -> str:
     """Most faithful DEPTH unit: raw header line first, lasio fallback.
 
     lasio splits ``DEPT.0.1 in`` into unit ``0.1`` and drops the ``in``,
-    so the header line itself (``0.1 in``) is the only faithful source.
+    so the header line itself (``0.1 in``) is the only faithful source —
+    but only when the unit token is numeric. Real-world headers also stuff
+    junk (``UNKNOWN``, API codes) into the value slot, which must never
+    pollute the unit.
     """
     try:
         from services.las_parser_service_parse import parse_las_headers
 
         for curve in parse_las_headers(full_path).get("curves", []) or []:
             if str(curve.get("mnemonic_original", "")).upper() in ("DEPT", "DEPTH"):
-                combined = f"{curve.get('unit_original', '')} {curve.get('unit_value', '')}".strip()
-                if combined:
-                    return combined
+                unit = str(curve.get("unit_original", "") or "").strip()
+                val = str(curve.get("unit_value", "") or "").strip()
+                if re.fullmatch(r"\d*\.?\d+", unit) and val:
+                    head = " ".join(itertools.takewhile(
+                        lambda tok: not re.fullmatch(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", tok),
+                        val.split(),
+                    ))
+                    if head:
+                        return f"{unit} {head}"
+                if unit:
+                    return unit
     except Exception:
         pass
     for curve in result.get("curves", []) or []:

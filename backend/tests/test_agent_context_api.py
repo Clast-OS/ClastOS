@@ -11,7 +11,7 @@ PAYLOAD = {
     "snapshot_id": "snap-1",
     "created_at": "2026-05-18T00:00:00Z",
     "source": "send_atomic",
-    "project_context": {"project_id": "project-1", "active_view": "wellCanvas"},
+    "project_context": {"project_id": "project-1", "active_view": "wellCanvas", "data_directory": "/data/logs"},
     "active_hierarchy": {"well_id": "well-1", "well_name": "CRAIGS", "selected_curve_id": "curve-1", "selected_curve_name": "GR"},
     "viewport_state": {
         "visible_curve_ids": ["curve-1", "curve-2"],
@@ -51,6 +51,7 @@ def test_live_ui_snapshot_formats_for_runtime_injection():
     assert "Live UI context:" in text
     assert "Selected curve: GR" in text
     assert "Selected interval: 1020.0 to 1040.0 ft" in text
+    assert "Data directory: /data/logs" in text
 
 
 def test_live_ui_snapshot_formats_active_crossplot_with_well_names():

@@ -36,3 +36,11 @@ async def test_classify_intent_routes_curve_pair_plot_request_to_petrophysics():
     with patch("agent.router.build_model", side_effect=RuntimeError("should not call model")):
         result = await classify_intent("add a NPHI vs RHOB for well L05-07", PROFILE)
     assert result == "petrophysics"
+
+
+@pytest.mark.asyncio
+async def test_classify_intent_routes_folder_load_to_data_without_model():
+    with patch("agent.router.build_model", side_effect=RuntimeError("should not call model")):
+        assert await classify_intent("load las files in folder", PROFILE) == "data"
+        assert await classify_intent("dry-run the data folder, one line per file", PROFILE) == "data"
+        assert await classify_intent("vault the DLIS files without committing", PROFILE) == "data"

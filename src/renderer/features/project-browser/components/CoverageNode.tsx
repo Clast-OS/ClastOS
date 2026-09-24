@@ -2,7 +2,7 @@
 // Read-only inventory node: family presence + validity per well, lazy-loaded
 // on expand and invalidated by the project-browser refresh event.
 import React, { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Table2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, PanelTopOpen, Table2 } from 'lucide-react';
 import { fetchBackendJson } from '../../../lib/backendClient';
 
 interface CoverageFamily {
@@ -38,9 +38,10 @@ interface Props {
     selectedNode: string | null;
     expandedNodes: Record<string, boolean>;
     onToggleNode: (id: string, e: React.MouseEvent) => void;
+    onOpenCoverage: (wellId: string, wellName: string) => void;
 }
 
-const CoverageNode: React.FC<Props> = ({ wellId, wellName, selectedNode, expandedNodes, onToggleNode }) => {
+const CoverageNode: React.FC<Props> = ({ wellId, wellName, selectedNode, expandedNodes, onToggleNode, onOpenCoverage }) => {
     const id = `coverage-${wellId}`;
     const isExpanded = expandedNodes[id];
     const isSelected = selectedNode === id;
@@ -76,10 +77,11 @@ const CoverageNode: React.FC<Props> = ({ wellId, wellName, selectedNode, expande
     const summary = families === null ? '' : `${families.length} families`;
     return (
         <div>
-            <div onClick={(e) => onToggleNode(id, e)} className={`flex items-center h-[28px] cursor-pointer select-none transition-colors ${isSelected ? 'bg-elevated' : 'hover:bg-surface'}`} style={{ paddingLeft: '20px', paddingRight: '8px' }}>
+            <div title="Open data coverage pane" onClick={(e) => { onOpenCoverage(wellId, wellName); onToggleNode(id, e); }} className={`flex items-center h-[28px] cursor-pointer select-none transition-colors ${isSelected ? 'bg-elevated' : 'hover:bg-surface'}`} style={{ paddingLeft: '20px', paddingRight: '8px' }}>
                 <div className="mr-1 text-text-disabled hover:text-text-secondary cursor-pointer">{isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}</div>
                 <Table2 size={14} className="text-text-secondary mr-2 flex-shrink-0" />
                 <span className="text-[12px] text-text-primary font-inter font-medium truncate">Coverage</span>
+                <PanelTopOpen size={11} className="ml-auto text-text-disabled" />
                 {summary && <span className="ml-2 text-[11px] text-text-disabled font-jetbrains">{summary}</span>}
             </div>
             {isExpanded && (

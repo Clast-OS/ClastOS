@@ -102,6 +102,11 @@ const ProjectBrowser: React.FC = () => {
             window.alert(error instanceof Error ? error.message : 'Failed to open saved workflow.');
         }
     }, [openPlotInWorkspace, refreshProjectBrowser, setActiveWorkflow, setCurrentView, upsertWorkflow]);
+    const handleOpenCoverage = useCallback((wellId: string, wellName: string) => {
+        setCurrentView('analysis');
+        openPlotInWorkspace('data_coverage', { name: `Coverage · ${wellName}`, config: { wellId, wellName } });
+    }, [openPlotInWorkspace, setCurrentView]);
+
     const workflowsExpanded = expandedNodes['workflow-folder'] ?? true;
 
     return (
@@ -132,7 +137,7 @@ const ProjectBrowser: React.FC = () => {
                         : <>
                             {workflows.length > 0 && <SavedWorkflowSection workflows={workflows} expanded={workflowsExpanded} selectedNode={selectedNode} onToggle={() => setExpandedNodes((value) => ({ ...value, 'workflow-folder': !workflowsExpanded }))} onOpenWorkflow={(workflow) => void handleOpenWorkflow(workflow)} onWorkflowContextMenu={(event, workflow, nodeId) => handleContextMenu(event, 'workflow', workflow, nodeId)} />}
                             {(wells as Well[]).map((well) => (
-                                <WellNode key={well.well_id} well={well} canvases={canvasesForWell(well.well_id)} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onToggleNode={toggleNode} onToggleNodeById={toggleNodeById} onNodeClick={handleNodeClick} onWellDragStart={handleWellDragStart} onWellInspect={handleWellInspect} onOpenWell={handleOpenWell} onContextMenu={handleContextMenu} onDatasetDragStart={handleDatasetDragStart} onDatasetInspect={handleDatasetInspect} onCurveDragStart={handleCurveDragStart} onCurveInspect={handleCurveInspect} onCanvasDragStart={handleCanvasDragStart} onSelectNode={setSelectedNode} fetchFormationTops={fetchFormationTops} onSetActiveWell={setActiveWell} onSetActiveCanvas={setActiveCanvas} onSetCurrentView={setCurrentView} />
+                                <WellNode key={well.well_id} well={well} canvases={canvasesForWell(well.well_id)} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onToggleNode={toggleNode} onToggleNodeById={toggleNodeById} onNodeClick={handleNodeClick} onWellDragStart={handleWellDragStart} onWellInspect={handleWellInspect} onOpenWell={handleOpenWell} onContextMenu={handleContextMenu} onDatasetDragStart={handleDatasetDragStart} onDatasetInspect={handleDatasetInspect} onCurveDragStart={handleCurveDragStart} onCurveInspect={handleCurveInspect} onCanvasDragStart={handleCanvasDragStart} onSelectNode={setSelectedNode} fetchFormationTops={fetchFormationTops} onSetActiveWell={setActiveWell} onSetActiveCanvas={setActiveCanvas} onSetCurrentView={setCurrentView} onOpenCoverage={handleOpenCoverage} />
                             ))}
                         </>
                 }

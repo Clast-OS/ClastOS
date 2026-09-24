@@ -1,4 +1,5 @@
 import logging
+import re
 from typing import Any
 
 from pydantic_ai import Agent
@@ -8,6 +9,7 @@ from .router_history import follow_up_domain
 
 logger = logging.getLogger(__name__)
 _ZONE_TOKENS = ("zonation", "zone dataset", "zone datasets")
+_LOAD_RE = re.compile(r"\b(loads?|loading|imports?|importing|vault|las|dlis|dry[\s-]*runs?)\b")
 _PLOT_TOKENS = ("crossplot", "cross plot", "histogram")
 _CURVE_PAIR_TOKENS = ("nphi", "rhob", "neu", "den", "dt", "gr", "rt", "rdep")
 
@@ -38,6 +40,8 @@ def _keyword_domain(message: str) -> str:
         return "petrophysics"
     if " vs " in f" {text} " and any(token in text for token in _CURVE_PAIR_TOKENS):
         return "petrophysics"
+    if _LOAD_RE.search(text):
+        return "data"
     return ""
 
 

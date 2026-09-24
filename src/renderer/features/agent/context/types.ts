@@ -19,6 +19,7 @@ export interface UIStateSnapshot {
     project_id: string | null
     active_project_name: string | null
     working_directory: string | null
+    data_directory: string | null
     unit_system: 'ft' | 'm' | null
     active_view: string | null
   }

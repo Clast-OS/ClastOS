@@ -8,6 +8,8 @@ from database.project_service import (
 from database.connection import get_db
 from database.connection_project import set_active_project
 from services.workflow_library import list_saved_workflows
+from services.coverage_backfill import backfill_in_background
+from services.project_coverage import invalidate_coverage_intervals
 from typing import Dict, Any
 from .projects_models import (
     ProjectCreateRequest, ProjectSettingsUpdateRequest, ProjectOpenRequest,
@@ -47,10 +49,12 @@ async def discover(path: str) -> list[Dict[str, Any]]:
 async def open_proj(req: ProjectOpenRequest) -> Dict[str, Any]:
     try:
         meta = open_project(req.project_path, force=req.force_open)
+        invalidate_coverage_intervals()
         conn = get_db.get_connection()
         project = get_project_id_and_name(conn)
         if project:
             set_active_project(project[0], req.project_path, project[1])
+            backfill_in_background()
             meta["project_id"] = project[0]
         return {"status": "success", "project": meta}
     except FileNotFoundError:

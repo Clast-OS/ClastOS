@@ -1,6 +1,7 @@
 import { Canvas1Plot } from './canvas-1.0/plotRegistration'
 import { CrossplotPlot } from './crossplot/plotRegistration'
 import { HistogramPlot } from './histogram/plotRegistration'
+import { DataCoveragePlotRegistration } from './data-coverage/plotRegistration'
 import { UserNodesPlot } from './user-nodes/plotRegistration'
 import { WellCanvasPlot } from './wellCanvas/plotRegistration'
 import { WorkflowPlot } from './workflow/panels'
@@ -12,6 +13,7 @@ export const PLOT_REGISTRY: PlotRegistration[] = [
   CrossplotPlot,
   HistogramPlot,
   WorkflowPlot,
+  DataCoveragePlotRegistration,
   UserNodesPlot,
 ]
 

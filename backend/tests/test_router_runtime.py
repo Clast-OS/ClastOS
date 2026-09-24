@@ -45,6 +45,39 @@ async def test_route_turn_valid_domain_narrows_tools():
 
 
 @pytest.mark.asyncio
+async def test_direct_folder_load_uses_panel_directory_without_asking():
+    from agent.context_models import UIStateSnapshot
+    from agent.deps import AgentDeps
+    from agent.runtime import _handle_direct_folder_load
+
+    snapshot = UIStateSnapshot(
+        snapshot_id="snap-folder",
+        created_at="2026-05-18T00:00:00Z",
+        source="send_atomic",
+        project_context={"data_directory": "/data/logs"},
+    )
+    deps = AgentDeps("project-1", {}, "thread-1", "/project")
+    events: list[tuple[str, dict]] = []
+
+    async def push(kind: str, payload: dict) -> None:
+        events.append((kind, payload))
+
+    tool = AsyncMock(return_value={
+        "status": "complete",
+        "folder_path": "/data/logs",
+        "summary": "Loaded all 1 file(s) from /data/logs.",
+    })
+    with patch("agent.runtime.load_files_from_folder", tool):
+        handled = await _handle_direct_folder_load("load las file in folder", deps, push, snapshot, "turn-1")
+
+    assert handled is True
+    assert tool.await_args.args[1].folder_path is None
+    assert tool.await_args.args[1].dry_run is False
+    assert events[0][0] == "tool"
+    assert events[-1] == ("done", {})
+
+
+@pytest.mark.asyncio
 async def test_route_turn_empty_domain_falls_back_to_full_tools():
     with patch("agent.runtime.classify_intent", AsyncMock(return_value="")):
         tools, domain, prompt = await _route_turn("list wells", PROFILE, [], None, None, None)

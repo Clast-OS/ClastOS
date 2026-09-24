@@ -53,6 +53,18 @@ def test_scan_pages_and_histograms(tmp_path):
     assert las_only["total_files"] == 1
 
 
+def test_scan_skips_vault_and_metadata_copies(tmp_path):
+    root = tmp_path / "archive"
+    (root / "vault").mkdir(parents=True)
+    (root / "vault" / "copy.las").write_text(LAS_TEXT)
+    (root / "metadata").mkdir()
+    (root / "metadata" / "m.las").write_text(LAS_TEXT)
+    (root / "real.las").write_text(LAS_TEXT)
+    result = scan_archive(str(root))
+    assert result["total_files"] == 1
+    assert result["files"][0]["path"] == "real.las"
+
+
 def test_scan_rejects_bad_roots(tmp_path, workflow_client):
     with pytest.raises(ValueError):
         scan_archive("relative/path")

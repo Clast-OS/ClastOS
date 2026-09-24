@@ -259,6 +259,7 @@ Tables split into `backend/database/tables/`:
 - **useCrossplotStore** — features/crossplot/crossplotStore.ts
 - **appStore** — shared/stores/appStore.ts
   - Agent shell: `agentPanelOpen`, `setAgentPanelOpen`, `toggleAgentPanelOpen`
+  - Agent data directory: persisted `dataDirectory`/`setDataDirectory` (survives restarts), sent as `project_context.data_directory` in UI snapshots so folder tools default to it
 - **authStore** — stores/authStore.ts
 - **loadingStore** — features/loading/store/loadingStore.ts
 - **projectStore** — shared/stores/projectStore.ts
@@ -315,7 +316,8 @@ Tables split into `backend/database/tables/`:
 - **components/AgentHeader.tsx** — active profile/model header and panel close affordance
 - **components/AgentMessages.tsx** — thread message rendering plus a condensed tool-activity timeline that groups repeated steps, hides low-signal background reads behind a toggle, and suppresses assistant-only tool-call scaffolding messages so “Gathering Information” preambles do not appear as final answers
 - **components/toolEventSummary.ts** — tool-event parsing/grouping helper used to summarize repeated tool activity and decide which successful background reads stay hidden by default
-- **components/AgentComposer.tsx** — threaded chat composer
+- **components/AgentComposer.tsx** — threaded chat composer (mounts the data-directory row above the input)
+- **components/AgentDataDirectory.tsx** — persisted data-folder row (Browse via native picker, clear); feeds `load_files_from_folder` when chat omits the path
 - **components/AgentPanel.test.tsx** — regression coverage for multi-turn agent chat on an existing thread, preventing historical `done` events from cutting off follow-up replies
 - **components/AgentPanelToolCalls.test.tsx** — regression coverage that assistant messages containing only tool-call scaffolding text are hidden while the final post-tool answer remains visible
 - **components/toolEventSummary.test.ts** — regression coverage for grouped tool rows and hidden background-step counting
@@ -420,7 +422,7 @@ Tables split into `backend/database/tables/`:
 - **tools/catalog.py** — backend/agent/tools/catalog.py:1
   - Catalog tools for `resolve_columns`, `browse_pwls`, and deferred `learn_alias`
 - **tools/import_las.py** — backend/agent/tools/import_las.py:14
-  - Import tools for LAS preview analysis and deferred typed import commit; `analyze_las` is header-only (512KB read, no data arrays) and refuses DLIS identifiers/paths with an inventoried-not-parsed redirect to `inventory_dlis_holdings`; `commit_log` commits one vault LAS/DLIS file as log curves via `/load/commit` (DLIS with chosen logical file/frame), approval-gated; `load_files_from_folder` vaults (checksum-reused, no duplicate vault rows) then commits every LAS/DLIS file in one folder in one call with a header preview per entry (dry_run vaults without committing), resolving the acting user for the `vault_files.loaded_by` FK
+  - Import tools for LAS preview analysis and deferred typed import commit; `analyze_las` is header-only (512KB read, no data arrays) and refuses DLIS identifiers/paths with an inventoried-not-parsed redirect to `inventory_dlis_holdings`; `commit_log` commits one vault LAS/DLIS file as log curves via `/load/commit` (DLIS with chosen logical file/frame), approval-gated; `load_files_from_folder` vaults (checksum-reused, no duplicate vault rows) then commits every LAS/DLIS file in one folder in one call with a header preview per entry (dry_run vaults without committing), resolving the acting user for the `vault_files.loaded_by` FK; `folder_path` is optional and falls back to the snapshot `data_directory`, refusing paths inside the project folder
 - **tools/canvas.py** — backend/agent/tools/canvas.py:1
   - Canvas tools for reads plus deferred create/update/delete operations
 - **tools/metadata.py** — backend/agent/tools/metadata.py:19
@@ -667,6 +669,9 @@ Tables split into `backend/database/tables/`:
 - **Workflow output config section** — src/renderer/plots/workflow/WorkflowOutputConfigSection.tsx:8
 - **Workflow graph view** — src/renderer/views/WorkflowView.tsx:38
 - **Plot registry helpers** — src/renderer/plots/index.tsx:20 (`getPlotsByGroup` excludes `workflow` from Plot menus), src/renderer/plots/index.tsx:29 (`getWorkflowNodes`)
+- **Data Coverage pane** — src/renderer/features/data-coverage/plotRegistration.ts:1; per-well vertical SVG coverage view with curve depth bars, valid-sample opacity, formation-top intervals, and reported log range; opened from the Project Browser Coverage node
+- **DataCoveragePlot.tsx** — fetches `/project/coverage` plus formation tops, bounds the max-to-min depth axis to all active well datasets, and renders the reference-style depth strip, stratigraphy column, curve tracks, dotted log coverage, and validity legend
+- **DataCoverageProperties.tsx** — per-well coverage pane properties summary
 - **Properties router** — src/renderer/properties/PropertiesRouter.tsx:27 routes `workflow_node` context
 - **Canvas properties panel** — src/renderer/properties/panels/CanvasPropertiesPanel.tsx:8 resolves curve/track selection up front and computes fill handlers before any fallback render so the panel never changes hook count when selection context disappears
 - **Workflow delete sync** — `WorkflowView.tsx` removes deleted React Flow nodes from store in `onNodesDelete`

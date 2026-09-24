@@ -142,3 +142,22 @@ def test_commit_dlis_converts_index_units(workflow_client, tmp_path):
     rows = _depths("FT-DLIS-WELL")
     assert abs(rows[0][0] - depths_ft[0] * 0.3048) < 1e-6
     assert rows[0][1] == depths_ft[0]
+
+
+def _write_case(tmp_path, name: str, dept_line: str):
+    path = tmp_path / name
+    path.write_text(
+        "~VERSION INFORMATION\n VERS. 2.0 : X\n~WELL INFORMATION\n"
+        " WELL. U : W\n~CURVE INFORMATION\n"
+        f" {dept_line}\n GR .GAPI : G\n~A\n 1.0 2.0\n",
+        encoding="utf-8",
+    )
+    return str(path)
+
+
+def test_file_depth_unit_ignores_value_slot_junk(tmp_path):
+    from services.depth_units import file_depth_unit_las
+
+    assert file_depth_unit_las(_write_case(tmp_path, "a.las", "DEPTH .M UNKNOWN : Measured Depth"), {}, {}) == "M"
+    assert file_depth_unit_las(_write_case(tmp_path, "b.las", "DEPTH .M 00 001 00 00 : Depth"), {}, {}) == "M"
+    assert file_depth_unit_las(_write_case(tmp_path, "c.las", "DEPT.0.1 in 78840.0 : D"), {}, {}) == "0.1 in"

@@ -19,6 +19,7 @@ def build_ui_context(snapshot: UIStateSnapshot) -> str | None:
     lines = [
         "Live UI context:",
         f"  View: {snapshot.project_context.active_view or 'unknown'}",
+        f"  Data directory: {snapshot.project_context.data_directory or 'not set'}",
         f"  Active well: {hierarchy.well_name or hierarchy.well_id or 'none'}",
         f"  Active dataset: {hierarchy.dataset_id or 'none'}",
         f"  Active canvas: {hierarchy.canvas_id or 'none'}",

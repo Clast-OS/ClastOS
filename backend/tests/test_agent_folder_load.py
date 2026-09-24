@@ -77,6 +77,7 @@ def test_load_folder_dry_run_includes_header_preview(workflow_client, tmp_path):
     assert entry["curves"] == 2  # DEPT + GR, headers only, no follow-up analyze needed
     assert entry["start"] == 1000.0
     assert entry["stop"] == 1001.0
+    assert result["follow_up"].startswith("none")
 
 
 def test_load_folder_dry_run_reuses_vaulted_bytes(workflow_client, tmp_path):
@@ -93,6 +94,66 @@ def test_load_folder_dry_run_reuses_vaulted_bytes(workflow_client, tmp_path):
     assert second["results"][0]["vault_file_path"] == first["results"][0]["vault_file_path"]
     again = conn.execute("SELECT COUNT(*) FROM vault_files WHERE file_name = 'repeat.las'").fetchone()[0]
     assert again == count
+
+
+def _snapshot_with_data_directory(folder: str) -> None:
+    from agent.context_models import UIStateSnapshot
+    from database.connection_project import get_active_project
+    from services.agent_context import agent_context_service
+
+    agent_context_service.put(UIStateSnapshot(
+        snapshot_id="data-dir-test",
+        created_at="2026-01-01T00:00:00",
+        source="passive",
+        project_context={
+            "project_id": get_active_project().get("project_id"),
+            "data_directory": folder,
+        },
+    ))
+
+
+def test_load_folder_defaults_to_snapshot_data_directory(workflow_client, tmp_path):
+    from services.agent_context import agent_context_service
+
+    folder = tmp_path / "logs"
+    folder.mkdir()
+    _write_las(folder / "auto.las", "AUTO-WELL")
+    _snapshot_with_data_directory(str(folder))
+    try:
+        result = invoke_tool("load_files_from_folder", {})
+    finally:
+        agent_context_service.reset()
+
+    assert result["folder_path"] == str(folder)
+    assert result["results"][0]["well"] == "AUTO-WELL"
+    assert result["status"] == "complete"
+    assert result["results"][0]["status"] == "committed"
+    wells = invoke_tool("list_wells", {})["wells"]
+    assert "AUTO-WELL" in [well["well_name"] for well in wells]
+
+
+def test_load_folder_without_path_or_directory_asks(workflow_client, tmp_path):
+    from services.agent_context import agent_context_service
+
+    agent_context_service.reset()
+    try:
+        invoke_tool("load_files_from_folder", {"dry_run": True})
+        raised = False
+    except Exception as exc:
+        raised = "data directory" in str(exc).lower()
+    assert raised
+
+
+def test_load_folder_refuses_project_folder(workflow_client, tmp_path):
+    from database.connection_project import get_active_project
+
+    project_path = get_active_project()["project_path"]
+    try:
+        invoke_tool("load_files_from_folder", {"folder_path": project_path, "dry_run": True})
+        raised = False
+    except Exception as exc:
+        raised = "project folder" in str(exc).lower()
+    assert raised
 
 
 def test_load_folder_dry_run_vaults_without_committing(workflow_client, tmp_path):

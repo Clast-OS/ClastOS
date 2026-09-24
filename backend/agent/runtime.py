@@ -23,6 +23,8 @@ from .tools.crossplot_ui_tools import set_crossplot_datasets, set_crossplot_endp
 from .tools.histogram import open_histogram, set_histogram_datasets
 from .tools.histogram_schemas import HistogramDatasetInput, HistogramOpenInput
 from .tool_summaries import summarize_tool_result
+from .tools.import_las import load_files_from_folder
+from .tools.schemas import FolderLoadInput
 from .proactive import build_checkpoint, suggest_next
 from .validation import validate_tool_result
 from services.agent_context import agent_context_service
@@ -44,6 +46,8 @@ async def run_turn(profile, message, deps, push, *, tools=None, history=None, de
     history = apply_sliding_window(history)
     direct_actions_enabled = tools is None and deferred is None and model is None
     snapshot = agent_context_service.get_for_project(deps.project_id)
+    if direct_actions_enabled and await _handle_direct_folder_load(message or "", deps, push, snapshot, turn_id):
+        return None
     if direct_actions_enabled and await _handle_direct_histogram_append(message or "", deps, push, snapshot, turn_id):
         return None
     if direct_actions_enabled and await _handle_direct_histogram_open(message or "", deps, push, turn_id):
@@ -111,6 +115,63 @@ _HISTOGRAM_CURVE_STOPWORDS = {
     "a", "an", "the", "of", "for", "from", "fro", "well", "wells", "current",
     "active", "new", "histogram", "plot", "chart", "please",
 }
+
+
+def _is_direct_folder_load(message: str, snapshot) -> bool:
+    data_directory = getattr(getattr(snapshot, "project_context", None), "data_directory", "")
+    if not data_directory:
+        return False
+    text = _normalize(message)
+    if not any(token in text for token in ("load", "import")):
+        return False
+    if not re.search(r"\b(?:las|dlis|lis)\b", text):
+        return False
+    return any(token in text for token in ("folder", "directory"))
+
+
+async def _handle_direct_folder_load(message: str, deps: AgentDeps, push, snapshot, turn_id: str) -> bool:
+    if not _is_direct_folder_load(message, snapshot):
+        return False
+    dry_run = any(token in _normalize(message) for token in ("dry run", "dry-run", "preview"))
+    args = {"folder_path": None, "dry_run": dry_run}
+    tool_call_id = f"{turn_id}_direct_load_files_from_folder"
+    await push("tool", {
+        "name": "load_files_from_folder",
+        "tool_call_id": tool_call_id,
+        "content": json.dumps({"args": args}, default=str),
+        "status": "started",
+    })
+    try:
+        ctx = RunContext(deps=deps, model=None, usage=None, prompt=message, messages=[], tool_name="load_files_from_folder")
+        value = await load_files_from_folder(ctx, FolderLoadInput.model_validate(args))
+    except Exception as exc:
+        logger.warning("[%s] direct folder load failed", turn_id, exc_info=True)
+        await push("tool", {
+            "name": "load_files_from_folder",
+            "tool_call_id": tool_call_id,
+            "content": json.dumps({"error": str(exc)}, default=str),
+            "status": "failed",
+        })
+        await push("assistant", {"content": str(exc), "tool_calls": []})
+        await push("done", {})
+        return True
+    await push("tool", {
+        "name": "load_files_from_folder",
+        "tool_call_id": tool_call_id,
+        "content": json.dumps(value, default=str),
+        "status": "completed",
+    })
+    tool_results = [("load_files_from_folder", value)]
+    if validation := validate_tool_result("load_files_from_folder", value):
+        await push("validation", validation)
+    text = value.get("summary") if isinstance(value, dict) else str(value)
+    if not text:
+        text = "Loaded the selected LAS/DLIS folder."
+    await push("assistant", {"content": text, "tool_calls": []})
+    if checkpoint := build_checkpoint(tool_results):
+        await push("checkpoint", checkpoint)
+    await push("done", {})
+    return True
 
 
 async def _handle_direct_crossplot_endpoint(message: str, deps: AgentDeps, push, snapshot, turn_id: str) -> bool:

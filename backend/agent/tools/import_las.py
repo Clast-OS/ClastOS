@@ -145,6 +145,45 @@ def get_import_tools() -> list:
             tool(commit_log, kind="write", requires_approval=True)]
 
 
+def _resolve_load_folder(explicit: str | None) -> str:
+    """Folder for load_files_from_folder: explicit path wins, else the UI data directory.
+
+    The data directory is set once in the agent panel, so repeat loads need
+    no path in chat. Pointing at the project folder itself is refused (the
+    vault lives there; loading from it would recurse into vault copies).
+    """
+    if explicit and explicit.strip():
+        return explicit.strip()
+    project = active_project()
+    snapshot = None
+    try:
+        from services.agent_context import agent_context_service
+        snapshot = agent_context_service.get_for_project(project.get("project_id"))
+    except Exception:
+        snapshot = None
+    configured = (snapshot.project_context.data_directory if snapshot else None) or ""
+    if configured.strip():
+        return configured.strip()
+    raise ModelRetry(
+        "No folder given and no data directory is set. Set one in the agent"
+        " panel (Browse), or pass folder_path explicitly."
+    )
+
+
+def _reject_project_folder(folder: Path, project_path: str) -> None:
+    try:
+        resolved = folder.expanduser().resolve()
+        project = Path(project_path).expanduser().resolve()
+        inside = resolved == project or project in resolved.parents
+    except (OSError, RuntimeError):
+        return
+    if inside:
+        raise ModelRetry(
+            f"{resolved} is inside the project folder. Point at the external"
+            " folder holding the originals instead."
+        )
+
+
 def _discover_folder_files(folder_path: str) -> list[Path]:
     folder = Path(folder_path).expanduser().resolve()
     if not folder.is_dir():
@@ -241,11 +280,16 @@ async def load_files_from_folder(_ctx: RunContext[AgentDeps], params: FolderLoad
     reused, not re-created. DLIS files commit their default depth-indexed
     frame. dry_run=True vaults without committing; the header preview in each
     entry is the whole answer, no follow-up analyze calls needed.
+    folder_path is optional: omitted, the agent panel's data directory is
+    used when set. A request referring to that panel directory is complete on
+    its own; use dry_run=false for an actual import unless the user requests a preview.
     """
     project_path = active_project().get("project_path", "")
     if not project_path:
         raise ModelRetry("No active project is open. Open a project first.")
-    files = _discover_folder_files(params.folder_path)
+    folder_path = _resolve_load_folder(params.folder_path)
+    _reject_project_folder(Path(folder_path).expanduser(), project_path)
+    files = _discover_folder_files(folder_path)
 
     from vault.vault_store import store_file
     from database.connection import get_db as get_project_db
@@ -287,19 +331,24 @@ async def load_files_from_folder(_ctx: RunContext[AgentDeps], params: FolderLoad
     committed = [r for r in results if r.get("status") == "committed"]
     failed = [r for r in results if r.get("status") == "failed"]
     if committed:
-        audit(get_project_db.get_connection(), "import", "dataset", "", params.folder_path,
-              f"Agent loaded {len(committed)} file(s) from folder: {params.folder_path}")
+        audit(get_project_db.get_connection(), "import", "dataset", "", folder_path,
+              f"Agent loaded {len(committed)} file(s) from folder: {folder_path}")
     if params.dry_run:
         status = "partial" if results else "failed"
-        summary = f"Dry run: vaulted {len(results)} file(s) from {params.folder_path}, nothing committed."
+        summary = f"Dry run: vaulted {len(results)} file(s) from {folder_path}, nothing committed."
     elif failed and committed:
         status = "partial"
-        summary = (f"Loaded {len(committed)} of {len(results)} file(s) from {params.folder_path}. "
+        summary = (f"Loaded {len(committed)} of {len(results)} file(s) from {folder_path}. "
                    f"Failed: {', '.join(r['file_name'] for r in failed)}.")
     elif failed:
         status = "failed"
-        summary = f"No files loaded from {params.folder_path}. Failed: {', '.join(r['file_name'] for r in failed)}."
+        summary = f"No files loaded from {folder_path}. Failed: {', '.join(r['file_name'] for r in failed)}."
     else:
         status = "complete"
-        summary = f"Loaded all {len(results)} file(s) from {params.folder_path}."
-    return {"status": status, "folder_path": params.folder_path, "results": results, "summary": summary}
+        summary = f"Loaded all {len(results)} file(s) from {folder_path}."
+    return {
+        "status": status, "folder_path": folder_path, "results": results,
+        "summary": summary,
+        "follow_up": "none: wells, depths, and curve counts are all in results — "
+                     "report them and stop without further tool calls",
+    }

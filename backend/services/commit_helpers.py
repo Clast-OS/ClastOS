@@ -27,6 +27,8 @@ def bulk_insert_curve_data(conn, curve_id: str, depths, values, flags, unit: str
         f"SELECT curve_id, depth, depth_original, value, value_original, unit_original, quality_flag FROM {temp_name}"
     )
     conn.unregister(temp_name)
+    from services.project_coverage import invalidate_coverage_intervals
+    invalidate_coverage_intervals()
 
 
 def get_commit_context(conn) -> Tuple[str, str]:

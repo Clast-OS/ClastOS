@@ -13,6 +13,7 @@ import { getPropertiesTargetId } from './selectionContext'
 export const useAgentContextSync = () => {
   const app = useAppStore(useShallow((s) => ({
     currentView: s.currentView, selectedDepths: s.selectedDepths.join('|'), selectedWellId: s.selectedWellId,
+    dataDirectory: s.dataDirectory,
   })))
   const project = useProjectStore(useShallow((s) => ({ id: s.currentProject?.project_id ?? null, path: s.currentProjectPath })))
   const properties = usePropertiesStore(useShallow((s) => ({

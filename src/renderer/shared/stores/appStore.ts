@@ -13,6 +13,7 @@ interface AppState {
     rightDockView: RightDockView;
     agentThreadId: string | null;
     agentThreadTitle: string;
+    dataDirectory: string | null;
     cursorDepth: number | null;
     activeThemeId: string;
     activeTheme: CanvasTheme;
@@ -26,6 +27,7 @@ interface AppState {
     setRightDockView: (view: RightDockView) => void;
     setAgentThread: (threadId: string, title?: string) => void;
     clearAgentThread: () => void;
+    setDataDirectory: (directory: string | null) => void;
     setCursorDepth: (depth: number | null) => void;
     refreshBackendPort: () => Promise<number>;
     setTheme: (themeId: string) => void;
@@ -42,6 +44,7 @@ export const useAppStore = create<AppState>()(
             rightDockView: 'properties',
             agentThreadId: null,
             agentThreadTitle: '',
+            dataDirectory: null,
             cursorDepth: null,
             activeThemeId: 'dark',
             activeTheme: {} as CanvasTheme, // Will be bound to real theme later
@@ -62,6 +65,7 @@ export const useAppStore = create<AppState>()(
             setRightDockView: (view) => set({ rightDockView: view }),
             setAgentThread: (threadId, title = '') => set({ agentThreadId: threadId, agentThreadTitle: title }),
             clearAgentThread: () => set({ agentThreadId: null, agentThreadTitle: '' }),
+            setDataDirectory: (directory) => set({ dataDirectory: directory }),
             setCursorDepth: (depth) => set({ cursorDepth: depth }),
             setTheme: (themeId) => set({ activeThemeId: themeId }),
             setSelection: (depths, wellId, source) => set({ selectedDepths: depths, selectedWellId: wellId, selectionSource: source }),
@@ -81,6 +85,7 @@ export const useAppStore = create<AppState>()(
                 rightDockView: state.rightDockView,
                 agentThreadId: state.agentThreadId,
                 agentThreadTitle: state.agentThreadTitle,
+                dataDirectory: state.dataDirectory,
             }),
         },
     ),

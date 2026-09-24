@@ -111,7 +111,7 @@ class VaultStoreInput(BaseModel):
 
 
 class FolderLoadInput(BaseModel):
-    folder_path: str
+    folder_path: str | None = None
     dry_run: bool = False
 
 

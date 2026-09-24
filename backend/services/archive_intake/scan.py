@@ -14,6 +14,13 @@ from database.connection_project import get_active_project
 PAGE_DEFAULT = 50
 SAMPLE_BYTES = 1 << 20
 
+# Directories that never hold source logs: vault copies would flood results
+# with duplicates, the rest is tooling/metadata. Pruned from every walk.
+SKIP_DIRS = frozenset({
+    "vault", "metadata", "UserNodes", "UserSOPs", "node_modules",
+    ".git", "__pycache__", ".pytest_cache",
+})
+
 
 def resolve_root(root: str) -> Path:
     path = Path(root or "").expanduser()
@@ -35,7 +42,8 @@ def scan_archive(root: str, cursor: int = 0, limit: int = PAGE_DEFAULT,
     rows: list[dict] = []
     histogram: dict[str, dict] = {}
     total_bytes = 0
-    for dirpath, _dirnames, filenames in os.walk(resolved):
+    for dirpath, dirnames, filenames in os.walk(resolved):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for name in filenames:
             ext = Path(name).suffix.lower().lstrip(".")
             if wanted and ext not in wanted:

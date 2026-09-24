@@ -69,6 +69,11 @@ describe('buildUiStateSnapshot', () => {
     const snapshot = buildUiStateSnapshot('send_atomic')
 
     expect(snapshot.project_context.project_id).toBe('project-1')
+    expect(snapshot.project_context.data_directory).toBeNull()
+
+    useAppStore.setState({ dataDirectory: '/data/logs' })
+    expect(buildUiStateSnapshot('send_atomic').project_context.data_directory).toBe('/data/logs')
+    useAppStore.setState({ dataDirectory: null })
     expect(snapshot.active_hierarchy.well_id).toBe('well-1')
     expect(snapshot.active_hierarchy.well_name).toBe('Well 1')
     expect(snapshot.active_hierarchy.selected_curve_id).toBe('curve-1')

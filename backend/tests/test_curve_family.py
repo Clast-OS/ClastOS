@@ -36,8 +36,8 @@ def test_resolve_family_lld_override_and_unknown():
     assert resolve_family(conn, None) == OTHER
 
 
-def test_valid_count_ignores_missing_flag():
-    assert valid_count([0, 0, 3, 1, 3, 4]) == 4
+def test_valid_count_counts_only_good_samples():
+    assert valid_count([0, 0, 3, 1, 3, 4]) == 2
     assert valid_count([]) == 0
 
 
@@ -69,6 +69,24 @@ def test_backfill_fills_null_rows(workflow_client):
     rows = conn.execute("SELECT family, valid_count, total_count FROM curves WHERE curve_name = 'GAMMA'").fetchall()
     assert rows and all(row[1] == 5 and row[2] == 5 for row in rows)
 
+def test_backfill_recomputes_suspect_samples_as_invalid(workflow_client):
+    conn = get_db.get_connection()
+    curve_id = conn.execute("SELECT curve_id FROM curves WHERE curve_name = 'GAMMA' LIMIT 1").fetchone()[0]
+    conn.execute("UPDATE curve_data SET quality_flag = 1 WHERE curve_id = ? AND depth = 1000.0", [curve_id])
+    conn.execute("UPDATE curves SET valid_count = total_count, total_count = 5 WHERE curve_id = ?", [curve_id])
+    backfill_missing_coverage(batch=100)
+    assert conn.execute("SELECT valid_count, total_count FROM curves WHERE curve_id = ?", [curve_id]).fetchone() == (4, 5)
+
+def test_coverage_detail_reports_only_good_depth_intervals(workflow_client):
+    conn = get_db.get_connection()
+    well_id, curve_id = conn.execute("SELECT well_id, curve_id FROM curves WHERE curve_name = 'GAMMA' LIMIT 1").fetchone()
+    conn.execute("UPDATE curve_data SET quality_flag = 1 WHERE curve_id = ? AND depth = 1000.0", [curve_id])
+    backfill_missing_coverage(batch=100)
+    detail = workflow_client.get(f"/project/coverage?well_id={well_id}").json()
+    curve = next(item for item in detail["curves"] if item["curve_id"] == curve_id)
+    assert curve["valid_intervals"] == [[1000.5, 1002.0]]
+    assert curve["pct_valid"] == 80.0
+
 
 def test_coverage_endpoint_matrix_and_detail(workflow_client):
     client = workflow_client
@@ -80,6 +98,9 @@ def test_coverage_endpoint_matrix_and_detail(workflow_client):
     assert detail["wells"][0]["well_id"] == well_id
     assert "curves" in detail and len(detail["curves"]) >= 1
     assert "family" in detail["wells"][0]["families"][0]
+    assert "datasets" in detail["wells"][0]
+    curve = detail["curves"][0]
+    assert "dataset_name" in curve and "source_file" in curve and "file_type" in curve
 
 
 def test_coverage_agent_tool(workflow_client):

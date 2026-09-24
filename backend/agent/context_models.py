@@ -25,6 +25,7 @@ class ProjectContext(BaseModel):
     project_id: str | None = None
     active_project_name: str | None = None
     working_directory: str | None = None
+    data_directory: str | None = None
     unit_system: str | None = None
     active_view: str | None = None
 

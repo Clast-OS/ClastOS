@@ -1,12 +1,22 @@
-"""Project coverage matrix, read from committed rollups.
+"""Project coverage matrix from committed rollups and active datasets.
 
-One GROUP BY over curves — no curve_data scan at request time. Family,
-valid/total counts are stamped at commit and backfilled in background,
-so this endpoint is always fresh without invalidation.
+Curve families and validity counts come from stamped rollups; active dataset
+ranges are included so consumers can bound the full well interval without
+scanning curve_data.
 """
 from __future__ import annotations
 
 from typing import Any
+_INTERVAL_CACHE: dict[tuple[int, str], dict[str, list[list[float]]]] = {}
+
+
+def invalidate_coverage_intervals(well_id: str | None = None) -> None:
+    if well_id is None:
+        _INTERVAL_CACHE.clear()
+        return
+    for key in tuple(_INTERVAL_CACHE):
+        if key[1] == well_id:
+            _INTERVAL_CACHE.pop(key, None)
 
 
 def get_project_coverage(conn: Any, well_id: str | None = None) -> dict[str, Any]:
@@ -32,6 +42,7 @@ def get_project_coverage(conn: Any, well_id: str | None = None) -> dict[str, Any
             "well_id": str(wid), "well_name": wname,
             "depth_from": None, "depth_to": None,
             "curve_count": 0, "families": [],
+            "datasets": [],
         })
         well["curve_count"] += int(curves)
         well["depth_from"] = dfrom if well["depth_from"] is None else min(well["depth_from"], dfrom)
@@ -43,24 +54,98 @@ def get_project_coverage(conn: Any, well_id: str | None = None) -> dict[str, Any
             "valid": int(valid), "total": int(total),
             "pct_valid": round(100.0 * valid / total, 1) if total else 0.0,
         })
+    dataset_filter = "AND d.well_id = ?" if well_id else ""
+    dataset_args = [well_id] if well_id else []
+    dataset_rows = conn.execute(
+        "SELECT d.well_id, w.well_name, d.dataset_id, d.dataset_name, d.dataset_type,"
+        " d.depth_from, d.depth_to"
+        " FROM datasets d JOIN wells w ON w.well_id = d.well_id"
+        " WHERE d.is_active = TRUE"
+        f" {dataset_filter}"
+        " ORDER BY w.well_name, d.depth_from, d.dataset_id",
+        dataset_args,
+    ).fetchall()
+    for wid, wname, dataset_id, dataset_name, dataset_type, dfrom, dto in dataset_rows:
+        well = wells.setdefault(str(wid), {
+            "well_id": str(wid), "well_name": wname,
+            "depth_from": None, "depth_to": None,
+            "curve_count": 0, "families": [], "datasets": [],
+        })
+        well["datasets"].append({
+            "dataset_id": str(dataset_id), "dataset_name": dataset_name,
+            "dataset_type": dataset_type, "depth_from": dfrom, "depth_to": dto,
+        })
+        if dfrom is not None:
+            well["depth_from"] = dfrom if well["depth_from"] is None else min(well["depth_from"], dfrom)
+        if dto is not None:
+            well["depth_to"] = dto if well["depth_to"] is None else max(well["depth_to"], dto)
     result: dict[str, Any] = {"wells": list(wells.values())}
     if well_id:
         result["curves"] = _curve_detail(conn, well_id)
     return result
 
 
-def _curve_detail(conn: Any, well_id: str) -> list[dict[str, Any]]:
+def _valid_intervals_by_curve(conn: Any, well_id: str) -> dict[str, list[list[float]]]:
+    cache_key = (id(conn), well_id)
+    cached = _INTERVAL_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
     rows = conn.execute(
-        "SELECT curve_name, COALESCE(family, 'OTHER'), unit,"
-        " depth_from, depth_to, point_count,"
-        " COALESCE(valid_count, 0), COALESCE(total_count, 0)"
-        " FROM curves WHERE well_id = ? AND is_active = TRUE"
-        " ORDER BY family, curve_name",
+        "SELECT c.curve_id, cd.depth, c.sample_rate"
+        " FROM curves c JOIN curve_data cd ON cd.curve_id = c.curve_id"
+        " WHERE c.well_id = ? AND c.is_active = TRUE AND cd.quality_flag = 0"
+        " ORDER BY c.curve_id, cd.depth",
+        [well_id],
+    ).fetchall()
+    intervals: dict[str, list[list[float]]] = {}
+    current_curve: str | None = None
+    start: float | None = None
+    last_valid: float | None = None
+    step: float | None = None
+    for curve_id, depth, sample_rate in rows:
+        curve_id = str(curve_id)
+        depth = float(depth)
+        if curve_id != current_curve:
+            if current_curve is not None and start is not None and last_valid is not None:
+                intervals.setdefault(current_curve, []).append([start, last_valid])
+            current_curve = curve_id
+            start = depth
+            last_valid = depth
+            step = float(sample_rate) if sample_rate is not None and float(sample_rate) > 0 else None
+            continue
+        if step is not None and last_valid is not None and depth - last_valid > step * 1.5:
+            intervals.setdefault(current_curve, []).append([start, last_valid])
+            start = depth
+        last_valid = depth
+    if current_curve is not None and start is not None and last_valid is not None:
+        intervals.setdefault(current_curve, []).append([start, last_valid])
+    _INTERVAL_CACHE[cache_key] = intervals
+    return intervals
+
+
+def _curve_detail(conn: Any, well_id: str) -> list[dict[str, Any]]:
+    valid_intervals = _valid_intervals_by_curve(conn, well_id)
+    rows = conn.execute(
+        "SELECT c.curve_id, c.curve_name, COALESCE(c.family, 'OTHER'), c.unit,"
+        " c.depth_from, c.depth_to, c.point_count,"
+        " COALESCE(c.valid_count, 0), COALESCE(c.total_count, 0),"
+        " COALESCE(d.dataset_name, ''), d.source_file_id,"
+        " COALESCE(vf.file_name, ''), COALESCE(vf.file_type, ''),"
+        " d.depth_from, d.depth_to"
+        " FROM curves c"
+        " JOIN datasets d ON d.dataset_id = c.dataset_id"
+        " LEFT JOIN vault_files vf ON vf.file_id = d.source_file_id"
+        " WHERE c.well_id = ? AND c.is_active = TRUE"
+        " ORDER BY c.family, c.curve_name",
         [well_id],
     ).fetchall()
     return [{
-        "curve_name": name, "family": family, "unit": unit,
+        "curve_id": curve_id, "curve_name": name, "family": family, "unit": unit,
         "depth_from": dfrom, "depth_to": dto, "point_count": points,
         "valid": valid, "total": total,
         "pct_valid": round(100.0 * valid / total, 1) if total else 0.0,
-    } for name, family, unit, dfrom, dto, points, valid, total in rows]
+        "valid_intervals": valid_intervals.get(str(curve_id), []),
+        "dataset_name": dataset_name, "source_file_id": source_file_id,
+        "source_file": source_file, "file_type": file_type,
+        "source_depth_from": source_dfrom, "source_depth_to": source_dto,
+    } for curve_id, name, family, unit, dfrom, dto, points, valid, total, dataset_name, source_file_id, source_file, file_type, source_dfrom, source_dto in rows]

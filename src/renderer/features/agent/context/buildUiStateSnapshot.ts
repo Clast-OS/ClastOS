@@ -54,6 +54,7 @@ export const buildUiStateSnapshot = (source: SnapshotSource): UIStateSnapshot =>
       project_id: project.currentProject?.project_id ?? null,
       active_project_name: project.currentProject?.project_name ?? null,
       working_directory: project.currentProjectPath ?? project.currentProject?.location ?? null,
+      data_directory: app.dataDirectory ?? null,
       unit_system: project.currentProject?.unit_system ?? null,
       active_view: workspace.activeView ?? app.currentView,
     },

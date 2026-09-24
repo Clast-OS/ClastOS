@@ -15,6 +15,7 @@ const props = {
   wellId: 'well-1',
   wellName: 'Well 1',
   selectedNode: null,
+  onOpenCoverage: () => {},
   onToggleNode: () => {},
 } as const;
 
@@ -44,5 +45,17 @@ it('does not fetch while collapsed', async () => {
   await act(async () => root.render(<CoverageNode {...props} expandedNodes={{}} />));
   expect(host.textContent ?? '').toContain('Coverage');
   expect(vi.mocked(fetchBackendJson)).not.toHaveBeenCalled();
+  await act(async () => root.unmount());
+});
+
+it('opens the coverage pane when the browser row is clicked', async () => {
+  const onOpenCoverage = vi.fn();
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  await act(async () => root.render(<CoverageNode {...props} onOpenCoverage={onOpenCoverage} expandedNodes={{}} />));
+  const row = host.querySelector('[title="Open data coverage pane"]');
+  await act(async () => row?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  expect(onOpenCoverage).toHaveBeenCalledWith('well-1', 'Well 1');
   await act(async () => root.unmount());
 });

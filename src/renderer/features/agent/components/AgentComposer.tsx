@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { AgentDataDirectory } from './AgentDataDirectory'
 import { SlashCommandMenu } from './SlashCommandMenu'
 import { useSlashCommandMenu } from './useSlashCommandMenu'
 
@@ -31,6 +32,7 @@ export function AgentComposer({ disabled, busy, onSend, onCancel }: Props) {
 
   return (
     <div className="border-t border-borderColor p-4">
+      <AgentDataDirectory />
       {slash.open && (
         <SlashCommandMenu
           commands={slash.commands}
