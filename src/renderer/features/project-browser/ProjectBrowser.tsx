@@ -4,6 +4,7 @@ import { useProjectStore } from '../../shared/stores/projectStore';
 import { useCanvasStore } from '../../stores/canvasStore';
 import { useAppStore } from '../../shared/stores/appStore';
 import { useWorkspaceStore } from '../../stores/workspaceStore';
+import { usePropertiesStore } from '../../stores/propertiesStore'
 import { useWorkflowStore } from '../../stores/workflowStore';
 import { fetchBackend } from '../../lib/fetchBackend';
 import { openSavedWorkflow } from '../workflow/editor/openSavedWorkflow';
@@ -14,6 +15,8 @@ import DeleteConfirmBox from './components/DeleteConfirmBox';
 import TrashSection from './components/TrashSection';
 import { useProjectBrowserEffects } from './hooks/useProjectBrowserEffects';
 import { useProjectBrowserInspectActions, useProjectBrowserDeleteActions, useProjectBrowserOpenActions } from './hooks/useProjectBrowserActions';
+import { usePlotInstanceStore } from '../../stores/plotInstanceStore'
+import { getActiveWorkspaceTab } from '../../components/activeWorkspaceTab'
 import type { ContextMenuState, DeleteConfirm, SavedWorkflow, Well } from './types';
 
 const ProjectBrowser: React.FC = () => {
@@ -31,7 +34,12 @@ const ProjectBrowser: React.FC = () => {
     const { wells, workflows, refreshProjectBrowser, activeProject } = useProjectStore(useShallow((s) => ({ wells: s.wells, workflows: s.workflows, refreshProjectBrowser: s.refreshProjectBrowser, activeProject: s.activeProject })));
     const { canvases, saveStatusByCanvasId, setActiveCanvas, setActiveWell, inspectProjectCurve, inspectProjectDataset, inspectProjectWell, openWellCanvasForWell } = useCanvasStore(useShallow((s) => ({ canvases: s.canvases, saveStatusByCanvasId: s.saveStatusByCanvasId, setActiveCanvas: s.setActiveCanvas, setActiveWell: s.setActiveWell, inspectProjectCurve: s.inspectProjectCurve, inspectProjectDataset: s.inspectProjectDataset, inspectProjectWell: s.inspectProjectWell, openWellCanvasForWell: s.openWellCanvasForWell })));
     const setCurrentView = useAppStore((s) => s.setCurrentView);
+    const setRightDockView = useAppStore((s) => s.setRightDockView);
     const openPlotInWorkspace = useWorkspaceStore((s) => s.openPlotInWorkspace);
+    const updatePlotInWorkspace = useWorkspaceStore((s) => s.updatePlotInWorkspace);
+    const propertiesCollapsed = useWorkspaceStore((s) => s.propertiesCollapsed);
+    const toggleProperties = useWorkspaceStore((s) => s.toggleProperties);
+    const clearContext = usePropertiesStore((s) => s.clearContext);
     const upsertWorkflow = useWorkflowStore((s) => s.upsertWorkflow);
     const setActiveWorkflow = useWorkflowStore((s) => s.setActiveWorkflow);
     const projectUnit = activeProject?.unit_system ?? 'm';
@@ -103,9 +111,27 @@ const ProjectBrowser: React.FC = () => {
         }
     }, [openPlotInWorkspace, refreshProjectBrowser, setActiveWorkflow, setCurrentView, upsertWorkflow]);
     const handleOpenCoverage = useCallback((wellId: string, wellName: string) => {
+        clearContext();
+        if (propertiesCollapsed) toggleProperties();
+        setRightDockView('properties');
         setCurrentView('analysis');
-        openPlotInWorkspace('data_coverage', { name: `Coverage · ${wellName}`, config: { wellId, wellName } });
-    }, [openPlotInWorkspace, setCurrentView]);
+        const workspace = useWorkspaceStore.getState()
+        const activeTab = getActiveWorkspaceTab(workspace.workspaces.find((item) => item.id === workspace.activeWorkspaceId)?.layout)
+        if (activeTab?.component === 'data_coverage') {
+            const current = (activeTab.config ?? {}) as { wellId?: string; wellName?: string; wellIds?: string[]; wellNames?: string[]; colorMode?: string }
+            const ids = current.wellIds?.length ? current.wellIds : [current.wellId].filter((id): id is string => Boolean(id))
+            const names = current.wellNames?.length ? current.wellNames : [current.wellName].filter((name): name is string => Boolean(name))
+            const nextIds = ids.includes(wellId) ? ids : [...ids, wellId]
+            const nextNames = ids.includes(wellId) ? names : [...names, wellName]
+            const nextConfig = { ...current, wellId: nextIds[0] ?? wellId, wellName: nextNames[0] ?? wellName, wellIds: nextIds, wellNames: nextNames }
+            updatePlotInWorkspace(activeTab.documentId, { config: nextConfig })
+            const plotInstances = usePlotInstanceStore.getState()
+            plotInstances.initInstance(activeTab.documentId, 'data_coverage', nextConfig)
+            plotInstances.updateInstance(activeTab.documentId, { config: nextConfig })
+            return
+        }
+        openPlotInWorkspace('data_coverage', { name: `Coverage · ${wellName}`, config: { wellId, wellName, wellIds: [wellId], wellNames: [wellName] } })
+    }, [clearContext, openPlotInWorkspace, propertiesCollapsed, setCurrentView, setRightDockView, toggleProperties, updatePlotInWorkspace])
 
     const workflowsExpanded = expandedNodes['workflow-folder'] ?? true;
 

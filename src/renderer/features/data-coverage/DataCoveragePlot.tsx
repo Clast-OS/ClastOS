@@ -2,8 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, BarChart3, Database, Ruler } from 'lucide-react'
 import { fetchBackendJson } from '../../lib/backendClient'
 import { formationTopsApi } from '../../lib/formationTopsApi'
+import { fetchZoneDataset } from '../wellCanvas/zonesApi'
+import type { ZoneDataset } from '../wellCanvas/types/zoneTypes'
 import { DATASET_PALETTE } from '../crossplot/datasetPalette'
 import type { PlotComponentProps } from '../types'
+import { usePlotInstance } from '../../hooks/usePlotInstance'
 
 interface CoverageFamily {
   family: string
@@ -62,9 +65,28 @@ type CoverageColorMode = 'randomized' | 'monochrome' | 'coverage'
 interface CoverageConfig {
   wellId?: string | null
   wellName?: string | null
+  wellIds?: string[]
+  wellNames?: string[]
+  wellFilterIds?: string[]
+  datasetNameFilter?: string[]
+  curveNameFilter?: string[]
+  zoneDatasetId?: string | null
+  zoneIds?: string[]
   colorMode?: CoverageColorMode
 }
 
+interface CoverageScope {
+  datasetNameFilter?: string[]
+  curveNameFilter?: string[]
+  zoneDataset: ZoneDataset | null
+  zoneIds: string[]
+}
+interface CoveragePanelData {
+  id: string
+  name: string
+  coverage: CoverageResponse
+  tops: FormationTop[]
+}
 
 interface Track {
   label: string
@@ -81,7 +103,6 @@ const STRAT_WIDTH = 46
 const TRACK_WIDTH = 22
 const TRACK_GAP = 2
 const FORMATION_COLORS = ['#0f766e', '#b45309', '#2563eb', '#be123c', '#4d7c0f', '#0891b2', '#7c3aed', '#a16207']
-
 const COVERAGE_COLORS = [
   { max: 25, color: '#EF4444' },
   { max: 50, color: '#F97316' },
@@ -117,15 +138,21 @@ function isDlis(segment: CoverageCurve): boolean {
   return fileType === 'dlis' || fileType === 'lis'
 }
 
-function curveIntervals(segment: CoverageCurve): Array<[number, number]> {
-  if (segment.valid_intervals) return segment.valid_intervals
-  if (segment.pct_valid >= 100 && segment.depth_from !== null && segment.depth_to !== null) {
-    return [[Math.min(segment.depth_from, segment.depth_to), Math.max(segment.depth_from, segment.depth_to)]]
-  }
-  return []
+function curveIntervals(segment: CoverageCurve, zoneRanges: Array<[number, number]> = []): Array<[number, number]> {
+  const baseIntervals = segment.valid_intervals ?? (
+    segment.pct_valid >= 100 && segment.depth_from !== null && segment.depth_to !== null
+      ? [[Math.min(segment.depth_from, segment.depth_to), Math.max(segment.depth_from, segment.depth_to)]]
+      : []
+  )
+  if (zoneRanges.length === 0) return baseIntervals
+  return baseIntervals.flatMap(([start, end]) => zoneRanges.flatMap(([zoneStart, zoneEnd]) => {
+    const clippedStart = Math.max(start, zoneStart)
+    const clippedEnd = Math.min(end, zoneEnd)
+    return clippedEnd > clippedStart ? [[clippedStart, clippedEnd] as [number, number]] : []
+  }))
 }
 
-function groupTracks(curves: CoverageCurve[], families: CoverageFamily[], colorMode: CoverageColorMode): Track[] {
+function groupTracks(curves: CoverageCurve[], families: CoverageFamily[], colorMode: CoverageColorMode, colorMap: Map<string, string>): Track[] {
   const source = curves.length > 0
     ? curves
     : families.map((family) => ({
@@ -151,7 +178,7 @@ function groupTracks(curves: CoverageCurve[], families: CoverageFamily[], colorM
     const pct = total > 0 ? (valid / total) * 100 : 0
     return {
       label,
-      color: colorMode === 'coverage' ? coverageColor(pct) : colorMode === 'monochrome' ? MONOCHROME_COLOR : randomizedColor(index),
+      color: colorMode === 'coverage' ? coverageColor(pct) : colorMode === 'monochrome' ? MONOCHROME_COLOR : colorMap.get(label) ?? randomizedColor(index),
       segments,
       dlisOnly: segments.length > 0 && segments.every(isDlis),
     }
@@ -182,122 +209,167 @@ function getExtras(tracks: Track[], datasets: CoverageDataset[]) {
   }
 }
 
-export default function DataCoveragePlot({ config }: PlotComponentProps) {
-  const { wellId, wellName, colorMode = 'randomized' } = config as CoverageConfig
-  const [coverage, setCoverage] = useState<CoverageResponse | null>(null)
-  const [tops, setTops] = useState<FormationTop[]>([])
+function CoveragePanel({ panel, colorMode, colorMap, scope }: { panel: CoveragePanelData; colorMode: CoverageColorMode; colorMap: Map<string, string>; scope: CoverageScope }) {
+  const { coverage, tops, id, name } = panel
+  const well = coverage.wells.find((item) => item.well_id === id) ?? coverage.wells[0]
+  const curves = (coverage.curves ?? []).filter((curve) => (
+    (scope.datasetNameFilter === undefined || scope.datasetNameFilter.includes(curve.dataset_name ?? ''))
+    && (scope.curveNameFilter === undefined || scope.curveNameFilter.includes(curve.curve_name))
+  ))
+  const allCurves = coverage.curves ?? []
+  const families = well?.families ?? []
+  const datasets = well?.datasets ?? []
+  const zoneRanges = scope.zoneDataset?.well_id === id && scope.zoneIds.length > 0
+    ? scope.zoneDataset.slots.filter((slot) => scope.zoneIds.includes(slot.id)).map((slot) => [slot.top_md, slot.base_md] as [number, number])
+    : []
+  const tracks = groupTracks(curves, allCurves.length === 0 ? families : [], colorMode, colorMap)
+  const curveDepthValues = allCurves.flatMap((curve) => [curve.depth_from, curve.depth_to]).filter((value): value is number => value !== null)
+  const datasetDepthValues = datasets.flatMap((dataset) => [dataset.depth_from, dataset.depth_to]).filter((value): value is number => value !== null)
+  const allDepthValues = datasetDepthValues.length > 0 ? datasetDepthValues : curveDepthValues
+  const axisMin = allDepthValues.length > 0 ? Math.min(...allDepthValues) : 0
+  const axisMax = allDepthValues.length > 0 ? Math.max(...allDepthValues) : axisMin + 1000
+  const plotHeight = CHART_HEIGHT - PLOT_TOP - PLOT_BOTTOM
+  const y = (depth: number) => PLOT_TOP + ((depth - axisMin) / Math.max(axisMax - axisMin, 1)) * plotHeight
+  const intervals = tops
+    .map((top, index) => ({ ...top, base: tops[index + 1]?.depth ?? axisMax }))
+    .filter((top) => top.base > Math.max(top.depth, axisMin) && top.depth < axisMax)
+    .map((top) => ({ ...top, topDepth: Math.max(top.depth, axisMin), baseDepth: Math.min(top.base, axisMax) }))
+  const logUnion = mergeIntervals(tracks.flatMap((track) => track.segments.flatMap((segment) => curveIntervals(segment))))
+  const displayName = well?.well_name ?? name
+  const totalValid = tracks.reduce((sum, track) => sum + track.segments.reduce((inner, segment) => inner + segment.valid, 0), 0)
+  const totalSamples = tracks.reduce((sum, track) => sum + track.segments.reduce((inner, segment) => inner + segment.total, 0), 0)
+  const validPercent = totalSamples > 0 ? Math.round((totalValid / totalSamples) * 100) : 0
+  const width = AXIS_WIDTH + STRAT_WIDTH + Math.max(tracks.length * (TRACK_WIDTH + TRACK_GAP), 1)
+  const tickDepths = [0, 0.25, 0.5, 0.75, 1].map((fraction) => axisMin + (axisMax - axisMin) * fraction)
+  const chip = (label: string, active: boolean) => <span className={`rounded-[6px] px-1.5 py-0.5 text-[10px] ${active ? 'bg-[#2e5d3a] text-[#a5d6a7]' : 'bg-[#37474f] text-[#607d8b]'}`}>{label}</span>
+  const extras = getExtras(tracks, datasets)
+
+  return (
+    <section className="min-w-max rounded-[6px] bg-[#1c262b] p-2 shadow-lg">
+      <div className="mb-2 flex items-center justify-between px-1">
+        <div>
+          <div className="text-xs font-semibold text-white">{displayName}</div>
+          <div className="mt-0.5 text-[10px] text-text-secondary">{tracks.length} measurement tracks · depth {Math.round(axisMin)}–{Math.round(axisMax)}</div>
+        </div>
+        <div className="text-[10px] font-jetbrains text-text-secondary">{validPercent}% valid</div>
+      </div>
+      <svg width={width + 12} height={CHART_HEIGHT} role="img" aria-label={`Data coverage for ${displayName}`}>
+        {tickDepths.map((depth) => <g key={depth}><line x1={AXIS_WIDTH} y1={y(depth)} x2={width} y2={y(depth)} stroke="#37474f" strokeWidth="0.5" /><text x={AXIS_WIDTH - 5} y={y(depth) + 3} textAnchor="end" fontSize="8" fill="#78909c" fontFamily="JetBrains Mono, monospace">{formatDepth(depth)}</text></g>)}
+        <rect x={AXIS_WIDTH} y={0} width={STRAT_WIDTH} height={CHART_HEIGHT} fill="#11171c" rx="3" />
+        {intervals.map((top) => <rect key={`${top.formation_name}-${top.depth}`} x={AXIS_WIDTH + 2} y={y(top.topDepth)} width={STRAT_WIDTH - 4} height={Math.max(y(top.baseDepth) - y(top.topDepth), 1.5)} fill={formationColor(top.formation_name)} fillOpacity="0.85"><title>{`${displayName} · ${top.formation_name} | ${Math.round(top.topDepth)}–${Math.round(top.baseDepth)} depth`}</title></rect>)}
+        {logUnion.map(([start, end]) => <line key={`${start}-${end}`} x1={AXIS_WIDTH + STRAT_WIDTH / 2} y1={y(start)} x2={AXIS_WIDTH + STRAT_WIDTH / 2} y2={y(end)} stroke="#fff" strokeWidth="2.2" strokeDasharray="2,3"><title>{`${displayName} · log coverage ${Math.round(start)}–${Math.round(end)}`}</title></line>)}
+        <line x1={AXIS_WIDTH} y1={y(axisMax)} x2={width} y2={y(axisMax)} stroke="#ff7043" strokeDasharray="4,3" />
+        <text x={width + 2} y={y(axisMax) + 3} fontSize="8" fill="#ff7043" fontFamily="JetBrains Mono, monospace">TD {Math.round(axisMax)}</text>
+        {tracks.map((track, index) => {
+          const x = AXIS_WIDTH + STRAT_WIDTH + index * (TRACK_WIDTH + TRACK_GAP)
+          return <g key={track.label} transform={`translate(${x},0)`}>
+            <text x={TRACK_WIDTH / 2} y={PLOT_TOP - 8} textAnchor="middle" fontSize="7.5" fill="#b0bec5" fontFamily="Inter, sans-serif">{track.label.slice(0, 4)}<title>{track.label}</title></text>
+            {track.segments.map((segment, segmentIndex) => curveIntervals(segment, zoneRanges).map(([intervalTop, intervalBottom], intervalIndex) => {
+              const top = Math.max(Math.min(intervalTop, intervalBottom), axisMin)
+              const bottom = Math.min(Math.max(intervalTop, intervalBottom), axisMax)
+              if (bottom <= top) return null
+              const dlis = isDlis(segment)
+              const opacity = dlis ? 0.3 : Math.max(0.25, segment.total > 0 ? segment.pct_valid / 100 : 0.3)
+              const segmentColor = colorMode === 'coverage' ? coverageColor(segment.pct_valid) : track.color
+              return <rect key={`${segment.dataset_name ?? 'curve'}-${segmentIndex}-${intervalIndex}`} x={3} y={y(top)} width={TRACK_WIDTH - 6} height={Math.max(y(bottom) - y(top), 3)} rx="2" fill={segmentColor} fillOpacity={opacity} stroke={dlis ? segmentColor : undefined} strokeWidth={dlis ? 1 : undefined} strokeDasharray={dlis ? '3,2' : undefined}><title>{`${displayName} · ${track.label} | ${segment.source_file ?? segment.dataset_name ?? 'committed curves'} | ${Math.round(top)}–${Math.round(bottom)} · ${segment.pct_valid}% valid`}</title></rect>
+            }))}
+          </g>
+        })}
+      </svg>
+      <div className="mt-2 flex flex-wrap gap-1">{chip('CORE', extras.core)}{chip('MUD', extras.mudlog)}{chip('PRES', extras.pressure)}{chip('IMG', extras.image)}{chip('GEO', extras.geochem)}</div>
+    </section>
+  )
+}
+
+export default function DataCoveragePlot({ documentId, config, onConfigChange }: PlotComponentProps) {
+  const { instance } = usePlotInstance({ documentId, config, onConfigChange }, 'data_coverage')
+  const activeConfig = (instance?.config ?? config) as CoverageConfig
+  const wellIds = activeConfig.wellIds?.length ? activeConfig.wellIds : [activeConfig.wellId].filter((id): id is string => Boolean(id))
+  const visibleWellIds = activeConfig.wellFilterIds === undefined ? wellIds : activeConfig.wellFilterIds.filter((id) => wellIds.includes(id))
+  const [zoneDataset, setZoneDataset] = useState<ZoneDataset | null>(null)
+  useEffect(() => {
+    if (!activeConfig.zoneDatasetId) {
+      setZoneDataset(null)
+      return
+    }
+    void fetchZoneDataset(activeConfig.zoneDatasetId).then(setZoneDataset).catch(() => setZoneDataset(null))
+  }, [activeConfig.zoneDatasetId])
+  const wellNames = activeConfig.wellNames ?? []
+  const wellKey = wellIds.join('|')
+  const [panels, setPanels] = useState<Record<string, CoveragePanelData>>({})
   const [error, setError] = useState(false)
   const [loading, setLoading] = useState(false)
+  const colorMap = useMemo(() => {
+    const labels = new Set<string>()
+    for (const panel of Object.values(panels)) {
+      for (const curve of panel.coverage.curves ?? []) labels.add(curve.curve_name)
+      for (const family of panel.coverage.wells[0]?.families ?? []) labels.add(family.family)
+    }
+    return new Map(Array.from(labels).sort().map((label, index) => [label, randomizedColor(index)]))
+  }, [panels])
 
   useEffect(() => {
-    if (!wellId) {
-      setCoverage(null)
-      setTops([])
+    if (wellIds.length === 0) {
+      setPanels({})
       return
     }
     const controller = new AbortController()
     setLoading(true)
-    setCoverage(null)
-    setTops([])
     setError(false)
-    void fetchBackendJson<CoverageResponse>(`/project/coverage?well_id=${encodeURIComponent(wellId)}`, { signal: controller.signal })
-      .then((coverageData) => {
+    void Promise.all(wellIds.map(async (id, index) => {
+      const coverageData = await fetchBackendJson<CoverageResponse>(`/project/coverage?well_id=${encodeURIComponent(id)}`, { signal: controller.signal })
+      let formationTops: FormationTop[] = []
+      try {
+        formationTops = (await formationTopsApi.getFormationTops(id, controller.signal)).formation_tops ?? []
+      } catch {
+        formationTops = []
+      }
+      return { id, name: wellNames[index] ?? coverageData.wells[0]?.well_name ?? id, coverage: coverageData, tops: formationTops }
+    }))
+      .then((results) => {
         if (controller.signal.aborted) return
-        setCoverage(coverageData)
+        setPanels(Object.fromEntries(results.map((panel) => [panel.id, panel])))
         setLoading(false)
       })
       .catch(() => {
-        if (controller.signal.aborted) return
-        setError(true)
-        setLoading(false)
+        if (!controller.signal.aborted) {
+          setError(true)
+          setLoading(false)
+        }
       })
-    void formationTopsApi.getFormationTops(wellId, controller.signal)
-      .then((topData) => {
-        if (!controller.signal.aborted) setTops(topData.formation_tops ?? [])
-      })
-      .catch(() => undefined)
     return () => controller.abort()
-  }, [wellId])
+  }, [wellKey])
 
-  const view = useMemo(() => {
-    const well = coverage?.wells.find((item) => item.well_id === wellId) ?? coverage?.wells[0]
-    const curves = coverage?.curves ?? []
-    const families = well?.families ?? []
-    const datasets = well?.datasets ?? []
-    const tracks = groupTracks(curves, families, colorMode)
-    const curveDepthValues = curves.flatMap((curve) => [curve.depth_from, curve.depth_to]).filter((value): value is number => value !== null)
-    const datasetDepthValues = datasets.flatMap((dataset) => [dataset.depth_from, dataset.depth_to]).filter((value): value is number => value !== null)
-    const allDepthValues = datasetDepthValues.length > 0 ? datasetDepthValues : curveDepthValues
-    const axisMin = allDepthValues.length > 0 ? Math.min(...allDepthValues) : 0
-    const axisMax = allDepthValues.length > 0 ? Math.max(...allDepthValues) : axisMin + 1000
-    const plotHeight = CHART_HEIGHT - PLOT_TOP - PLOT_BOTTOM
-    const y = (depth: number) => PLOT_TOP + ((depth - axisMin) / Math.max(axisMax - axisMin, 1)) * plotHeight
-    const intervals = tops
-      .map((top, index) => ({ ...top, base: tops[index + 1]?.depth ?? axisMax }))
-      .filter((top) => top.base > Math.max(top.depth, axisMin) && top.depth < axisMax)
-      .map((top) => ({ ...top, topDepth: Math.max(top.depth, axisMin), baseDepth: Math.min(top.base, axisMax) }))
-    const logUnion = mergeIntervals(tracks.flatMap((track) => track.segments.flatMap((segment) => curveIntervals(segment))))
-    return { well, tracks, datasets, axisMin, axisMax, y, intervals, logUnion, extras: getExtras(tracks, datasets) }
-  }, [coverage, wellId, tops, colorMode])
-
-  if (!wellId) return <div className="flex h-full items-center justify-center text-sm text-text-secondary">Select a well to view data coverage.</div>
-  if (loading && !coverage) return <div className="flex h-full items-center justify-center text-sm text-text-secondary">Loading {wellName ?? 'well'} coverage…</div>
-  if (error) return <div className="flex h-full items-center justify-center gap-2 text-sm text-[#FCA5A5]"><AlertTriangle size={15} />Coverage is unavailable for this well.</div>
-
-  const displayName = view.well?.well_name ?? wellName ?? 'Well'
-  const totalValid = view.tracks.reduce((sum, track) => sum + track.segments.reduce((inner, segment) => inner + segment.valid, 0), 0)
-  const totalSamples = view.tracks.reduce((sum, track) => sum + track.segments.reduce((inner, segment) => inner + segment.total, 0), 0)
-  const validPercent = totalSamples > 0 ? Math.round((totalValid / totalSamples) * 100) : 0
-  const width = AXIS_WIDTH + STRAT_WIDTH + Math.max(view.tracks.length * (TRACK_WIDTH + TRACK_GAP), 1)
-  const tickDepths = [0, 0.25, 0.5, 0.75, 1].map((fraction) => view.axisMin + (view.axisMax - view.axisMin) * fraction)
-  const chip = (label: string, active: boolean) => <span className={`rounded-[6px] px-1.5 py-0.5 text-[10px] ${active ? 'bg-[#2e5d3a] text-[#a5d6a7]' : 'bg-[#37474f] text-[#607d8b]'}`}>{label}</span>
+  if (wellIds.length === 0) return <div className="flex h-full items-center justify-center text-sm text-text-secondary">Select a well to view data coverage.</div>
+  if (loading && Object.keys(panels).length === 0) return <div className="flex h-full items-center justify-center text-sm text-text-secondary">Loading coverage for {wellIds.length} well{wellIds.length === 1 ? '' : 's'}…</div>
+  if (error && Object.keys(panels).length === 0) return <div className="flex h-full items-center justify-center gap-2 text-sm text-[#FCA5A5]"><AlertTriangle size={15} />Coverage is unavailable for this well.</div>
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-base text-white">
       <div className="flex items-center justify-between border-b border-borderColor px-4 py-3">
         <div>
           <div className="flex items-center gap-2 text-sm font-semibold"><BarChart3 size={15} className="text-accentColor" />Data Coverage</div>
-          <div className="mt-1 text-xs text-text-secondary">{displayName} · {view.tracks.length} measurement tracks · depth {Math.round(view.axisMin)}–{Math.round(view.axisMax)}</div>
+          <div className="mt-1 text-xs text-text-secondary">{visibleWellIds.length} well{visibleWellIds.length === 1 ? '' : 's'} · side-by-side comparison</div>
         </div>
-        <div className="text-[11px] font-jetbrains text-text-secondary">{validPercent}% valid</div>
+        <div className="text-[11px] text-text-secondary">{colorModeLabel(activeConfig.colorMode)}</div>
       </div>
       <div className="custom-scrollbar min-h-0 flex-1 overflow-auto p-4">
-        <div className="min-w-max rounded-[6px] bg-[#1c262b] p-2 shadow-lg">
-          <svg width={width + 12} height={CHART_HEIGHT} role="img" aria-label={`Data coverage for ${displayName}`}>
-            {tickDepths.map((depth) => <g key={depth}><line x1={AXIS_WIDTH} y1={view.y(depth)} x2={width} y2={view.y(depth)} stroke="#37474f" strokeWidth="0.5" /><text x={AXIS_WIDTH - 5} y={view.y(depth) + 3} textAnchor="end" fontSize="8" fill="#78909c" fontFamily="JetBrains Mono, monospace">{formatDepth(depth)}</text></g>)}
-            <rect x={AXIS_WIDTH} y={0} width={STRAT_WIDTH} height={CHART_HEIGHT} fill="#11171c" rx="3" />
-            {view.intervals.map((top) => <rect key={`${top.formation_name}-${top.depth}`} x={AXIS_WIDTH + 2} y={view.y(top.topDepth)} width={STRAT_WIDTH - 4} height={Math.max(view.y(top.baseDepth) - view.y(top.topDepth), 1.5)} fill={formationColor(top.formation_name)} fillOpacity="0.85"><title>{`${displayName} · ${top.formation_name} | ${Math.round(top.topDepth)}–${Math.round(top.baseDepth)} depth`}</title></rect>)}
-            {view.logUnion.map(([start, end]) => <line key={`${start}-${end}`} x1={AXIS_WIDTH + STRAT_WIDTH / 2} y1={view.y(start)} x2={AXIS_WIDTH + STRAT_WIDTH / 2} y2={view.y(end)} stroke="#fff" strokeWidth="2.2" strokeDasharray="2,3"><title>{`${displayName} · log coverage ${Math.round(start)}–${Math.round(end)}`}</title></line>)}
-            <line x1={AXIS_WIDTH} y1={view.y(view.axisMax)} x2={width} y2={view.y(view.axisMax)} stroke="#ff7043" strokeDasharray="4,3" />
-            <text x={width + 2} y={view.y(view.axisMax) + 3} fontSize="8" fill="#ff7043" fontFamily="JetBrains Mono, monospace">TD {Math.round(view.axisMax)}</text>
-            {view.tracks.map((track, index) => {
-              const x = AXIS_WIDTH + STRAT_WIDTH + index * (TRACK_WIDTH + TRACK_GAP)
-              return <g key={track.label} transform={`translate(${x},0)`}>
-                <text x={TRACK_WIDTH / 2} y={PLOT_TOP - 8} textAnchor="middle" fontSize="7.5" fill="#b0bec5" fontFamily="Inter, sans-serif">{track.label.slice(0, 4)}<title>{track.label}</title></text>
-                {track.segments.map((segment, segmentIndex) => curveIntervals(segment).map(([intervalTop, intervalBottom], intervalIndex) => {
-                  const top = Math.max(Math.min(intervalTop, intervalBottom), view.axisMin)
-                  const bottom = Math.min(Math.max(intervalTop, intervalBottom), view.axisMax)
-                  if (bottom <= top) return null
-                  const dlis = isDlis(segment)
-                  const opacity = dlis ? 0.3 : Math.max(0.25, segment.total > 0 ? segment.pct_valid / 100 : 0.3)
-                  const segmentColor = colorMode === 'coverage' ? coverageColor(segment.pct_valid) : track.color
-                  return <rect key={`${segment.dataset_name ?? 'curve'}-${segmentIndex}-${intervalIndex}`} x={3} y={view.y(top)} width={TRACK_WIDTH - 6} height={Math.max(view.y(bottom) - view.y(top), 3)} rx="2" fill={segmentColor} fillOpacity={opacity} stroke={dlis ? segmentColor : undefined} strokeWidth={dlis ? 1 : undefined} strokeDasharray={dlis ? '3,2' : undefined}><title>{`${displayName} · ${track.label} | ${segment.source_file ?? segment.dataset_name ?? 'committed curves'} | ${Math.round(top)}–${Math.round(bottom)} · ${segment.pct_valid}% valid`}</title></rect>
-                }))}
-              </g>
-            })}
-          </svg>
-          <div className="mt-2 flex flex-wrap gap-1">{chip('CORE', view.extras.core)}{chip('MUD', view.extras.mudlog)}{chip('PRES', view.extras.pressure)}{chip('IMG', view.extras.image)}{chip('GEO', view.extras.geochem)}</div>
+        <div className="flex items-start gap-4">
+          {visibleWellIds.map((id) => panels[id] ? <CoveragePanel key={id} panel={panels[id]} colorMode={activeConfig.colorMode ?? 'randomized'} colorMap={colorMap} scope={{ datasetNameFilter: activeConfig.datasetNameFilter, curveNameFilter: activeConfig.curveNameFilter, zoneDataset, zoneIds: activeConfig.zoneIds ?? [] }} /> : <div key={id} className="flex h-[470px] w-64 items-center justify-center rounded-[6px] bg-[#1c262b] text-xs text-text-secondary">Loading {wellNames[wellIds.indexOf(id)] ?? id}…</div>)}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-text-secondary">
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[2px] bg-white" />Dashed white = log coverage union</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[2px] bg-[#0f766e]" />Stratigraphy</span>
           <span className="flex items-center gap-1.5"><Database size={12} />LAS opacity = valid samples</span>
           <span className="flex items-center gap-1.5"><Ruler size={12} />Depth axis bounded by all active datasets</span>
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[2px] bg-[#EF4444]" />0–25%</span>
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[2px] bg-[#EAB308]" />50–75%</span>
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[2px] bg-[#22C55E]" />90–100%</span>
         </div>
       </div>
     </div>
   )
+}
+
+function colorModeLabel(mode: CoverageColorMode | undefined): string {
+  if (mode === 'monochrome') return 'Monochrome bars'
+  if (mode === 'coverage') return 'Coverage heatmap'
+  return 'Randomized bars'
 }

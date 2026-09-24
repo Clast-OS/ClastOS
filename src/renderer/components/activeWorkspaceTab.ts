@@ -4,6 +4,7 @@ interface LayoutNode {
   id?: string
   type?: string
   active?: boolean
+  config?: unknown
   selected?: number
   component?: string
   children?: LayoutNode[]
@@ -17,7 +18,11 @@ export function getActiveWorkspaceTab(layout?: IJsonModel | null) {
   const index = typeof tabset.selected === 'number' ? tabset.selected : 0
   const tab = tabset.children[index]
   if (!tab || typeof tab.id !== 'string' || typeof tab.component !== 'string') return null
-  return { documentId: tab.id, component: tab.component }
+  return {
+    documentId: tab.id,
+    component: tab.component,
+    ...(tab.config === undefined ? {} : { config: tab.config }),
+  }
 }
 
 function collectTabsets(node: LayoutNode | undefined, tabsets: LayoutNode[]) {

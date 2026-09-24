@@ -33,4 +33,28 @@ describe('ActivePlotProperties', () => {
     expect(host.textContent).toContain('Props:plot-1')
     await act(async () => root.unmount())
   })
+
+  it('passes layout config to properties when a plot instance is not initialized', async () => {
+    mockGetPlotRegistration.mockReturnValue({ propertiesComponent: ({ config }: { config: { wellName?: string } }) => <div>Coverage:{config.wellName}</div> } as never)
+    const workspace: Workspace = {
+      ...defaultWorkspaceState().workspaces[0],
+      layout: {
+        global: {}, borders: [],
+        layout: {
+          type: 'row',
+          children: [{
+            type: 'tabset', active: true, selected: 0,
+            children: [{ type: 'tab', id: 'coverage-1', component: 'data_coverage', config: { wellId: 'well-1', wellName: 'Well 1' } }],
+          }],
+        },
+      },
+    }
+    useWorkspaceStore.setState({ ...defaultWorkspaceState(), workspaces: [workspace] })
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => root.render(<ActivePlotProperties />))
+    expect(host.textContent).toContain('Coverage:Well 1')
+    await act(async () => root.unmount())
+  })
 })

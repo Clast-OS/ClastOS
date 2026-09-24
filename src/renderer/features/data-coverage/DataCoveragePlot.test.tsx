@@ -56,6 +56,50 @@ it('renders vertical curve coverage and formation tops for one well', async () =
   await act(async () => root.unmount())
 })
 
+it('renders multiple selected wells side by side in one coverage pane', async () => {
+  vi.mocked(fetchBackendJson).mockResolvedValue({
+    wells: [{ well_id: 'well-1', well_name: 'Well 1', curve_count: 0, depth_from: null, depth_to: null, families: [], datasets: [] }],
+  })
+  vi.mocked(formationTopsApi.getFormationTops).mockResolvedValue({ formation_tops: [] })
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  await act(async () => {
+    root.render(<DataCoveragePlot documentId="coverage-multi" config={{ wellIds: ['well-1', 'well-2'], wellNames: ['Well 1', 'Well 2'], colorMode: 'randomized' }} onConfigChange={() => {}} />)
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+  expect(host.textContent).toContain('2 wells')
+  expect(host.textContent).toContain('side-by-side comparison')
+  expect(host.querySelectorAll('svg[role="img"]')).toHaveLength(2)
+  await act(async () => root.unmount())
+})
+
+it('uses the same randomized color for the same curve name across wells', async () => {
+  const curve = (name: string) => ({ curve_name: name, family: name, unit: null, depth_from: 1000, depth_to: 1100, point_count: 100, valid: 100, total: 100, pct_valid: 100, valid_intervals: [[1000, 1100]] as Array<[number, number]> })
+  vi.mocked(fetchBackendJson).mockImplementation(async (url) => {
+    const second = String(url).includes('well-2')
+    return {
+      wells: [{ well_id: second ? 'well-2' : 'well-1', well_name: second ? 'Well 2' : 'Well 1', curve_count: 2, depth_from: 1000, depth_to: 1100, families: [], datasets: [] }],
+      curves: second ? [curve('RD'), curve('GAMMA')] : [curve('GAMMA'), curve('RD')],
+    }
+  })
+  vi.mocked(formationTopsApi.getFormationTops).mockResolvedValue({ formation_tops: [] })
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  await act(async () => {
+    root.render(<DataCoveragePlot documentId="coverage-colors" config={{ wellIds: ['well-1', 'well-2'], wellNames: ['Well 1', 'Well 2'], colorMode: 'randomized' }} onConfigChange={() => {}} />)
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+  const panels = Array.from(host.querySelectorAll('svg[role="img"]'))
+  const firstGamma = panels[0]?.querySelector('rect[fill][title^="Well 1 · GAMMA"]')
+  const secondGamma = panels[1]?.querySelector('rect[fill][title^="Well 2 · GAMMA"]')
+  expect(firstGamma?.getAttribute('fill')).toBe(secondGamma?.getAttribute('fill'))
+  await act(async () => root.unmount())
+})
+
 it('renders coverage even when formation tops are unavailable', async () => {
   vi.mocked(fetchBackendJson).mockResolvedValue({
     wells: [{ well_id: 'well-1', well_name: 'Well 1', curve_count: 0, depth_from: null, depth_to: null, families: [], datasets: [] }],

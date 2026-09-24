@@ -29,12 +29,25 @@ export default function ActivePlotProperties() {
     )
   }
 
+  const tabConfig = activeTab.config
+  const currentConfig = tabConfig && typeof tabConfig === 'object'
+    ? { ...tabConfig, ...(instance?.config && typeof instance.config === 'object' ? instance.config : {}) }
+    : instance?.config ?? tabConfig ?? {}
+  const handleConfigChange = (nextConfig: unknown) => {
+    const mergedConfig = currentConfig && typeof currentConfig === 'object' && nextConfig && typeof nextConfig === 'object'
+      ? { ...currentConfig, ...nextConfig }
+      : nextConfig
+    const plotInstances = usePlotInstanceStore.getState()
+    if (!instance) plotInstances.initInstance(activeTab.documentId, activeTab.component, currentConfig)
+    plotInstances.updateInstance(activeTab.documentId, { config: mergedConfig })
+    useWorkspaceStore.getState().updatePlotInWorkspace(activeTab.documentId, { config: mergedConfig })
+  }
   const PropertiesComponent = registration.propertiesComponent
   return (
     <PropertiesComponent
       documentId={activeTab.documentId}
-      config={instance?.config ?? {}}
-      onConfigChange={() => {}}
+      config={currentConfig}
+      onConfigChange={handleConfigChange}
     />
   )
 }
