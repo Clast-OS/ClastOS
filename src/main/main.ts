@@ -4,6 +4,7 @@ import Store from 'electron-store';
 import { createBackendManager } from './backendManager';
 import { devBackendPath, resolvePythonExecutable } from './pythonResolver';
 import type { ElectronStore } from './backendManagerTypes';
+import { getWhisperConfig, setWhisperConfig, transcribeAudio } from './whisperBridge';
 
 let eventPollTimeout: ReturnType<typeof setTimeout> | null = null;
 let eventSubscriberCount = 0;
@@ -85,6 +86,18 @@ const createMainWindow = () => {
         if (result.canceled) return null;
         return result.filePaths[0];
     });
+    ipcMain.handle('dialog:openFile', async (_event, options?: { title?: string; extensions?: string[] }) => {
+        if (!mainWindow) return null;
+        const result = await dialog.showOpenDialog(mainWindow, {
+            title: options?.title,
+            properties: ['openFile'],
+            filters: options?.extensions?.length ? [{ name: 'Files', extensions: options.extensions }] : undefined,
+        });
+        return result.canceled ? null : result.filePaths[0];
+    });
+    ipcMain.handle('whisper:get-config', () => getWhisperConfig(store));
+    ipcMain.handle('whisper:set-config', (_event, config: { executable?: string; modelPath?: string; language?: 'auto' | 'en' | 'es' }) => setWhisperConfig(store, config));
+    ipcMain.handle('whisper:transcribe', (_event, audio: ArrayBuffer) => transcribeAudio(store, audio));
 
     ipcMain.handle('store:get', (_event, key) => store.get(key));
     ipcMain.handle('store:set', (_event, key, value) => store.set(key, value));

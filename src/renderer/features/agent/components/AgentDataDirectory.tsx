@@ -16,21 +16,8 @@ export function AgentDataDirectory() {
       <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-text-secondary" title={dataDirectory ?? 'No data folder set'}>
         {dataDirectory ?? 'Data folder: not set'}
       </span>
-      {dataDirectory && (
-        <button
-          title="Clear data folder"
-          onClick={() => setDataDirectory(null)}
-          className="shrink-0 text-text-muted hover:text-text-primary"
-        >
-          <X size={13} />
-        </button>
-      )}
-      <button
-        onClick={() => void browse()}
-        className="shrink-0 rounded-[6px] border border-borderColor px-2 py-1 text-[11px] text-text-secondary hover:bg-elevated"
-      >
-        Browse
-      </button>
+      {dataDirectory && <button title="Clear data folder" onClick={() => setDataDirectory(null)} className="shrink-0 text-text-muted hover:text-text-primary"><X size={13} /></button>}
+      <button onClick={() => void browse()} className="shrink-0 rounded-[6px] border border-borderColor px-2 py-1 text-[11px] text-text-secondary hover:bg-elevated">Browse</button>
     </div>
   )
 }

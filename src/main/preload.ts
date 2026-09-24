@@ -4,6 +4,10 @@ import { contextBridge, ipcRenderer } from 'electron';
 contextBridge.exposeInMainWorld('electronAPI', {
     getBackendPort: () => ipcRenderer.invoke('get-backend-port'),
     openFolder: () => ipcRenderer.invoke('dialog:openFolder'),
+    openFile: (options?: { title?: string; extensions?: string[] }) => ipcRenderer.invoke('dialog:openFile', options),
+    whisperGetConfig: () => ipcRenderer.invoke('whisper:get-config'),
+    whisperSetConfig: (config: { executable?: string; modelPath?: string; language?: 'auto' | 'en' | 'es' }) => ipcRenderer.invoke('whisper:set-config', config),
+    whisperTranscribe: (audio: ArrayBuffer) => ipcRenderer.invoke('whisper:transcribe', audio),
     storeGet: (key: string) => ipcRenderer.invoke('store:get', key),
     storeSet: (key: string, value: any) => ipcRenderer.invoke('store:set', key, value),
     storeDelete: (key: string) => ipcRenderer.invoke('store:delete', key),

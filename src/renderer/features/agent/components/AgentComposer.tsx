@@ -1,6 +1,8 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { AgentDataDirectory } from './AgentDataDirectory'
+import { LoaderCircle, Mic, Square } from 'lucide-react'
 import { SlashCommandMenu } from './SlashCommandMenu'
+import { useWhisperDictation } from '../audio/useWhisperDictation'
 import { useSlashCommandMenu } from './useSlashCommandMenu'
 
 interface Props {
@@ -13,6 +15,8 @@ interface Props {
 export function AgentComposer({ disabled, busy, onSend, onCancel }: Props) {
   const [value, setValue] = useState('')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const appendTranscript = useCallback((text: string) => setValue((current) => current.trim() ? `${current.trim()} ${text}` : text), [])
+  const dictation = useWhisperDictation(appendTranscript)
   const slash = useSlashCommandMenu(value, setValue, disabled || busy)
 
   const submit = async () => {
@@ -52,6 +56,16 @@ export function AgentComposer({ disabled, busy, onSend, onCancel }: Props) {
         placeholder="Ask ClastOS Agent… (⌘↵ to send)"
       />
       <div className="mt-3 flex items-center justify-end gap-2">
+        <button
+          type="button"
+          disabled={(disabled || dictation.transcribing) && !dictation.recording}
+          onClick={() => void (dictation.recording ? dictation.stop() : dictation.start())}
+          title={dictation.recording ? 'Stop dictation' : 'Dictate with local whisper.cpp'}
+          className="flex items-center gap-1.5 rounded-[6px] border border-borderColor px-3 py-2 text-sm text-text-secondary hover:bg-elevated disabled:opacity-50"
+        >
+          {dictation.recording ? <Square size={14} /> : dictation.transcribing ? <LoaderCircle size={14} className="animate-spin" /> : <Mic size={14} />}
+          {dictation.recording ? 'Stop' : dictation.transcribing ? 'Transcribing…' : 'Dictate'}
+        </button>
         {busy && (
           <button
             onClick={onCancel}
@@ -68,6 +82,7 @@ export function AgentComposer({ disabled, busy, onSend, onCancel }: Props) {
           Send
         </button>
       </div>
+      {dictation.error && <p className="mt-2 text-[10px] text-[#FCA5A5]">{dictation.error}</p>}
     </div>
   )
 }

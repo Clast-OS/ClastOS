@@ -1,5 +1,6 @@
 import React from 'react';
 import { ModelProvidersSection } from '../features/agent/components/ModelProvidersSection';
+import { WhisperSettingsSection } from '../features/agent/components/WhisperSettingsSection';
 import ProjectSettingsSection from './ProjectSettingsSection';
 import WorkspaceSettingsSection from './WorkspaceSettingsSection';
 import DeveloperSettingsSection from './DeveloperSettingsSection';
@@ -16,6 +17,7 @@ const SettingsView: React.FC = () => {
                 <ProjectSettingsSection />
 
                 <WorkspaceSettingsSection />
+                <WhisperSettingsSection />
 
                 <ModelProvidersSection />
 

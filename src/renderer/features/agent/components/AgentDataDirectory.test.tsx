@@ -16,6 +16,7 @@ Object.defineProperty(window, 'electronAPI', {
 
 afterEach(() => {
   document.body.innerHTML = '';
+  vi.clearAllMocks();
   useAppStore.setState({ dataDirectory: null });
 });
 

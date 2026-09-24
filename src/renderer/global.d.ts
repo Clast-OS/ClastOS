@@ -10,6 +10,10 @@ declare global {
     interface Window {
         electronAPI: {
             getBackendPort: () => Promise<number>;
+            openFile: (options?: { title?: string; extensions?: string[] }) => Promise<string | null>;
+            whisperGetConfig: () => Promise<{ executable: string; modelPath: string; language: 'auto' | 'en' | 'es' }>;
+            whisperSetConfig: (config: { executable?: string; modelPath?: string; language?: 'auto' | 'en' | 'es' }) => Promise<{ executable: string; modelPath: string; language: 'auto' | 'en' | 'es' }>;
+            whisperTranscribe: (audio: ArrayBuffer) => Promise<string>;
             openFolder: () => Promise<string | null>;
             storeGet: (key: string) => Promise<any>;
             storeSet: (key: string, value: any) => Promise<void>;
