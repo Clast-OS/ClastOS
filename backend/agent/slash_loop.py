@@ -193,6 +193,7 @@ def _stage_tools(stage_id: str, tools_by_name: dict[str, list[str]]) -> list:
         get_archive_tools, get_catalog_tools, get_curve_tools, get_dlis_tools,
         get_import_tools, get_inventory_tools, get_skill_tools, get_sop_tools,
         get_vault_tools,
+        get_ocr_tools, get_inventory_probe_tools, get_inventory_recommendation_tools,
     )
 
     names = set(_STAGE_BASE_TOOLS)
@@ -201,6 +202,7 @@ def _stage_tools(stage_id: str, tools_by_name: dict[str, list[str]]) -> list:
         *get_skill_tools(), *get_archive_tools(), *get_inventory_tools(),
         *get_curve_tools(), *get_catalog_tools(), *get_dlis_tools(),
         *get_vault_tools(), *get_import_tools(), *get_sop_tools(),
+        *get_ocr_tools(), *get_inventory_probe_tools(), *get_inventory_recommendation_tools(),
     )
     return [tool for tool in pool if tool.name in names]
 

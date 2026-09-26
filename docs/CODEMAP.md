@@ -219,7 +219,7 @@ Tables split into `backend/database/tables/`:
 - **services/project_coverage.py** — backend/services/project_coverage.py:1
   - `GET /project/coverage` source: one GROUP BY over committed `family`/`valid_count`/`total_count` rollups (well × family cells + well headers; per-curve detail on `?well_id=`); same source as explorer Coverage nodes and the agent tool
 - **services/coverage_backfill.py** — backend/services/coverage_backfill.py:1
-  - Bounded background backfill of `family`/`valid_count`/`total_count` for pre-existing curves (daemon thread, locked connection); fired after LAS/DLIS commits
+  - Bounded background backfill of `family`/`valid_count`/`total_count` for pre-existing curves (daemon thread with a private connection to the project file — never the shared connection, which aborts natively under concurrent cross-thread use); skips when no project DB is open; fired after LAS/DLIS commits
 - Import wizard tables — backend/database/tables/tables_import_wizard.py
   - `rca_basic_properties`, `scal_relative_permeability`, `scal_curve_data`, sidecars, `correction_log`, `file_fingerprints`
 - Session tables — backend/database/tables/tables_sessions.py
@@ -373,7 +373,7 @@ Tables split into `backend/database/tables/`:
 - **approval_store.py** — backend/agent/approval_store.py:9
   - In-memory approval map with a fallback to the persisted thread store, allowing `/agent/tool-approvals/{id}` to recover thread lookups after the live process forgets its transient map
 - **tools/__init__.py** — backend/agent/tools/__init__.py:1
-  - Live per-domain tool registry for the PydanticAI runtime; now mounts project, inventory, curves, zones, catalog, crossplot, histogram, canvas, vault, import, metadata, UI-action, SOP, and skill tool sets (no direct calculation tool — the `petrophysics` domain routes to SOP native nodes plus crossplot/histogram)
+  - Live per-domain tool registry for the PydanticAI runtime; now mounts project, inventory, curves, zones, catalog, crossplot, histogram, canvas, vault, import, metadata, UI-action, SOP, skill, archive, and local OCR tool sets (no direct calculation tool — the `petrophysics` domain routes to SOP native nodes plus crossplot/histogram)
 - **tools/_common.py** — backend/agent/tools/_common.py:12
   - Shared helper layer for PydanticAI tools: active-project DB access, audit logging, name validation, and tool-kind metadata
 - **tools/schemas.py** — backend/agent/tools/schemas.py:1
@@ -384,6 +384,44 @@ Tables split into `backend/database/tables/`:
   - Read-only database-investigation playbook tools: `list_skills` (id, track, needs, skip_when, next, scope) and `get_skill` (full playbook); in the `data` and `chat` domains
 - **tools/archive.py** — backend/agent/tools/archive.py:1
   - Bulk-intake tools for the dedicated big-archive session: background `start_archive_recon` / `get_recon_status` (operator/read; compact per-well summary out, no paging), plus paginated `scan_archive`, batched `hash_archive_files` (operator) and `sweep_las_headers` (operator, max 25) for ad-hoc use; `data` domain only
+- **tools/ocr.py** — backend/agent/tools/ocr.py:1
+  - Bounded local OCR tools for selected external PDFs/images: `ocr_status` and `ocr_asset`; RapidOCR/ONNX Runtime is lazy-loaded and OCR is never part of broad archive reconnaissance
+- **services/ocr.py** — backend/services/ocr.py:1
+  - Local OCR service with image/PDF support, PDFium rendering, existing-text short-circuiting, page/DPI/file-size bounds, serialized OCR blocks, and no remote upload path
+- **tools/inventory_probe.py** — backend/agent/tools/inventory_probe.py:1
+  - Catalog search, asset inspection, table/document probes, and explicit PWLS/OSDU-status semantic resolution
+  - Bounded `stage_document_evidence` batches selected PDFs/documents into well-mapped reviewable evidence rows
+- **tools/inventory_recommendations.py** — backend/agent/tools/inventory_recommendations.py:1
+  - Proposed inventory load plans and persisted manifests; never executes source imports
+- **tools/inventory_briefing.py** — backend/agent/tools/inventory_briefing.py:1
+  - `build_inventory_briefing` / `get_inventory_briefing` for well-level coverage status, depth coverage, duplicate groups, document evidence, available measurements, and unmapped mnemonics
+- **tools/measurement_matrix.py** — backend/agent/tools/measurement_matrix.py:1
+  - `inventory_digital_logs` (header-only LAS/DLIS/LIS structure probe persisted per curve) and `build_measurement_matrix` (per-well measurement availability)
+- **services/digital_log_inventory.py** — backend/services/digital_log_inventory.py:1
+  - Header-only LAS/DLIS/LIS structure probe reusing the existing DLIS/LAS readers; returns one curve descriptor (mnemonic, unit, description, depth span, frame/logical-file provenance) per measurement channel and persists per-curve semantics
+- **services/measurement_matrix.py** — backend/services/measurement_matrix.py:1
+  - Deterministic per-well measurement availability matrix: resolved load-candidate measurements with formats, units, and per-unit depth envelopes, plus every unresolved source mnemonic (nothing hidden); no LLM or prompt inference
+- **services/inventory_briefing.py** — backend/services/inventory_briefing.py:1
+  - Deterministic well rollups with neutral coverage status, available measurements, unmapped mnemonics, depth ranges, curve evidence, duplicate counts, and PDF-derived candidates
+- **services/inventory_catalog.py** — backend/services/inventory_catalog.py:1
+  - Project-scoped source/asset/probe/manifest persistence and deterministic catalog search
+- **services/tabular_probe.py / document_probe.py** — bounded CSV/XLSX/Parquet and PDF/DOCX/TXT metadata probes
+  - Document probes now identify well candidates, classify formation-top/core/facies/pressure evidence, and stage reviewable candidate rows
+- **services/semantic_catalog.py** — backend/services/semantic_catalog.py:1
+  - PWLS-first inventory semantics; verified OSDU crosswalk rows are loaded by the pinned M27 sync, while missing references remain explicitly source-missing
+- **services/inventory_recommendations.py** — backend/services/inventory_recommendations.py:1
+  - Evidence-backed P1/P2/P3 recommendations and approval-neutral proposed manifests
+- **database/tables/tables_inventory.py** — backend/database/tables/tables_inventory.py:1
+  - Soft-deletable source, asset, semantic, table, document, duplicate, and manifest catalog tables
+  - Also stores staged document evidence (`inventory_document_candidates`) and persisted briefings (`inventory_briefings`)
+- **services/osdu_reference_data.py** — backend/services/osdu_reference_data.py:1
+  - Explicit pinned OSDU M27/v0.30.0 manifest download, checksum, reference-value import, and reviewed PWLS-to-OSDU main-family crosswalk seeding
+- **scripts/sync_osdu_reference_data.py** — backend/scripts/sync_osdu_reference_data.py:1
+  - Explicit project-database sync command; supports template-only import or namespace instantiation
+- **database/seed_pwls/measurement_pwls_seed.py** — internal ClastOS measurement vocabulary, each row mapping a ClastOS `internal_code` to a PWLS property and canonical unit; the resolver's PWLS bridge makes every mnemonic whose PWLS property matches resolve to that measurement. Extended with unambiguous PWLS-backed borehole quantities absent from ClastOS (count rate, array conductivity, EM phase shift, phase-shift resistivity, neutron capture cross-section, water holdup, penetration rate, hole deviation). QC/flag/generic properties are intentionally excluded
+- **database/seed_pwls/reviewed_aliases.py** — reviewed PWLS property-to-ClastOS mappings closing property-level gaps (caliper/photoelectric/density/shale/resistivity/temperature families); no raw mnemonic aliases are invented
+- **api/inventory_routes/catalog_route.py** — read-only catalog asset and manifest endpoints
+  - Read-only catalog, briefing, asset, and manifest endpoints
 - **tools/dlis.py** — backend/agent/tools/dlis.py:1
   - Read-only `inventory_dlis_holdings` (vault filenames plus caller well/family hints, per-well disposition `load_las_side` vs `load_dlis`; in `data` and `chat`) plus header-only `analyze_dlis` describe (logical files, frames, channel names, suggested frame; no channel bulk data; `data` only). No other DLIS parse tool exists
 - **services/dlis_inventory.py** — backend/services/dlis_inventory.py:1
@@ -394,6 +432,7 @@ Tables split into `backend/database/tables/`:
   - `parse_dlis_file` re-export plus `commit_dlis` (one frame → `Raw DLIS` dataset, `dataset_type DLIS`, well dedup, alias auto-measurement); `/load/analyze` and `/load/commit` route `.dlis`/`.lis` holdings through them
 - **services/skills/** — backend/services/skills/ (paths.py, registry.py)
   - Project `Skills/*.skill.md` discovery with seed-overridable roots (`backend/services/skills/seed/`, `$CLASTOS_SKILL_LIBRARY`, `<project>/Skills/`); project wins on id match. Tiny frontmatter parser, no new dependencies. Full catalog: docs/DB_INVESTIGATION_SKILLS.md
+  - Chained intake stage turns now carry only each stage's declared tools; tabular, OCR, semantic-resolution, search, and load-plan tools are available only to their owning stage.
 - **services/frontmatter.py** — backend/services/frontmatter.py:1
   - Shared flat frontmatter parser (`key: value`, `[a, b]` lists, `- item` lines) for skills and Markdown SOPs; no YAML dependency by design
 - **services/sops/** — SOPs steer skills via ordered `allowed_skills`: planner resolves each skill and blocks on unknown ids, missing `needs`, or misordered needs; execute returns skill steps as `guidance` results. SOPs are editable Markdown (`*.sop.md` frontmatter + notes) with `*.sop.json` kept for structured policies; seed steering SOPs `new-field-intake` (full chain) and `big-archive-intake` (bulk LAS spine) ship in `backend/services/sops/seed/`
@@ -777,8 +816,13 @@ Tables split into `backend/database/tables/`:
 ## Recovery Additions (2026-04-14)
 - **backend/database/seed_pwls.py** — PWLS seeding that prefers repo-root `PWLS/` bundle, falls back to legacy `backend/database/data/`, then to a built-in minimal subset
 - **backend/database/tables/tables_catalog.py** — Layer 0 catalog table creation plus legacy-column migration/backfill for recovered PWLS tables
-- **backend/services/measurement_resolver.py** — 5-step column-to-measurement resolver
+- **backend/services/measurement_resolver.py** — column-to-measurement resolver cascade: exact alias → normalized alias → PWLS bridge → token guess → synthetic-prefix strip (LFP_DT → DT, unit-gated) → description+unit match (phrase-match a human channel description, with slowness disambiguation and vendor synonyms, gated by a QC/tool blocklist and a unit-family check) → native PWLS identity (a real PWLS property with no curated code becomes a native ClastOS measurement keyed by the property slug; curated codes always win) → unresolved
+- **backend/database/seed_pwls/synthetic_prefix_map.py** — curated base-token → measurement map for synthetic-prefix mnemonic families (LFP_*), disambiguated by unit so PR (dimensionless) is a poisson ratio while PRESS (bar) is a pressure
+- **backend/services/digital_log_inventory.py** — also attaches PWLS acquiring-tool provenance to each persisted curve: a single bulk lookup over the asset's distinct mnemonics (`pwls_curve_tool_map` → `pwls_tools`: tool code, marketing name, generic type, logging method), surfaced as `pwls_tools` per well/measurement in the matrix
+- **backend/database/seed_pwls/native_concepts.py** — curated description-keyword → native-measurement concepts (word-boundary matched, unit-gated) for recurring channels with no PWLS property: flags (`*_FLAG`→`flag`), EM/CRIM resistivity attenuation & phase, drilling/mud/gas/ECD; plus mnemonic-pattern concepts (`RA*`→attenuation_resistivity, `RP*`→phase_shift_resistivity) for opaque composite tags. Returns a native ClastOS code (registered on first use)
 - **backend/services/unit_conversion.py** — measurement-aware unit normalization
+- **backend/services/well_inventory.py** — comprehensive per-well archive inventory: data categories (from the archive's directory taxonomy), resolved curve count/list, acquiring tools, evidence-based special-log detection, core/tops availability, documents/tables, depth coverage, and quality gaps. Data-bearing wells are the primary view; interpretation/document material is grouped into a clearly-labeled `analysis_queue` (available for optional PDF analysis and typed-record import) instead of being presented as loadable wells
+- **backend/services/facies_tops.py** — reads the machine-readable interpretation workbooks (`05.PETROPHYSICAL INTERPRETATION/*Facies*.xlsx`) into per-well depth-bounded facies/lithology intervals; the distinct interval boundaries are the depositional/lithologic tops. Surfaced as *available* typed interval data (staged, never committed), unlike the narrative+figure biostrat/formation-pressure PDFs which yield almost no structured tops
 - **backend/services/dataset_validation.py** — range validation using `curve_health_defaults`
 - **PWLS/** — checked-in PWLS vendor bundle (`companies.json`, `tools.json`, `curves.json`, `curvesByTool.json`, `properties.json`, `loggingMethods.json`, `toolClasses.json`) used by `backend/database/seed_pwls.py`
 - **backend/tests/test_catalog_table_migrations.py** — regression coverage for upgrading older PWLS catalog table shapes

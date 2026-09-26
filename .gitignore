@@ -69,3 +69,6 @@ htmlcov/
 
 # Build artifacts
 *.spec
+
+# Local external tool state (project ids, caches)
+.freebuff/

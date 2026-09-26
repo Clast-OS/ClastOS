@@ -4,7 +4,7 @@ name: Canonical load manifest
 track: readiness
 needs: [coverage-matrix]
 skip_when: A current canonical manifest with priorities and exceptions exists.
-uses_tools: []
+uses_tools: [build_inventory_load_plan, get_inventory_manifest]
 next: [catalog-publish, load-to-clastos]
 ---
 

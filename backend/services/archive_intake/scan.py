@@ -41,10 +41,14 @@ def scan_archive(root: str, cursor: int = 0, limit: int = PAGE_DEFAULT,
     wanted = {ext.lower().lstrip(".") for ext in (extensions or [])}
     rows: list[dict] = []
     histogram: dict[str, dict] = {}
+    ignored_files: list[str] = []
     total_bytes = 0
     for dirpath, dirnames, filenames in os.walk(resolved):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for name in filenames:
+            if name == ".DS_Store":
+                ignored_files.append(str(Path(dirpath, name).relative_to(resolved)))
+                continue
             ext = Path(name).suffix.lower().lstrip(".")
             if wanted and ext not in wanted:
                 continue
@@ -68,6 +72,7 @@ def scan_archive(root: str, cursor: int = 0, limit: int = PAGE_DEFAULT,
         "total_files": len(rows),
         "total_bytes": total_bytes,
         "histogram": histogram,
+        "ignored_files": ignored_files,
         "files": page,
         "next_cursor": following if following < len(rows) else None,
     }

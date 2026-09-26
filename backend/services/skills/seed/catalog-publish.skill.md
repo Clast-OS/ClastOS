@@ -4,7 +4,7 @@ name: Publish data catalog
 track: handoff
 needs: [load-manifest]
 skip_when: A current catalog with entry points, conventions, and caveats already exists.
-uses_tools: []
+uses_tools: [get_inventory_manifest]
 next: [load-to-clastos]
 ---
 

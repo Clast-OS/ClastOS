@@ -26,6 +26,7 @@ Four tracks. Each skill does one stage and names its handoff.
 | `curve-inventory` | One row per curve: family via `resolve_columns`, units, null, depth range, pct valid, usable flag | `las-headers` | No LAS and no staged tabular curves |
 | `dlis-channels` | Catalog DLIS channels into the same families; DLIS-only depth ranges | `db-recon` | No DLIS/LIS files |
 | `tabular-inventory` | Catalog CSV/XLSX (core, CPI, pressure, mudlog); classify tables, flag interpreted columns | `db-recon` | No tabular data |
+| `document-ocr` | OCR a selected scanned PDF/image locally with RapidOCR; preserve page evidence and limits | `db-recon` | No selected PDF/image needs text extraction |
 
 ### Track 3 — Readiness
 
@@ -34,6 +35,18 @@ Four tracks. Each skill does one stage and names its handoff.
 | `coverage-matrix` | Well-by-family matrix, 0–100% completeness per target use, per-well blockers | `curve-inventory` | A current coverage matrix exists |
 | `load-manifest` | One canonical file per path with P1/P2/P3 priorities plus an exceptions list | `coverage-matrix` | A current manifest exists |
 | `interp-context` | Tops, mudlogs, zonation, coordinates, and the numbered caveat list | `coverage-matrix` | No interpretation context in the archive |
+
+The `inventory_digital_logs` tool is the systematic measurement source for LAS/DLIS/LIS. It reads file structure only (LAS `~C` header lines; DLIS logical-file/frame/channel dictionaries via the existing header-only reader) and persists one semantic row per measurement channel with its mnemonic, unit, description, depth span, and frame provenance. Index channels (DEPT/TDEP/time) are the axis, not measurements. Nothing is inferred from a user prompt or an LLM.
+
+When a mnemonic does not resolve through the PWLS cascade, the resolver falls back to a deterministic **description+unit** match: it phrase-matches the channel's human description (LAS curve description or DLIS `long_name`) against the PWLS measurement vocabulary, and only accepts it when the description names exactly one known measurement, is not a QC/flag/tool channel (samples, quality, uncertainty, ratio, waveform, tool, detector, …), and the observed unit is compatible with the candidate's canonical unit. This is why mnemonics like `CCL` ("Casing Collar Locator") and `U` ("Volumetric Photoelectric Factor") resolve, while QC channels like `TICK_GR` ("ARC Gamma Ray Samples") correctly stay unmapped. Mappings made this way are tagged `description_match` in `inventory_semantics.mapping_method` so they can be audited or excluded.
+
+If a channel resolves to a real PWLS property but ClastOS has no curated measurement for it, the property is **incorporated as a native ClastOS measurement** keyed by the property slug (`"count rate"` → `count_rate`, `"data presence flag"` → `data_presence_flag`) — there is no `pwls_` namespace. The inventory layer registers each such code in `measurement_pwls_map` (`source='pwls_native'`), so it becomes a first-class measurement and the normal PWLS bridge resolves it directly on later runs. Curated codes always take precedence, so this only gives an identity to channels that would otherwise be unmapped — it never relabels a known measurement, and a QC channel like `TICK_GR` becomes `data_presence_flag` (its real property) rather than `gamma_ray`.
+
+The `build_measurement_matrix` tool is the per-well measurement availability answer: for each well it lists every resolved load-candidate measurement with the formats that provide it, observed units, and per-unit depth envelopes, and it lists every source mnemonic that did **not** resolve (so nothing is hidden). Use it to answer "which measurements can I load to this well, and from where" before choosing files.
+
+The `build_inventory_briefing` tool is the user-facing handoff after Track 2. It groups catalog evidence by well, reports neutral coverage states (`measurement_coverage_present`, `measurement_coverage_unresolved`, `needs_review`, or `reference_only`), shows available measurements and unmapped mnemonics, depth ranges, duplicate groups, and staged PDF evidence candidates. It is a read-only briefing; it does not create a load plan or write project data.
+
+Document candidates carry the detected well, page, source path, candidate type, and evidence text. They remain reviewable staging records until a later approval step converts them into typed project records.
 
 ### Track 4 — Handoff
 
@@ -60,6 +73,8 @@ The agent picks the entry skill from `skip_when` clauses: first skill whose
 3. The catalog is the contract. If a future session needs something unreachable from `catalog.json`, extend the catalog instead of working around it.
 4. Caveats ship as data inside the catalog, never as chat-only warnings.
 5. Alias learning and import commits stay approval-gated per the existing import pipeline.
+6. Reconnaissance persists a project-scoped catalog; later skills search that catalog instead of rescanning the archive.
+7. OSDU identifiers remain absent until a pinned reference-data source is reviewed; PWLS and source evidence remain available.
 
 ## The project skill folder
 

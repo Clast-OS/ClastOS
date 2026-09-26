@@ -19,6 +19,9 @@ from database.connection import get_db
 from services.archive_intake.las_sweep import sweep_las_headlines
 from services.archive_intake.scan import hash_files, resolve_root, scan_archive
 from services.curve_family import resolve_family
+from services.inventory_catalog import persist_duplicates, persist_scan
+from services.inventory_catalog import persist_probe
+from services.semantic_catalog import persist_named_semantics
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +126,8 @@ def _public(session: dict) -> dict:
 def _survey(root: str, session_id: str, phase) -> dict:
     scan = scan_archive(root, limit=100000)
     files = scan["files"]
+    with get_db.locked_connection() as conn:
+        catalog_result = persist_scan(conn, root, files, complete=scan["next_cursor"] is None)
     data_files = [row["path"] for row in files if row["ext"] in DATA_EXTS]
     phase(session_id, f"hashing {len(data_files)} data files")
     # Survey-grade dedup: full MD5 under 5MB, head/tail sample above.
@@ -132,12 +137,28 @@ def _survey(root: str, session_id: str, phase) -> dict:
         if row.get("md5"):
             by_digest.setdefault(row["md5"], []).append(row["path"])
     duplicates = [
-        {"md5": digest, "files": len(members), "examples": members[:3]}
+        {"md5": digest, "files": len(members), "examples": members[:3], "members": members}
         for digest, members in by_digest.items() if len(members) > 1
     ]
+    with get_db.locked_connection() as conn:
+        catalog_duplicates = persist_duplicates(conn, catalog_result["source_id"], duplicates)
     las_files = [row["path"] for row in files if row["ext"] in LAS_EXTS]
     phase(session_id, f"sweeping {len(las_files)} LAS headers")
     swept = sweep_las_headlines(root, las_files)["files"]
+    with get_db.locked_connection() as conn:
+        for row in swept:
+            asset = conn.execute(
+                "SELECT asset_id FROM inventory_assets WHERE source_id = ? AND relative_path = ? AND is_active = TRUE",
+                [catalog_result["source_id"], row["path"]],
+            ).fetchone()
+            if not asset:
+                continue
+            probe = {"status": "probed", **{key: value for key, value in row.items() if key != "path"}}
+            persist_probe(conn, asset[0], probe)
+            if "error" not in row:
+                persist_named_semantics(conn, asset[0], row.get("mnemonics", []), dataset_type="las",
+                                       depth_from=row.get("start"), depth_to=row.get("stop"),
+                                       depth_unit=row.get("unit"))
     wells = _aggregate(files, swept)
     return {
         "root": root,
@@ -149,6 +170,8 @@ def _survey(root: str, session_id: str, phase) -> dict:
         "duplicates": duplicates[:5],
         "las_swept": len([row for row in swept if "error" not in row]),
         "las_errors": len([row for row in swept if "error" in row]),
+        "duplicate_assets": catalog_duplicates,
+        "catalog": catalog_result,
     }
 
 

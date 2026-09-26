@@ -14,11 +14,12 @@ from database.tables import (
     create_workflows_table, create_canvas_documents_table,
     create_workflow_instances_table, create_workflow_executions_table,
     create_workflow_runs_table, create_workflow_run_records_table, create_catalog_tables,
+    create_inventory_tables,
     create_import_wizard_tables, seed_null_values, seed_curve_ranges,
     seed_display_defaults, seed_critical_aliases,
     create_zone_tables,
 )
-from database.seed_pwls import seed_internal_vocabulary, seed_pwls_catalog
+from database.seed_pwls import seed_internal_vocabulary, seed_pwls_catalog, seed_reviewed_aliases
 
 
 def init_schema(
@@ -72,6 +73,7 @@ def init_schema(
     # Layer 0 / Layer 1 — semantic backbone + ImportWizard schema
     create_catalog_tables(conn)
     create_import_wizard_tables(conn)
+    create_inventory_tables(conn)
 
     # Zone System
     create_zone_tables(conn)
@@ -85,6 +87,7 @@ def init_schema(
     # PWLS-backed semantic backbone
     if not lightweight:
         seed_pwls_catalog(conn)
+        seed_reviewed_aliases(conn)
     seed_internal_vocabulary(conn)
 
 

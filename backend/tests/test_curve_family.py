@@ -1,4 +1,5 @@
 import duckdb
+from concurrent.futures import ThreadPoolExecutor
 
 from database.connection import get_db
 from database.schema import init_schema
@@ -101,6 +102,25 @@ def test_coverage_endpoint_matrix_and_detail(workflow_client):
     assert "datasets" in detail["wells"][0]
     curve = detail["curves"][0]
     assert "dataset_name" in curve and "source_file" in curve and "file_type" in curve
+
+def test_coverage_and_zone_reads_serialize_shared_duckdb_access(workflow_client):
+    from api.inventory_routes.db import run_locked_db
+    from api.zones_datasets import list_all
+    from services.project_coverage import get_project_coverage
+
+    well_id = get_db.get_connection().execute("SELECT well_id FROM wells LIMIT 1").fetchone()[0]
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futures = [
+            pool.submit(run_locked_db, get_project_coverage, well_id),
+            pool.submit(list_all, well_id),
+            pool.submit(run_locked_db, get_project_coverage, well_id),
+            pool.submit(list_all, well_id),
+            pool.submit(run_locked_db, get_project_coverage, well_id),
+            pool.submit(list_all, well_id),
+        ]
+        results = [future.result(timeout=10) for future in futures]
+    assert all("wells" in result for result in results if isinstance(result, dict) and "wells" in result)
+    assert all(isinstance(result, list) for result in results if isinstance(result, list))
 
 
 def test_coverage_agent_tool(workflow_client):

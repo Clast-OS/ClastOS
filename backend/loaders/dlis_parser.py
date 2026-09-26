@@ -152,6 +152,25 @@ def _header_number(value: Any) -> float | None:
         return None
 
 
+def _channel_tool(channel: Any) -> str | None:
+    """Name of the tool that acquired this channel, from the file itself.
+
+    `Channel.source` is the DLIS TOOL object (e.g. ECO6, SYSTEM, MWD_10) —
+    per-run acquisition evidence, unlike the mnemonic→tool dictionary used
+    downstream as a fallback. Never raises: exotic files may lack it or
+    carry broken tool links.
+    """
+    try:
+        source = getattr(channel, "source", None)
+        if source is None:
+            return None
+        name = getattr(source, "name", None) or getattr(source, "generic_name", None)
+        text = str(name or "").strip()
+        return text or None
+    except Exception:
+        return None
+
+
 def _describe_frame_header(frame: Any) -> dict[str, Any]:
     """Frame structure without channel data: names, units, index span.
 
@@ -164,6 +183,7 @@ def _describe_frame_header(frame: Any) -> dict[str, Any]:
             "name": str(getattr(channel, "name", "") or ""),
             "unit": str(getattr(channel, "units", "") or ""),
             "description": str(getattr(channel, "long_name", "") or ""),
+            "tool": _channel_tool(channel),
         })
     index_channel = getattr(frame, "index", None)
     index_unit = ""

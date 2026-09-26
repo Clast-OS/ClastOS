@@ -4,7 +4,7 @@ name: Tabular data survey
 track: inventory
 needs: [db-recon]
 skip_when: The archive holds no CSV/XLSX tabular data (core, CPI, pressure, mudlog).
-uses_tools: []
+uses_tools: [search_inventory, probe_table, resolve_inventory_semantics]
 next: [coverage-matrix, interp-context]
 ---
 

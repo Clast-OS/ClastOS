@@ -2,7 +2,7 @@
 id: new-field-intake
 aliases: [/new field, /intake]
 intent: investigate_new_database
-allowed_skills: [db-recon, db-dedup, db-reconcile-trees, las-headers, curve-inventory, dlis-channels, tabular-inventory, coverage-matrix, load-manifest, interp-context, catalog-publish, load-to-clastos]
+allowed_skills: [db-recon, db-dedup, db-reconcile-trees, las-headers, curve-inventory, dlis-channels, tabular-inventory, document-ocr, coverage-matrix, load-manifest, interp-context, catalog-publish, load-to-clastos]
 ---
 
 # New field intake

@@ -77,11 +77,11 @@ async def get_meta(path: str) -> Dict[str, Any]:
 
 @router.get("/wells")
 async def get_wells() -> Dict[str, Any]:
-    conn = get_db.get_connection()
-    project = get_project_id_and_name(conn)
-    return {
-        "status": "success",
-        "project_id": project[0] if project else None,
-        "wells": get_wells_with_datasets(conn),
-        "workflows": list_saved_workflows() if project else [],
-    }
+    with get_db.locked_connection() as conn:
+        project = get_project_id_and_name(conn)
+        return {
+            "status": "success",
+            "project_id": project[0] if project else None,
+            "wells": get_wells_with_datasets(conn),
+            "workflows": list_saved_workflows() if project else [],
+        }
