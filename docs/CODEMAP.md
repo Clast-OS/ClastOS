@@ -2,7 +2,7 @@
 # ClastOS — Codebase Map
 **Generated:** 2026-03-28
 **Updated:** 2026-05-06 (user-node endpoint overrides)
-**Status:** Current — 100% file length compliance (80-line rule, all new files)
+**Status:** Snapshot — file-size guidance lives in AGENTS.md (120/200 lines), not the 80-line rule previously claimed here.
 
 ## Backend API Endpoints
 ### Auth
@@ -681,8 +681,8 @@ Tables split into `backend/database/tables/`:
 - **formatWorkflowConnection.ts** — connection label formatter
 
 ### Connection & Validation
-- **connectionValidator.ts** — typed edge validation
-- **connectionValidator.test.ts** — validation tests
+- **features/workflow/editor/connectionValidator.ts** — structural port-type validation (`curve_float`, `scope`, …; not PWLS quantity types)
+- **features/workflow/editor/connectionValidator.test.ts** — validation tests
 
 ### Node Registry
 - **nodes/index.ts** — active node registry; exposes `Scope (Oracle)`, `Vshale`, `Principal Component Analysis`, `Cluster Analysis`, `Crossplot`, `Pickett Plot`, and generic `user_node:{id}` draft registrations while filtering legacy plot-backed workflow nodes
@@ -906,7 +906,7 @@ Tables split into `backend/database/tables/`:
 - **EPSGDropdown.tsx** — EpsgDropdownPanel.tsx, EpsgRow.tsx, EpsgSearchList.tsx, epsgDropdownLogic.ts
 - **Other** — AppShell.tsx (current live shell; mounts `TopActions` and the visible `AgentPanel`), TopActions.tsx (current visible top-right purple agent button), NewProjectPanel.tsx, ProjectsHomeSetup.tsx, UnitSystemToggle.tsx
 - **Hooks** — useDockResize.ts, useNewProjectForm.ts
-- **App startup** — `useAppInitialization.ts` now always lands on the welcome/open-project flow on startup; it no longer auto-restores the last `currentProjectPath` in the renderer (`src/renderer/hooks/useAppInitialization.ts:8`)
+- **App startup** — `useAppInitialization.ts` restores the stored `currentProjectPath` once at startup (ProductBible D-070 holds); canvas state resets when no project is open (`src/renderer/hooks/useAppInitialization.ts:8`)
 - **App loading gate** — `App.tsx` shows a restoring-session screen while project re-open is in progress (`src/renderer/App.tsx:11`)
 
 ## Petrophysics Equations (backend/petrophysics/equations/vshale/)
@@ -1110,7 +1110,7 @@ Tables split into `backend/database/tables/`:
 - **shared/__tests__/selectionStore.test.ts** — Selection store
 - **stores/workflowStore.test.ts** — Workflow defaults, ordering, sizing
 - **views/WorkflowView.test.tsx** — Workflow view render
-- **workflow/connectionValidator.test.ts** — Connection validation
+- **features/workflow/editor/connectionValidator.test.ts** — Connection validation
 - **workflow/nodes/index.test.ts** — Node registry
 - **workflow/buildScopePreview.test.ts** — Scope preview
 - **workflow/formatWorkflowConnection.test.ts** — Connection formatting

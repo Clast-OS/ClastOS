@@ -103,7 +103,8 @@ backend code. Treat this section as authoritative for new work.
 Frontend:
 - `src/main/` contains Electron main-process code.
 - `src/renderer/features/` contains feature domains such as `app`, `agent`,
-  `canvas`, `canvas-engine`, `crossplot`, `import-wizard`,
+  `canvas`, `canvas-1.0`, `canvas-engine`, `crossplot`, `data-coverage`,
+  `histogram`, `import-wizard`, `inventory-intent`, `loading`,
   `project-browser`, `user-nodes`, `wellCanvas`, and `workflow`.
 - `src/renderer/shared/` contains shared stores, events, and common types.
 - `src/renderer/stores/` contains cross-feature stores and store slices.
@@ -120,6 +121,11 @@ Backend:
   manifests, validation, execution, and runtime behavior.
 - `backend/agent/` is a first-class subsystem for chat, approvals, providers,
   tool runtime, and thread state.
+- `backend/ontology/` is a first-class subsystem for the project-scoped
+  object/link/search facade, the nested inventory view, and project
+  resolution. Other subsystems consume its public facade, not raw SQL.
+- `backend/services/intents/` owns the inventory-intent contract plus
+  project `<project>/Intents/*.intent.json` documents (project-over-seed).
 - `backend/database/` contains schema, connection helpers, tables, and project
   entity helpers.
 - `backend/petrophysics/` contains pure or mostly pure interpretation logic,
@@ -151,6 +157,11 @@ Backend:
 
 6. Update `docs/CODEMAP.md` when adding, removing, or renaming API endpoints,
    stores, major services, workflow nodes, agent tools, or database tables.
+
+7. Project-scoped reads go through `backend/ontology/` (object/link/search
+   facade, `views.inventory_wells` for the well tree). Do not add new
+   unscoped `SELECT … FROM wells` paths; conn-only callers resolve the
+   project with `ontology.resolve_project_id`.
 
 ### Backend Import Direction
 
@@ -187,7 +198,8 @@ Rules:
 
 ## File Size and Composition Rules
 
-Favor cohesion over arbitrary line counts.
+Favor cohesion over arbitrary line counts. This section supersedes the
+"80-line rule" previously claimed in `docs/CODEMAP.md`.
 
 Guidelines:
 - Prefer under 120 lines for simple components, hooks, helper modules, and
@@ -217,12 +229,18 @@ Composition rules:
 - Curves attach to wells through datasets only. Never directly.
 - `curve_data` has exactly seven columns:
   `curve_id, depth, depth_original, value, value_original, unit_original,
-  quality_flag`
+  quality_flag`. `value`/`value_original` are nullable by design: the null
+  pipeline stores NaN nulls as NULL flagged via `quality_flag`.
 - `audit_log` is append-only. Never `UPDATE` or `DELETE` it.
 - All IDs are UUIDs. Never introduce integer auto-increment IDs for domain
   entities.
 - Every user-created table should support soft deletion with `is_active`
   unless the table is explicitly append-only.
+- `vault_files` carries `project_id` (stamped on write, backfilled on open).
+  `formation_tops` and `zone_datasets` carry no `project_id`; scope is
+  always through the `wells` join.
+- Zone datasets/slots are a known gap: hard-deleted, no `is_active` yet.
+  New zone work must not extend hard deletion; the backfill is tracked work.
 
 When changing schema or persistence logic, inspect nearby tests first.
 
@@ -254,7 +272,9 @@ When changing schema or persistence logic, inspect nearby tests first.
 - No apply buttons for ordinary parameter changes. Changes should render live
   unless the action is destructive, long-running, or explicitly confirmatory.
 - Preserve the current toolbar information architecture. Do not add or remove
-  top-level toolbar actions casually.
+  top-level toolbar actions casually. The live baseline is the `TopNav` plot
+  menu plus Workflow / User Nodes / Dashboard entries with the purple agent
+  affordance in `TopActions`; treat that as the architecture to preserve.
 - Depth track is always leftmost. Do not make it deletable or reorderable.
 - Agent output is always `#8B5CF6`. Never use that color for non-agent output.
 - Interface text uses Inter. Numerical/data values use JetBrains Mono.
@@ -279,6 +299,9 @@ for theme tokens, global typography, and third-party library overrides.
 - Prefer skeletons, committed-state placeholders, or inline status over
   spinners where the existing UX already follows that pattern.
 - Error states shown to users must be plain English.
+- Background persistence must never retry non-retryable errors. A 4xx fails
+  once and stays dirty; a lost backend session heals exactly once via project
+  re-open, then stops. Never build an unbounded retry loop.
 - Database boundary code should catch and translate failures into typed errors
   or plain-English API responses. Do not leak raw internal exceptions to users.
 - Python function signatures should have type hints.
@@ -371,6 +394,9 @@ and cleanup is safe.
 - Every new DuckDB persistence behavior should have integration coverage.
 - Every user-visible UI change should add or update frontend tests when the
   surrounding feature already has a test harness.
+- Pixi rendering changes need a regression test that constructs real Pixi
+  objects under the shared canvas-2d stub: raw `var()` theme tokens must
+  never reach Pixi (resolve through `resolvePixiColor`/`hexToTint` first).
 - Test files should stay near the code they cover when practical.
 - Do not stop at “typechecks pass” if behavior changed.
 

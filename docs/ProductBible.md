@@ -29,6 +29,9 @@
 | 018 | March 2026 | Crossplot GPU rendering spec — Arrow IPC, FBO picking, 7-pass pipeline, SPLOM, rock physics plots, SLAs | D-173 to D-182 |
 | 019 | March 2026 | Semantic color system, well similarity search, T-SNE fingerprinting, well groups | D-183 to D-187 |
 | 020 | March 2026 | Dual Y-axis, core overlay, point appearance, color themes, linked views, UX designer integration | D-188 to D-191 |
+| 021 | September 2026 | Project-scoped ontology layer, nested inventory view, legacy tree removal, vault project scoping | D-192, D-195 |
+| 022 | September 2026 | Inventory intents, resolver identity guarantees, agent handoff, Pixi theme-token crash fixes | — |
+| 023 | September 2026 | Canvas save-loop and close-session hardening, docs reality pass | D-193, D-194, D-196, D-197 |
 
 ---
 
@@ -96,6 +99,9 @@ The Project — a self-contained folder on the local or network filesystem.
     /exports/
     /reports/
     /plugins/
+    /Intents/               <- user-authored scope documents (*.intent.json)
+    /Skills/                <- project procedure playbooks (override seeds)
+    /UserNodes/             <- project user-node contracts (*.node.json)
 ```
 
 ### 2.2 Three-Layer Architecture
@@ -205,8 +211,8 @@ The software never executes anything it did not explicitly build.
 | D-079 | DuckDB is hot cache. Parquet is recovery layer. Auto re-hydrates if deleted. |
 | D-083 | Plugin contract: read-only vault, API-only DuckDB writes, isolated process |
 | D-084 | Multi-user detection: warn and offer read-only when project already open |
-| D-086 | File lock system: project.lock with username, machine, timestamp, heartbeat |
-| D-087 | Stale lock: heartbeat > 5 minutes = stale, another user may take ownership |
+| D-086 | File lock written at creation; heartbeat loop, stale takeover, and deletion on close are unimplemented |
+| D-087 | Stale-lock rule specified (> 5 min = abandonable); no enforcement yet |
 | D-092 | ClastOS Server (PostgreSQL, true concurrent writes) deferred to enterprise tier |
 | D-093 | Project name is ClastOS — from "clast" (rock fragment, building block of sedimentary geology) + OS (operating system) |
 
@@ -378,8 +384,8 @@ Project -> Well -> Dataset -> Curve -> Formation Top -> Workflow
 | curve_id | TEXT | YES | FK -> curves |
 | depth | REAL | YES | In project unit system |
 | depth_original | REAL | YES | As loaded from file |
-| value | REAL | YES | In project unit system |
-| value_original | REAL | YES | As loaded from file |
+| value | REAL | YES, nullable | In project unit system; NULL by design for NaN nulls (flagged via `quality_flag`) |
+| value_original | REAL | YES, nullable | As loaded from file; NULL by design for NaN nulls |
 | unit_original | TEXT | YES | 'ft' or 'm' — unit of original file |
 | quality_flag | INTEGER | YES | 0=good 1=suspect 2=bad 3=missing 4=interpolated |
 
@@ -399,9 +405,11 @@ PWLS JSON synced from github.com/OSdu/PWLS on app update.
 |---|---|---|---|
 | alias_id | TEXT | YES | UUID |
 | original_name | TEXT | YES | As found in file e.g. "GR_EDTC", "GAMMA" |
+| mnemonic | TEXT | NO | Normalized lookup key (defaults to `original_name`) |
 | standard_mnemonic | TEXT | YES | e.g. "GR" |
 | pwls_property_id | TEXT | NO | PWLS property ID if sourced from PWLS |
 | pwls_tool_class | TEXT | NO | PWLS tool class e.g. "Gamma Ray" |
+| quantity_type | TEXT | NO | Canonical measurement family for scope matching |
 | confidence | TEXT | YES | high / medium / low |
 | source | TEXT | YES | pwls / user_defined / community / file_declared |
 | pwls_version | TEXT | NO | PWLS version this entry was synced from |
@@ -485,25 +493,41 @@ No phantom null rows are inserted — gaps are stored here instead.
 
 ---
 
+#### `zone_datasets` / `zone_slots` / `zone_edit_journal`
+Named zonations per well with depth-bounded slots. Scope is always through
+the `wells` join — no `project_id`. Known gap (D-197): hard-deleted, no
+`is_active` yet; new zone work must not extend hard deletion.
+
+| Table | Key fields |
+|---|---|
+| `zone_datasets` | `id` UUID, `well_id` FK, `name`, `kind`, `envelope_top_md`, `envelope_base_md` |
+| `zone_slots` | `id` UUID, `dataset_id` FK, `parent_slot_id` nullable, `ord`, `top_md`, `base_md`, `zone_name` nullable |
+| `zone_edit_journal` | append-only edit log per dataset |
+
+---
+
 #### `formation_tops` (D-131)
 Formation top picks per well. The fundamental unit of stratigraphic interpretation.
+Scope is always through the `wells` join — this table carries no `project_id`.
 
 | Field | Type | Req | Notes |
 |---|---|---|---|
 | top_id | TEXT | YES | UUID |
 | well_id | TEXT | YES | FK -> wells |
-| project_id | TEXT | YES | FK -> projects |
 | formation_name | TEXT | YES | e.g. "Brent", "Statfjord", "Top Triassic" |
-| depth_md | REAL | YES | Measured depth in project unit system |
-| depth_tvd | REAL | NO | True vertical depth, computed from deviation |
-| depth_md_original | REAL | YES | As loaded, before unit conversion |
-| depth_uncertainty | REAL | NO | +/- meters |
-| confidence | TEXT | YES | high / medium / low |
-| source | TEXT | YES | manual / agent / imported_csv / imported_las |
-| interpreted_by | TEXT | YES | FK -> users |
-| interpretation_date | TIMESTAMP | YES | |
-| color_hex | TEXT | NO | Display color override per formation |
+| top_depth_md | REAL | YES | Measured depth in project unit system |
+| top_depth_tvd | REAL | NO | True vertical depth, computed from deviation |
+| base_depth_md | REAL | NO | Base of the interval, if known |
+| base_depth_tvd | REAL | NO | True vertical depth of the base |
+| group_name | TEXT | NO | Stratigraphic group |
+| age | TEXT | NO | Geologic age |
+| lithology | TEXT | NO | Dominant lithology |
+| interpreter | TEXT | YES | FK -> users |
+| interpretation_date | DATE | YES | |
+| confidence | TEXT | NO | high / medium / low |
+| method | TEXT | NO | log_correlation / seismic_tie / biostratigraphy |
 | notes | TEXT | NO | |
+| version_number | INTEGER | YES | Versioned, never deleted |
 | is_active | BOOLEAN | YES | Soft delete |
 
 **Import rule:** CSV import maps columns by header name.
@@ -515,21 +539,19 @@ Duplicate detection: same formation_name + depth within 0.5m = warn user.
 
 #### `canvas_documents` (D-124, D-125)
 Persistent Well Canvas configurations. One canvas = one named document.
+Global scope and template fields (D-139/D-140) are specified but not yet
+implemented — every document is project-scoped today.
 
 | Field | Type | Req | Notes |
 |---|---|---|---|
 | canvas_id | TEXT | YES | UUID |
 | project_id | TEXT | YES | FK -> projects |
-| well_id | TEXT | NO | If canvas is well-scoped |
 | name | TEXT | YES | User-chosen e.g. "Triple Combo", "Resistivity Study" |
 | canvas_json | TEXT | YES | Full serialized Canvas object (Panel/Track/Curve config) |
-| scope | TEXT | YES | project / global — see D-139 |
-| template_only | BOOLEAN | YES | If true: layout only, no curve data references |
-| thumbnail_b64 | TEXT | NO | Small PNG preview for template picker |
 | created_by | TEXT | YES | FK -> users |
 | created_at | TIMESTAMP | YES | |
 | updated_at | TIMESTAMP | YES | |
-| last_viewport_json | TEXT | NO | Saves scroll position and zoom per canvas |
+| is_active | BOOLEAN | YES | Soft delete |
 
 ---
 
@@ -594,34 +616,11 @@ Audit trail for every workflow run. Immutable after creation.
 
 ---
 
-#### `formation_tops`
-| Field | Type | Req | Notes |
-|---|---|---|---|
-| top_id | TEXT | YES | UUID |
-| well_id | TEXT | YES | FK -> wells |
-| formation_name | TEXT | YES | |
-| top_depth_md | REAL | YES | In project unit system |
-| top_depth_tvd | REAL | NO | In project unit system |
-| base_depth_md | REAL | NO | In project unit system |
-| base_depth_tvd | REAL | NO | In project unit system |
-| group_name | TEXT | NO | |
-| age | TEXT | NO | |
-| lithology | TEXT | NO | |
-| interpreter | TEXT | YES | FK -> users |
-| interpretation_date | DATE | YES | |
-| confidence | TEXT | NO | high/medium/low |
-| method | TEXT | NO | log_correlation/seismic_tie/biostratigraphy |
-| notes | TEXT | NO | |
-| version_number | INTEGER | YES | Versioned, never deleted |
-| is_active | BOOLEAN | YES | |
-
----
-
 #### `vault_files`
 | Field | Type | Req | Notes |
 |---|---|---|---|
 | file_id | TEXT | YES | UUID |
-| well_id | TEXT | NO | Nullable |
+| project_id | TEXT | NO | FK -> projects. Stamped on write, backfilled on open (D-192) |
 | file_name | TEXT | YES | |
 | file_path | TEXT | YES | Relative path within vault |
 | file_type | TEXT | YES | las/dlis/ascii/excel/pdf/witsml/other |
@@ -1037,10 +1036,9 @@ Interactive:
 Agent purple survives both themes unchanged. Non-negotiable.
 
 #### Default Curve Colors
-```
-GR:    #22C55E   RHOB:  #EF4444   NPHI:  #3B82F6
-RT:    #F59E0B   DT:    #A855F7   CALI:  #6B7280
-SP:    #EC4899   PE:    #14B8A6
+Superseded by Part 14 (D-117): the family palettes there are authoritative.
+Retained themes from this section: N-D crossover fill `#FCD34D` at 40%
+opacity, agent purple `#8B5CF6` locked across themes.
 ```
 N-D crossover fill: #FCD34D at 40% opacity.
 
@@ -1085,11 +1083,14 @@ Three modes: Default / Compact / Expanded.
 Affects chrome only — never the log display canvas.
 
 ### 6.6 The Command Palette
-- Trigger: / or Cmd+K from anywhere. Opens in under 50ms. No transition.
-- Fuzzy matching: "nph" finds "NPHI", "top cret" finds "Top Cretaceous"
-- Recent items shown immediately on open
-- Mixed typography: system labels in Inter, data values in JetBrains Mono
-- Multi-step commands prompt inline — never open a new dialog
+Deferred as specified below. The live substitute is slash commands
+(`/wells`, `/well <name>`, `/dataset <name>`, `/skill <id>`, SOP triggers):
+typed anywhere the agent listens, resolved against the open project, with
+approval-gated tools behind every write. The full palette — fuzzy search
+across commands, views, wells, curves, workflows, nodes, tops, and templates
+plus natural-language AI mode — remains the target. Design constraints
+(sub-50ms open, mixed Inter/JetBrains Mono typography, inline multi-step
+prompts, no dialogs) still apply when it is built.
 
 ### 6.7 The Agent Interface
 
@@ -1103,10 +1104,12 @@ When the agent proposes a change to log data:
 - User sees before, after, and reason simultaneously without opening anything
 
 #### The Agent Bar
-Persistent at bottom of every panel. Collapsed by default.
-Expands upward on use. Never a new window. Always in context.
-Agent output always prefixed with dot in agent purple.
-Every response ends with specific executable suggested actions.
+Superseded: the agent lives in the right-dock `AgentPanel` (purple toolbar
+affordance), not a bottom bar. What survives from this section: agent output
+in purple, every response ending with executable suggested actions, and the
+accept/reject/modify philosophy — enforced today through tool-approval cards
+and the deferred-approval queue rather than in-canvas proposal cards. The
+scan-line Ghost overlay itself is deferred.
 
 #### Agent Confidence
 ```
@@ -1117,8 +1120,10 @@ One dot two empty  = Low — treat as hypothesis
 Never a percentage.
 
 ### 6.8 The Side Panel
-Five tabs: W (Wells) · C (Curves) · T (Templates) · F (Formations) · H (History)
-Default: collapsed to icons. Expands on hover or click.
+Live shape: the `ProjectBrowserDock` hosts Explorer / Palette / Zones /
+Inventory tabs (Inventory = intent authoring). The five-tab W·C·T·F·H
+collapse-to-icons scheme below remains a valid target but is not what ships.
+Default: dock visible; content follows the active workspace tab.
 
 ### 6.9 Multi-User UI Elements (Phase 2)
 - **Presence in status bar:** small colored avatars showing who else has project open
@@ -1148,11 +1153,11 @@ Default: collapsed to icons. Expands on hover or click.
 | D-049 | Proportional = interface. Monospace = data. Always. |
 | D-050 | 4px grid |
 | D-051 | Three density modes. Chrome only. |
-| D-052 | Command palette: / or Cmd+K, under 50ms, no transition |
-| D-053 | Agent bar persistent at panel bottom, collapsed by default |
+| D-052 | Command palette specified; live substitute is slash commands (deferred) |
+| D-053 | Agent surface is the right-dock panel with approval cards (bar deferred) |
 | D-054 | Agent proposals on log display in purple, accept/reject in place |
 | D-055 | Agent confidence: three-dot indicator, never percentage |
-| D-056 | Side panel: five tabs, collapses to icons, default collapsed |
+| D-056 | Side panel: dock with Explorer / Palette / Zones / Inventory (5-tab scheme deferred) |
 | D-057 | Border radius: 6px |
 | D-058 | Transitions: 120ms ease-out. Command palette: instant. |
 | D-059 | Icons: Lucide only, outlined |
@@ -1181,7 +1186,11 @@ Shell 3 — Work Shell         the five petrophysics work surfaces
   Part of the enterprise tier. User logs in once per session.
 - Role assigned per project per user by the project Admin.
 
-### 7.3 Five Top-Level Views
+### 7.3 Views
+
+Live shape is a FlexLayout workspace of plots (Well Canvas, crossplot,
+histogram, workflow, settings, coverage) rather than five fixed views. The
+table below is the target information architecture, not the current layout.
 
 | View | Shortcut | Purpose |
 |---|---|---|
@@ -1195,7 +1204,8 @@ Shell 3 — Work Shell         the five petrophysics work surfaces
 **Step 0:** Full-screen dark splash. Logo + "Loading..." + progress bar. Under 2 seconds.
 **Step 1:** Welcome screen — four options: New Project / Open Project / Sample Data / Demo
 **Step 2:** New project — four fields: name, location, coordinate system, depth unit
-**Step 3:** Sample data — 5 real wells pre-loaded, four-tooltip guided tour
+**Step 3:** Sample data — deferred. The welcome screen carries a disabled
+Sample Data card; no wells ship and no guided tour runs yet.
 
 Auto-load: on subsequent launches, opens last project directly. No welcome screen.
 Entire window is a valid drop target when a project is open.
@@ -1212,7 +1222,7 @@ PROJECT -> IDLE (project closed)
 | Layer | Technology | Notes |
 |---|---|---|
 | UI framework | Electron + React + TypeScript | Phase 1 and 2. Tauri eval at Phase 3 start. |
-| Component library | shadcn/ui | Command palette, agent bar, side panel |
+| Component library | Tailwind CSS + custom theme tokens | No component library (AGENTS.md): command palette, agent bar, side panel specs in this Bible are deferred or substituted |
 | Log display canvas | Pixi.js (WebGL) | 50-curve display at 60fps. Sub-100ms target. |
 | Backend | Python | DuckDB, data loading, petrophysics computation, AI integration |
 | AI layer | Vendor-agnostic | OpenAI, Anthropic, local Ollama, or a local llama.cpp server (`llama_cpp` provider). User chooses in Settings. |
@@ -1229,10 +1239,10 @@ Flagged — decisions deferred to Phase 3:
 | # | Decision |
 |---|---|
 | D-064 | Three-shell architecture: Host / Application / Work |
-| D-065 | Five top-level views |
-| D-066 | Views navigated by Cmd+1-5 and command palette |
+| D-065 | Five views specified; live app is a FlexLayout workspace (deferred) |
+| D-066 | Cmd+1-5 + palette navigation specified; live uses dock/tabs + slash (deferred) |
 | D-067 | First launch: four-option welcome screen |
-| D-068 | Sample data ships with application — 5 real wells |
+| D-068 | Sample data: deferred (welcome card disabled, nothing ships) |
 | D-069 | Guided tour: four tooltips maximum, dismissible |
 | D-070 | Auto-loads last project on launch |
 | D-071 | Five application states: Cold, Launching, Idle, Project, Loading |
@@ -1467,7 +1477,7 @@ The software never executes anything it did not explicitly build.
 
 ---
 
-*Version 1.0 — OSDU Alignment Complete. 109 decisions locked.*
+*Living document — decisions D-001 to D-197. Status suffixes (deferred / unimplemented / live substitute) added September 2026; see Session Log.*
 *Next: TASK-004 DuckDB schema — assign to Antigravity*
 
 ---
@@ -1714,10 +1724,11 @@ Save scope:
   ● All ClastOS projects — available in every future project
 ```
 
-One choice. No concept of "libraries", "shared folders", or "workspaces" exposed to the user. The implementation uses the scope field on canvas_documents and workflow_instances tables.
+One choice. No concept of "libraries", "shared folders", or "workspaces" exposed to the user. Status: schema exists on `workflow_instances` only; `canvas_documents` has no scope columns and no promote/demote UI exists. Deferred.
 
-### 16.3 Promotion and Demotion (D-141)
+### 16.3 Promotion and Demotion (D-141 — deferred)
 
+Specified but unimplemented: no promote/demote affordances exist in the UI.
 Any project-scoped object can be promoted to global at any time:
 - Right-click a canvas template → "Make available to all projects"
 - Right-click a workflow → "Promote to global template"
@@ -2284,21 +2295,21 @@ The agent never acts without this confirmation step. This is non-negotiable (D-0
 | D-131 | formation_tops table defined in Part 3. Imports from CSV by column header matching. |
 | D-132 | workflow_instances table: stores graph JSON, scope, template_only flag. |
 | D-133 | workflow_executions table: immutable audit trail for every run. |
-| D-139 | Three-level scope model: ClastOS Global (Level 0) → Project (Level 1) → Well (Level 2). |
-| D-140 | Scope assignment is a single binary choice when saving: "this project" vs "all projects". |
-| D-141 | Any object can be promoted to global or demoted to project copy at any time. |
-| D-142 | Workflow Builder lives in a detachable floating window. Not a tab. Closing does not stop execution. |
-| D-143 | Hybrid rendering: React Flow for graph layout + Pixi.js for live curve micro-previews inside nodes. |
-| D-144 | Typed port system: port types drawn from PWLS quantity_types. Mismatched connections shown in red. |
-| D-145 | Node taxonomy: Source, QC, Computation, ML, Visualization, Output. Full definitions in Part 17. |
-| D-146 | Smart Scanner: evaluates dataset compatibility before execution. Shows FULL/PARTIAL/SKIP per well. |
-| D-147 | Eight built-in workflow templates ship with ClastOS. All global, read-only, copyable. |
-| D-148 | Workflow execution is always a proposal. Accept/Reject/Modify required before any run. Logged in workflow_executions. |
+| D-139 | Three-level scope model specified; enforced only via project-over-seed files and `workflow_instances` columns (canvas scope deferred) |
+| D-140 | Binary scope choice specified; no UI yet (deferred) |
+| D-141 | Promote/demote specified; no UI yet (deferred) |
+| D-142 | Workflow Builder specified as detachable floating window; live app uses workspace tabs (deferred) |
+| D-143 | Hybrid rendering: React Flow graph live; Pixi micro-previews inside nodes deferred |
+| D-144 | Typed ports specified from PWLS quantity_types; live validator uses structural types (`curve_float`, `scope`, …) |
+| D-145 | Node taxonomy specified (~25 nodes); live: Scope, Vshale, PCA, Cluster Analysis + user nodes |
+| D-146 | FULL/PARTIAL/SKIP scanner matrix specified; live equivalent is the Scope oracle + readiness card |
+| D-147 | Eight built-in workflow templates specified; none seeded yet (deferred) |
+| D-148 | Execution-as-proposal specified; live equivalent is the agent deferred-approval queue (workflow-run proposal unverified) |
 | D-149 | Node visual design: React Flow layout + Pixi.js micro-preview + typed port dots + category header colors. |
-| D-150 | Command palette (Cmd+K) is the AI orchestration entry point. Natural language → workflow proposal. |
+| D-150 | Command palette specified as AI entry point; live substitute is slash commands (deferred) |
 | D-151 | Revised Phase 2 build sequence: Crossplot → Formation Tops → Workflow Engine → Nodes → Formation Eval → Command Palette → AI → Depth Shift → DLIS → ML. |
 | D-152 | Command palette searches: commands, views, wells, curves, workflows, nodes, tops, templates simultaneously. |
-| D-153 | Agent Bar: persistent 40px bar at bottom of Well Canvas. Model selector, status indicator. |
+| D-153 | Agent Bar specified; live surface is the right-dock panel with approval cards (bar + scan-line Ghost deferred) |
 | D-154 | Reasoning Ghost: semi-transparent violet overlay on canvas while agent reads data. Scan line animation. Disappears on proposal. |
 | D-155 | Every agent output is a proposal card with Accept/Reject/Modify. Agent never acts without confirmation. |
 
@@ -2319,7 +2330,13 @@ The crossplot is a standalone analytical instrument. It does not require the Wel
 
 The linked views connection is an opt-in enhancement, never assumed or automatic.
 
-### 21.2 Rendering Architecture (D-173 to D-177)
+### 21.2 Rendering Architecture (D-173 to D-177 — deferred North Star)
+
+Live crossplots render with Pixi sprites, not the pipeline below. What
+shipped from this program: 0.01m nearest-neighbor depth matching (D-157),
+configurable filter opacity defaulting to 15% (D-167), core overlay toggle
+with diamonds (D-189), Pickett physics controls (D-169), and the `hasY2`
+flag toward dual-axis (D-188, partial).
 
 GPU-only rendering. No downsampling. No point limit. Every data point uploaded to GPU.
 
@@ -2391,7 +2408,11 @@ The freehand polygon selection tool is called "Facies Picker" throughout all UI 
 
 ---
 
-## Part 22: Well Similarity Search (Session 020)
+## Part 22: Well Similarity Search (Session 020 — unimplemented)
+
+Status: T-SNE embedding, fingerprint vectors, anomaly fingerprints, and
+classification well groups do not exist in the product. (Unrelated:
+`wellGroups` in the canvas engine means multi-well depth-track grouping.)
 
 ### 22.1 Architecture
 
@@ -2518,4 +2539,10 @@ Run formation evaluation button: background #059669 (green), full width.
 | D-189 | Core data overlay: explicit toggle, diamonds rendering, ±0.5m depth tolerance, participates in all filters and classifications. |
 | D-190 | Point appearance user-configurable: shape (circle/diamond/square/triangle/cross/x), size, opacity, border. Filtered points opacity 0–50%, default 15%. |
 | D-191 | Canvas color themes. Built-in: Dark, Dark High Contrast, Deuteranopia, Tritanopia, North Sea, Gulf of Mexico, Print/Light (Phase 3). agentPurple #8B5CF6 locked across all themes. |
+| D-192 | `vault_files.project_id`: stamped on write, backfilled on project open. Linked rows take the well's project; unlinked rows take the sole project; ambiguous rows stay NULL. |
+| D-193 | Background canvas persistence never retries non-retryable (4xx) errors; a backend that lost its session heals exactly once via project re-open, then stops. |
+| D-194 | Closing a project clears the in-memory session: API route and agent tool both reset active project before reinitializing. |
+| D-195 | `ontology.views.inventory_wells` is the canonical project-scoped well tree; the legacy unscoped query and its shadow module are removed. |
+| D-196 | NPHI seed must carry `reversed=True` per D-120 (gap: seed stores forward scale; one-row fix pending). |
+| D-197 | Zone datasets/slots require soft deletion (gap: hard-deleted, no `is_active`; new zone work must not extend hard deletion). |
 
