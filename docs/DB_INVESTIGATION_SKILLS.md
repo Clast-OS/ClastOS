@@ -27,6 +27,7 @@ Four tracks. Each skill does one stage and names its handoff.
 | `dlis-channels` | Catalog DLIS channels into the same families; DLIS-only depth ranges | `db-recon` | No DLIS/LIS files |
 | `tabular-inventory` | Catalog CSV/XLSX (core, CPI, pressure, mudlog); classify tables, flag interpreted columns | `db-recon` | No tabular data |
 | `document-ocr` | OCR a selected scanned PDF/image locally with RapidOCR; preserve page evidence and limits | `db-recon` | No selected PDF/image needs text extraction |
+| `scoped-intake` | Work inside a declared inventory intent: preview it, honour its shortfalls and exceptions, never widen it | `db-recon` | No intent is active and the message names no scope |
 
 ### Track 3 — Readiness
 
@@ -191,8 +192,77 @@ pre-existing rows backfill in background after loading
 (`services/coverage_backfill.py`, bounded batches, daemon thread).
 Coverage views stay one `GROUP BY` with no `curve_data` scan.
 
+## Inventory intents — declared scope
+
+A skill says *how* to work. An intent says *what to look at*. The two failure
+modes are different — a wrong order wastes time, a wrong scope writes the wrong
+data — so they are separate artifacts.
+
+An intent is plain JSON in `<project>/Intents/*.intent.json`, project-over-seed
+by id, the same contract shape as skills and user nodes. It answers four
+questions and nothing else:
+
+| Field | Question |
+|---|---|
+| `targets` | what to look for |
+| `sources` | which folder, asset kinds, and file formats |
+| `targets[].match` + `constraints` | how strictly |
+| `action` | report, stage, or load |
+
+Three target axes, because users ask for three different things:
+
+| Axis | User phrasing | Backed by |
+|---|---|---|
+| `measurement` | "RHOB, NPHI, GR and resistivity" | `inventory_semantics.measurement_code` |
+| `log_family` | "acoustic logs or magnetic resonance" | `services/log_families.py` signatures plus PWLS tool names |
+| `evidence_topic` | "core information in the PDFs" | `inventory_documents` probe text and staged candidates |
+
+Three actions, and the default is the safe one:
+
+- `report` (default) — answer the question, write nothing
+- `stage` — record document evidence for review, write no curves
+- `load` — select the files and curves; each still needs its own commit
+
+`on_shortfall` decides what happens to a well that does not carry everything it
+was asked for. `partial_load` (the default) keeps the well and names the gap in
+`shortfalls`; `exclude` moves it to `exceptions` with the missing measurements in
+the reason. Either way nothing is dropped silently.
+
+### The compiler owns no SQL
+
+`compile_intent` reads `build_measurement_matrix` and `build_well_inventory`
+directly rather than querying the catalog itself, so the plan a user reads in
+the Inventory tab and the plan the agent acts on are the same call. Divergence
+between "what the preview said" and "what got loaded" is structurally
+impossible, and no LLM is involved in choosing which files match.
+
+### The Inventory tab
+
+The project browser's `Inventory` tab is where a user declares an intent. It
+lists saved intents, edits one in place, renders the compiled plan live, marks
+an intent active for the project, and hands it to the agent in one click. The
+agent sees the active intent injected into its system prompt, and the handoff
+message tells it to start with `preview_inventory_intent`.
+
+Target pickers are backed by the live catalog: measurements this archive
+actually resolved (with well counts) first, then the full PWLS-backed
+catalogue, then id-addressable log families and document topics. No measurement
+list is hardcoded in the UI.
+
+### Contract rules worth knowing
+
+- An intent with an `evidence_topic` target cannot use `action: load`. Document
+  evidence is text and tables, not curves; the contract refuses it rather than
+  trusting a convention.
+- Every validation failure is plain English, shown next to the field that caused
+  it (D-027).
+- A malformed intent file is reported through `/intents` as `unreadable`, never
+  silently dropped from discovery.
+
 ## Follow-ups (not built)
 
-- Read-only Settings section listing discovered skills, mirroring
-  `UserNodesSection`.
+- Free-text "refine this intent with the agent": a delta that patches the JSON
+  and shows a diff before the user accepts it. The form is the source of truth
+  today, so this would need to write back through the same contract.
+- A settings section listing discovered skills, mirroring `UserNodesSection`.
 - `GET /skills` API endpoints if a frontend surface needs them.

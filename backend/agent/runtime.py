@@ -17,7 +17,7 @@ from .tools import get_tools_for_domain
 from .sop_execution_summary import execution_summary, execution_summary_from_payload
 from .sop_preview_summary import preview_summary
 from .streaming import approval_payload, event_stream_handler
-from .system_prompt import build_project_context
+from .system_prompt import build_intent_context, build_project_context
 from .tools.crossplot_schemas import CrossplotDatasetInput, CrossplotEndpointInput
 from .tools.crossplot_ui_tools import set_crossplot_datasets, set_crossplot_endpoint
 from .tools.histogram import open_histogram, set_histogram_datasets
@@ -62,6 +62,9 @@ async def run_turn(profile, message, deps, push, *, tools=None, history=None, de
     ui_context = build_ui_context(snapshot) if snapshot else None
     if ui_context:
         context = f"{context}\n{ui_context}".strip() if context else ui_context
+    intent_context = build_intent_context()
+    if intent_context:
+        context = f"{context}\n{intent_context}".strip() if context else intent_context
     system_prompt = f"{BASE_PROMPT}\n{domain_prompt}\n{context}".strip()
     tool_results: list[tuple[str, Any]] = []
     def record(name, value): tool_results.append((name, value)); logger.info("[%s] tool=%s | status=%s", turn_id, name, _tool_status(value))

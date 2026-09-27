@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, FileCode2, FolderOpen, Layers } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FileCode2, FolderOpen, Layers, PackageSearch } from 'lucide-react'
 import ProjectBrowser from './ProjectBrowser'
 import { useDockResize } from './useDockResize'
 import { usePlotInstanceStore } from '../stores/plotInstanceStore'
@@ -7,8 +7,9 @@ import { useWorkspaceStore } from '../stores/workspaceStore'
 import { getActiveWorkspaceTab } from './activeWorkspaceTab'
 import { WorkflowNodePalette } from '../features/workflow/editor/components/WorkflowNodePalette'
 import { ZonesTabPanel } from '../features/wellCanvas/ZoneCreator/ZonesTabPanel'
+import IntentTabPanel from '../features/inventory-intent/IntentTabPanel'
 
-type Tab = 'explorer' | 'palette' | 'zones'
+type Tab = 'explorer' | 'palette' | 'zones' | 'inventory'
 interface Props { width: number; collapsed: boolean; onToggle: () => void; onResize: (w: number) => void }
 
 export default function ProjectBrowserDock({ width, collapsed, onToggle, onResize }: Props) {
@@ -48,6 +49,10 @@ export default function ProjectBrowserDock({ width, collapsed, onToggle, onResiz
             className={`flex items-center gap-1 px-3 py-1.5 text-[11px] border-b-2 transition-colors ${tab === 'zones' ? 'border-purple-500 text-white' : 'border-transparent text-slate-500 hover:text-slate-300'}`}>
             <Layers className="w-3 h-3" /><span className="uppercase tracking-widest font-jetbrains">Zones</span>
           </button>
+          <button type="button" onClick={() => setTab('inventory')} title="Inventory"
+            className={`flex items-center gap-1 px-3 py-1.5 text-[11px] border-b-2 transition-colors ${tab === 'inventory' ? 'border-emerald-500 text-white' : 'border-transparent text-slate-500 hover:text-slate-300'}`}>
+            <PackageSearch className="w-3 h-3" /><span className="uppercase tracking-widest font-jetbrains">Inventory</span>
+          </button>
           <div className="ml-auto">
             <button type="button" onClick={onToggle} aria-label="Collapse project browser" className="p-1 mr-1 text-slate-500 hover:text-slate-300 transition-colors">
               <ChevronLeft className="w-3 h-3" />
@@ -58,6 +63,7 @@ export default function ProjectBrowserDock({ width, collapsed, onToggle, onResiz
           {tab === 'explorer' && <ProjectBrowser />}
           {tab === 'palette' && <WorkflowNodePalette workflowId={workflowId} />}
           {tab === 'zones' && <ZonesTabPanel />}
+          {tab === 'inventory' && <IntentTabPanel />}
         </div>
       </div>
       <div

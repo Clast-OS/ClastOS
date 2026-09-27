@@ -9,6 +9,9 @@ Resolver cascade (highest confidence first):
   1. exact match in lab_column_aliases         (source='seed' or 'learned')
   2. normalised match in lab_column_aliases    (punctuation/case-insensitive)
   3. PWLS bridge: pwls_curve_aliases → pwls_properties → measurement_pwls_map
+     (a property carrying an approved reviewed alias outranks one that only has
+     a seed row — this is what keeps NPHI as `neutron_porosity` rather than the
+     vaguer `porosity` it also matches as a generic PWLS property)
   4. token heuristic on pwls_properties tree walk (substring on property_name)
   5. description+unit match: when the source also supplies a human channel
      description and a unit, phrase-match it against the PWLS measurement
@@ -33,6 +36,11 @@ otherwise be unmapped.
 Every resolved row includes a `resolved_via` tag so the UI can render the
 right badge ("learned from you", "PWLS match", "guess") and the audit
 trail can explain how the mapping was chosen.
+
+Determinism matters here: the inventory layer persists these rows as the audit
+record of what a file contained, so the same mnemonic must always resolve the
+same way. Vendor company codes tie, so every PWLS candidate query carries an
+explicit property-name tiebreaker rather than relying on row order.
 """
 from __future__ import annotations
 
@@ -130,39 +138,73 @@ def _step2_norm_alias(
     }
 
 
+_BRIDGE_CANDIDATE_SQL = """
+    SELECT a.property_name,
+           p.property_id,
+           m.internal_code,
+           m.canonical_unit
+      FROM pwls_curve_aliases a
+      LEFT JOIN pwls_properties p
+        ON LOWER(p.property_name) = LOWER(a.property_name)
+      LEFT JOIN measurement_pwls_map m
+        ON LOWER(m.pwls_name) = LOWER(a.property_name)
+     WHERE a.mnemonic_norm = ?
+     ORDER BY a.company_code NULLS LAST, LOWER(a.property_name)
+"""
+
+
+def _reviewed_for_properties(
+    conn, property_names: list[str]
+) -> dict[str, str]:
+    """Approved reviewed-alias targets for these PWLS property names, lowercased.
+
+    Queried for every candidate rather than only the one that sorts first,
+    because which of a mnemonic's properties wins must not be decided by vendor
+    company code.
+    """
+    if not property_names:
+        return {}
+    placeholders = ",".join("?" for _ in property_names)
+    try:
+        rows = conn.execute(
+            "SELECT pwls_name, measurement FROM semantic_alias_reviews "
+            "WHERE status = 'approved' AND scope = 'global' AND is_active = TRUE "
+            f"AND LOWER(pwls_name) IN ({placeholders})",
+            [str(name).lower() for name in property_names],
+        ).fetchall()
+    except Exception:
+        # A project database created before semantic_alias_reviews existed.
+        return {}
+    return {str(row[0]).lower(): row[1] for row in rows if row[1]}
+
+
 def _step3_pwls_bridge(conn, raw_name: str) -> Optional[Dict[str, Any]]:
-    row = conn.execute(
-        """
-        SELECT a.property_name,
-               p.property_id,
-               m.internal_code,
-               m.canonical_unit
-          FROM pwls_curve_aliases a
-          LEFT JOIN pwls_properties p
-            ON LOWER(p.property_name) = LOWER(a.property_name)
-          LEFT JOIN measurement_pwls_map m
-            ON LOWER(m.pwls_name) = LOWER(a.property_name)
-         WHERE a.mnemonic_norm = ?
-         ORDER BY a.company_code NULLS LAST
-         LIMIT 1
-        """,
-        [norm(raw_name)],
-    ).fetchone()
+    row = conn.execute(_BRIDGE_CANDIDATE_SQL + " LIMIT 1", [norm(raw_name)]).fetchone()
     if not row:
         return None
-    try:
-        reviewed = conn.execute(
-            "SELECT measurement FROM semantic_alias_reviews "
-            "WHERE lower(pwls_name) = lower(?) AND status = 'approved' "
-            "AND scope = 'global' AND is_active = TRUE LIMIT 1",
-            [row[0]],
-        ).fetchone()
-    except Exception:
-        reviewed = None
+
+    # A mnemonic can carry several PWLS properties across vendors. NPHI is both
+    # a generic "porosity" and a specific "thermal neutron porosity", and the
+    # generic one sorts first, which used to hand neutron logs the vague
+    # `porosity` code. A property a human has reviewed outranks one that only
+    # has a bulk seed row, so a reviewed candidate is promoted here. Mnemonics
+    # with no reviewed candidate keep the row they always got.
+    reviewed_by_property = _reviewed_for_properties(conn, [row[0]])
+    if str(row[0]).lower() not in reviewed_by_property:
+        candidates = conn.execute(_BRIDGE_CANDIDATE_SQL, [norm(raw_name)]).fetchall()
+        reviewed_by_property = _reviewed_for_properties(
+            conn, [candidate[0] for candidate in candidates]
+        )
+        preferred = next(
+            (c for c in candidates if str(c[0]).lower() in reviewed_by_property), None
+        )
+        if preferred is not None:
+            row = preferred
+    reviewed = reviewed_by_property.get(str(row[0]).lower())
     if reviewed:
         return {
             "source_column": raw_name,
-            "measurement": reviewed[0],
+            "measurement": reviewed,
             "pwls_guid": row[1],
             "canonical_unit": row[3],
             "confidence": 0.9,

@@ -32,10 +32,17 @@ def test_description_matcher_maps_measurement_and_rejects_qc():
     from services.semantic_catalog import resolve_semantic
     with duckdb.connect(":memory:") as conn:
         init_schema(conn, lightweight=False)
-        # genuine measurement description resolves via the description fallback
-        hit = resolve_semantic(conn, "CCL", dataset_type="las", description="Casing Collar Locator")
+        # genuine measurement description resolves via the description fallback.
+        # The mnemonic must be one PWLS has no property for, otherwise the
+        # bridge claims it first and the description step never runs.
+        hit = resolve_semantic(conn, "CCLX", dataset_type="las", description="Casing Collar Locator")
         assert hit["measurement"] == "casing_collar_locator"
         assert hit["resolved_via"] == "description_match"
+        # CCL itself carries a reviewed PWLS property, so it now resolves through
+        # the stronger bridge path rather than the description fallback.
+        ccl = resolve_semantic(conn, "CCL", dataset_type="las", description="Casing Collar Locator")
+        assert ccl["measurement"] == "casing_collar_locator"
+        assert ccl["resolved_via"] == "reviewed_pwls_property_alias"
         # QC / sample channel is NOT conflated into the real measurement
         qc = resolve_semantic(conn, "TICK_GR", dataset_type="las", description="ARC Gamma Ray Samples")
         assert qc.get("measurement") != "gamma_ray"

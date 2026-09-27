@@ -24,6 +24,10 @@ def run_slash_in_thread(profile_id: str, thread_id: str, message: str) -> None:
     try:
         with get_db.locked_connection() as conn:
             result = dispatch_slash(conn, message)
+        if result.get("status") == "needs_agent":
+            _assistant(thread_id, result.get("assistant") or "Command complete.")
+            _run_as_agent_turn(profile_id, thread_id, message)
+            return
         _tool(thread_id, result)
         _assistant(thread_id, result.get("assistant") or "Command complete.")
         _continue_guidance(profile_id, thread_id, message, result)
@@ -32,6 +36,19 @@ def run_slash_in_thread(profile_id: str, thread_id: str, message: str) -> None:
     finally:
         thread_store.set_done(thread_id)
         thread_store.event(thread_id, "done", {})
+
+
+def _run_as_agent_turn(profile_id: str, thread_id: str, message: str) -> None:
+    """Fall back to a normal model turn so approval-gated tools apply.
+
+    Used when a slash command resolves to an SOP that can write: the model then
+    reaches the same tool through the ordinary runtime, where PydanticAI defers
+    it and the user gets an approval card.
+    """
+    import api.agent as agent_api
+
+    profile = agent_api.get_profile(profile_id)
+    agent_api.run_in_thread(profile, thread_id, message)
 
 
 def _extract_intake_params(message: str) -> dict:

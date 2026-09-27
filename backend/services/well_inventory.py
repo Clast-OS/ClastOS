@@ -18,6 +18,7 @@ from collections import Counter, defaultdict
 from typing import Any
 
 from services.digital_log_inventory import canonical_well_name, resolve_well
+from services.log_families import families_for
 
 # --- archive data-category taxonomy (derived from the top-level directory) ---
 CATEGORY_BY_TOPLEVEL = {
@@ -37,23 +38,6 @@ CATEGORY_BY_TOPLEVEL = {
     "div_reports": "reports",
 }
 
-# --- special-log detection: evidence = (label, required measurement substrings) ---
-# A special log is reported only when the well actually carries the channels it
-# is defined by, so it never appears speculatively.
-SPECIAL_LOG_SIGNATURES = [
-    ("image_log", ("azimuthal_", "image_", "_image", "gamma_image", "acoustic_image")),
-    ("dipole_shear", ("acoustic_slowness", "shear_slowness", "sonic_dts", "phase_shift_resistivity")),
-    ("spectral_gamma_neutron", ("spectral_", "elemental", "gamma_ray_density", "calcium", "silicon", "iron", "sulfur")),
-    ("nuclear", ("neutron_porosity", "gamma_ray", "photoelectric_factor", "natural_gamma")),
-    ("electromagnetic_resistivity", ("resistivity_deep", "resistivity_medium", "resistivity_shallow", "array_conductivity", "attenuation_resistivity", "phase_shift_resistivity")),
-    ("acoustic_sonic", ("sonic_dt", "acoustic_slowness", "acoustic_velocity", "acoustic_travel_time")),
-    ("pressure", ("pressure", "annulus_pressure")),
-    ("temperature", ("temperature", "annulus_temperature")),
-    ("permeability", ("permeability",)),
-    ("mdt_mwd", ("mdt", "mwd", "bit_", "mud_", "weight_on_bit", "hook_load", "penetration_rate", "rotational_speed", "torque", "equivalent_circulating_density")),
-    ("production_log", ("gas_oil_ratio", "gor", "total_gas", "methane", "oil_", "water_")),
-]
-
 # --- asset-kind friendly labels ---
 KIND_LABELS = {
     "digital_log": "Digital logs (LAS/DLIS/LIS)",
@@ -69,16 +53,6 @@ KIND_LABELS = {
 
 def _flag(description: str) -> bool:
     return "flag" in description.lower()
-
-
-def _special_logs(measurements: set[str], log_tools: set[str]) -> list[str]:
-    found = []
-    for label, sigs in SPECIAL_LOG_SIGNATURES:
-        if any(any(sig in m for m in measurements) for sig in sigs):
-            found.append(label)
-        elif any(any(sig in t.lower() for t in log_tools) for sig in sigs):
-            found.append(label)
-    return sorted(set(found))
 
 
 def _toplevel_category(relative_path: str) -> str | None:
@@ -254,7 +228,7 @@ def build_well_inventory(conn, *, source_id: str | None = None,
             },
             "tools": sorted(s["tools"]),
             "log_tools": sorted(s["log_tools"]),
-            "special_logs": _special_logs(s["measurements"], s["log_tools"]),
+            "special_logs": families_for(s["measurements"], s["log_tools"]),
             "core_files": len(s["core_files"]),
             "documents": len(s["docs"]),
             "tables": len(s["tables"]),

@@ -74,6 +74,51 @@ def _other_threads(deps: AgentDeps) -> str | None:
     return "\n".join(lines)
 
 
+def build_intent_context() -> str:
+    """The project's active inventory intent, as a compact scope contract.
+
+    Injected into every turn rather than fetched with a tool so the declared
+    scope is never one round-trip away from being ignored. Kept to a few lines:
+    the model calls ``get_active_intent`` / ``preview_inventory_intent`` when
+    it needs the full document or the compiled plan.
+    """
+    try:
+        from services.intents import active_intent_summary
+
+        active = active_intent_summary()
+        if not active:
+            return ""
+    except Exception as exc:
+        logger.debug("active intent unavailable: %s", exc)
+        return ""
+    try:
+        from services.intents import get_intent
+
+        row = get_intent(active["id"])
+        spec = row["spec"]
+    except Exception as exc:
+        logger.debug("active intent spec unavailable: %s", exc)
+        return ""
+    targets = "; ".join(
+        f"{target.kind} {'+'.join(target.codes)} (need {'all' if target.match == 'all' else 'any'})"
+        for target in spec.targets
+    )
+    parts = [
+        f"Active inventory intent: {active['name']} ({active['id']})",
+        f"  action={spec.action} on_shortfall={spec.on_shortfall}",
+        f"  looking for: {targets}",
+    ]
+    if spec.sources.extensions:
+        parts.append(f"  formats: {', '.join(spec.sources.extensions)}")
+    if spec.sources.exclude_extensions:
+        parts.append(f"  excluding: {', '.join(spec.sources.exclude_extensions)}")
+    parts.append(
+        "  This is the user's declared scope. Stay inside it, and run "
+        "preview_inventory_intent before doing any inventory or load work."
+    )
+    return "\n".join(parts)
+
+
 def build_system_prompt(deps: AgentDeps) -> str:
     context = build_project_context(deps)
     return f"{BASE_PROMPT}\n{context}" if context else BASE_PROMPT

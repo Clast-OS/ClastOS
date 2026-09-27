@@ -7,6 +7,7 @@ from tests.workflow_fixtures import workflow_client  # noqa: F401
 EXPECTED_IDS = {
     "db-recon", "db-dedup", "db-reconcile-trees",
     "las-headers", "curve-inventory", "dlis-channels", "tabular-inventory", "document-ocr",
+    "scoped-intake",
     "coverage-matrix", "load-manifest", "interp-context",
     "catalog-publish", "load-to-clastos",
 }
