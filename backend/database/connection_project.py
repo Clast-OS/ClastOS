@@ -13,5 +13,13 @@ def set_active_project(project_id: str, project_path: str, project_name: str) ->
     _active_project["project_name"] = project_name
 
 
+def clear_active_project() -> None:
+    """Forget the open project. Closing must leave no stale in-memory session
+    behind, or later writes run against the wrong database under an old id."""
+    _active_project["project_id"] = None
+    _active_project["project_path"] = None
+    _active_project["project_name"] = None
+
+
 def get_active_project() -> dict:
     return _active_project

@@ -3,7 +3,7 @@ from pydantic_ai import RunContext
 from agent.deps import AgentDeps
 from database.auth_service import get_or_create_user
 from database.connection import get_db
-from database.connection_project import set_active_project
+from database.connection_project import clear_active_project, set_active_project
 from database.project_entities import get_project_id_and_name
 from database.project_metadata import discover_projects, get_project_metadata, open_project as db_open_project
 from database.connection_project import get_active_project
@@ -52,6 +52,7 @@ async def open_project(_ctx: RunContext[AgentDeps], params: ProjectPathInput) ->
 
 async def close_project(_ctx: RunContext[AgentDeps]) -> dict:
     get_db.close()
+    clear_active_project()
     get_db.initialize(":memory:")
     return {"status": "success"}
 

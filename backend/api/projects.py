@@ -6,7 +6,7 @@ from database.project_service import (
     get_project_id_and_name,
 )
 from database.connection import get_db
-from database.connection_project import set_active_project
+from database.connection_project import clear_active_project, set_active_project
 from ontology.views import inventory_wells
 from services.workflow_library import list_saved_workflows
 from services.coverage_backfill import backfill_in_background
@@ -67,6 +67,7 @@ async def open_proj(req: ProjectOpenRequest) -> Dict[str, Any]:
 @router.post("/close")
 async def close_proj() -> Dict[str, Any]:
     get_db.close()
+    clear_active_project()
     get_db.initialize(':memory:')
     return {"status": "success"}
 

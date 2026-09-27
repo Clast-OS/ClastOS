@@ -1,5 +1,6 @@
 import { fetchBackend } from '../../lib/backendClient';
 import { BackendRequestError } from '../../lib/backendErrors';
+import { useProjectStore } from '../../shared/stores/projectStore';
 import type { CanvasDocument } from '../../features/canvas-engine/models';
 import type { CanvasState } from './canvasStore.types';
 import { SAVE_DEBOUNCE_MS } from './canvasConstants';
@@ -47,6 +48,33 @@ interface PersistedCanvasSnapshot {
     snapshot: string;
 }
 
+/** Client errors never succeed on retry: a repeated 400 loop is pure log spam. */
+const NON_RETRYABLE_STATUS_CODES = new Set([400, 401, 403, 422]);
+/** Backend detail when its process lost the open project (e.g. after a restart). */
+const NO_OPEN_PROJECT_MESSAGE = /no project is open/i;
+
+function isNonRetryableError(error: unknown): boolean {
+    return error instanceof BackendRequestError && NON_RETRYABLE_STATUS_CODES.has(error.status);
+}
+
+function isNoOpenProjectError(error: unknown): boolean {
+    return error instanceof BackendRequestError && error.status === 400 && NO_OPEN_PROJECT_MESSAGE.test(error.message);
+}
+
+/**
+ * Re-open the remembered project after a backend restart wiped its memory.
+ * Returns true when a retry against the reopened project is worth one shot.
+ */
+async function healProjectSession(): Promise<boolean> {
+    const path = useProjectStore.getState().currentProjectPath;
+    if (!path) return false;
+    try {
+        return await useProjectStore.getState().restoreProjectFromPath(path);
+    } catch {
+        return false;
+    }
+}
+
 async function saveSnapshot(
     canvasId: string,
     snapshot: NonNullable<ReturnType<typeof getCanvasSnapshot>>,
@@ -90,24 +118,44 @@ export async function persistCanvasDocument(canvasId: string, get: GetState): Pr
 
     const promise = (async () => {
         const silent = silentSaveCanvasIds.has(canvasId);
+        let healedSession = false;
+        let abortRetries = false;
         try {
             let snapshot: ReturnType<typeof getCanvasSnapshot> = initial;
             while (snapshot && lastPersistedSnapshots.get(canvasId) !== snapshot.snapshot) {
-                const persisted = await saveSnapshot(canvasId, snapshot);
-                lastPersistedSnapshots.set(canvasId, persisted.snapshot);
-                persistedCanvasIds.add(canvasId);
-                _storeSet((s) => silent
-                    ? {
-                        canvases: updateCanvasDocument(s.canvases, canvasId, () => persisted.canvas),
-                        isDirty: { ...s.isDirty, [canvasId]: false },
+                try {
+                    const persisted = await saveSnapshot(canvasId, snapshot);
+                    lastPersistedSnapshots.set(canvasId, persisted.snapshot);
+                    persistedCanvasIds.add(canvasId);
+                    _storeSet((s) => silent
+                        ? {
+                            canvases: updateCanvasDocument(s.canvases, canvasId, () => persisted.canvas),
+                            isDirty: { ...s.isDirty, [canvasId]: false },
+                        }
+                        : {
+                            canvases: updateCanvasDocument(s.canvases, canvasId, () => persisted.canvas),
+                            saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: 'saved' },
+                            isDirty: { ...s.isDirty, [canvasId]: false },
+                        });
+                    const latest = getCanvasSnapshot(canvasId, get);
+                    snapshot = latest && latest.snapshot !== persisted.snapshot ? latest : null;
+                } catch (error) {
+                    if (!healedSession && isNoOpenProjectError(error) && (await healProjectSession())) {
+                        healedSession = true;
+                        continue;
                     }
-                    : {
-                        canvases: updateCanvasDocument(s.canvases, canvasId, () => persisted.canvas),
-                        saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: 'saved' },
-                        isDirty: { ...s.isDirty, [canvasId]: false },
-                    });
-                const latest = getCanvasSnapshot(canvasId, get);
-                snapshot = latest && latest.snapshot !== persisted.snapshot ? latest : null;
+                    if (isNonRetryableError(error)) {
+                        abortRetries = true;
+                        if (!silent) _storeSet((s) => ({
+                            saveStatusByCanvasId: { ...s.saveStatusByCanvasId, [canvasId]: null },
+                        }));
+                        _storeSet((s) => ({
+                            isDirty: { ...s.isDirty, [canvasId]: true },
+                        }));
+                        break;
+                    }
+                    throw error;
+                }
             }
         } catch {
             if (!silent) _storeSet((s) => ({
@@ -120,7 +168,7 @@ export async function persistCanvasDocument(canvasId: string, get: GetState): Pr
             if (silent) silentSaveCanvasIds.delete(canvasId);
             saveInFlight.delete(canvasId);
             const latest = getCanvasSnapshot(canvasId, get);
-            if (latest && lastPersistedSnapshots.get(canvasId) !== latest.snapshot) {
+            if (!abortRetries && latest && lastPersistedSnapshots.get(canvasId) !== latest.snapshot) {
                 void persistCanvasDocument(canvasId, get);
             }
         }
