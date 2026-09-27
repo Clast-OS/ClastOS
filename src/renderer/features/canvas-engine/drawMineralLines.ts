@@ -38,7 +38,8 @@ function drawLineLabel(
     if (!Number.isFinite(px) || !Number.isFinite(py)) return;
     if (px < bounds.x || px > bounds.x + bounds.width || py < bounds.y || py > bounds.y + bounds.height) return;
     const text = new PIXI.Text(line.label, {
-        fill: line.color,
+        // Template colors may be theme tokens: Pixi cannot parse var().
+        fill: hexToTint(line.color),
         fontFamily: 'JetBrains Mono, monospace',
         fontSize: 11,
         fontWeight: '600',

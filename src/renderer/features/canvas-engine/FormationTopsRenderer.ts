@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js';
 import { HEADER_HEIGHT, DEPTH_TRACK_WIDTH } from './DepthTrack';
 import type { FormationTop } from '../../lib/formationTopsApi';
+import { resolvePixiColor } from './curveTrackUtils';
 import type { RenderTrack } from './types';
 
 type FlattenedTrack = RenderTrack & { panelId: string };
@@ -23,6 +24,8 @@ export function renderFormationTops(
     }
     const colors: Record<string, number> = { high: 0x22C55E, medium: 0xF59E0B, low: 0xEF4444 };
     const labelStyle = new PIXI.TextStyle({ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, fill: '#FFFFFF', fontWeight: '500' });
+    // Pixi runs outside the DOM cascade and cannot parse var(): resolve once per render.
+    const depthFill = resolvePixiColor('var(--color-text-secondary)');
     for (const top of tops) {
         const depth = top.top_depth_md;
         if (depth < depthFrom || depth > depthTo) continue;
@@ -33,7 +36,7 @@ export function renderFormationTops(
         nameText.x = DEPTH_TRACK_WIDTH + 8;
         nameText.y = y - 6;
         labelsContainer.addChild(nameText);
-        const depthText = new PIXI.Text(`${depth.toFixed(1)}m`, { ...labelStyle, fontSize: 9, fill: 'var(--color-text-secondary)' });
+        const depthText = new PIXI.Text(`${depth.toFixed(1)}m`, { ...labelStyle, fontSize: 9, fill: depthFill });
         depthText.x = DEPTH_TRACK_WIDTH + 8 + nameText.width + 8;
         depthText.y = y - 5;
         labelsContainer.addChild(depthText);
