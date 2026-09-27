@@ -5,7 +5,7 @@ from pydantic_ai.exceptions import ModelRetry
 from agent.deps import AgentDeps
 from database.connection import get_db
 from database.connection_project import get_active_project
-from database.project_service import get_wells_with_datasets
+from ontology.views import inventory_wells
 from services.project_coverage import get_project_coverage
 
 from .schemas import WellIdInput
@@ -21,13 +21,18 @@ def _conn():
     return get_db.get_connection()
 
 
+def _project_id() -> str:
+    return str(get_active_project().get("project_id"))
+
+
 async def list_wells(_ctx: RunContext[AgentDeps]) -> dict:
-    return {"wells": get_wells_with_datasets(_conn())}
+    """Nested well tree for the active project, built by the ontology view."""
+    return {"wells": inventory_wells(_conn(), _project_id())}
 
 
 async def list_datasets(_ctx: RunContext[AgentDeps], params: WellIdInput) -> dict:
-    wells = get_wells_with_datasets(_conn())
-    for well in wells:
+    """Datasets for one well out of the ontology-built well tree."""
+    for well in inventory_wells(_conn(), _project_id()):
         if well["well_id"] == params.well_id:
             return {"datasets": well["datasets"]}
     return {"datasets": []}

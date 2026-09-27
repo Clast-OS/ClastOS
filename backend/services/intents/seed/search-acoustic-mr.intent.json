@@ -1,0 +1,20 @@
+{
+  "id": "search-acoustic-mr",
+  "name": "Search for acoustic and magnetic resonance logs",
+  "description": "Report which wells carry an acoustic or sonic log, and which carry magnetic resonance (NMR/MRIL). Reports only; nothing is loaded.",
+  "action": "report",
+  "on_shortfall": "partial_load",
+  "sources": {
+    "root": "",
+    "asset_kinds": ["digital_log"],
+    "extensions": [],
+    "exclude_extensions": []
+  },
+  "scope": { "wells": ["all"] },
+  "targets": [
+    { "kind": "log_family", "codes": ["acoustic_sonic"], "match": "any", "label": "Acoustic / sonic" },
+    { "kind": "log_family", "codes": ["magnetic_resonance"], "match": "any", "label": "Magnetic resonance" },
+    { "kind": "log_family", "codes": ["dipole_shear"], "match": "any", "label": "Dipole shear" }
+  ],
+  "constraints": { "min_valid_pct": null, "depth_from": null, "depth_to": null }
+}

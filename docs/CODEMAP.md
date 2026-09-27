@@ -59,7 +59,7 @@
 
 ### Project Entity Deletes
 - **project_entities package entrypoint** — backend/database/project_entities/__init__.py:1
-  - Live Python imports currently resolve to this split package instead of the sibling `backend/database/project_entities.py` module; it re-exports the current user/project helpers plus the active dataset/curve removal implementations
+  - Split package holding the current user/project helpers plus the active dataset/curve removal implementations (the stale sibling `project_entities.py` shadow module was deleted; the legacy well-tree query now lives only in `backend/ontology/views.py`)
 - **curve_lineage.py** — backend/database/project_entities/curve_lineage.py:5
   - Shared lineage helpers for project-item deletes: descendant detachment order is deepest-first, and dataset delete order is leaf-to-root so DuckDB self-referential `parent_curve_id` chains can be dismantled safely
 - **delete_dataset.py** — backend/database/project_entities/delete_dataset.py:7
@@ -77,7 +77,7 @@
 - **test_project_entity_deletes.py** — backend/tests/test_project_entity_deletes.py:36
   - Regression coverage for soft-deleting cross-dataset refs plus same-dataset lineage chains
 - **test_project_entity_file_delete.py** — backend/tests/test_project_entity_file_delete.py:10
-  - File-backed regression for workflow-result dataset deletion on a real DuckDB file, ensuring the dataset disappears from `get_wells_with_datasets(...)` without triggering DuckDB internals
+  - File-backed regression for workflow-result dataset deletion on a real DuckDB file, ensuring the dataset disappears from the ontology well tree without triggering DuckDB internals
 - **test_project_trash.py** — backend/tests/test_project_trash.py:11
   - Regression coverage for Trash listing and restoring dataset/curve soft-deletes
 
@@ -113,6 +113,40 @@
 - POST /resolve/columns — backend/api/inventory.py:149
 - POST /resolve/learn — backend/api/inventory.py:180
 - GET /pwls/browse — backend/api/inventory.py:203
+
+### Inventory Intents (NEW)
+- GET /intents — backend/api/intent_routes/router.py:1
+- GET /intents/vocabulary — backend/api/intent_routes/router.py:1
+- GET /intents/{intent_id} — backend/api/intent_routes/router.py:1
+- POST /intents/{intent_id}/preview — backend/api/intent_routes/router.py:1
+- POST /intents — backend/api/intent_routes/router.py:1
+- POST /intents/active — backend/api/intent_routes/router.py:1
+
+### Ontology (NEW)
+- GET /ontology/types — backend/api/ontology.py
+- GET /ontology/search — backend/api/ontology.py
+- GET /ontology/objects/{object_type}/{object_id} — backend/api/ontology.py
+- GET /ontology/links — backend/api/ontology.py
+  - Read facade over live tables: backend/ontology/registry.py, models.py,
+    objects.py, links.py, search.py, service.py, views.py; project-scoped,
+    active-only, no schema change except vault_files.project_id (below).
+    Tops/zones scoped via wells join (formation_tops has no project_id).
+  - Nested inventory view `views.inventory_wells(conn, project_id)` is the
+    canonical project-scoped well tree for agent tools, slash commands
+    (`slash_dispatch/parse/index` via `resolve_project_id`), crossplot scope
+    (`tools/crossplot_support.well_index`), and renderer `/projects/wells`.
+    The legacy `get_wells_with_datasets` (live package, stale shadow module,
+    and `project_service` re-export) was removed; its shape contract lives on
+    in test_ontology_views.py, scoping in test_slash_ontology_scope.py.
+  - Vault project scoping: `vault_files.project_id` (tables/vault_audit.py,
+    backfilled by services/migration.py on project open; linked rows take the
+    well's project, unlinked rows the sole project, ambiguous rows left NULL).
+    `vault/vault_store.py` stamps it on write. Ontology vault reads filter on
+    it directly.
+  - Agent read tools: backend/agent/tools/ontology.py
+    (`get_ontology_object`, `search_ontology_objects`, `list_ontology_links`;
+    data + chat domains). `tools/inventory.py:list_wells/list_datasets` are
+    fully cut over to the ontology view.
 
 ### Agent (NEW)
 - GET /agent/providers — backend/api/agent.py:9
@@ -227,6 +261,15 @@ Tables split into `backend/database/tables/`:
 - Display tables — backend/database/tables/tables_display.py
 
 ## Project Browser
+- **ProjectBrowserDock.tsx** — src/renderer/components/ProjectBrowserDock.tsx:14
+  - Owns the dock tab strip (`explorer` / `palette` / `zones` / `inventory`) and mounts each tab's panel
+- **inventory-intent/IntentTabPanel.tsx** — src/renderer/features/inventory-intent/IntentTabPanel.tsx:1
+  - The `Inventory` tab: pick or author an intent, watch the compiled plan render live, make it the project's active intent, and hand it to the agent in one click
+  - `IntentEditor.tsx` edits the whole intent spec (no apply button — the plan preview is the confirmation); `IntentPlanView.tsx` renders matched wells, shortfalls, log-family matches with their evidence, document evidence, unresolved mnemonics, and excluded wells
+  - `useInventoryIntent.ts` loads intents and vocabulary, recompiles the read-only plan whenever the saved intent changes, and builds the handoff prompt via `intentHandoffPrompt`
+  - Targets are picked from the live vocabulary: measurements this archive actually holds (with well counts) first, then the full PWLS-backed catalogue, plus id-addressable log families and document topics
+- **agent/sendAgentMessage.ts** — src/renderer/features/agent/sendAgentMessage.ts:1
+  - Starts an agent turn on the user's behalf from outside the agent panel: resolves the default profile, posts `/agent/chat`, records the thread id, then opens the panel so it rehydrates and subscribes
 - **ProjectBrowser.tsx** — src/renderer/features/project-browser/ProjectBrowser.tsx:53
   - F2 rename now skips zonation leaf rows so zone removal does not fall into the dataset rename path; the browser now refreshes a Trash section after deletes
 - **TrashSection.tsx** — src/renderer/features/project-browser/components/TrashSection.tsx:13
@@ -422,6 +465,20 @@ Tables split into `backend/database/tables/`:
 - **database/seed_pwls/reviewed_aliases.py** — reviewed PWLS property-to-ClastOS mappings closing property-level gaps (caliper/photoelectric/density/shale/resistivity/temperature families); no raw mnemonic aliases are invented
 - **api/inventory_routes/catalog_route.py** — read-only catalog asset and manifest endpoints
   - Read-only catalog, briefing, asset, and manifest endpoints
+- **tools/intents.py** — backend/agent/tools/intents.py:1
+  - `list_intents`, `get_intent`, `get_active_intent`, `preview_inventory_intent`, `activate_inventory_intent` (operator), and approval-gated `execute_inventory_intent`; in the `data` and `chat` domains
+- **services/intents/** — backend/services/intents/:1
+  - User-authored scope filters as plain JSON in `<project>/Intents/*.intent.json`, project-over-seed by id, no database table
+  - `models.py` is the contract (`IntentSpec`): three target axes (measurement / log_family / evidence_topic), `action` (report / stage / load), and `on_shortfall` (partial_load / exclude). Rejects loading document evidence outright, and translates every pydantic complaint into plain English (D-027)
+  - `compile.py` + `axes.py` compile an intent into an auditable plan by consuming `build_measurement_matrix` and `build_well_inventory` directly, so the preview a user reads and the plan the agent acts on are the same call. Reports `shortfalls` (matched wells and exactly what they lack) and `exceptions` (wells left out, with a reason) — nothing is dropped silently
+  - `run.py` provides preview (read-only) and execute with the same scope-hash drift guard as `services/sops/execution.py`; execute prepares a load list and never commits a curve
+  - `vocabulary.py` backs the Inventory tab pickers from the live catalog and `measurement_pwls_map`, so no measurement list is hardcoded
+  - Seeded with `load-porosity-suite` (load), `search-acoustic-mr` and `search-elemental-core` (report)
+- **services/log_families.py** — backend/services/log_families.py:1
+  - Id-addressable log-family signatures (acoustic, magnetic resonance, elemental capture, …) promoted out of `well_inventory.py`; short codes like `k` and `ca` only match a whole `_`-delimited segment so they cannot light up `porosity_index`
+- **agent/slash_dispatch.py** — backend/agent/slash_dispatch.py:11
+  - A slash command resolving to an SOP with `allowed_nodes` now returns `needs_agent` and falls back to a normal model turn instead of calling `execute_sop_plan` in-process, so a writing SOP can no longer bypass the deferred-approval queue
+- **skills/seed/scoped-intake.skill.md** — the procedure half of an intent: read the active intent, preview it, honour shortfalls and exceptions, and never widen the scope
 - **tools/dlis.py** — backend/agent/tools/dlis.py:1
   - Read-only `inventory_dlis_holdings` (vault filenames plus caller well/family hints, per-well disposition `load_las_side` vs `load_dlis`; in `data` and `chat`) plus header-only `analyze_dlis` describe (logical files, frames, channel names, suggested frame; no channel bulk data; `data` only). No other DLIS parse tool exists
 - **services/dlis_inventory.py** — backend/services/dlis_inventory.py:1
@@ -817,6 +874,9 @@ Tables split into `backend/database/tables/`:
 - **backend/database/seed_pwls.py** — PWLS seeding that prefers repo-root `PWLS/` bundle, falls back to legacy `backend/database/data/`, then to a built-in minimal subset
 - **backend/database/tables/tables_catalog.py** — Layer 0 catalog table creation plus legacy-column migration/backfill for recovered PWLS tables
 - **backend/services/measurement_resolver.py** — column-to-measurement resolver cascade: exact alias → normalized alias → PWLS bridge → token guess → synthetic-prefix strip (LFP_DT → DT, unit-gated) → description+unit match (phrase-match a human channel description, with slowness disambiguation and vendor synonyms, gated by a QC/tool blocklist and a unit-family check) → native PWLS identity (a real PWLS property with no curated code becomes a native ClastOS measurement keyed by the property slug; curated codes always win) → unresolved
+  - **Reviewed alias outranks a seed row.** One mnemonic can carry several PWLS properties across vendors, and vendor `company_code` order is arbitrary. NPHI is both a generic `porosity` and a specific `thermal neutron porosity`; the generic one sorted first and neutron logs were being handed the vague `porosity` code. A candidate whose PWLS property carries an approved `semantic_alias_reviews` row is now promoted over one that only has a `measurement_pwls_map` seed row, so NPHI/NPHU/TPHI resolve to `neutron_porosity` per ProductBible:1860. Mnemonics with no reviewed candidate keep the row they always got
+  - **Porosity codes are not interchangeable.** `porosity` stays correct for core/lab and interpreted total porosity (PHIT/PHITC, and lab `Porosity` via the alias table before the bridge); `effective_porosity` and `neutron_porosity` remain distinct. The inventory layer relies on this — it never substitutes one for another
+  - **Determinism is required, not incidental.** Every PWLS candidate query carries an explicit `LOWER(property_name)` tiebreaker because `company_code` ties are not a total order. Without it the same mnemonic resolved differently between runs (20–59 of 41,489 mnemonics), which made `inventory_semantics` an unreliable audit record of what a file contained
 - **backend/database/seed_pwls/synthetic_prefix_map.py** — curated base-token → measurement map for synthetic-prefix mnemonic families (LFP_*), disambiguated by unit so PR (dimensionless) is a poisson ratio while PRESS (bar) is a pressure
 - **backend/services/digital_log_inventory.py** — also attaches PWLS acquiring-tool provenance to each persisted curve: a single bulk lookup over the asset's distinct mnemonics (`pwls_curve_tool_map` → `pwls_tools`: tool code, marketing name, generic type, logging method), surfaced as `pwls_tools` per well/measurement in the matrix
 - **backend/database/seed_pwls/native_concepts.py** — curated description-keyword → native-measurement concepts (word-boundary matched, unit-gated) for recurring channels with no PWLS property: flags (`*_FLAG`→`flag`), EM/CRIM resistivity attenuation & phase, drilling/mud/gas/ECD; plus mnemonic-pattern concepts (`RA*`→attenuation_resistivity, `RP*`→phase_shift_resistivity) for opaque composite tags. Returns a native ClastOS code (registered on first use)
@@ -1037,6 +1097,7 @@ Tables split into `backend/database/tables/`:
 - **test_vault.py** — Vault operations
 - **test_workflow_runner.py** — workflow manifest/run/scope integration, including manual GR endpoint and row-override Vshale coverage
 - **test_measurement_resolver.py** — Column-to-measurement resolution
+- **test_measurement_resolver_identity.py** — Neutron porosity carries `neutron_porosity`; core/lab and interpreted total porosity stay `porosity`; a different porosity code is never substituted; resolution is byte-identical across repeated reads
 - **test_unit_conversion_validation.py** — Unit conversion validation
 - **test_zones_*.py** — Zone CRUD, invariants, edit-ops, from-tops, apply-to-wells
 - **test_catalog.py** — Project catalog

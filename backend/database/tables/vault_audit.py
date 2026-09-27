@@ -6,6 +6,7 @@ def create_vault_files_table(conn):
     conn.execute("""
         CREATE TABLE IF NOT EXISTS vault_files (
             file_id TEXT PRIMARY KEY,
+            project_id TEXT REFERENCES projects(project_id),
             well_id TEXT REFERENCES wells(well_id),
             file_name TEXT NOT NULL,
             file_path TEXT NOT NULL,
@@ -20,6 +21,7 @@ def create_vault_files_table(conn):
             notes TEXT
         )
     """)
+    conn.execute("ALTER TABLE vault_files ADD COLUMN IF NOT EXISTS project_id TEXT")
 
 
 def create_audit_log_table(conn):

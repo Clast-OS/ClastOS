@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import re
 
-from database.project_entities import get_wells_with_datasets
+from ontology import resolve_project_id
+from ontology.views import inventory_wells
 from services.sops import list_sops
 from services.user_nodes.capabilities import list_capabilities
 
@@ -35,7 +36,7 @@ def _triggers(conn) -> list[str]:
     rows = ["/wells", "/datasets", "/nodes"]
     for sop in list_sops():
         rows.extend(_slash(v) for v in [sop.get("id"), *sop.get("aliases", [])])
-    for well in get_wells_with_datasets(conn):
+    for well in inventory_wells(conn, resolve_project_id(conn)):
         rows.append(f"/well {well['well_name']}")
         for dataset in well.get("datasets", []):
             rows.append(f"/dataset {dataset['name']}")

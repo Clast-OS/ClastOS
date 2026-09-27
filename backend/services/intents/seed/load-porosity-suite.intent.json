@@ -1,0 +1,29 @@
+{
+  "id": "load-porosity-suite",
+  "name": "Load the porosity suite",
+  "description": "Load only the standard triple-porosity curves from LAS files, skipping DLIS and anything else in the folder.",
+  "action": "load",
+  "on_shortfall": "partial_load",
+  "sources": {
+    "root": "",
+    "asset_kinds": ["digital_log"],
+    "extensions": ["las"],
+    "exclude_extensions": ["dlis", "lis"]
+  },
+  "scope": { "wells": ["all"] },
+  "targets": [
+    {
+      "kind": "measurement",
+      "codes": ["bulk_density", "neutron_porosity", "gamma_ray"],
+      "match": "all",
+      "label": "Density, neutron porosity and gamma ray"
+    },
+    {
+      "kind": "measurement",
+      "codes": ["resistivity_deep", "resistivity_medium", "resistivity_shallow"],
+      "match": "any",
+      "label": "Resistivity, whichever depths exist"
+    }
+  ],
+  "constraints": { "min_valid_pct": null, "depth_from": null, "depth_to": null }
+}

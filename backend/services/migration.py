@@ -1,4 +1,4 @@
-"""Data model migration: lifecycle_stage + created_at columns."""
+"""Data model migration: lifecycle columns, vault project scoping."""
 import duckdb
 import logging
 
@@ -11,6 +11,7 @@ def run_migration(conn: duckdb.DuckDBPyConnection) -> None:
         ("curves", "created_at", "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"),
         ("datasets", "lifecycle_stage", "TEXT DEFAULT 'production'"),
         ("datasets", "created_at", "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"),
+        ("vault_files", "project_id", "TEXT"),
     ]
     for table, column, col_def in columns:
         try:
@@ -21,7 +22,36 @@ def run_migration(conn: duckdb.DuckDBPyConnection) -> None:
         except Exception as e:
             logger.warning("Migration failed to add %s.%s: %s", table, column, e)
             raise
+    _backfill_vault_project_ids(conn)
     _drop_legacy_curve_data_not_null(conn)
+
+
+def _backfill_vault_project_ids(conn: duckdb.DuckDBPyConnection) -> None:
+    """Attribute pre-scoping vault rows to their project.
+
+    Linked files take their well's project. Unlinked files take the sole
+    project in the database (the normal one-project-per-file layout) and are
+    left alone when several projects share a database, where ownership is
+    genuinely ambiguous.
+    """
+    try:
+        conn.execute(
+            """
+            UPDATE vault_files SET project_id = (
+                SELECT w.project_id FROM wells w WHERE w.well_id = vault_files.well_id
+            )
+            WHERE project_id IS NULL AND well_id IS NOT NULL
+            """
+        )
+        projects = conn.execute("SELECT project_id FROM projects").fetchall()
+        if len(projects) == 1:
+            conn.execute(
+                "UPDATE vault_files SET project_id = ?"
+                " WHERE project_id IS NULL AND well_id IS NULL",
+                [projects[0][0]],
+            )
+    except Exception as e:
+        logger.warning("Migration could not backfill vault project ids: %s", e)
 
 
 def _drop_legacy_curve_data_not_null(conn: duckdb.DuckDBPyConnection) -> None:

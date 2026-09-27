@@ -10,7 +10,8 @@ from api import (
     agent, agent_commands, agent_context, auth, canvases, crossplot, curves, events,
     formation_tops_compat, import_commit as import_commit_api,
     histogram,
-    inventory as inventory_api, loading, project_items, project_trash,
+    intent_routes, inventory as inventory_api, loading, ontology as ontology_api,
+    project_items, project_trash,
     projects, scope as scope_api, user_nodes, vault,
     workflow_runner, workflow_scope_oracle, zones_datasets, zones_edit,
 )
@@ -38,6 +39,8 @@ ROUTERS = [
     workflow_scope_oracle.router,
     workflow_runner.router,
     inventory_api.router,
+    intent_routes.router,
+    ontology_api.router,
     import_commit_api.router,
     zones_datasets.router,
     zones_edit.router,

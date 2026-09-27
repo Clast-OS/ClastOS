@@ -55,7 +55,22 @@ def store_file(project_path: str, source_path: str, user_id: str = "SYSTEM", wel
     file_size = os.path.getsize(vault_path)
     conn = get_db.get_connection()
     now = datetime.now(timezone.utc)
-    conn.execute("INSERT INTO vault_files (file_id, well_id, file_name, file_path, file_type, file_size_bytes, checksum_sha256, date_loaded, loaded_by, source_system, is_verified, last_verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [file_id, well_id, os.path.basename(source_path), os.path.join('vault', vault_filename), file_type, file_size, vault_hash, now, user_id, 'manual_upload', True, now])
-    row = conn.execute("SELECT file_id, well_id, file_name, file_path, file_type, file_size_bytes, checksum_sha256, date_loaded, loaded_by, source_system, is_verified, last_verified, notes FROM vault_files WHERE file_id = ?", [file_id]).fetchone()
+    project_id = _resolve_project_id(conn, well_id)
+    conn.execute("INSERT INTO vault_files (file_id, project_id, well_id, file_name, file_path, file_type, file_size_bytes, checksum_sha256, date_loaded, loaded_by, source_system, is_verified, last_verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [file_id, project_id, well_id, os.path.basename(source_path), os.path.join('vault', vault_filename), file_type, file_size, vault_hash, now, user_id, 'manual_upload', True, now])
+    row = conn.execute("SELECT file_id, project_id, well_id, file_name, file_path, file_type, file_size_bytes, checksum_sha256, date_loaded, loaded_by, source_system, is_verified, last_verified, notes FROM vault_files WHERE file_id = ?", [file_id]).fetchone()
     cols = [desc[0] for desc in conn.description]
     return dict(zip(cols, row))
+
+
+def _resolve_project_id(conn: Any, well_id: Optional[str]) -> Optional[str]:
+    """Project owning a new vault row: the linked well's, else the sole project."""
+    if well_id is not None:
+        row = conn.execute(
+            "SELECT project_id FROM wells WHERE well_id = ?", [well_id]
+        ).fetchone()
+        if row:
+            return str(row[0])
+    projects = conn.execute("SELECT project_id FROM projects").fetchall()
+    if len(projects) == 1:
+        return str(projects[0][0])
+    return None

@@ -1,0 +1,22 @@
+{
+  "id": "search-elemental-core",
+  "name": "Search for elemental capture logs and core information",
+  "description": "Report which wells carry elemental capture spectroscopy, and find core, facies and formation-top evidence in the archive's PDFs and text files. Reports only; nothing is loaded.",
+  "action": "report",
+  "on_shortfall": "partial_load",
+  "sources": {
+    "root": "",
+    "asset_kinds": ["digital_log", "document"],
+    "extensions": [],
+    "exclude_extensions": []
+  },
+  "scope": { "wells": ["all"] },
+  "targets": [
+    { "kind": "log_family", "codes": ["elemental_capture"], "match": "any", "label": "Elemental capture spectroscopy" },
+    { "kind": "log_family", "codes": ["spectral_gamma_neutron"], "match": "any", "label": "Spectral gamma / neutron" },
+    { "kind": "evidence_topic", "codes": ["core_data"], "match": "any", "label": "Core data" },
+    { "kind": "evidence_topic", "codes": ["facies"], "match": "any", "label": "Facies and lithology" },
+    { "kind": "evidence_topic", "codes": ["formation_tops"], "match": "any", "label": "Formation tops" }
+  ],
+  "constraints": { "min_valid_pct": null, "depth_from": null, "depth_to": null }
+}

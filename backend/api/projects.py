@@ -2,11 +2,12 @@ from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 from database.project_service import (
     initialize_project_folder, update_project_settings, open_project,
-    get_project_metadata, get_wells_with_datasets, discover_projects,
+    get_project_metadata, discover_projects,
     get_project_id_and_name,
 )
 from database.connection import get_db
 from database.connection_project import set_active_project
+from ontology.views import inventory_wells
 from services.workflow_library import list_saved_workflows
 from services.coverage_backfill import backfill_in_background
 from services.project_coverage import invalidate_coverage_intervals
@@ -82,6 +83,6 @@ async def get_wells() -> Dict[str, Any]:
         return {
             "status": "success",
             "project_id": project[0] if project else None,
-            "wells": get_wells_with_datasets(conn),
+            "wells": inventory_wells(conn, project[0]) if project else [],
             "workflows": list_saved_workflows() if project else [],
         }

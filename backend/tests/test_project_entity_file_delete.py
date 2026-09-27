@@ -3,8 +3,9 @@ import tempfile
 import uuid
 
 from database.connection import get_db
-from database.project_entities import get_wells_with_datasets, hard_delete_dataset
+from database.project_entities import hard_delete_dataset
 from database.schema import init_schema
+from ontology.views import inventory_wells
 
 
 def test_file_backed_dataset_delete_hides_version_chain():
@@ -26,5 +27,5 @@ def test_file_backed_dataset_delete_hides_version_chain():
         assert hard_delete_dataset(conn, ds_id) == 'Vsh_Results'
         assert conn.execute("SELECT is_active FROM datasets WHERE dataset_id = ?", [ds_id]).fetchone() == (False,)
         assert conn.execute("SELECT COUNT(*) FROM curves WHERE dataset_id = ? AND is_active = TRUE", [ds_id]).fetchone() == (0,)
-        assert get_wells_with_datasets(conn)[0]["datasets"] == []
+        assert inventory_wells(conn, proj_id)[0]["datasets"] == []
         get_db.close()

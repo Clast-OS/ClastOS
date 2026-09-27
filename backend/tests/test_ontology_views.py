@@ -1,0 +1,97 @@
+"""Ontology nested view: shape contract, scoping, and skip rules."""
+import duckdb
+import pytest
+
+from database.schema import init_schema
+from ontology.views import inventory_wells
+
+
+@pytest.fixture
+def conn() -> duckdb.DuckDBPyConnection:
+    c = duckdb.connect()
+    init_schema(c, lightweight=True)
+    c.execute(
+        "INSERT INTO users (user_id, username, machine_name, role)"
+        " VALUES ('tester', 'test', 'test-mach', 'admin')"
+    )
+    for pid, name in (("p1", "P1"), ("p2", "P2")):
+        c.execute(
+            "INSERT INTO projects (project_id, project_name, coordinate_system,"
+            " depth_reference, unit_system, created_by, software_version)"
+            f" VALUES ('{pid}', '{name}', 'EPSG:4326', 'KB', 'm', 'tester', '0.1.0')"
+        )
+    c.execute(
+        "INSERT INTO wells (well_id, well_name, project_id, loaded_by, is_active)"
+        " VALUES ('w1', 'Well-A', 'p1', 'tester', TRUE),"
+        " ('w2', 'Well-B', 'p1', 'tester', TRUE),"
+        " ('w3', 'Well-gone', 'p1', 'tester', FALSE),"
+        " ('w9', 'Well-Z', 'p2', 'tester', TRUE)"
+    )
+    c.execute(
+        "INSERT INTO datasets (dataset_id, dataset_name, dataset_type, well_id,"
+        " depth_type, loaded_by, is_active) VALUES ('d1', 'Raw', 'las', 'w1', 'MD',"
+        " 'tester', TRUE), ('d2', 'Empty', 'las', 'w1', 'MD', 'tester', TRUE),"
+        " ('d3', 'Old', 'las', 'w1', 'MD', 'tester', FALSE),"
+        " ('d9', 'Foreign', 'las', 'w9', 'MD', 'tester', TRUE)"
+    )
+    c.execute(
+        "INSERT INTO curves (curve_id, curve_name, curve_type, unit, unit_original,"
+        " depth_from, depth_to, point_count, well_id, dataset_id, measurement,"
+        " loaded_by, is_active) VALUES ('c1', 'GR', 'raw', 'GAPI', 'GAPI', 100.0,"
+        " 200.5, 10, 'w1', 'd1', 'gamma_ray', 'tester', TRUE), ('c0', 'NPHI', 'raw',"
+        " 'PU', 'PU', 100.0, 200.0, 0, 'w1', 'd1', 'neutron_porosity', 'tester',"
+        " TRUE), ('c9', 'GR', 'raw', 'GAPI', 'GAPI', 100.0, 200.0, 10, 'w9', 'd9',"
+        " 'gamma_ray', 'tester', TRUE)"
+    )
+    c.execute(
+        "INSERT INTO zone_datasets (id, well_id, name, kind, envelope_top_md,"
+        " envelope_base_md, created_at, updated_at) VALUES ('z1', 'w1', 'Zonation',"
+        " 'custom', 100.0, 200.0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+    )
+    c.execute(
+        "INSERT INTO zone_slots (id, dataset_id, ord, zone_name, top_md, base_md,"
+        " created_at, updated_at) VALUES ('s1', 'z1', 1, 'Reservoir', 100.0, 150.0,"
+        " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP), ('s2', 'z1', 2, NULL, 150.0, 200.0,"
+        " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+    )
+    yield c
+    c.close()
+
+
+def test_view_shape_contract(conn: duckdb.DuckDBPyConnection) -> None:
+    well = next(w for w in inventory_wells(conn, "p1") if w["well_id"] == "w1")
+    assert set(well) == {
+        "well_id", "well_name", "curve_count", "depth_from", "depth_to",
+        "unit_system", "date_loaded", "datasets",
+    }
+    assert well["curve_count"] == 1
+    assert well["depth_from"] == 100.0
+    assert well["depth_to"] == 200.5
+    assert well["unit_system"] == "M"
+    dataset = next(ds for ds in well["datasets"] if ds["id"] == "d1")
+    assert set(dataset) == {"id", "name", "dataset_type", "curves"}
+    curve = dataset["curves"][0]
+    assert set(curve) == {"curve_id", "name", "unit", "category", "point_count"}
+    assert (curve["name"], curve["unit"], curve["category"]) == ("GR", "GAPI", "raw")
+    zonation = next(ds for ds in well["datasets"] if ds["dataset_type"] == "zonation")
+    assert set(zonation) == {"id", "name", "dataset_type", "curves", "zones"}
+    assert set(zonation["zones"][0]) == {"id", "name", "top_md", "base_md"}
+
+
+def test_view_is_project_scoped(conn: duckdb.DuckDBPyConnection) -> None:
+    wells = inventory_wells(conn, "p1")
+    assert {w["well_id"] for w in wells} == {"w1", "w2"}
+    assert {w["well_id"] for w in inventory_wells(conn, "p2")} == {"w9"}
+    assert inventory_wells(conn, "missing") == []
+
+
+def test_view_skips_empty_and_inactive(conn: duckdb.DuckDBPyConnection) -> None:
+    well = next(w for w in inventory_wells(conn, "p1") if w["well_id"] == "w1")
+    assert [ds["id"] for ds in well["datasets"] if ds["dataset_type"] != "zonation"] == ["d1"]
+    curves = next(ds for ds in well["datasets"] if ds["id"] == "d1")["curves"]
+    assert [c["curve_id"] for c in curves] == ["c1"]
+    zonation = next(ds for ds in well["datasets"] if ds["dataset_type"] == "zonation")
+    assert [z["id"] for z in zonation["zones"]] == ["s1"]
+    empty = next(w for w in inventory_wells(conn, "p1") if w["well_id"] == "w2")
+    assert empty["datasets"] == []
+    assert empty["curve_count"] == 0

@@ -6,7 +6,8 @@ from pydantic_ai import RunContext
 from pydantic_ai.exceptions import ModelRetry
 
 from agent.deps import AgentDeps
-from database.project_entities import get_wells_with_datasets
+from ontology import resolve_project_id
+from ontology.views import inventory_wells
 from services.agent_context import agent_context_service
 from services.crossplot_lookup import resolve_curve
 
@@ -37,7 +38,8 @@ def crossplot_ctx(ctx: RunContext[AgentDeps]):
 
 
 def well_index() -> tuple[dict[str, dict[str, Any]], dict[str, tuple[dict[str, Any], dict[str, Any]]]]:
-    wells = get_wells_with_datasets(conn())
+    connection = conn()
+    wells = inventory_wells(connection, resolve_project_id(connection))
     by_well = {str(well["well_id"]): well for well in wells}
     by_dataset: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
     for well in wells:

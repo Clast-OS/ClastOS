@@ -3,7 +3,8 @@ from __future__ import annotations
 from services.sops import list_sops
 from services.skills import list_skills
 from services.user_nodes.capabilities import list_capabilities
-from database.project_entities import get_wells_with_datasets
+from ontology import resolve_project_id
+from ontology.views import inventory_wells
 
 
 def command_index(conn) -> list[dict]:
@@ -51,7 +52,7 @@ def _skills() -> list[dict]:
 
 def _project_objects(conn) -> list[dict]:
     rows = []
-    for well in get_wells_with_datasets(conn):
+    for well in inventory_wells(conn, resolve_project_id(conn)):
         rows.append(_cmd(f"/well {well['well_name']}", "Well", f"{well['curve_count']} curves"))
         for dataset in well.get("datasets", []):
             rows.append(_cmd(
