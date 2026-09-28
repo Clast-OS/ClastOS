@@ -1,5 +1,6 @@
 from api.errors import server_error
 from fastapi import APIRouter, HTTPException
+import logging
 from database.project_service import (
     initialize_project_folder, update_project_settings, open_project,
     get_project_metadata, discover_projects,
@@ -10,11 +11,14 @@ from database.connection_project import clear_active_project, set_active_project
 from ontology.views import inventory_wells
 from services.workflow_library import list_saved_workflows
 from services.coverage_backfill import backfill_in_background
+from services.julia_decision import julia_status, prewarm_julia_gate
 from services.project_coverage import invalidate_coverage_intervals
 from typing import Dict, Any
 from .projects_models import (
     ProjectCreateRequest, ProjectSettingsUpdateRequest, ProjectOpenRequest,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -56,6 +60,13 @@ async def open_proj(req: ProjectOpenRequest) -> Dict[str, Any]:
         if project:
             set_active_project(project[0], req.project_path, project[1])
             backfill_in_background()
+            gate = julia_status()
+            if prewarm_julia_gate():
+                logger.info("Julia gate prewarming from %s", gate.get("model_path"))
+            elif gate.get("enabled"):
+                logger.info("Julia gate enabled but %s", gate.get("reason"))
+            else:
+                logger.debug("Julia gate off: %s", gate.get("reason"))
             meta["project_id"] = project[0]
         return {"status": "success", "project": meta}
     except FileNotFoundError:

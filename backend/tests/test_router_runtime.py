@@ -1,8 +1,9 @@
+from types import SimpleNamespace
 from unittest.mock import patch, AsyncMock
 
 import pytest
 
-from agent.runtime import _has_tool_history, _route_turn
+from agent.runtime import _crossplot_open_args, _handle_direct_crossplot_open, _has_tool_history, _route_turn
 from agent.router import classify_intent
 from agent.tools import get_tools
 
@@ -87,7 +88,11 @@ async def test_route_turn_empty_domain_falls_back_to_full_tools():
 
 
 @pytest.mark.asyncio
-async def test_classify_intent_api_error_returns_empty():
+async def test_classify_intent_api_error_returns_empty(monkeypatch, tmp_path):
+    # Isolate the user cache: auto-enable must not fire from real weights here.
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("CLASTOS_JULIA_ENABLED", raising=False)
+    monkeypatch.delenv("JULIA_MODEL_PATH", raising=False)
     with patch("agent.router.build_model", side_effect=RuntimeError("API down")):
         result = await classify_intent("hello", PROFILE)
     assert result == ""
@@ -115,3 +120,46 @@ async def test_route_turn_skip_tool_history():
     msg = ModelRequest(parts=[ToolCallPart(tool_name="list_wells", args="{}", tool_call_id="1")])
     tools, domain, prompt = await _route_turn("hello", PROFILE, [msg], None, None, None)
     assert domain == "" and prompt == ""
+
+
+def test_crossplot_open_args_parses_vs_pair_and_well():
+    args = _crossplot_open_args("add a NPHI vs RHOB crossplot for well L05-07", None)
+    assert args == {"x_term": "NPHI", "y_term": "RHOB", "well_ids": ["L05-07"]}
+
+
+def test_crossplot_open_args_skips_without_well_or_pair():
+    assert _crossplot_open_args("open a crossplot", None) is None
+    assert _crossplot_open_args("add L05-06 to the crossplot", None) is None
+
+
+def test_crossplot_open_args_skips_active_plot_follow_up():
+    snapshot = SimpleNamespace(crossplot_context=SimpleNamespace(chart_id="c1"))
+    assert _crossplot_open_args("add L05-06 to the same crossplot", snapshot) is None
+
+
+@pytest.mark.asyncio
+async def test_direct_crossplot_open_bypasses_llm():
+    from agent.deps import AgentDeps
+
+    deps = AgentDeps("project-1", {}, "thread-1", "/project")
+    events: list[tuple[str, dict]] = []
+
+    async def push(kind: str, payload: dict) -> None:
+        events.append((kind, payload))
+
+    tool = AsyncMock(return_value={
+        "status": "complete",
+        "ui_action": {"action": "open_crossplot"},
+        "summary": "Prepared RHOB vs NPHI for 1 well.",
+    })
+    with patch("agent.runtime.open_crossplot", tool):
+        handled = await _handle_direct_crossplot_open(
+            "add a NPHI vs RHOB crossplot for well L05-07", deps, push, None, "turn-1")
+
+    assert handled is True
+    assert tool.await_args.args[1].x_term == "NPHI"
+    assert tool.await_args.args[1].y_term == "RHOB"
+    assert list(tool.await_args.args[1].well_ids) == ["L05-07"]
+    kinds = [kind for kind, _ in events]
+    assert kinds[0] == "tool" and "ui_action" in kinds
+    assert events[-1] == ("done", {})

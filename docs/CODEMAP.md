@@ -403,6 +403,7 @@ Tables split into `backend/database/tables/`:
 - **tools/crossplot_support.py** / **tools/crossplot_schemas.py** — shared scope resolution, snapshot-aware chart targeting, payload builders, and focused Pydantic models for the crossplot agent surface
 - **model_factory.py** — backend/agent/model_factory.py:32
   - Builds PydanticAI model/provider instances for the current saved profile kinds, including OpenAI-compatible providers (`openai_compatible`, `openrouter`, `ollama`, `qwen_model_studio`, `vllm`, `llama_cpp`) plus native Anthropic and Google
+  - Ollama tool profiles REQUIRE a large context window: a petrophysics turn (system prompt + 20 tool schemas + project context) exceeds Ollama's 4096-token default, and per-request `options.num_ctx` is ignored on `/v1/chat/completions`. Below the cliff the model silently loses tool definitions and asks the user for tool parameters instead of calling tools. Fix: `ollama create <name>-32k -f` with `FROM <base>` + `PARAMETER num_ctx 32768`, then point the profile's `model` at it (verified 2026-09-28: 4K failed with zero tool calls, 32K called `open_crossplot` on the identical turn).
 - **model_ops.py** — backend/agent/model_ops.py:94
   - Provider connect tests still list models via provider APIs, but now probe a real PydanticAI model before reporting success when the selected model is tool-capable; `llama_cpp` profiles list models as tool-capable because llama.cpp `/v1/models` omits vLLM-style `supported_parameters`, auto-start the configured local server before listing when `auto_start` is set, and fail fast with an actionable "start llama-server" message when the local server is unreachable
 - **local_server.py** — backend/agent/local_server.py:1
@@ -411,6 +412,15 @@ Tables split into `backend/database/tables/`:
   - Translates PydanticAI function-tool call/result events into the existing SSE payloads, tags deferred approvals with the live tool kind, and emits `ui_action` events for frontend-dispatchable tool results
 - **runtime.py** — backend/agent/runtime.py:13
   - Minimal PydanticAI runtime scaffold with `build_agent(...)`, message-history loading, `run_turn(...)`, and `resume_turn(...)`; now defaults to the new `backend/agent/tools/` registry
+  - `run_turn` routes and assembles prompt context concurrently (`_route_turn` task + `_build_turn_context` in a worker thread) so gate inference/LLM-router latency overlaps DuckDB counts and semantic recall; gate verdicts log via `get_last_gate` with `predict_ms`
+- **router.py** — backend/agent/router.py:1
+  - Intent classification order: keyword fast-path → follow-up heuristic → Julia-1 local gate (opt-in via `CLASTOS_JULIA_ENABLED=1`, before the LLM fallback) → LLM router. `classify_intent_with_gate` returns `(domain, gate)` with `routine`/`assisted`/`llm` modes; `llm` mode discards the local guess and falls through. `classify_intent` keeps the plain-string contract.
+- **services/julia_decision.py** — backend/services/julia_decision.py:1
+  - Zero-config: auto-enables when the tuned checkpoint is cached (`~/.cache/clastos/models/Julia-1-clastos`); `JULIA_MODEL_PATH` overrides, `CLASTOS_JULIA_ENABLED=0` forces off. Base weights alone never auto-enable. Prewarms on `POST /projects/open` with per-open status logging.
+  - Covered by `backend/tests/test_julia_gate.py` (status, fallback, gate modes, prewarm).
+  - Live calibration `backend/tests/test_julia_calibration.py` (24 labeled router cases, 75% bar, skips without weights).
+  - Training data: `backend/scripts/generate_julia_router_data.py` deterministically generates ~1600 typed-decision rows (`scripts/julia_router_data/{train,valid,test}.jsonl` + manifest, 1.2MB committed) grounded in the gate's exact criteria/question strings with production history framing; contract-tested by `backend/tests/test_julia_router_data.py` (runtime-shape, grounding, split hygiene, byte-identical regen).
+  - Trainer: `backend/scripts/train_julia_router_head.py` fine-tunes only the 3.7M-param decision head (encoder frozen) on CPU in minutes; tuned checkpoint lives outside the repo (`~/.cache/clastos/models/Julia-1-clastos`). Zero-shot base: 41.7% calibration (unsafe). Tuned: 100% held-out valid, 91.7% calibration. Point `JULIA_MODEL_PATH` at the tuned checkpoint before enabling (`CLASTOS_JULIA_ENABLED=1`).
 - **runtime_store.py** — backend/agent/runtime_store.py:16
   - Persistent SQLite thread store for `/agent/chat`; now also keeps serialized `ModelMessage` history plus pending `approval_id` state so deferred-tool resumes can survive process restarts
 - **approval_store.py** — backend/agent/approval_store.py:9

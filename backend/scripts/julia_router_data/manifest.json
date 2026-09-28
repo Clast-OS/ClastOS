@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "seed": 20260927,
+  "files": {
+    "train.jsonl": "1abb9f5047956ec0297b4ac3b0e8c44252e0f5a4fc3e63307ba116861538ceee",
+    "valid.jsonl": "a2b6d8fc481d943000e55bbec335de11799acf46fa06795d8f64776c4f96ee67",
+    "test.jsonl": "011e6f13c179121b87efa8e97244a874f6933a4735d6aac2d87a591ce55f4613"
+  },
+  "counts": {
+    "train": {
+      "rows": 1281,
+      "by_type_target": {
+        "choice:3": 160,
+        "noul:0": 139,
+        "choice:1": 160,
+        "choice:5": 142,
+        "choice:0": 160,
+        "choice:4": 160,
+        "noul:1": 200,
+        "choice:2": 160
+      }
+    },
+    "valid": {
+      "rows": 159,
+      "by_type_target": {
+        "choice:3": 20,
+        "choice:1": 20,
+        "choice:5": 17,
+        "choice:0": 20,
+        "choice:4": 20,
+        "noul:0": 17,
+        "noul:1": 25,
+        "choice:2": 20
+      }
+    },
+    "test": {
+      "rows": 159,
+      "by_type_target": {
+        "choice:3": 20,
+        "noul:0": 17,
+        "choice:5": 17,
+        "choice:4": 20,
+        "choice:1": 20,
+        "noul:1": 25,
+        "choice:0": 20,
+        "choice:2": 20
+      }
+    }
+  }
+}

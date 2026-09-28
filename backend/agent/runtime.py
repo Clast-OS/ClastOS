@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import json
 import re
@@ -12,14 +13,14 @@ from .deps import AgentDeps
 from .memory import apply_sliding_window
 from .model_factory import model_settings
 from .prompt_rules import BASE_PROMPT, DOMAIN_INSTRUCTIONS
-from .router import classify_intent
+from .router import classify_intent, get_last_gate
 from .tools import get_tools_for_domain
 from .sop_execution_summary import execution_summary, execution_summary_from_payload
 from .sop_preview_summary import preview_summary
 from .streaming import approval_payload, event_stream_handler
 from .system_prompt import build_intent_context, build_project_context
-from .tools.crossplot_schemas import CrossplotDatasetInput, CrossplotEndpointInput
-from .tools.crossplot_ui_tools import set_crossplot_datasets, set_crossplot_endpoint
+from .tools.crossplot_schemas import CrossplotDatasetInput, CrossplotEndpointInput, CrossplotOpenInput
+from .tools.crossplot_ui_tools import open_crossplot, set_crossplot_datasets, set_crossplot_endpoint
 from .tools.histogram import open_histogram, set_histogram_datasets
 from .tools.histogram_schemas import HistogramDatasetInput, HistogramOpenInput
 from .tool_summaries import summarize_tool_result
@@ -38,7 +39,31 @@ async def _route_turn(message, profile, history, tools, deferred, model):
     if tools is not None or deferred is not None or model is not None or _has_tool_history(history):
         return None if tools is None else tools, "", ""
     domain = await classify_intent(message or "", profile, history[-4:] if history else None)
+    gate = get_last_gate()
+    if gate:
+        logger.info("gate source=%s mode=%s domain=%s domain_p=%.2f needs_llm_p=%.2f gate_ms=%.1f",
+                    gate.get("source"), gate.get("mode"), gate.get("domain"),
+                    float(gate.get("domain_prob", 0.0) or 0.0),
+                    float(gate.get("needs_llm_prob", 1.0) if gate.get("needs_llm_prob") is not None else 1.0),
+                    float(gate.get("predict_ms", 0.0) or 0.0))
     return get_tools_for_domain(domain), domain, DOMAIN_INSTRUCTIONS.get(domain, "")
+def _build_turn_context(deps, profile, message, snapshot) -> str:
+    """Assemble the system-prompt context (sync; runs in a worker thread).
+
+    Pure assembly: project counts, user-node caps, UI snapshot, active
+    intent. Kept as module-global lookups so existing
+    ``patch("agent.runtime.<name>")`` test hooks keep working.
+    """
+    context = build_project_context(deps, profile=profile, query_text=message)
+    ui_context = build_ui_context(snapshot) if snapshot else None
+    if ui_context:
+        context = f"{context}\n{ui_context}".strip() if context else ui_context
+    intent_context = build_intent_context()
+    if intent_context:
+        context = f"{context}\n{intent_context}".strip() if context else intent_context
+    return context
+
+
 async def run_turn(profile, message, deps, push, *, tools=None, history=None, deferred=None, model=None):
     start = _time.time()
     turn_id = f"turn_{deps.thread_id[:8]}_{int(start * 1000) % 10000}"
@@ -52,19 +77,22 @@ async def run_turn(profile, message, deps, push, *, tools=None, history=None, de
         return None
     if direct_actions_enabled and await _handle_direct_histogram_open(message or "", deps, push, turn_id):
         return None
+    if direct_actions_enabled and await _handle_direct_crossplot_open(message or "", deps, push, snapshot, turn_id):
+        return None
     if direct_actions_enabled and await _handle_direct_crossplot_endpoint(message or "", deps, push, snapshot, turn_id):
         return None
     if direct_actions_enabled and await _handle_direct_crossplot_append(message or "", deps, push, snapshot, turn_id):
         return None
-    tools, domain, domain_prompt = await _route_turn(message, profile, history, tools, deferred, model)
+    # Route (keyword/Julia/LLM) and assemble prompt context concurrently:
+    # neither needs the other's result, and context assembly may hit DuckDB
+    # plus semantic recall while the gate runs inference or a router call.
+    route_task = asyncio.create_task(
+        _route_turn(message, profile, history, tools, deferred, model))
+    context_task = asyncio.create_task(
+        asyncio.to_thread(_build_turn_context, deps, profile, message, snapshot))
+    tools, domain, domain_prompt = await route_task
     if domain: logger.info("[%s] routed domain=%s tools=%d", turn_id, domain, len(tools) if isinstance(tools, list) else 0)
-    context = build_project_context(deps, profile=profile, query_text=message)
-    ui_context = build_ui_context(snapshot) if snapshot else None
-    if ui_context:
-        context = f"{context}\n{ui_context}".strip() if context else ui_context
-    intent_context = build_intent_context()
-    if intent_context:
-        context = f"{context}\n{intent_context}".strip() if context else intent_context
+    context = await context_task
     system_prompt = f"{BASE_PROMPT}\n{domain_prompt}\n{context}".strip()
     tool_results: list[tuple[str, Any]] = []
     def record(name, value): tool_results.append((name, value)); logger.info("[%s] tool=%s | status=%s", turn_id, name, _tool_status(value))
@@ -175,6 +203,84 @@ async def _handle_direct_folder_load(message: str, deps: AgentDeps, push, snapsh
         await push("checkpoint", checkpoint)
     await push("done", {})
     return True
+
+
+_CROSSPLOT_OPEN_RE = re.compile(
+    r"\b([A-Za-z][A-Za-z0-9_/-]*)\s+(?:vs\.?|versus)\s+([A-Za-z][A-Za-z0-9_/-]*)\b",
+    re.IGNORECASE,
+)
+_CROSSPLOT_FOLLOW_UP_CUES = ("same crossplot", "same plot", "this crossplot", "this plot", "active plot")
+
+
+async def _handle_direct_crossplot_open(message: str, deps: AgentDeps, push, snapshot, turn_id: str) -> bool:
+    """Open a fresh crossplot without the LLM: "NPHI vs RHOB crossplot for well L05-07".
+
+    Fires only for an explicit X-vs-Y + well request that is not a follow-up
+    edit to the active plot. Mirrors _handle_direct_histogram_open.
+    """
+    args = _crossplot_open_args(message, snapshot)
+    if not args:
+        return False
+    tool_call_id = f"{turn_id}_direct_open_crossplot"
+    await push("tool", {
+        "name": "open_crossplot",
+        "tool_call_id": tool_call_id,
+        "content": json.dumps({"args": args}, default=str),
+        "status": "started",
+    })
+    try:
+        ctx = RunContext(deps=deps, model=None, usage=None, prompt=message, messages=[], tool_name="open_crossplot")
+        value = await open_crossplot(ctx, CrossplotOpenInput.model_validate(args))
+    except Exception as exc:
+        logger.warning("[%s] direct crossplot open failed", turn_id, exc_info=True)
+        await push("tool", {
+            "name": "open_crossplot",
+            "tool_call_id": tool_call_id,
+            "content": json.dumps({"error": str(exc)}, default=str),
+            "status": "failed",
+        })
+        await push("assistant", {"content": str(exc), "tool_calls": []})
+        await push("done", {})
+        return True
+    await push("tool", {
+        "name": "open_crossplot",
+        "tool_call_id": tool_call_id,
+        "content": json.dumps(value, default=str),
+        "status": "completed",
+    })
+    if isinstance(value, dict) and value.get("ui_action"):
+        await push("ui_action", {k: v for k, v in value.items() if k != "ui_action"})
+    tool_results = [("open_crossplot", value)]
+    if validation := validate_tool_result("open_crossplot", value):
+        await push("validation", validation)
+    text = summarize_tool_result("open_crossplot", value) or "Opened the crossplot."
+    if suggestion := suggest_next(tool_results):
+        text = f"{text}\n\n{suggestion}"
+    await push("assistant", {"content": text, "tool_calls": []})
+    if checkpoint := build_checkpoint(tool_results):
+        await push("checkpoint", checkpoint)
+    await push("done", {})
+    return True
+
+
+def _crossplot_open_args(message: str, snapshot) -> dict[str, Any] | None:
+    text = _normalize(message)
+    if "crossplot" not in text and "cross plot" not in text:
+        return None
+    crossplot = getattr(snapshot, "crossplot_context", None) if snapshot else None
+    if getattr(crossplot, "chart_id", None) and any(cue in text for cue in _CROSSPLOT_FOLLOW_UP_CUES):
+        return None
+    match = _CROSSPLOT_OPEN_RE.search(message or "")
+    if not match:
+        return None
+    refs = [m.group(1).rstrip(".,;:?!") for m in _WELL_REF_RE.finditer(message)]
+    refs = [ref for ref in dict.fromkeys(refs) if ref]
+    if not refs:
+        return None
+    x_term, y_term = match.group(1).strip(".,;:?!"), match.group(2).strip(".,;:?!")
+    if not x_term or not y_term or x_term.lower() in _HISTOGRAM_CURVE_STOPWORDS or y_term.lower() in _HISTOGRAM_CURVE_STOPWORDS:
+        return None
+    return {"x_term": x_term, "y_term": y_term, "well_ids": refs}
 
 
 async def _handle_direct_crossplot_endpoint(message: str, deps: AgentDeps, push, snapshot, turn_id: str) -> bool:
