@@ -163,6 +163,45 @@ describe('runWorkflow', () => {
     }
   })
 
+  it('sends regressor Train and Predict nodes to the backend runner', async () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    useProjectStore.setState({ wells: [], refreshProjectBrowser: async () => {} })
+    Object.defineProperty(globalThis, 'window', {
+      value: { electronAPI: { getBackendPort: async () => 56706 } },
+      configurable: true,
+    })
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    const scopeId = state.addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const trainId = state.addNode(workflowId, 'ml_train_regressor', { x: 1, y: 0 }, { targetMeasurement: 'DT', featureMeasurements: 'GRX, RHOB', blindWellIds: 'B-1' })
+    const predictId = state.addNode(workflowId, 'ml_predict', { x: 2, y: 0 }, { featureMeasurements: 'GRX, RHOB' })
+    state.addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: trainId, targetPortId: 'scope' })
+    state.addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: predictId, targetPortId: 'scope' })
+    state.addEdge(workflowId, { sourceNodeId: trainId, sourcePortId: 'model', targetNodeId: predictId, targetPortId: 'model' })
+    let body = ''
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/workflow/run')) body = String(init?.body ?? '')
+      return new Response(JSON.stringify({
+        status: 'done',
+        nodes: [
+          { node_id: scopeId, status: 'done', outputs: {} },
+          { node_id: trainId, status: 'done', outputs: {} },
+          { node_id: predictId, status: 'done', outputs: {} },
+        ],
+      }), { status: 200 })
+    }) as typeof fetch
+    try {
+      await runWorkflow(workflowId, trainId)
+      expect(body).toContain('"type":"ml_train_regressor"')
+      expect(body).toContain('"type":"ml_predict"')
+      expect(body).toContain('"sourcePortId":"model"')
+      expect(body).toContain('"targetMeasurement":"DT"')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
   it('runs the upstream backend node and opens a renderer Crossplot node', async () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
     useProjectStore.setState({ wells: [], refreshProjectBrowser: async () => {} })

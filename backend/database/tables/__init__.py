@@ -32,6 +32,7 @@ from .workflows import (
     create_workflow_instances_table,
     create_workflow_executions_table,
     create_workflow_runs_table,
+    create_regressor_models_table,
 )
 from .workflow_run_records import create_workflow_run_records_table
 from .tables_catalog import create_catalog_tables
@@ -71,6 +72,7 @@ __all__ = [
     "create_workflow_instances_table",
     "create_workflow_executions_table",
     "create_workflow_runs_table",
+    "create_regressor_models_table",
     "create_workflow_run_records_table",
     "create_catalog_tables",
     "create_inventory_tables",

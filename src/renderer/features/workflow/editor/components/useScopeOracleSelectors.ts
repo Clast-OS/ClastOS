@@ -14,31 +14,35 @@ export function useScopeOracleSelectors(
 
   // Wells with zones in the selected interval
   const zoneWellIds = useMemo(() => new Set(selectedZones.map(z => z.well_id)), [selectedZones]);
-  const matchingCurveInstances = useMemo(() => {
+  const allCurveInstances = useMemo(() => {
     if (!universe) return [];
+    // All instances across every curve group (matching or not). EntityPanel
+    // dims non-matching rows itself behind its "All" toggle, so the variable
+    // inventory of the filtered wells stays visible instead of shrinking to
+    // the current requirement's matches.
     return universe.curve_groups
-      .filter(g => g.satisfies_requirement)
       .flatMap(g => g.instances.map(inst => ({ ...inst, curve_name: g.curve_name, measurement: g.measurement })));
   }, [universe]);
   const filterInstances = useMemo(() => {
-    return (skip: 'curve' | 'dataset' | 'well') => matchingCurveInstances.filter(inst => {
+    return (skip: 'curve' | 'dataset' | 'well') => allCurveInstances.filter(inst => {
       if (skip !== 'well' && selection.well_ids.length > 0 && !selection.well_ids.includes(inst.well_id)) return false;
       if (skip !== 'dataset' && selection.dataset_name_filter.length > 0 && !selection.dataset_name_filter.includes(inst.dataset_name)) return false;
       if (skip !== 'curve' && selection.curve_name_filter.length > 0 && !selection.curve_name_filter.includes(inst.curve_name)) return false;
       if (selection.interval.mode === 'zones' && selection.interval.zone_ids.length > 0 && !zoneWellIds.has(inst.well_id)) return false;
       return true;
     });
-  }, [matchingCurveInstances, selection.curve_name_filter, selection.dataset_name_filter, selection.interval, selection.well_ids, zoneWellIds]);
+  }, [allCurveInstances, selection.curve_name_filter, selection.dataset_name_filter, selection.interval, selection.well_ids, zoneWellIds]);
 
   /**
-   * Visible curve groups: satisfies requirement + cross-filtered by selected wells
-   * and dataset_name_filter. The "id" is the curve_name — this is what goes into
+   * Visible curve groups: every variable present in the cross-filtered wells
+   * and datasets, with satisfies_requirement preserved per group so matching
+   * rows stay checked and the rest show dimmed behind "All".
+   * The "id" is the curve_name — this is what goes into
    * selection.curve_name_filter.
    */
   const visibleCurveGroups = useMemo(() => {
     if (!universe) return [];
     return universe.curve_groups
-      .filter(g => g.satisfies_requirement)
       .flatMap(g => {
       const ctx = filterInstances('curve').filter(i => i.curve_name === g.curve_name);
       if (ctx.length === 0) return [];
@@ -53,13 +57,13 @@ export function useScopeOracleSelectors(
   }, [filterInstances, universe]);
 
   /**
-   * Visible dataset groups: satisfies requirement + cross-filtered by selected wells.
+   * Visible dataset groups: every dataset present in the cross-filtered wells,
+   * with satisfies_requirement preserved per group.
    * The "id" is the dataset_name.
    */
   const visibleDatasetGroups = useMemo(() => {
     if (!universe) return [];
     return universe.dataset_groups
-      .filter(g => g.satisfies_requirement)
       .flatMap(g => {
       const ctx = filterInstances('dataset').filter(i => i.dataset_name === g.dataset_name);
       if (ctx.length === 0) return [];
@@ -77,7 +81,7 @@ export function useScopeOracleSelectors(
     if (!universe) return [];
     const visibleWellIds = new Set(filterInstances('well').map(inst => inst.well_id));
     return universe.wells
-      .filter(w => w.satisfies_requirement && visibleWellIds.has(w.well_id))
+      .filter(w => visibleWellIds.has(w.well_id))
       .map(w => ({
         id: w.well_id,
         name: w.well_name,

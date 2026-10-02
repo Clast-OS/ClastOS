@@ -9,27 +9,47 @@ def get_display_defaults(
     conn,
     curve_name: str,
     existing_track_colors: Optional[List[str]] = None,
+    measurement: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Returns complete display config for a curve name."""
-    existing_track_colors = existing_track_colors or []
+    """Returns complete display config for a curve.
 
-    alias_row = conn.execute(
-        """
-        SELECT a.pwls_property_id, COALESCE(a.quantity_type, pp.quantity_type)
-        FROM aliases a
-        LEFT JOIN pwls_properties pp ON pp.property_id = a.pwls_property_id
-        WHERE UPPER(COALESCE(a.mnemonic, a.original_name)) = UPPER(?)
-        AND a.source IN ('pwls', 'user_defined', 'file_declared', 'community')
-        LIMIT 1
-        """,
-        [curve_name],
-    ).fetchone()
+    Resolution order: the curve's measurement identity (a PWLS property id,
+    e.g. 'compressional_slowness') when available, then name aliasing. This
+    way computed curves (DT_PRED) share the display limits of the variable
+    they derive from (DT) instead of falling back to generic defaults.
+    """
+    existing_track_colors = existing_track_colors or []
 
     quantity_type = None
     pwls_property_id = None
-    if alias_row:
-        pwls_property_id = alias_row[0]
-        quantity_type = alias_row[1]
+    if measurement:
+        identity_row = conn.execute(
+            """
+            SELECT property_id, quantity_type FROM pwls_properties
+            WHERE property_id = ? OR property_name = ?
+            LIMIT 1
+            """,
+            [measurement, measurement],
+        ).fetchone()
+        if identity_row:
+            pwls_property_id = identity_row[0]
+            quantity_type = identity_row[1]
+
+    if quantity_type is None:
+        alias_row = conn.execute(
+            """
+            SELECT a.pwls_property_id, COALESCE(a.quantity_type, pp.quantity_type)
+            FROM aliases a
+            LEFT JOIN pwls_properties pp ON pp.property_id = a.pwls_property_id
+            WHERE UPPER(COALESCE(a.mnemonic, a.original_name)) = UPPER(?)
+            AND a.source IN ('pwls', 'user_defined', 'file_declared', 'community')
+            LIMIT 1
+            """,
+            [curve_name],
+        ).fetchone()
+        if alias_row:
+            pwls_property_id = alias_row[0]
+            quantity_type = alias_row[1]
 
     defaults = None
     if quantity_type:

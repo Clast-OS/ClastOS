@@ -1,4 +1,6 @@
 """Workflow and canvas tables."""
+from .regressor_models import create_regressor_models_table
+from .regressor_models import create_regressor_models_table
 from .workflow_instances import create_workflow_instances_table
 from .workflow_executions import create_workflow_executions_table
 from .workflow_runs import create_workflow_runs_table

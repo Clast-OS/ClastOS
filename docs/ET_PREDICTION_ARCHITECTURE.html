@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClastOS · ET Dashboard → Any-Variable Prediction Architecture</title>
+<style>
+  :root{
+    --bg:#0f141b; --panel:#171e28; --panel2:#1e2735; --line:#2b3648;
+    --txt:#e8edf4; --mut:#9aa7bd; --acc:#38bdf8; --grn:#34d399; --amb:#fbbf24;
+    --blu:#60a5fa; --red:#f87171;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+    --sans:Inter,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--sans);line-height:1.55}
+  header{padding:36px 32px 20px;max-width:1180px;margin:0 auto}
+  header .kicker{color:var(--acc);font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+  h1{font-size:30px;margin:8px 0 6px;line-height:1.25}
+  header p.sub{color:var(--mut);max-width:920px;margin:6px 0}
+  header .meta{font-family:var(--mono);font-size:12px;color:var(--mut);margin-top:12px}
+  header .meta code{color:var(--txt)}
+  main{max-width:1180px;margin:0 auto;padding:0 32px 80px}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:24px 26px;margin:18px 0}
+  section h2{margin:0 0 4px;font-size:20px}
+  section p.lead{color:var(--mut);margin:4px 0 16px}
+  h3{font-size:15px;margin:22px 0 8px;color:var(--acc)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mut);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  td.num,.num{font-family:var(--mono);white-space:nowrap}
+  code,.mono{font-family:var(--mono);font-size:12.5px}
+  code{background:#0b1017;border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+  .pill{display:inline-block;font-family:var(--mono);font-size:11px;border-radius:20px;padding:2px 10px;border:1px solid var(--line)}
+  .pill.live{color:var(--grn);border-color:#14532d;background:#052e1b}
+  .pill.gap{color:var(--amb);border-color:#713f12;background:#2a1a05}
+  .pill.bridge{color:var(--blu);border-color:#1e3a8a;background:#0b1e3a}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  .card{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:14px 16px}
+  .card h4{margin:0 0 6px;font-size:14px}
+  .card p,.card li{font-size:13px;color:#cdd6e4}
+  .card ul,.card ol{margin:6px 0 0;padding-left:18px}
+  .flowwrap{overflow-x:auto;background:#0b1017;border:1px solid var(--line);border-radius:6px;padding:10px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:10px 0 0}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .journey{border-left:3px solid var(--acc);padding:8px 14px;margin:12px 0;background:#0b1017;border-radius:0 6px 6px 0}
+  .journey b{color:var(--acc)}
+  .journey ol{margin:6px 0;padding-left:20px;font-size:13px;color:#cdd6e4}
+  .warn{background:#2a1a05;border:1px solid #713f12;border-radius:6px;padding:10px 14px;font-size:13px;color:#fde68a}
+  .ok{background:#052e1b;border:1px solid #14532d;border-radius:6px;padding:10px 14px;font-size:13px;color:#a7f3d0}
+  footer{color:var(--mut);font-size:12px;max-width:1180px;margin:0 auto;padding:0 32px 60px;font-family:var(--mono)}
+  a{color:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker">ClastOS · Petrophysics ML · ET dashboard → native prediction</div>
+  <h1>et_dashboard.html methods → any-variable prediction nodes</h1>
+  <p class="sub">The <code>et_dashboard.html</code> file itself is <b>output only</b> — a single Plotly figure with no model code inside. Every prediction it shows was computed by <code>build_et_dashboard.py</code> (ExtraTrees) on top of <code>pinn_dt_prediction.py</code> (physics helpers) and rendered by <code>build_html_dashboard.py</code>. This doc breaks down each method, then specifies the smallest set of ClastOS workflow natives so <b>any ClastOS user can repeat the same result for any target variable in any dataset</b>.</p>
+  <div class="meta">PINN lab: <code>~/Side_Projects/PINN</code> · ClastOS nodes: <code>backend/workflow/nodes/</code> · pure science: <code>backend/petrophysics/</code> · orchestration: <code>backend/services/</code> · generated 2026-09-28</div>
+</header>
+<main>
+
+<section>
+  <h2>1 · What et_dashboard.html actually is</h2>
+  <p class="lead">Seven lines: a Plotly 3.7.0 CDN import plus one <code>Plotly.newPlot</code> call with embedded base-64 <code>f8</code> arrays. No training code, no weights, no CSV. To reproduce or generalize it you need the three scripts below — the HTML only proves the render.</p>
+  <table>
+    <tr><th>Artifact</th><th>Role</th><th>Verify at</th></tr>
+    <tr><td><code>et_dashboard.html</code></td><td>Rendered 8-track dashboard + blind-well title (<code>R²/RMSE</code>). Output only.</td><td class="mono">~/Side_Projects/PINN/et_dashboard.html:4-5</td></tr>
+    <tr><td><code>et_lithology.csv</code></td><td>Row-per-depth export: DEPTH, LITHOLOGY, VSH, DT_MEAS, DT_PRED, DT_LITH_GARDNER, RESIDUAL, GR, NPHI, RD, RHOB.</td><td class="mono">build_et_dashboard.py:91-93</td></tr>
+    <tr><td><code>build_et_dashboard.py</code></td><td><b>The predictor.</b> Pool → ExtraTrees fit → blind predict → Gardner baseline → lithology → metrics → flag zones → <code>build_html</code>.</td><td class="mono">build_et_dashboard.py:1-99</td></tr>
+    <tr><td><code>build_html_dashboard.py</code></td><td><b>The renderer.</b> <code>classify_lithology + build_html</code>: 8 tracks, crossplot, residual histogram, flag bands.</td><td class="mono">build_html_dashboard.py:63-267</td></tr>
+    <tr><td><code>pinn_dt_prediction.py</code></td><td><b>Physics helpers reused by the ET path.</b> <code>gr_to_vsh</code>, Gardner constants <code>ALPHA=0.23 / ALPHA_SHALE=0.25 / BETA=0.25</code>.</td><td class="mono">pinn_dt_prediction.py:51-58,218-231</td></tr>
+    <tr><td><code>compare_tier1.py</code></td><td><b>Why ExtraTrees.</b> Same pool/blind shootout of medians, linears, calibrated Gardner/Faust, RF, ET, HGB, LightGBM — ET wins.</td><td class="mono">compare_tier1.py:1-160</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>2 · Method breakdown — every step that produced the dashboard</h2>
+  <p class="lead">Follow this table top-to-bottom to replay the dashboard exactly. The right column names the ClastOS home each step needs (Section 4).</p>
+  <h3>2a · Data pool + QC guards</h3>
+  <table>
+    <tr><th>Step</th><th>What the script does</th><th>Numbers / rules</th><th>ClastOS home</th></tr>
+    <tr><td>Pool</td><td>9 training wells + fixed blind <code>15_9-F-11 A</code>, harmonized parquet <code>PI_AGENT/HARMONIZED_NORM/{well}.parquet</code>, columns <code>DEPT,GR,DEN,NEU,DTC,RD</code> renamed to <code>RHOB,NPHI,DT</code>.</td><td class="num">train ≈ tens of thousands of rows · blind ≈ 11.4k rows</td><td><span class="pill live">LIVE</span> <code>scope</code> oracle select</td></tr>
+    <tr><td>Nulls</td><td><code>-999.25 → NaN</code>, then <code>dropna</code> on <code>[GR,NPHI,RD,RHOB,DT]</code>.</td><td class="num">-999.25 sentinel</td><td><span class="pill gap">NEW</span> <code>qc_curve_audit</code> (flag via <code>quality_flag</code>, gaps → <code>depth_gaps</code>, never phantom rows)</td></tr>
+    <tr><td>Guard rails</td><td>Physical plausibility filter before fit.</td><td class="num">DT 40–200 · RHOB 1.5–3.2 · GR 0–1200 · NPHI −0.05–0.65 · RD 0.05–20000</td><td><span class="pill gap">NEW</span> <code>qc_curve_audit</code> (per-family rails, not hardcoded DT)</td></tr>
+  </table>
+  <h3>2b · Feature engineering + model (the actual prediction)</h3>
+  <table>
+    <tr><th>Step</th><th>What the script does</th><th>Numbers / rules</th><th>ClastOS home</th></tr>
+    <tr><td>Transform</td><td><code>LRD = log10(RD)</code>. Resistivity enters in log space; no scaler (trees don't need one).</td><td class="mono">[GR, NPHI, LRD, RHOB] → DT</td><td><span class="pill gap">NEW</span> <code>ml_feature_table</code> (log/Standard/Robust transforms as config)</td></tr>
+    <tr><td>Model</td><td><code>ExtraTreesRegressor(n_estimators=300, min_samples_leaf=5, n_jobs=-1, random_state=42).fit(train_X, train_DT)</code>, then <code>predict(blind_X)</code>.</td><td class="num">blind R² 0.9369 · RMSE 3.905 µs/ft (Tier-1 ref; repo best)</td><td><span class="pill gap">NEW</span> <code>ml_train_regressor</code> + <span class="pill gap">NEW</span> <code>ml_predict</code></td></tr>
+    <tr><td>Why trees win here</td><td>Tier-1 on the identical pool: RF ~4.05–4.07, LightGBM ~3.94–3.97, HGB 3.962, linear-global 4.995, Gardner-only 8.946, Faust 11.883. ET 3.905 is the ceiling every neural net chases.</td><td class="mono">compare_tier1.py → tier1_results.csv</td><td><span class="pill gap">NEW</span> <code>ml_validate</code> (blind + seed scorecard so the win is auditable)</td></tr>
+  </table>
+  <h3>2c · Physics baseline + lithology (context the dashboard draws alongside the ML curve)</h3>
+  <table>
+    <tr><th>Step</th><th>What the script does</th><th>Numbers / rules</th><th>ClastOS home</th></tr>
+    <tr><td>VSH gate</td><td>Linear GR→VSH clipped [0,1], calibrated on <b>train</b> GR P2/P98 (no leakage: same cut applied to blind).</td><td class="mono">gr_to_vsh(gr, glo, ghi)</td><td><span class="pill live">LIVE</span> <code>vshale</code> node (5 GR→VSH methods already in <code>petrophysics/equations/vshale/</code>)</td></tr>
+    <tr><td>Gardner baseline</td><td>Lithology-aware line: <code>alpha_eff = 0.23 + VSH·(0.25−0.23)</code>, <code>DT_LITH_GARDNER = 1e6 / ((RHOB/alpha_eff)^(1/0.25))</code>. Magenta dotted curve on the DT track — instant physics prior, not the prediction.</td><td class="num">α 0.23→0.25 · β 0.25</td><td><span class="pill gap">NEW</span> <code>physics_sonic_prior</code> (Gardner/Faust/NCT/Wyllie per family)</td></tr>
+    <tr><td>Lithology column</td><td>ECS-like hierarchy: COAL/CARB/SAND flags when present, else <code>VSH&lt;0.35 sandstone · 0.35–0.60 shaly sand · ≥0.60 shale</code>, plus <code>RHOB&lt;2.0 → Coal</code>, <code>PEF&gt;8.5 &amp; VSH&lt;0.5 → Limestone</code>.</td><td class="mono">classify_lithology · Sandstone #FFE800 · Shaly sand #D9C66B · Shale #A9A9A9 · Limestone #4FB3E8 · Coal #1A1A1A</td><td><span class="pill live">LIVE</span> <code>ml_cluster_analysis</code> (KMeans electrofacies preset) + zones overlays</td></tr>
+  </table>
+  <h3>2d · Metrics + error flags + the 8 tracks</h3>
+  <table>
+    <tr><th>Step</th><th>What the script does</th><th>Numbers / rules</th><th>ClastOS home</th></tr>
+    <tr><td>Metrics</td><td><code>RESIDUAL = DT_PRED − DT_MEAS</code>; <code>R² = 1 − Σres²/Σ(meas−mean)²</code>; <code>RMSE = √(mean(res²))</code>; printed + baked into the HTML title.</td><td class="num">R² 0.9369 · RMSE 3.905</td><td><span class="pill gap">NEW</span> <code>ml_validate</code> scorecard (RMSE/R²/bias + seed σ)</td></tr>
+    <tr><td>Flag zones</td><td>Contiguous <code>|res|&gt;10</code> runs (gap ≤3 samples merged, len ≥5 kept), intervals merged across ≤40 m gaps; drawn as translucent red bands on the DT track.</td><td class="num">|res| &gt; 10 · ≥5 samples · 40 m merge</td><td>Canvas zones-track overlay / <span class="pill gap">NEW</span> validate residuals table</td></tr>
+    <tr><td>8 tracks</td><td>GR (olive) · Lithology heatmap · VSH (saddlebrown) · NPHI (seagreen) + RHOB-scaled (darkorange) overlay · log10 RD (purple) · DT meas (black) + pred (red) + Gardner (magenta dotted) + flag bands · crossplot meas-vs-pred colored by VSH with 1:1 dashed + ±10% dotted · residual histogram (steelblue). Depth reversed.</td><td class="mono">build_html · height 950 · plotly_white · CDN js</td><td>WellCanvas tracks (depth leftmost, undeletable) + <span class="pill live">LIVE</span> <code>plot_crossplot / plot_pickett</code> + histogram views</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>3 · Generalizing: from "predict DT" to "predict any variable"</h2>
+  <p class="lead">The ET script hardcodes one target, one feature set, one physics prior. The ClastOS version parameterizes all three so the same graph predicts DT, DTS, RHOB, NPHI, PEF, VSH — anything with enough coverage.</p>
+  <div class="grid2">
+    <div class="card"><h4>What becomes a parameter</h4>
+      <ul>
+        <li><b>Target</b> <code>targetMeasurement</code>: any PWLS-backed measurement (default <code>DT</code>). Unit + bounds travel with it (DT 40–200 µs/ft is one row in a per-family table, not an <code>if</code>).</li>
+        <li><b>Features</b> <code>featureMeasurements</code>: comma-separated oracle requirements (today <code>gamma_ray, bulk_density, neutron_porosity, deep_resistivity</code>). Transforms per feature: <code>log10</code> for resistivity-family, Standard/Robust scaling for neural paths, passthrough for trees.</li>
+        <li><b>Physics prior</b> <code>priorFamily</code>: sonic → Gardner/Faust/NCT/Wyllie; resistivity → Archie/Pickett; density/neutron → matrix-fluid mixing. Each prior emits both a baseline <i>curve</i> and <i>features</i> (e.g. DT_NCT, PHID).</li>
+        <li><b>Model</b> <code>algorithm</code>: <code>extratrees</code> (default — repo best), <code>random_forest</code>, <code>lightgbm</code>, <code>histgradientboost</code>, <code>linear_per_facies</code>, plus optional neural trainers. Same ports, swappable.</li>
+        <li><b>Validation</b> <code>blindWells / seeds / ablation</code>: hold-out wells never trained, 3 seeds, LOWO/coverage-ablation, quantile calibration where uncertainty is emitted.</li>
+      </ul>
+    </div>
+    <div class="card"><h4>What stays invariant (Product Bible + AGENTS.md)</h4>
+      <ul>
+        <li>One unit system per project (<code>projects.unit_system</code>); convert on load, keep <code>_original</code> columns. No ad-hoc runtime conversion.</li>
+        <li>5-step null pipeline: never silently drop — flag via <code>quality_flag</code>, gaps → <code>depth_gaps</code>, never phantom rows.</li>
+        <li>Curves attach through datasets only; <code>curve_data</code> keeps its 7 columns; <code>audit_log</code> append-only; UUIDs; soft-delete; DuckDB only.</li>
+        <li>Pure science → <code>backend/petrophysics/</code> (no FastAPI, no DB). Orchestration → <code>backend/services/</code>. Glue → <code>backend/api/</code> + <code>backend/workflow/nodes/</code>.</li>
+        <li>Project-scoped reads via <code>backend/ontology/</code> (<code>views.inventory_wells</code>); no new unscoped <code>SELECT … FROM wells</code>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>4 · ClastOS architecture — reuse first, then six small natives</h2>
+  <p class="lead">Five node types plus views plus the user-node bridge already exist. Keep them untouched; add six natives (&lt;200 lines each, one responsibility) so every ET-dashboard step has a first-class, any-variable home.</p>
+  <h3>4a · Live today (use as-is)</h3>
+  <table>
+    <tr><th>Node</th><th>Type</th><th>File</th><th>Ports</th><th>Role in prediction flow</th></tr>
+    <tr><td><span class="pill live">LIVE</span> Scope (Oracle)</td><td class="mono">scope</td><td class="mono">backend/workflow/nodes/scope.py</td><td class="mono">() → scope</td><td>Well/dataset/curve selection + <code>featureMeasurements</code> requirements. Feeds every downstream stage.</td></tr>
+    <tr><td><span class="pill live">LIVE</span> VShale from GR</td><td class="mono">vshale</td><td class="mono">backend/workflow/nodes/vshale.py</td><td class="mono">scope → result:curve_float, summary</td><td>Reference compute+write pattern; supplies the VSH gate feature for any target.</td></tr>
+    <tr><td><span class="pill live">LIVE</span> PCA</td><td class="mono">ml_pca</td><td class="mono">backend/workflow/nodes/ml.py</td><td class="mono">scope → components, model, summary</td><td>Unsupervised featurization. Its <code>build_feature_table + fit + split_values</code> shape is the template supervised trainers copy.</td></tr>
+    <tr><td><span class="pill live">LIVE</span> Cluster analysis</td><td class="mono">ml_cluster_analysis</td><td class="mono">backend/workflow/nodes/ml.py</td><td class="mono">scope → clusters, model, summary</td><td>KMeans/GMM/DBSCAN/agglomerative → facies-conditioning curve for any predictor.</td></tr>
+    <tr><td><span class="pill bridge">BRIDGE</span> User node</td><td class="mono">user_node:&lt;id&gt;</td><td class="mono">backend/workflow/nodes/user_node.py</td><td class="mono">scope → result:run_summary</td><td>Day-one ship path: ET-train, ET-predict, Gardner-prior as contracts with the <b>same ports</b> as future natives; promotion is a swap, not a rewrite.</td></tr>
+    <tr><td><span class="pill live">LIVE</span> Crossplot / Pickett / Histogram (views)</td><td class="mono">plot_crossplot, plot_pickett</td><td class="mono">src/renderer/features/workflow/editor/nodes/</td><td class="mono">curves → view</td><td>Predicted-vs-actual, Gardner overlay, residual plots. Backed by <code>trendlines/ml.py</code> (RF/GB/GP/NN/SVR) + <code>ml_support.summarize_model</code> (R²/RMSE/CV/CI).</td></tr>
+  </table>
+  <h3>4b · Six proposed natives (one method = one module)</h3>
+  <table>
+    <tr><th>#</th><th>Module (proposed type)</th><th>Hosts these ET-dashboard steps</th><th>Build from</th><th>Ports (discipline)</th></tr>
+    <tr><td class="num">M1</td><td><b>QC audit</b> <span class="pill gap">NEW</span> <code>qc_curve_audit</code></td><td>Null-sentinel replace, per-family guard rails, gap ledger</td><td>null pipeline + <code>project_coverage</code> %valid + histogram bounds</td><td class="mono">scope → mask:curve_float, report:run_summary</td></tr>
+    <tr><td class="num">M2</td><td><b>Feature align</b> <span class="pill gap">NEW</span> <code>ml_feature_table</code></td><td>Depth-tolerance align, log10(RD), scaling, PEF-style normalization</td><td>copy <code>services/workflow_ml.build_feature_table</code> (depthTolerance, missingPolicy, standardize, zone mask)</td><td class="mono">scope → features:table, report:run_summary</td></tr>
+    <tr><td class="num">M3</td><td><b>Physics prior</b> <span class="pill gap">NEW</span> <code>physics_sonic_prior</code> → generalize to <code>physics_prior</code></td><td>Gardner (textbook + calibrated), Faust, NCT, Wyllie+Cp; emits baseline curve <b>and</b> features</td><td>vshale-node pattern; pure math → <code>petrophysics/equations + trendlines/classical.py</code></td><td class="mono">scope → prior:curve_float, features:table</td></tr>
+    <tr><td class="num">M4</td><td><b>Facies condition</b> <span class="pill live">LIVE</span> <code>ml_cluster_analysis</code></td><td>KMeans electrofacies preset + formation tops where present</td><td>existing cluster node; add anchored k=7 preset + embed export</td><td class="mono">scope → clusters:curve_float, model:model</td></tr>
+    <tr><td class="num">M5</td><td><b>Train regressor</b> <span class="pill gap">NEW</span> <code>ml_train_regressor</code></td><td>ExtraTrees default + RF/LGBM/HGB/linear-per-facies (+ optional neural); target-agnostic</td><td><code>trendlines/ml.py + ml_support.summarize_model</code>; sklearn-style optional imports</td><td class="mono">scope + features → model:model, metrics:run_summary</td></tr>
+    <tr><td class="num">M6</td><td><b>Apply / predict</b> <span class="pill gap">NEW</span> <code>ml_predict</code></td><td>Blind-safe apply to any scope (never trains); writes versioned <code>&lt;TARGET&gt;_PRED</code></td><td><code>save_curve_output</code>; checkpoint bundle (weights+scaler+features+target) like <code>pinn_volve_*.pt</code></td><td class="mono">scope + model → result:curve_float (+uncertainty)</td></tr>
+    <tr><td class="num">M7</td><td><b>Validate</b> <span class="pill gap">NEW</span> <code>ml_validate</code></td><td>Blind-well, grouped-well-val, LOWO, seed sweep, residual flags (|res|&gt;10 rule as config)</td><td><code>ml_support</code> R²/RMSE/CV/CI + crossplot residual collectors</td><td class="mono">predictions → scorecard:run_summary, residuals:table</td></tr>
+  </table>
+  <div class="warn"><b>Port discipline (keeps everything composable):</b> <code>scope</code> flows down the left edge; <code>curve_float</code> flows right; <code>model</code> only ever flows Train→Predict/Validate; every writer honors <code>writeEnabled + OutputConfigSpec{target, dataset_name, suffix, on_conflict}</code> so predictions land as versioned curves with lineage in a <i>Workflow Outputs</i> dataset — never phantom rows.</div>
+  <h3>4c · Where each file lives (per AGENTS.md boundaries)</h3>
+  <table>
+    <tr><th>Layer</th><th>New / touched files</th><th>Rule</th></tr>
+    <tr><td>Pure science</td><td class="mono">backend/petrophysics/prediction/{features, priors, regressors, metrics}.py</td><td>No FastAPI, no DB, no project IO. Type hints. Unit-tested per loader/parser rule.</td></tr>
+    <tr><td>Orchestration</td><td class="mono">backend/services/workflow_prediction.py</td><td>Project/DB orchestration only (scope resolve → feature table → fit/predict → <code>save_curve_output</code>). Reuses <code>workflow_ml</code>, <code>scope_oracle</code>, <code>project_coverage</code>.</td></tr>
+    <tr><td>Node glue</td><td class="mono">backend/workflow/nodes/prediction.py</td><td>Thin <code>NodeDef(type, inputs, outputs, default_skill, execute)</code> per M1/M2/M3/M5/M6/M7; register in <code>nodes/__init__.py</code>; surfaces via <code>manifest.py</code>. No business logic here.</td></tr>
+    <tr><td>Frontend</td><td class="mono">src/renderer/features/workflow/editor/nodes/prediction.ts (+ entries in index/nodes registry via existing import.meta.glob)</td><td>Follow <code>machineLearning.ts</code> pattern: <code>featureMeasurements/targetMeasurement/algorithm</code> config fields, <code>scopeHints</code>, no prop-drilling beyond 2 levels, selectors + <code>useShallow</code>, live-update (no apply buttons), loading + plain-English error states.</td></tr>
+    <tr><td>Agent + SOP</td><td class="mono">backend/services/sops/seed/*prediction*.sop.md (new) + existing tools/sops.py</td><td><code>allowed_nodes=[scope, qc, features, physics, facies, train, predict, validate]</code>; writes gated by approvals; update <code>docs/CODEMAP.md</code> per Architecture Rule 6.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>5 · How the modules flow (graph)</h2>
+  <p class="lead">Green = live today. Amber dashed = the six proposed natives. Blue = user-node bridge (identical ports, so promotion is a swap). Every path starts at Scope and ends at versioned curves + a view — the dashboard's 8 tracks become WellCanvas tracks + crossplot/histogram views.</p>
+  <div class="flowwrap">
+  <svg viewBox="0 0 1120 430" width="100%" role="img" aria-label="Any-variable prediction flow" style="min-width:860px;display:block">
+    <defs>
+      <marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#5b6b82"/></marker>
+      <style>
+        .t{font:600 12px Inter,sans-serif;fill:#e8edf4}.s{font:11px "JetBrains Mono",monospace;fill:#9aa7bd}
+        .live{fill:#0c2318;stroke:#34d399}.new{fill:#241a06;stroke:#fbbf24;stroke-dasharray:6 4}.bridge{fill:#0b1e3a;stroke:#60a5fa}
+        .view{fill:#141b28;stroke:#38bdf8}.edge{stroke:#5b6b82;stroke-width:1.6;fill:none}
+      </style>
+    </defs>
+    <rect class="live" x="10" y="30" width="128" height="72" rx="6"/><text class="t" x="22" y="56">M0 · Scope</text><text class="s" x="22" y="74">scope · LIVE</text><text class="s" x="22" y="90">any target+feats</text>
+    <rect class="new" x="152" y="30" width="128" height="72" rx="6"/><text class="t" x="164" y="56">M1 · QC audit</text><text class="s" x="164" y="74">qc_curve_audit</text><text class="s" x="164" y="90">NEW native</text>
+    <rect class="new" x="294" y="30" width="140" height="72" rx="6"/><text class="t" x="306" y="56">M2 · Feature align</text><text class="s" x="306" y="74">ml_feature_table</text><text class="s" x="306" y="90">NEW native</text>
+    <rect class="new" x="448" y="30" width="140" height="72" rx="6"/><text class="t" x="460" y="56">M3 · Physics prior</text><text class="s" x="460" y="74">physics_prior</text><text class="s" x="460" y="90">NEW native</text>
+    <rect class="live" x="602" y="30" width="140" height="72" rx="6"/><text class="t" x="614" y="56">M4 · Facies</text><text class="s" x="614" y="74">ml_cluster · LIVE</text><text class="s" x="614" y="90">conditioning</text>
+    <rect class="new" x="756" y="30" width="150" height="72" rx="6"/><text class="t" x="768" y="56">M5 · Train</text><text class="s" x="768" y="74">ml_train_regressor</text><text class="s" x="768" y="90">NEW native</text>
+    <rect class="new" x="152" y="180" width="128" height="72" rx="6"/><text class="t" x="164" y="206">M6 · Predict</text><text class="s" x="164" y="224">ml_predict</text><text class="s" x="164" y="240">any scope</text>
+    <rect class="new" x="294" y="180" width="140" height="72" rx="6"/><text class="t" x="306" y="206">M7 · Validate</text><text class="s" x="306" y="224">ml_validate</text><text class="s" x="306" y="240">blind · LOWO</text>
+    <rect class="live" x="448" y="180" width="140" height="72" rx="6"/><text class="t" x="460" y="206">M8 · Persist</text><text class="s" x="460" y="224">save_curve_output</text><text class="s" x="460" y="240">LIVE writer</text>
+    <rect class="view" x="602" y="180" width="170" height="72" rx="6"/><text class="t" x="614" y="206">View · Canvas</text><text class="s" x="614" y="224">tracks + crossplot</text><text class="s" x="614" y="240">LIVE · histogram</text>
+    <rect class="bridge" x="786" y="180" width="170" height="72" rx="6"/><text class="t" x="798" y="206">Bridge · user_node</text><text class="s" x="798" y="224">user_node:&lt;id&gt;</text><text class="s" x="798" y="240">day-one ship path</text>
+    <rect class="view" x="602" y="300" width="354" height="72" rx="6"/><text class="t" x="614" y="326">SOP + Agent · prediction.sop.md (proposed)</text><text class="s" x="614" y="344">allowed_nodes=[train, predict, validate] · approvals for writes</text><text class="s" x="614" y="360">tools/sops.py preview/execute_sop_plan</text>
+    <line class="edge" x1="138" y1="66" x2="150" y2="66" marker-end="url(#ar)"/>
+    <line class="edge" x1="280" y1="66" x2="292" y2="66" marker-end="url(#ar)"/>
+    <line class="edge" x1="434" y1="66" x2="446" y2="66" marker-end="url(#ar)"/>
+    <line class="edge" x1="588" y1="66" x2="600" y2="66" marker-end="url(#ar)"/>
+    <line class="edge" x1="742" y1="66" x2="754" y2="66" marker-end="url(#ar)"/>
+    <line class="edge" x1="830" y1="102" x2="830" y2="150" marker-end="url(#ar)"/>
+    <line class="edge" x1="830" y1="150" x2="360" y2="150"/>
+    <line class="edge" x1="360" y1="150" x2="360" y2="178" marker-end="url(#ar)"/>
+    <line class="edge" x1="216" y1="216" x2="292" y2="216" marker-end="url(#ar)"/>
+    <line class="edge" x1="434" y1="216" x2="446" y2="216" marker-end="url(#ar)"/>
+    <line class="edge" x1="588" y1="216" x2="600" y2="216" marker-end="url(#ar)"/>
+    <line class="edge" x1="688" y1="252" x2="688" y2="298" marker-end="url(#ar)"/>
+    <line class="edge" x1="906" y1="102" x2="906" y2="178" marker-end="url(#ar)"/>
+    <line class="edge" x1="74" y1="102" x2="74" y2="300" marker-end="url(#ar)"/>
+    <line class="edge" x1="74" y1="216" x2="150" y2="216" marker-end="url(#ar)"/>
+    <text class="s" x="82" y="200">scope rail (every stage re-resolves scope; model never leaks across wells)</text>
+  </svg>
+  </div>
+  <div class="legend"><span><span class="sw" style="background:#34d399"></span>LIVE native (use now)</span><span><span class="sw" style="background:#fbbf24"></span>NEW native (6 to build)</span><span><span class="sw" style="background:#60a5fa"></span>user_node bridge (ship today, promote later)</span><span><span class="sw" style="background:#38bdf8"></span>view / SOP (already wired)</span></div>
+  <h3>Three user journeys on the same graph</h3>
+  <div class="journey"><b>A · Quick fill, any variable (5 min).</b><ol><li>Scope → pick wells + require target + features (oracle shows coverage %valid).</li><li>QC audit → guard-rail report; gaps → <code>depth_gaps</code>.</li><li>Physics prior → instant baseline curve + extra features.</li><li>Predict with pretrained model (ExtraTrees default) → versioned <code>&lt;TARGET&gt;_PRED</code> → canvas tracks + predicted-vs-actual crossplot.</li></ol></div>
+  <div class="journey"><b>B · Blind-safe training (new field / new target).</b><ol><li>Scope → hold out 1–2 wells as blind (ET-dashboard discipline).</li><li>Feature align + facies (M4) → conditioning.</li><li>Train (M5: algorithm of choice, seeds, grouped-well val) → checkpoint bundle (scaler+features+target).</li><li>Validate (M7: blind RMSE/R²/bias + seed σ) → scorecard decides promote vs keep incumbent.</li></ol></div>
+  <div class="journey"><b>C · Repair / specialty (PEF, DTS, uncertainty).</b><ol><li>Same M0–M2 spine; M3 supplies family priors; M4 conditions.</li><li>Train proxy or joint (e.g. PEB→PEF, DTC+DTS+quantile) → predict writes repaired/uncertainty curves with units + measurement; histogram + Pickett confirm.</li></ol></div>
+</section>
+
+<section>
+  <h2>6 · Ship order (smallest safe slices)</h2>
+  <table>
+    <tr><th>Phase</th><th>What</th><th>Why</th></tr>
+    <tr><td class="num">0</td><td>Port the ET path as <code>user_node</code> contracts today: <code>extra_trees_predict</code> (repo-best config), <code>gardner_prior</code> (baseline), <code>et_train_regressor</code> (generic target). Same ports as future natives.</td><td>Zero core changes; agent-runnable; proves persistence + lineage path for any variable.</td></tr>
+    <tr><td class="num">1</td><td>Promote <code>qc_curve_audit → ml_feature_table → physics_prior</code> to natives (pure code → <code>backend/petrophysics/prediction/</code>, orchestration → <code>backend/services/workflow_prediction.py</code>, glue → <code>backend/workflow/nodes/prediction.py</code>).</td><td>Unblocks every trainer on any dataset; fixes the current QC-stub gap.</td></tr>
+    <tr><td class="num">2</td><td>Promote <code>ml_train_regressor + ml_predict + ml_validate</code> (optional imports like <code>trendlines/ml.py</code>; checkpoint = weights+scaler+features+target; validate emits blind/LOWO/seed scorecard with residual-flag config).</td><td>ET + RF/LGBM/HGB/linear become sibling <code>algorithm</code> choices for any target; dashboard metrics become a native scorecard.</td></tr>
+    <tr><td class="num">3</td><td>Add <code>prediction.sop.md</code> + frontend registry entries + canvas track presets (ET-dashboard 8-track layout as a template) + <code>docs/CODEMAP.md</code> update.</td><td>Agent + one-click UX for all users; per AGENTS.md Architecture Rule 6.</td></tr>
+  </table>
+  <div class="ok"><b>Done means:</b> a ClastOS user scopes any wells, picks any target + features, runs Train→Predict→Validate, and gets versioned <code>&lt;TARGET&gt;_PRED</code> curves with lineage plus the ET-dashboard views (tracks, predicted-vs-actual, residuals, flag zones) — without touching Python.</div>
+</section>
+
+<section>
+  <h2>7 · Appendix — source map</h2>
+  <table>
+    <tr><th>Claim in this doc</th><th>Verify at</th></tr>
+    <tr><td>ET config: 300 trees, leaf 5, seed 42, [GR,NPHI,LRD,RHOB] → DT</td><td class="mono">~/Side_Projects/PINN/build_et_dashboard.py:33-34,59-63</td></tr>
+    <tr><td>Pool, nulls, guard rails, blind F-11 A</td><td class="mono">build_et_dashboard.py:28-53 (load_pool)</td></tr>
+    <tr><td>VSH + Gardner baseline + lithology call</td><td class="mono">build_et_dashboard.py:65-69; pinn_dt_prediction.py:51-58,218-231</td></tr>
+    <tr><td>Metrics R²/RMSE + |res|&gt;10 flag zones</td><td class="mono">build_et_dashboard.py:70-90</td></tr>
+    <tr><td>8-track render + crossplot + residuals + CSV</td><td class="mono">build_html_dashboard.py:63-95 (classify), 132-267 (build_html)</td></tr>
+    <tr><td>Tier-1 shootout proving ET best (3.905/0.937)</td><td class="mono">~/Side_Projects/PINN/compare_tier1.py + tier1_results.csv</td></tr>
+    <tr><td>Live node contracts + ports</td><td class="mono">ClastOS backend/workflow/nodes/{scope,vshale,ml,user_node}.py + defs.py + manifest.py + __init__.py</td></tr>
+    <tr><td>Feature-table / persist / scope services</td><td class="mono">ClastOS backend/services/{workflow_ml,workflow_curve_output,workflow_scope_oracle_selection,scope_oracle,project_coverage}.py</td></tr>
+    <tr><td>Sklearn trainers + model summaries</td><td class="mono">ClastOS backend/petrophysics/trendlines/{ml,ml_support,ml_fallback,classical}.py</td></tr>
+    <tr><td>Frontend node pattern + registry</td><td class="mono">ClastOS src/renderer/features/workflow/editor/nodes/machineLearning.ts + ../registry.ts (import.meta.glob)</td></tr>
+    <tr><td>User-node contract + SOP mechanism</td><td class="mono">ClastOS backend/services/user_nodes/ + services/sops/ + agent/tools/sops.py</td></tr>
+  </table>
+  <p style="color:var(--mut);font-size:13px">Live-code wins on placement/imports (AGENTS.md): if any path above drifted, trust the repo and fix this doc. Product Bible wins on behavior: no new product behavior invented — every proposed native repackages an ET-tested method behind existing port + persistence contracts. Related: <code>docs/PINN_MODULAR_PLAN.html</code> (PINN-family counterpart to this ET-focused doc).</p>
+</section>
+
+</main>
+<footer>ClastOS · ET dashboard → any-variable prediction architecture · docs/ET_PREDICTION_ARCHITECTURE.html · sources: ~/Side_Projects/PINN + ClastOS backend/workflow + backend/petrophysics + backend/services + src/renderer/features/workflow</footer>
+</body>
+</html>

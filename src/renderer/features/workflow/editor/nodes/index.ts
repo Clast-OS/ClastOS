@@ -2,6 +2,8 @@ import { getPlotRegistration, getWorkflowNodes as getPlotWorkflowNodes } from '.
 import { CrossplotNode } from './crossplot'
 import { PickettPlotNode } from './pickett'
 import { ClusterAnalysisNode, PrincipalComponentAnalysisNode } from './machineLearning'
+import { ModelBenchmarkNode, QcAuditNode } from './diagnostics'
+import { PredictRegressorNode, TrainRegressorNode } from './regressor'
 import { ScopeNode } from './scope'
 import { userNodeRegistration } from './userNode'
 import { VshaleNode } from './vshale'
@@ -12,6 +14,10 @@ const NODE_REGISTRY: WorkflowNodeRegistration[] = [
   VshaleNode,
   PrincipalComponentAnalysisNode,
   ClusterAnalysisNode,
+  TrainRegressorNode,
+  PredictRegressorNode,
+  QcAuditNode,
+  ModelBenchmarkNode,
   CrossplotNode,
   PickettPlotNode,
 ]

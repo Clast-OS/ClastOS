@@ -65,7 +65,37 @@ def _inputs(spec, node, results: dict[str, dict]) -> dict:
         if edge.source_port_id == "scope" and edge.target_port_id == "scope":
             value = filter_scope_for_target(value, node)
         payload[edge.target_port_id] = _coerce(value, edge.source_port_id, edge.target_port_id)
+    if "scope" not in payload and "model" in payload:
+        inherited = _model_source_scope(spec, node, results)
+        if inherited is not None:
+            payload["scope"] = inherited
     return payload
+
+
+def _model_source_scope(spec, node, results: dict[str, dict]) -> object | None:
+    """Predict wired only to Train's model output reuses Train's resolved scope
+    so predictions run on the same wells/features Train used."""
+    model_edge = next(
+        (
+            edge for edge in spec.edges
+            if edge.target_node_id == node.id and edge.target_port_id == "model"
+        ),
+        None,
+    )
+    if model_edge is None:
+        return None
+    source_scope = next(
+        (
+            results[edge.source_node_id]["scope"]
+            for edge in spec.edges
+            if edge.target_node_id == model_edge.source_node_id
+            and edge.target_port_id == "scope"
+            and edge.source_port_id == "scope"
+            and isinstance(results.get(edge.source_node_id, {}).get("scope"), (dict, list))
+        ),
+        None,
+    )
+    return source_scope
 
 
 def _coerce(value, _source_port: str, _target_port: str):

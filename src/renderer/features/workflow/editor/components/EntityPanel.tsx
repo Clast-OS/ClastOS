@@ -18,6 +18,7 @@ interface Props {
   onClearAll: () => void;
   matchingIds: string[];
   renderAccessory?: (row: Row) => ReactNode;
+  defaultShowAll?: boolean;
 }
 
 export function EntityPanel({
@@ -29,8 +30,9 @@ export function EntityPanel({
   onClearAll,
   matchingIds,
   renderAccessory,
+  defaultShowAll = false,
 }: Props) {
-  const [showNonMatching, setShowNonMatching] = useState(false);
+  const [showNonMatching, setShowNonMatching] = useState(defaultShowAll);
   const [isOpen, setIsOpen] = useState(true);
 
   const visibleRows = showNonMatching ? rows : rows.filter((r) => r.satisfies);

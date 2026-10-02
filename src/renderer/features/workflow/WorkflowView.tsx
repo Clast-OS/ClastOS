@@ -38,6 +38,12 @@ const WORKFLOW_NODE_TYPES = Object.freeze({
   workflowNode: WorkflowNodeCard,
 })
 
+// Hoisted so the ReactFlow element never receives fresh object literals:
+// nodeTypes/edgeTypes identity churn triggers @xyflow/react error 002 and
+// needless re-renders.
+const WORKFLOW_DEFAULT_VIEWPORT = Object.freeze({ x: 0, y: 0, zoom: 1 })
+const WORKFLOW_PRO_OPTIONS = Object.freeze({ hideAttribution: true })
+
 type WorkflowViewProps = PlotComponentProps & { isVisible?: boolean; layoutNode?: TabNode }
 
 export default function WorkflowView(props: WorkflowViewProps) {
@@ -83,7 +89,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
       return
     }
     if (pendingWorkflowIdRef.current) return
-    const workflowId = createWorkflow('Workflow 1')
+    const workflowId = createWorkflow()
     pendingWorkflowIdRef.current = workflowId
     updateInstance({
       config: { ...instanceConfig, workflowId },
@@ -193,7 +199,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
       <WorkflowToolbar workflowId={workflowId} />
       <div className="flex flex-1 overflow-hidden">
         <div ref={flowRef} className="flex-1">
-          <ReactFlow nodes={nodes} edges={edges} defaultViewport={{ x: 0, y: 0, zoom: 1 }} connectionMode={ConnectionMode.Loose} isValidConnection={isValidConnection} onDrop={onDrop} onConnect={onConnect} onDragOver={onDragOver} onEdgesDelete={onEdgesDelete} onEdgesChange={onEdgesChange} onNodesChange={onNodesChange} onNodesDelete={onNodesDelete} onNodeDragStop={onNodeDragStop} nodeTypes={WORKFLOW_NODE_TYPES} proOptions={{ hideAttribution: true }}>
+          <ReactFlow nodes={nodes} edges={edges} defaultViewport={WORKFLOW_DEFAULT_VIEWPORT} connectionMode={ConnectionMode.Loose} isValidConnection={isValidConnection} onDrop={onDrop} onConnect={onConnect} onDragOver={onDragOver} onEdgesDelete={onEdgesDelete} onEdgesChange={onEdgesChange} onNodesChange={onNodesChange} onNodesDelete={onNodesDelete} onNodeDragStop={onNodeDragStop} nodeTypes={WORKFLOW_NODE_TYPES} proOptions={WORKFLOW_PRO_OPTIONS}>
             <Background variant={BackgroundVariant.Dots} color="var(--color-elevated)" gap={24} size={1} />
             <Controls style={{ background: 'var(--color-surface)', border: '1px solid var(--color-elevated)' }} />
             <MiniMap style={{ background: 'var(--color-base)', border: '1px solid var(--color-elevated)' }} nodeColor="var(--color-elevated)" />

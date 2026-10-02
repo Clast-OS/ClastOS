@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { fetchBackendJson } from '../../lib/backendClient';
 import { BackendRequestError } from '../../lib/backendErrors';
+import type { SavedModelSummary } from '../../features/workflow/editor/modelLibrary';
 import type { SavedWorkflow, Well } from '../../features/project-browser/types';
 
 interface Project {
@@ -29,6 +30,7 @@ interface ProjectState {
     // Data State
     wells: Well[];
     workflows: SavedWorkflow[];
+    savedModels: SavedModelSummary[];
     setWells: (wells: Well[]) => void;
     refreshWells: () => Promise<void>;
     refreshProjectBrowser: (options?: ProjectRefreshOptions) => Promise<void>;
@@ -95,6 +97,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
     wells: [],
     workflows: [],
+    savedModels: [],
     setWells: (wells) => set({ wells }),
     refreshWells: async () => {
         await get().refreshProjectBrowser();
@@ -106,6 +109,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
                 workflows?: SavedWorkflow[];
                 project_id?: string | null;
             }>('/projects/wells');
+            const savedModels = await fetchBackendJson<SavedModelSummary[]>('/workflow/models').catch(() => [] as SavedModelSummary[]);
             set((state) => {
                 const baseProject = state.activeProject ?? state.currentProject;
                 const shouldSyncProjectId = Boolean(data.project_id) && (!baseProject || baseProject.project_id !== data.project_id);
@@ -121,6 +125,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
                 return {
                     wells: data.wells || [],
                     workflows: data.workflows || [],
+                    savedModels,
                     activeProject: nextProject ?? state.activeProject,
                     currentProject: nextProject ?? state.currentProject,
                     isProjectOpen: nextProject ? true : state.isProjectOpen,
@@ -131,7 +136,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
                 window.dispatchEvent(new Event('clastos:well-loaded'));
             }
         } catch (err) {
-            set({ wells: [], workflows: [] });
+            set({ wells: [], workflows: [], savedModels: [] });
         }
     },
 

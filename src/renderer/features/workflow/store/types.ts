@@ -2,7 +2,7 @@ import type { StoreApi } from 'zustand'
 import type { GlobalExecutionMode, NodeCanvasState, NodeExecutionMode, NodeStatus, OutputConfig, Workflow, WorkflowEdge, WorkflowNode } from '../editor/types'
 
 export interface WorkflowStoreState { workflows: Workflow[]; activeWorkflowId: string | null }
-export interface WorkflowStoreWorkflowActions { createWorkflow: (name: string) => string; deleteWorkflow: (id: string) => void; renameWorkflow: (id: string, name: string) => void; upsertWorkflow: (workflow: Workflow) => void; setActiveWorkflow: (id: string | null) => void }
+export interface WorkflowStoreWorkflowActions { createWorkflow: (name?: string) => string; deleteWorkflow: (id: string) => void; renameWorkflow: (id: string, name: string) => void; upsertWorkflow: (workflow: Workflow) => void; setActiveWorkflow: (id: string | null) => void }
 export interface WorkflowStoreNodeActions {
   addNode: (workflowId: string, type: string, position: { x: number; y: number }, config?: Record<string, unknown>) => string
   removeNode: (workflowId: string, nodeId: string) => void

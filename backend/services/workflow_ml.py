@@ -10,7 +10,13 @@ from sklearn.decomposition import PCA
 from sklearn.mixture import GaussianMixture
 
 
-DEFAULT_FEATURES = ["gamma_ray", "bulk_density", "neutron_porosity", "deep_resistivity"]
+# Example feature suite for placeholders/docs only. Generic ML nodes are
+# agnostic: Scope defines the required inputs. Never use this as a fallback
+# that silently demands resistivity.
+EXAMPLE_FEATURES = ["gamma_ray", "bulk_density", "neutron_porosity", "deep_resistivity"]
+
+# Backwards-compat alias (no longer used as a fallback).
+DEFAULT_FEATURES = EXAMPLE_FEATURES
 
 
 @dataclass(frozen=True)
@@ -35,14 +41,23 @@ def build_feature_table(conn, scope: dict[str, Any], config: dict[str, Any]) -> 
     resolved = scope.get("resolved") or []
     if not resolved:
         raise ValueError("Machine Learning nodes require a Scope Oracle output.")
+    if not requirements:
+        raise ValueError(
+            "No features selected. Pick feature measurements in the node config "
+            "or Scope requirements so the scope resolves them."
+        )
     rows: list[SampleRow] = []
     matrices: list[np.ndarray] = []
+    gaps: list[str] = []
+    empty_aligned = 0
     for block_rows in _group_rows(resolved).values():
         selected = [_select_feature_row(block_rows, feature) for feature in requirements]
         if any(row is None for row in selected):
+            gaps.append(_gap_label(block_rows, requirements, selected))
             continue
         depths, values = _aligned_values(conn, selected, float(config.get("depthTolerance") or 0.01))
         if not len(depths):
+            empty_aligned += 1
             continue
         mask = _zone_mask(depths, selected[0].get("zones") or [])
         if mask.any():
@@ -63,11 +78,15 @@ def build_feature_table(conn, scope: dict[str, Any], config: dict[str, Any]) -> 
         )
         matrices.append(values)
     if not matrices:
-        raise ValueError("Scope did not contain complete feature-curve sets for the ML node.")
+        raise ValueError(_no_complete_sets_message(requirements, gaps, empty_aligned))
     matrix = np.vstack(matrices)
     matrix, rows = _resolve_missing(matrix, rows, str(config.get("missingPolicy") or "drop"))
     if matrix.shape[0] < 2:
-        raise ValueError("Machine Learning nodes require at least two valid samples.")
+        raise ValueError(
+            "Fewer than 2 rows survived alignment. Curves may share no depths "
+            "within tolerance (widen Depth tolerance) or rows may be incomplete "
+            "(\"Fill with feature mean\" keeps partial rows)."
+        )
     return FeatureTable(feature_names=requirements, rows=rows, matrix=matrix)
 
 
@@ -81,7 +100,9 @@ def feature_requirements(config: dict[str, Any], scope: dict[str, Any]) -> list[
             for item in scope.get("requirements") or []
             if isinstance(item, dict) and item.get("value")
         ]
-    return _unique(values or DEFAULT_FEATURES)
+    # Agnostic: no hardcoded fallback. Scope defines required inputs;
+    # only specialized nodes (vshale, user nodes) declare their own priors.
+    return _unique(values)
 
 
 def _feature_value(value: str) -> str:
@@ -272,3 +293,47 @@ def _unique(values: list[str]) -> list[str]:
             seen.add(key)
             output.append(value)
     return output
+
+
+def features_present_in_scope(scope: dict[str, Any], features: list[str]) -> list[str]:
+    """Requested features matching at least one scope row in any well/dataset block."""
+    resolved = scope.get("resolved") or []
+    if not resolved:
+        return []
+    groups = _group_rows(resolved)
+    present: list[str] = []
+    for feature in features:
+        if any(_select_feature_row(block, feature) is not None for block in groups.values()):
+            present.append(feature)
+    return present
+
+
+def _gap_label(
+    block_rows: list[dict[str, Any]], requirements: list[str], selected: list[dict[str, Any] | None]
+) -> str:
+    first = block_rows[0] if block_rows else {}
+    well = str(first.get("well_name") or first.get("well_id") or "?")
+    dataset = str(first.get("dataset_name") or "?")
+    missing = sorted({name for name, row in zip(requirements, selected) if row is None})
+    return f"{well} / {dataset} is missing [{', '.join(missing)}]"
+
+
+def _no_complete_sets_message(requirements: list[str], gaps: list[str], empty_aligned: int) -> str:
+    wanted = ", ".join(requirements)
+    if gaps:
+        shown = "; ".join(gaps[:4])
+        extra = f" (+{len(gaps) - 4} more)" if len(gaps) > 4 else ""
+        return (
+            f"No well/dataset holds all of [{wanted}]. {shown}{extra}. "
+            "Features must share one dataset within each well — "
+            "check the Scope dataset filter and curve picks."
+        )
+    if empty_aligned:
+        return (
+            f"Curves for [{wanted}] resolve but share no depths within tolerance. "
+            "Widen Depth tolerance or check the depth ranges."
+        )
+    return (
+        f"Scope did not contain complete feature-curve sets for [{wanted}]. "
+        "Check the Scope dataset filter and curve picks."
+    )

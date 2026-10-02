@@ -8,8 +8,10 @@ import { usePropertiesStore } from '../../stores/propertiesStore'
 import { useWorkflowStore } from '../../stores/workflowStore';
 import { fetchBackend } from '../../lib/fetchBackend';
 import { openSavedWorkflow } from '../workflow/editor/openSavedWorkflow';
+import { openSavedModelWorkflow } from '../workflow/editor/openSavedModelWorkflow';
 import WellNode from './components/WellNode';
 import SavedWorkflowSection from './components/SavedWorkflowSection';
+import SavedModelsSection from './components/SavedModelsSection';
 import ProjectContextMenu from './components/ProjectContextMenu';
 import DeleteConfirmBox from './components/DeleteConfirmBox';
 import TrashSection from './components/TrashSection';
@@ -18,6 +20,7 @@ import { useProjectBrowserInspectActions, useProjectBrowserDeleteActions, usePro
 import { usePlotInstanceStore } from '../../stores/plotInstanceStore'
 import { getActiveWorkspaceTab } from '../../components/activeWorkspaceTab'
 import type { ContextMenuState, DeleteConfirm, SavedWorkflow, Well } from './types';
+import type { SavedModelSummary } from '../workflow/editor/modelLibrary';
 
 const ProjectBrowser: React.FC = () => {
     const containerRef = useRef<HTMLDivElement>(null);
@@ -31,7 +34,7 @@ const ProjectBrowser: React.FC = () => {
     const [newName, setNewName] = useState('');
     const [trashRefreshKey, setTrashRefreshKey] = useState(0);
 
-    const { wells, workflows, refreshProjectBrowser, activeProject } = useProjectStore(useShallow((s) => ({ wells: s.wells, workflows: s.workflows, refreshProjectBrowser: s.refreshProjectBrowser, activeProject: s.activeProject })));
+    const { wells, workflows, savedModels, refreshProjectBrowser, activeProject } = useProjectStore(useShallow((s) => ({ wells: s.wells, workflows: s.workflows, savedModels: s.savedModels, refreshProjectBrowser: s.refreshProjectBrowser, activeProject: s.activeProject })));
     const { canvases, saveStatusByCanvasId, setActiveCanvas, setActiveWell, inspectProjectCurve, inspectProjectDataset, inspectProjectWell, openWellCanvasForWell } = useCanvasStore(useShallow((s) => ({ canvases: s.canvases, saveStatusByCanvasId: s.saveStatusByCanvasId, setActiveCanvas: s.setActiveCanvas, setActiveWell: s.setActiveWell, inspectProjectCurve: s.inspectProjectCurve, inspectProjectDataset: s.inspectProjectDataset, inspectProjectWell: s.inspectProjectWell, openWellCanvasForWell: s.openWellCanvasForWell })));
     const setCurrentView = useAppStore((s) => s.setCurrentView);
     const setRightDockView = useAppStore((s) => s.setRightDockView);
@@ -134,6 +137,15 @@ const ProjectBrowser: React.FC = () => {
     }, [clearContext, openPlotInWorkspace, propertiesCollapsed, setCurrentView, setRightDockView, toggleProperties, updatePlotInWorkspace])
 
     const workflowsExpanded = expandedNodes['workflow-folder'] ?? true;
+    const savedModelsExpanded = expandedNodes['saved-models-folder'] ?? true;
+
+    const handleOpenSavedModel = useCallback((model: SavedModelSummary) => {
+        try {
+            openSavedModelWorkflow(model, { openPlotInWorkspace, setCurrentView: (view) => setCurrentView(view) });
+        } catch (error) {
+            window.alert(error instanceof Error ? error.message : 'Failed to open saved model workflow.');
+        }
+    }, [openPlotInWorkspace, setCurrentView]);
 
     return (
         <div ref={containerRef} className="relative flex h-full w-full min-w-0 flex-col bg-base" tabIndex={0} onMouseDown={() => containerRef.current?.focus()} onKeyDown={handleKeyDown}>
@@ -157,11 +169,11 @@ const ProjectBrowser: React.FC = () => {
             <div className="px-3 py-2 flex-shrink-0"><span className="text-[10px] font-inter font-semibold uppercase text-text-muted tracking-widest">Project</span></div>
             <div className="flex-1 overflow-y-auto custom-scrollbar" style={{ padding: '8px 0' }}>
                 {loading
-                    ? <div className="px-4 py-2 text-[10px] text-text-disabled animate-pulse">Loading...</div>
-                    : wells.length === 0 && workflows.length === 0
+                    ? <div className="px-4 py-2 text-[10px] text-text-disabled animate-pulse">Loading...</div>                        : wells.length === 0 && workflows.length === 0 && savedModels.length === 0
                         ? <div className="px-4 py-6 text-center italic text-text-disabled text-[10px]">No wells loaded</div>
                         : <>
                             {workflows.length > 0 && <SavedWorkflowSection workflows={workflows} expanded={workflowsExpanded} selectedNode={selectedNode} onToggle={() => setExpandedNodes((value) => ({ ...value, 'workflow-folder': !workflowsExpanded }))} onOpenWorkflow={(workflow) => void handleOpenWorkflow(workflow)} onWorkflowContextMenu={(event, workflow, nodeId) => handleContextMenu(event, 'workflow', workflow, nodeId)} />}
+                            {savedModels.length > 0 && <SavedModelsSection models={savedModels} expanded={savedModelsExpanded} selectedNode={selectedNode} onToggle={() => setExpandedNodes((value) => ({ ...value, 'saved-models-folder': !savedModelsExpanded }))} onOpenModel={handleOpenSavedModel} />}
                             {(wells as Well[]).map((well) => (
                                 <WellNode key={well.well_id} well={well} canvases={canvasesForWell(well.well_id)} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onToggleNode={toggleNode} onToggleNodeById={toggleNodeById} onNodeClick={handleNodeClick} onWellDragStart={handleWellDragStart} onWellInspect={handleWellInspect} onOpenWell={handleOpenWell} onContextMenu={handleContextMenu} onDatasetDragStart={handleDatasetDragStart} onDatasetInspect={handleDatasetInspect} onCurveDragStart={handleCurveDragStart} onCurveInspect={handleCurveInspect} onCanvasDragStart={handleCanvasDragStart} onSelectNode={setSelectedNode} fetchFormationTops={fetchFormationTops} onSetActiveWell={setActiveWell} onSetActiveCanvas={setActiveCanvas} onSetCurrentView={setCurrentView} onOpenCoverage={handleOpenCoverage} />
                             ))}

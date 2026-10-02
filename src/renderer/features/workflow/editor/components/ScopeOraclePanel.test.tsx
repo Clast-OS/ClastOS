@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
+import { fireEvent } from '@testing-library/react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 import { listUserNodes } from '../../../user-nodes/api'
@@ -224,5 +225,47 @@ describe('ScopeOraclePanel', () => {
     clearScopeOracleUniverseCache()
     clearUserNodeCache()
     listUserNodesMock.mockResolvedValue([])
+  })
+
+  it('lets the user add a manual Scope requirement when downstream is agnostic (QC Audit)', async () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    useProjectStore.setState({ wells: [], activeProject: { project_id: 'project-1', project_name: 'Project', location: '/tmp/project', coordinate_system: 'EPSG:4326', unit_system: 'm' } })
+    clearScopeOracleUniverseCache()
+    const workflowId = useWorkflowStore.getState().createWorkflow('Workflow')
+    useWorkflowStore.getState().setActiveWorkflow(workflowId)
+    const scopeId = useWorkflowStore.getState().addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const qcId = useWorkflowStore.getState().addNode(workflowId, 'ml_qc_audit', { x: 120, y: 0 })
+    useWorkflowStore.getState().addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: qcId, targetPortId: 'scope' })
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    document.body.appendChild(host)
+    await act(async () => {
+      root.render(<ScopeOraclePanel workflowId={workflowId} nodeId={scopeId} config={{ selection: { well_ids: [], dataset_name_filter: [], curve_name_filter: [], interval: { mode: 'full_dataset', zonation_dataset_id: null, zone_ids: [] } } }} />)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    // Agnostic QC contributes no priors, so the Scope starts empty but usable.
+    expect(host.textContent).toContain('No requirement set.')
+    const input = host.querySelector('input[aria-label="New requirement value"]')
+    expect(input).not.toBeNull()
+    await act(async () => {
+      fireEvent.change(input!, { target: { value: 'gamma_ray' } })
+    })
+    const addButton = host.querySelector('button[aria-label="Add requirement"]')
+    expect(addButton).not.toBeNull()
+    await act(async () => {
+      fireEvent.click(addButton!)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    const scopeNode = useWorkflowStore.getState().getNode(workflowId, scopeId)
+    expect(scopeNode?.config.requirements).toEqual([
+      { axis: 'measurement', value: 'gamma_ray', source: 'manual_override' },
+    ])
+    expect(host.textContent).toContain('gamma_ray')
+    expect(host.textContent).not.toContain('No requirement set.')
+    act(() => root.unmount())
+    document.body.innerHTML = ''
+    clearScopeOracleUniverseCache()
   })
 })

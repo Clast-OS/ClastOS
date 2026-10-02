@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { downstreamRequirements } from './scopeRequirementHints'
 import { PickettPlotNode } from '../nodes/pickett'
 import { PrincipalComponentAnalysisNode } from '../nodes/machineLearning'
+import { ModelBenchmarkNode, QcAuditNode } from '../nodes/diagnostics'
 import type { UserNodeRecord } from '../../../user-nodes/types'
 import type { WorkflowNodeRegistration } from '../nodes/types'
 import type { WorkflowNode } from '../types'
@@ -64,6 +65,80 @@ describe('downstreamRequirements', () => {
       { axis: 'measurement', value: 'gamma_ray', source: 'ml_hint' },
       { axis: 'mnemonic', value: 'RHOB', source: 'ml_hint' },
       { axis: 'measurement', value: 'neutron_porosity', source: 'ml_hint' },
+    ])
+  })
+
+  it('keeps generic nodes agnostic: a default QC Audit node supplies no requirements', () => {
+    const result = downstreamRequirements(
+      [{ id: 'e1', sourceNodeId: 'scope', sourcePortId: 'scope', targetNodeId: 'qc', targetPortId: 'scope' }],
+      [node('qc', 'ml_qc_audit', QcAuditNode.defaultConfig)],
+      'scope',
+      [],
+      (type) => type === 'ml_qc_audit' ? QcAuditNode : undefined,
+    )
+
+    // Scope defines required inputs; generic nodes only contribute explicitly
+    // configured featureMeasurements/targets. Specialized nodes (vshale,
+    // Pickett, user nodes) keep their own priors.
+    expect(result).toEqual([])
+  })
+
+  it('scopes only the explicitly configured QC Audit target when features are empty', () => {
+    const result = downstreamRequirements(
+      [{ id: 'e1', sourceNodeId: 'scope', sourcePortId: 'scope', targetNodeId: 'qc', targetPortId: 'scope' }],
+      [node('qc', 'ml_qc_audit', { ...QcAuditNode.defaultConfig, targetMeasurement: 'DT' })],
+      'scope',
+      [],
+      (type) => type === 'ml_qc_audit' ? QcAuditNode : undefined,
+    )
+
+    expect(result.map((item) => `${item.axis}:${item.value}`)).toEqual([
+      'mnemonic:DT',
+    ])
+  })
+
+  it('scopes only the explicitly configured Benchmark target when features are empty', () => {
+    const result = downstreamRequirements(
+      [{ id: 'e1', sourceNodeId: 'scope', sourcePortId: 'scope', targetNodeId: 'bench', targetPortId: 'scope' }],
+      [node('bench', 'ml_model_benchmark', { ...ModelBenchmarkNode.defaultConfig, targetMeasurement: 'compressional_dt' })],
+      'scope',
+      [],
+      (type) => type === 'ml_model_benchmark' ? ModelBenchmarkNode : undefined,
+    )
+
+    expect(result.map((item) => `${item.axis}:${item.value}`)).toEqual([
+      'measurement:compressional_dt',
+    ])
+  })
+
+  it('appends the train regressor target so training rows carry a label', () => {
+    const result = downstreamRequirements(
+      [{ id: 'e1', sourceNodeId: 'scope', sourcePortId: 'scope', targetNodeId: 'train', targetPortId: 'scope' }],
+      [node('train', 'ml_train_regressor', { featureMeasurements: 'GRX, RHOB', targetMeasurement: 'DT' })],
+      'scope',
+      [],
+      () => undefined,
+    )
+
+    expect(result).toEqual([
+      { axis: 'mnemonic', value: 'GRX', source: 'ml_hint' },
+      { axis: 'mnemonic', value: 'RHOB', source: 'ml_hint' },
+      { axis: 'mnemonic', value: 'DT', source: 'ml_hint' },
+    ])
+  })
+
+  it('maps underscore targets to the measurement axis', () => {
+    const result = downstreamRequirements(
+      [{ id: 'e1', sourceNodeId: 'scope', sourcePortId: 'scope', targetNodeId: 'train', targetPortId: 'scope' }],
+      [node('train', 'ml_train_regressor', { featureMeasurements: 'gamma_ray', targetMeasurement: 'compressional_dt' })],
+      'scope',
+      [],
+      () => undefined,
+    )
+
+    expect(result).toEqual([
+      { axis: 'measurement', value: 'gamma_ray', source: 'ml_hint' },
+      { axis: 'measurement', value: 'compressional_dt', source: 'ml_hint' },
     ])
   })
 })

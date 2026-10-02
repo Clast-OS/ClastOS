@@ -3,6 +3,9 @@ import type { WorkflowNodeRegistration } from './types'
 
 export const DEFAULT_ML_FEATURE_MEASUREMENTS = 'gamma_ray, bulk_density, neutron_porosity, deep_resistivity'
 
+// Example placeholder only. Generic ML nodes are agnostic: Scope defines the
+// required inputs. Empty means "use whatever the connected Scope resolves".
+
 const sharedConfigFields: WorkflowNodeRegistration['configFields'] = [
   {
     key: 'featureMeasurements',
@@ -10,8 +13,8 @@ const sharedConfigFields: WorkflowNodeRegistration['configFields'] = [
     type: 'text',
     helpText: 'Comma-separated Oracle requirements. Use measurement names or mnemonics such as gamma_ray, RHOB, NPHI.',
     placeholder: DEFAULT_ML_FEATURE_MEASUREMENTS,
-    required: true,
-    defaultValue: DEFAULT_ML_FEATURE_MEASUREMENTS,
+    required: false,
+    defaultValue: '',
   },
   {
     key: 'standardize',
@@ -62,7 +65,8 @@ export const PrincipalComponentAnalysisNode: WorkflowNodeRegistration = {
   ],
   defaultConfig: {
     nodeLabel: 'Principal Component Analysis',
-    featureMeasurements: DEFAULT_ML_FEATURE_MEASUREMENTS,
+    // Intentionally empty: features come from the connected Scope, never assumed.
+    featureMeasurements: '',
     nComponents: 2,
     standardize: true,
     missingPolicy: 'drop',
@@ -88,7 +92,9 @@ export const PrincipalComponentAnalysisNode: WorkflowNodeRegistration = {
   scopeHints: {
     autoAttachScope: true,
     zoneModeDefault: 'full_dataset',
-    requiredMeasurements: DEFAULT_ML_FEATURE_MEASUREMENTS.split(',').map((item) => item.trim()),
+    // Agnostic: Scope defines required inputs. Only specialized nodes
+    // (vshale, Pickett, user nodes with explicit requirements) declare priors.
+    requiredMeasurements: [],
     hintText: 'Scope resolves all feature curves used by PCA.',
   },
 }
@@ -109,7 +115,8 @@ export const ClusterAnalysisNode: WorkflowNodeRegistration = {
   ],
   defaultConfig: {
     nodeLabel: 'Cluster Analysis',
-    featureMeasurements: DEFAULT_ML_FEATURE_MEASUREMENTS,
+    // Intentionally empty: features come from the connected Scope, never assumed.
+    featureMeasurements: '',
     algorithm: 'kmeans',
     nClusters: 4,
     eps: 0.5,
@@ -149,7 +156,9 @@ export const ClusterAnalysisNode: WorkflowNodeRegistration = {
   scopeHints: {
     autoAttachScope: true,
     zoneModeDefault: 'full_dataset',
-    requiredMeasurements: DEFAULT_ML_FEATURE_MEASUREMENTS.split(',').map((item) => item.trim()),
+    // Agnostic: Scope defines required inputs. Only specialized nodes
+    // (vshale, Pickett, user nodes with explicit requirements) declare priors.
+    requiredMeasurements: [],
     hintText: 'Scope resolves all feature curves used by clustering.',
   },
 }

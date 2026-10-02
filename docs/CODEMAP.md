@@ -198,6 +198,16 @@
 - GET /workflow/run/{run_id} — backend/api/workflow_runner.py:25
 - GET /schemas/ — backend/api/schemas_api.py:29
 
+### Workflow Nodes (native)
+- `scope`, `vshale`, `ml_pca`, `ml_cluster_analysis` — backend/workflow/nodes/{scope,vshale,ml}.py
+- `ml_train_regressor` — backend/workflow/nodes/regressor.py
+  - Trains an ExtraTrees/RandomForest regressor on scoped features for any target measurement; blind-well holdout, `model` + `run_summary` outputs (estimator travels as JSON-safe base64 joblib)
+- `ml_predict` — backend/workflow/nodes/regressor.py
+  - Applies a `ml_train_regressor` model bundle to any scope; writes versioned `<TARGET>_PRED` curves via `save_curve_output`
+- Regressor orchestration — backend/services/workflow_regressor.py (scope→matrix→fit/score via services/workflow_ml alignment)
+- Pure regressor science — backend/petrophysics/prediction/regressor.py (fit/predict/metrics/serialize, no DB/FastAPI)
+- Frontend registrations — src/renderer/features/workflow/editor/nodes/regressor.ts (explicit NODE_REGISTRY entry in editor/nodes/index.ts)
+
 ### User Nodes (NEW)
 - GET /user-nodes — backend/api/user_nodes.py:7
   - Lists global and active-project `.node.json` contracts, with project nodes overriding global nodes by ID

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from services.user_nodes import get_user_node
-from services.workflow_ml import feature_requirements
 from services.workflow_vshale.scope_rows import DEFAULT_REQUIREMENT
 
 
@@ -27,6 +26,8 @@ def _requirements(node) -> list[dict]:
         return [item if isinstance(item, dict) and item.get("value") else DEFAULT_REQUIREMENT]
     if node.type in {"ml_pca", "ml_cluster_analysis"}:
         return _ml_requirements(node.config)
+    if node.type in {"ml_train_regressor", "ml_predict"}:
+        return _regressor_requirements(node.config)
     if not str(node.type).startswith("user_node:"):
         return []
     node_id = str(node.config.get("userNodeId") or str(node.type).split("user_node:", 1)[-1])
@@ -70,13 +71,25 @@ def _feature_axis(value: str) -> str:
 
 
 def _ml_requirements(config: dict) -> list[dict]:
+    # Agnostic: only explicit featureMeasurements become requirements.
+    # Empty means Scope defines inputs; never fall back to hardcoded priors.
     raw = config.get("featureMeasurements")
     if isinstance(raw, str) and raw.strip():
         values = [item.strip() for item in raw.split(",") if item.strip()]
     else:
-        values = feature_requirements(config, {})
+        values = []
     result = []
     for value in values:
+        axis = _feature_axis(value)
+        result.append({"axis": axis, "value": value.split(":", 1)[-1], "source": "ml_hint"})
+    return result
+
+
+def _regressor_requirements(config: dict) -> list[dict]:
+    from services.workflow_regressor import regressor_requirements
+
+    result = []
+    for value in regressor_requirements(config):
         axis = _feature_axis(value)
         result.append({"axis": axis, "value": value.split(":", 1)[-1], "source": "ml_hint"})
     return result

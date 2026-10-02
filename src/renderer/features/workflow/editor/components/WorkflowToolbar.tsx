@@ -12,10 +12,10 @@ interface Props {
 export function WorkflowToolbar({ workflowId }: Props) {
   const [running, setRunning] = useState(false)
   const [saving, setSaving] = useState(false)
-  const getWorkflow = useWorkflowStore((state) => state.getWorkflow)
+  const renameWorkflow = useWorkflowStore((state) => state.renameWorkflow)
   const setAllNodesExecutionMode = useWorkflowStore((state) => state.setAllNodesExecutionMode)
   const refreshProjectBrowser = useProjectStore((state) => state.refreshProjectBrowser)
-  const workflow = workflowId ? getWorkflow(workflowId) : null
+  const workflow = useWorkflowStore((state) => (workflowId ? state.workflows.find((entry) => entry.id === workflowId) ?? null : null))
 
   if (!workflow) {
     return <div className="h-10 shrink-0 border-b border-elevated bg-base" />
@@ -25,7 +25,21 @@ export function WorkflowToolbar({ workflowId }: Props) {
 
   return (
     <div className="flex h-10 shrink-0 items-center gap-3 border-b border-elevated bg-base px-3">
-      <span className="text-sm font-medium text-slate-300">{workflow.name}</span>
+      <input
+        type="text"
+        value={workflow.name}
+        onChange={(event) => renameWorkflow(workflow.id, event.target.value)}
+        onBlur={(event) => {
+          const name = event.target.value.trim()
+          renameWorkflow(workflow.id, name.length > 0 ? name : 'Untitled workflow')
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur()
+        }}
+        aria-label="Workflow name"
+        title="Rename workflow"
+        className="w-48 rounded-[6px] border border-transparent bg-transparent px-1 py-0.5 text-sm font-medium text-slate-300 outline-none transition-colors hover:border-elevated focus:border-accentColor focus:bg-surface"
+      />
       <div className="flex-1" />
       <button
         type="button"

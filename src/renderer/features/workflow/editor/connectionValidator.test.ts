@@ -58,4 +58,18 @@ describe('validateConnection', () => {
       reason: 'Cannot connect scope_list to crossplot Y curve',
     })
   })
+
+  it('accepts the train model output on the predict model port', () => {
+    expect(validateConnection('ml_train_regressor', 'model', 'ml_predict', 'model')).toEqual({
+      valid: true,
+      reason: null,
+    })
+  })
+
+  it('rejects model output on a scope port', () => {
+    expect(validateConnection('ml_train_regressor', 'model', 'ml_predict', 'scope')).toEqual({
+      valid: false,
+      reason: 'Cannot connect model to scope',
+    })
+  })
 })

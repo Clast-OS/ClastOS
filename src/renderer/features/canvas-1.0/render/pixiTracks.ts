@@ -35,6 +35,7 @@ import {
   isInvalidSample,
   type Point,
 } from './fillSegments';
+import { gapThreshold } from '../../canvas-engine/curveTrackUtils';
 import { drawSelectionBands } from './pixiOverlays';
 import type { Track, CurveOnTrack } from '../types';
 
@@ -334,25 +335,34 @@ export function drawCurve(ctx: RenderContext, layout: PanelLayout, track: Track,
     cap: PIXI.LINE_CAP.ROUND,
   });
   let penDown = false;
+  let previousDepth: number | null = null;
+  // Absent rows (computed curves skip depths where inputs were invalid) must
+  // break the line just like null values do.
+  const maxStep = gapThreshold(series.depth);
   const n = Math.min(series.depth.length, series.value.length);
   for (let i = 0; i < n; i += 1) {
     const v = series.value[i];
     const depth = series.depth[i];
     if (v === null || v === undefined || depth === undefined || isInvalidSample(v)) {
       penDown = false;
+      previousDepth = null;
       continue;
     }
     if (depth < depthFrom || depth > depthTo) {
       penDown = false;
+      previousDepth = null;
       continue;
     }
     const y = top + HEADER_HEIGHT + (depth - depthFrom) * pixelsPerUnit;
     if (y < top + HEADER_HEIGHT || y > top + HEADER_HEIGHT + plotHeight) {
       penDown = false;
+      previousDepth = null;
       continue;
     }
+    if (previousDepth !== null && depth - previousDepth > maxStep) penDown = false;
     const px = x + projectValueToX(v, curve.scaleMin, curve.scaleMax, width, curve.scaleType, curve.scaleReversed);
     points.push({ x: px, y });
+    previousDepth = depth;
     if (!penDown) {
       g.moveTo(px, y);
       penDown = true;

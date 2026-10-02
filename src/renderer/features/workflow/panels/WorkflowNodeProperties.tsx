@@ -7,6 +7,8 @@ import { WorkflowPropertiesTabs } from './WorkflowPropertiesTabs'
 import { WorkflowScopePreview } from './WorkflowScopePreview'
 import { CrossplotScopePanel } from '../editor/components/CrossplotScopePanel'
 import { ScopeOraclePanel } from '../editor/components/ScopeOraclePanel'
+import { PredictRegressorPropertiesPanel } from '../editor/components/PredictRegressorPropertiesPanel'
+import { TrainRegressorPropertiesPanel } from '../editor/components/TrainRegressorPropertiesPanel'
 import { UserNodeWorkflowProperties } from '../editor/components/UserNodeWorkflowProperties'
 import { VshalePropertiesPanel } from '../editor/components/VshalePropertiesPanel'
 import { isWorkflowCrossplotViewType } from '../editor/workflowCrossplot'
@@ -34,6 +36,8 @@ interface Props {
 export function WorkflowNodeProperties(props: Props) {
   const [activeTab, setActiveTab] = useState<'config' | 'save'>('config')
   const isVshaleNode = props.registration.type === 'vshale'
+  const isTrainRegressorNode = props.registration.type === 'ml_train_regressor'
+  const isPredictRegressorNode = props.registration.type === 'ml_predict'
   const isCrossplotNode = isWorkflowCrossplotViewType(props.registration.type)
   const isUserNode = isUserNodeType(props.registration.type)
   const showsOutputConfig = props.registration.customization.outputNaming
@@ -74,6 +78,12 @@ export function WorkflowNodeProperties(props: Props) {
             ? <VshalePropertiesPanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />
             : save}
         </>
+      )}
+      {isTrainRegressorNode && (
+        <TrainRegressorPropertiesPanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />
+      )}
+      {isPredictRegressorNode && (
+        <PredictRegressorPropertiesPanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />
       )}
       {!isVshaleNode && !isUserNode && !isCrossplotNode && (showTabs ? <><WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} />{activeTab === 'config' ? config : save}</> : <>{showsOutputConfig && save}{config}</>)}
     </div>

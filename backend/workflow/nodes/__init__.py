@@ -1,8 +1,15 @@
+from workflow.nodes.benchmark import BENCHMARK_NODE as model_benchmark
+from workflow.nodes.qc import QC_AUDIT_NODE as qc_audit
 from workflow.nodes.scope import NODE as scope
 from workflow.nodes.vshale import NODE as vshale
 from workflow.nodes.ml import CLUSTER_NODE as cluster_analysis
 from workflow.nodes.ml import PCA_NODE as pca
+from workflow.nodes.regressor import PREDICT_NODE as predict
+from workflow.nodes.regressor import TRAIN_NODE as train_regressor
 
-NODE_DEFS = {node.type: node for node in (scope, vshale, pca, cluster_analysis)}
+NODE_DEFS = {
+    node.type: node
+    for node in (scope, vshale, pca, cluster_analysis, train_regressor, predict, qc_audit, model_benchmark)
+}
 
 __all__ = ["NODE_DEFS"]

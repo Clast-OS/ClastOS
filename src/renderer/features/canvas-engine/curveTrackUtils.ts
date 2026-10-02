@@ -1,6 +1,7 @@
 export { TRACK_TITLE_HEIGHT } from './curveTrackUtils/trackTitleHeight';
 export { CURVE_HIT_DISTANCE } from './curveTrackUtils/curveHitDistance';
 export { isInvalidSample } from './curveTrackUtils/isInvalidSample';
+export { gapThreshold } from './curveTrackUtils/gapThreshold';
 export { interpolateValueAtDepth } from './curveTrackUtils/interpolateValueAtDepth';
 export type { HeaderTemplateConfig } from './curveTrackUtils/headerTemplateConfig';
 export { HEADER_TEMPLATES } from './curveTrackUtils/headerTemplates';

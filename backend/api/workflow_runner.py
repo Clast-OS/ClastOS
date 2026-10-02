@@ -2,6 +2,9 @@ from api.errors import server_error
 from fastapi import APIRouter, HTTPException
 
 from api.workflow_models import (
+    SavedModelRequest,
+    SavedModelResponse,
+    SavedModelSummary,
     WorkflowDocumentRequest,
     WorkflowDocumentResponse,
     WorkflowRunRequest,
@@ -14,6 +17,12 @@ from services.workflow_library import (
     get_saved_workflow,
     list_saved_workflows,
     save_workflow,
+)
+from services.workflow_model_library import (
+    delete_saved_regressor_model,
+    get_saved_regressor_model,
+    list_saved_regressor_models,
+    save_regressor_model,
 )
 from workflow import get_manifest, run_store, run_workflow
 
@@ -85,6 +94,43 @@ def put_saved_workflow_instance(
 def delete_saved_workflow_instance(workflow_id: str):
     try:
         delete_saved_workflow(workflow_id)
+        return {"status": "success"}
+    except Exception as exc:
+        raise _workflow_error(exc) from exc
+
+
+@router.get("/models", response_model=list[SavedModelSummary])
+def get_saved_regressor_models() -> list[SavedModelSummary]:
+    try:
+        return [SavedModelSummary(**item) for item in list_saved_regressor_models()]
+    except Exception as exc:
+        raise _workflow_error(exc) from exc
+
+
+@router.get("/models/{model_id}", response_model=SavedModelResponse)
+def get_saved_regressor_model_endpoint(model_id: str) -> SavedModelResponse:
+    try:
+        return SavedModelResponse(**get_saved_regressor_model(model_id))
+    except Exception as exc:
+        raise _workflow_error(exc) from exc
+
+
+@router.put("/models/{model_id}", response_model=SavedModelResponse)
+def put_saved_regressor_model(model_id: str, request: SavedModelRequest) -> SavedModelResponse:
+    try:
+        if request.model_id != model_id:
+            raise HTTPException(status_code=400, detail="Model id mismatch.")
+        return SavedModelResponse(**save_regressor_model(model_id, request.name, request.model_json, request.summary_json))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise _workflow_error(exc) from exc
+
+
+@router.delete("/models/{model_id}")
+def delete_saved_regressor_model_endpoint(model_id: str):
+    try:
+        delete_saved_regressor_model(model_id)
         return {"status": "success"}
     except Exception as exc:
         raise _workflow_error(exc) from exc

@@ -3,6 +3,41 @@ import { describe, expect, it, vi } from 'vitest'
 import { useWorkflowStore } from './workflowStore'
 
 describe('workflowStore', () => {
+  it('auto-numbers new workflows when no name is given', () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    const state = useWorkflowStore.getState()
+    const firstId = state.createWorkflow()
+    expect(state.getWorkflow(firstId)?.name).toBe('Workflow 1')
+    const secondId = state.createWorkflow()
+    expect(state.getWorkflow(secondId)?.name).toBe('Workflow 2')
+    const thirdId = state.createWorkflow()
+    expect(state.getWorkflow(thirdId)?.name).toBe('Workflow 3')
+  })
+
+  it('reuses the lowest available workflow number', () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    const state = useWorkflowStore.getState()
+    state.createWorkflow('Workflow 1')
+    state.createWorkflow('Workflow 2')
+    state.createWorkflow('Workflow 4')
+    const filledId = state.createWorkflow()
+    expect(state.getWorkflow(filledId)?.name).toBe('Workflow 3')
+  })
+
+  it('keeps an explicitly provided name untouched', () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    const state = useWorkflowStore.getState()
+    const explicitId = state.createWorkflow('Vshale QC')
+    expect(state.getWorkflow(explicitId)?.name).toBe('Vshale QC')
+  })
+
+  it('ignores blank names and falls back to auto-numbering', () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    const state = useWorkflowStore.getState()
+    state.createWorkflow('Workflow 1')
+    const blankId = state.createWorkflow('   ')
+    expect(state.getWorkflow(blankId)?.name).toBe('Workflow 2')
+  })
   it('defaults new nodes to eager execution and overwrite output mode', () => {
     useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
     const state = useWorkflowStore.getState()
