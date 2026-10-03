@@ -9,7 +9,11 @@ from services.workflow_regressor import lookup_target_measurement, predict_table
 from workflow.defs import NodeDef, PortDef
 from workflow.target_scope import filter_scope_for_target
 
-TRAIN_SKILL = "Train a tree regressor on scoped feature curves to predict a target curve. Holds out blind wells for honest scoring."
+TRAIN_SKILL = (
+    "Train a tree regressor on scoped feature curves to predict a target curve. Inherits blind "
+    "wells from the QC split plan (overridable), inherits the best algorithm from the wired "
+    "Benchmark node, and records split lineage in the model package."
+)
 PREDICT_SKILL = "Apply a trained regressor model to scoped feature curves and write versioned prediction curves."
 
 
@@ -23,8 +27,25 @@ def _require_scope(inputs: dict[str, Any], label: str) -> dict[str, Any]:
 
 
 def execute_train(conn, config: dict[str, Any], inputs: dict[str, Any], output_config: dict[str, Any]):
-    model, summary = train_model(conn, _require_scope(inputs, "Train"), config)
+    scope = _require_scope(inputs, "Train")
+    config = _inherit_benchmark_algorithm(config, inputs)
+    model, summary = train_model(conn, scope, config)
     return {"model": model, "summary": summary}
+
+
+def _inherit_benchmark_algorithm(config: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any]:
+    """Parameter handoff: when the Train node's algorithm is unset, inherit the
+    Benchmark node's best_algorithm through the wired summary edge. An explicit
+    config choice always wins."""
+    raw = str(config.get("algorithm") or "").strip()
+    if raw:
+        return config
+    summary = inputs.get("benchmark")
+    if isinstance(summary, dict):
+        best = str(summary.get("best_algorithm") or "").strip()
+        if best:
+            return {**config, "algorithm": best}
+    return config
 
 
 def resolve_model(config: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any]:
@@ -139,7 +160,7 @@ class _NodeShim:
 
 TRAIN_NODE = NodeDef(
     type="ml_train_regressor",
-    inputs=(PortDef("scope", "scope"),),
+    inputs=(PortDef("scope", "scope"), PortDef("benchmark", "run_summary")),
     outputs=(PortDef("model", "model"), PortDef("summary", "run_summary")),
     default_skill=TRAIN_SKILL,
     execute=execute_train,

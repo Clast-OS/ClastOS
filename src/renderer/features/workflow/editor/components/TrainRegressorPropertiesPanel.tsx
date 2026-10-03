@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Play, Save } from 'lucide-react'
+import { Lock, Play, Save, Unlock } from 'lucide-react'
 import { useProjectStore } from '../../../../shared/stores/projectStore'
 import { useWorkflowStore } from '../../store'
 import { runWorkflow } from '../runWorkflow'
 import { saveSavedModel } from '../modelLibrary'
 import { resolveTrainScope, syncFeaturesFromScope } from './resolveTrainScope'
+import { resolveQcSplitPlan } from './resolveQcSplitPlan'
 
 interface Props { workflowId: string; nodeId: string; config: Record<string, unknown> }
 
@@ -27,7 +28,14 @@ export function TrainRegressorPropertiesPanel({ workflowId, nodeId, config }: Pr
 
   const target = typeof config.targetMeasurement === 'string' ? config.targetMeasurement.trim() : ''
   const features = csv(config.featureMeasurements)
-  const blind = new Set(csv(config.blindWellIds).map((item) => item.toLowerCase()))
+  // Blind wells default to the QC split plan inherited through the clean_scope
+  // wire and display read-only; the override switch unlocks manual control.
+  const splitPlan = useMemo(() => resolveQcSplitPlan(workflow, nodeId), [workflow, nodeId])
+  const overrideBlind = config.blindWellSource === 'manual'
+  const inheritedBlind = splitPlan?.blindWells ?? []
+  const manualBlind = csv(config.blindWellIds)
+  const effectiveBlind = overrideBlind ? manualBlind : inheritedBlind
+  const blind = new Set(effectiveBlind.map((item) => item.toLowerCase()))
   // Picker options follow the Scope curve picks as measurements (what the
   // backend matches); requirement measurements are the fallback when nothing
   // is picked yet.
@@ -83,6 +91,12 @@ export function TrainRegressorPropertiesPanel({ workflowId, nodeId, config }: Pr
     const names = scope.wells.map((item) => item.wellName)
     const next = names.filter((name) => (name === wellName ? isBlind : blind.has(name.toLowerCase())))
     patch({ blindWellIds: next.join(', ') })
+  }
+
+  const toggleOverride = () => {
+    // Switching to manual seeds the override with the inherited split so the
+    // user edits from the QC recommendation rather than a blank slate.
+    patch({ blindWellSource: overrideBlind ? 'qc_split_plan' : 'manual', blindWellIds: overrideBlind ? '' : effectiveBlind.join(', ') })
   }
 
   return (
@@ -204,9 +218,30 @@ export function TrainRegressorPropertiesPanel({ workflowId, nodeId, config }: Pr
             </div>
           </div>
           <div className="space-y-1">
-            <p className="text-[11px] text-slate-300">
-              Wells — train ({scope.wells.length - scope.wells.filter((item) => blind.has(item.wellName.toLowerCase())).length}) / blind ({scope.wells.filter((item) => blind.has(item.wellName.toLowerCase())).length})
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] text-slate-300">
+                Wells — train ({scope.wells.length - scope.wells.filter((item) => blind.has(item.wellName.toLowerCase())).length}) / blind ({scope.wells.filter((item) => blind.has(item.wellName.toLowerCase())).length})
+              </p>
+              <button
+                type="button"
+                onClick={toggleOverride}
+                title={overrideBlind ? 'Return to the QC split plan (read-only)' : 'Override the QC split plan manually'}
+                className={`flex items-center gap-1 rounded-[6px] border border-elevated px-2 py-0.5 text-[10px] ${overrideBlind ? 'text-amber-300' : 'text-slate-400 hover:text-slate-200'}`}
+              >
+                {overrideBlind ? <Unlock size={10} /> : <Lock size={10} />}
+                {overrideBlind ? 'Manual override active' : 'Follow QC plan'}
+              </button>
+            </div>
+            {!overrideBlind && splitPlan && (
+              <p className="text-[10px] text-slate-500">
+                Blind wells inherited from the QC split plan{splitPlan.planId ? ` (${splitPlan.planId})` : ''} — read-only. Flip the switch to override.
+              </p>
+            )}
+            {!overrideBlind && !splitPlan && (
+              <p className="text-[10px] text-slate-500">
+                No QC split plan upstream — pick blind wells manually or wire the QC Audit clean_scope.
+              </p>
+            )}
             {scope.wells.length === 0 && <p className="text-[11px] text-slate-500">No wells in scope yet. Select wells in the Scope node.</p>}
             <div className="max-h-[160px] space-y-1 overflow-y-auto">
               {scope.wells.map((item) => {
@@ -215,8 +250,22 @@ export function TrainRegressorPropertiesPanel({ workflowId, nodeId, config }: Pr
                   <div key={item.wellId} className="flex items-center gap-2 text-[11px] text-slate-300">
                     <span className="min-w-0 flex-1 truncate">{item.wellName}</span>
                     <div className="flex overflow-hidden rounded-[6px] border border-elevated">
-                      <button type="button" onClick={() => setBlind(item.wellName, false)} className={`px-2 py-0.5 ${!isBlind ? 'bg-accentColor text-white' : 'text-slate-400'}`}>Train</button>
-                      <button type="button" onClick={() => setBlind(item.wellName, true)} className={`px-2 py-0.5 ${isBlind ? 'bg-accentColor text-white' : 'text-slate-400'}`}>Blind</button>
+                      <button
+                        type="button"
+                        disabled={!overrideBlind}
+                        onClick={() => setBlind(item.wellName, false)}
+                        className={`px-2 py-0.5 ${!isBlind ? 'bg-accentColor text-white' : 'text-slate-400'} disabled:cursor-not-allowed disabled:opacity-70`}
+                      >
+                        Train
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!overrideBlind}
+                        onClick={() => setBlind(item.wellName, true)}
+                        className={`px-2 py-0.5 ${isBlind ? 'bg-accentColor text-white' : 'text-slate-400'} disabled:cursor-not-allowed disabled:opacity-70`}
+                      >
+                        Blind
+                      </button>
                     </div>
                   </div>
                 )

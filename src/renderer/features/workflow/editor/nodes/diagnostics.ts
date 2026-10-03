@@ -1,6 +1,5 @@
 import { ShieldCheck, Trophy } from 'lucide-react'
 import type { WorkflowNodeRegistration } from './types'
-import { DEFAULT_ML_FEATURE_MEASUREMENTS } from './machineLearning'
 
 // Generic nodes are agnostic: Scope defines the required inputs. Only
 // specialized nodes (vshale, Pickett, user nodes with explicit requirements)
@@ -10,7 +9,7 @@ import { DEFAULT_ML_FEATURE_MEASUREMENTS } from './machineLearning'
 export const QcAuditNode: WorkflowNodeRegistration = {
   type: 'ml_qc_audit',
   displayName: 'Data QC Audit',
-  description: 'Audits scoped curves for depth gaps, outliers, missing samples, constant values, and per-well feature coverage before training. Emits a QC report summary.',
+  description: 'Audits scoped curves for depth gaps, outliers, missing samples, constant values, and per-well feature coverage. Emits a QC report summary plus a clean_scope carrying the well-level split plan (train/blind/excluded wells) and the sample mask for leak-free training.',
   icon: ShieldCheck,
   category: 'QC',
   kind: 'utility',
@@ -18,42 +17,87 @@ export const QcAuditNode: WorkflowNodeRegistration = {
   inputs: [{ id: 'scope', name: 'Audit scope', type: 'scope', required: true, multiple: false }],
   outputs: [
     { id: 'summary', name: 'QC report', type: 'run_summary', required: true, multiple: false },
+    { id: 'clean_scope', name: 'Clean scope + split plan', type: 'scope', required: true, multiple: false },
   ],
   defaultConfig: {
     nodeLabel: 'Data QC Audit',
     targetMeasurement: '',
     // Intentionally empty: audited curves come from the connected Scope, never assumed.
     featureMeasurements: '',
+    outlierMethod: 'zscore',
     outlierSigmas: 4,
+    madThreshold: 3.5,
+    iqrFences: 1.5,
+    rollingWindow: 0,
+    plausibleRange: true,
     depthGapFactor: 5,
+    // Well-level (Level 1) split sizing: how many clean wells to hold out as blind.
+    blindWellCount: 1,
   },
   configFields: [
+    // Target and features are owned by QcAuditPropertiesPanel (scope-driven
+    // pickers fed by the connected Scope node), not free text.
     {
-      key: 'targetMeasurement',
-      label: 'Target measurement (optional)',
-      type: 'text',
-      helpText: 'Training target to include in the audit, such as DT. Empty audits only the feature curves.',
-      placeholder: 'e.g. DT',
-      required: false,
-      defaultValue: '',
-    },
-    {
-      key: 'featureMeasurements',
-      label: 'Feature measurements',
-      type: 'text',
-      helpText: 'Comma-separated curves to audit, such as gamma_ray, RHOB, NPHI. Drives what the Scope node resolves.',
-      placeholder: DEFAULT_ML_FEATURE_MEASUREMENTS,
-      required: false,
-      defaultValue: '',
+      key: 'outlierMethod',
+      label: 'Outlier method',
+      type: 'select',
+      helpText: 'Z-score (mean-based), MAD (robust median-based), or IQR fences (quartile-based). MAD and IQR survive masking by the spikes themselves.',
+      placeholder: null,
+      required: true,
+      defaultValue: 'zscore',
+      options: [
+        { label: 'Z-score', value: 'zscore' },
+        { label: 'MAD (robust)', value: 'mad' },
+        { label: 'IQR fences', value: 'iqr' },
+      ],
     },
     {
       key: 'outlierSigmas',
-      label: 'Outlier threshold (sigmas)',
+      label: 'Z-score threshold',
       type: 'number',
-      helpText: 'Values farther than this many standard deviations from the curve mean count as outliers.',
+      helpText: 'Sigmas for the z-score method. MAD and IQR use their own thresholds below.',
       placeholder: '4',
       required: false,
       defaultValue: 4,
+      visibleWhen: { key: 'outlierMethod', equals: 'zscore' },
+    },
+    {
+      key: 'madThreshold',
+      label: 'MAD threshold',
+      type: 'number',
+      helpText: 'Modified z-score multiples of scaled MAD. Convention is 3.5.',
+      placeholder: '3.5',
+      required: false,
+      defaultValue: 3.5,
+      visibleWhen: { key: 'outlierMethod', equals: 'mad' },
+    },
+    {
+      key: 'iqrFences',
+      label: 'IQR fence width',
+      type: 'number',
+      helpText: 'Fence width in IQR units. Convention is 1.5 (3.0 for far-out only).',
+      placeholder: '1.5',
+      required: false,
+      defaultValue: 1.5,
+      visibleWhen: { key: 'outlierMethod', equals: 'iqr' },
+    },
+    {
+      key: 'rollingWindow',
+      label: 'Rolling window (samples)',
+      type: 'number',
+      helpText: 'Centered rolling-median window that catches local spikes riding on trends. 0 turns it off.',
+      placeholder: '0',
+      required: false,
+      defaultValue: 0,
+    },
+    {
+      key: 'plausibleRange',
+      label: 'Plausible value range',
+      type: 'toggle',
+      helpText: 'Flag samples outside the seeded plausible range for their measurement (e.g. RHOB 1.0–3.2).',
+      placeholder: null,
+      required: false,
+      defaultValue: true,
     },
     {
       key: 'depthGapFactor',
@@ -64,6 +108,15 @@ export const QcAuditNode: WorkflowNodeRegistration = {
       required: false,
       defaultValue: 5,
     },
+    {
+      key: 'blindWellCount',
+      label: 'Blind wells to hold out',
+      type: 'number',
+      helpText: 'How many clean wells the split plan holds out for honest scoring (1–2). Wells with spikes or low coverage are rejected from both sides.',
+      placeholder: '1',
+      required: false,
+      defaultValue: 1,
+    },
   ],
   inputBindings: {},
   customization: { config: true, inputBinding: false, outputNaming: false },
@@ -72,14 +125,14 @@ export const QcAuditNode: WorkflowNodeRegistration = {
     autoAttachScope: true,
     zoneModeDefault: 'full_dataset',
     requiredMeasurements: [],
-    hintText: 'Audits the curves the scope resolves: the feature suite plus the optional target you set here.',
+    hintText: 'Audits the curves the scope resolves, then hands Benchmark and Train a clean scope with the blind split baked in — wire clean_scope, not the raw scope.',
   },
 }
 
 export const ModelBenchmarkNode: WorkflowNodeRegistration = {
   type: 'ml_model_benchmark',
   displayName: 'Model Benchmark',
-  description: 'Trains each candidate algorithm with whole-well leave-one-well-out cross-validation and emits a ranked RMSE/R² comparison, so the Train node can be configured with the winner.',
+  description: 'Trains each candidate algorithm with whole-well leave-one-well-out cross-validation over the QC split plan\'s train wells and emits a ranked RMSE/R² comparison. Train inherits the winner automatically when wired.',
   icon: Trophy,
   category: 'Machine Learning',
   kind: 'compute',
@@ -171,6 +224,6 @@ export const ModelBenchmarkNode: WorkflowNodeRegistration = {
     autoAttachScope: true,
     zoneModeDefault: 'full_dataset',
     requiredMeasurements: [],
-    hintText: 'Scope the target and features across at least two wells so cross-validation can hold out whole wells.',
+    hintText: 'Feed the QC Audit\'s clean_scope so rankings use only train wells. Requires at least two train wells with the target.',
   },
 }

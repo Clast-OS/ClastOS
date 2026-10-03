@@ -41,6 +41,41 @@ def blind_well_ids(config: dict[str, Any]) -> list[str]:
     return []
 
 
+def effective_blind_wells(scope: dict[str, Any], config: dict[str, Any]) -> tuple[list[str], str]:
+    """Blind wells actually used, and where they came from.
+
+    The QC split plan is the leak-free default: when the scope carries one
+    (i.e. the scope came through a QC Audit clean_scope port), Train inherits
+    split_plan.blind_wells automatically. An explicit config override wins,
+    because a human asked for it.
+    """
+    override = blind_well_ids(config)
+    if override:
+        return override, "config_override"
+    plan = split_plan_from_scope(scope)
+    if plan:
+        return [str(name) for name in plan.get("blind_wells") or []], "qc_split_plan"
+    return [], "none"
+
+
+def split_plan_from_scope(scope: dict[str, Any]) -> dict[str, Any] | None:
+    metadata = scope.get("metadata") if isinstance(scope, dict) else None
+    if isinstance(metadata, dict):
+        plan = metadata.get("split_plan")
+        if isinstance(plan, dict) and plan:
+            return plan
+    return None
+
+
+def sample_mask_from_scope(scope: dict[str, Any]) -> list[dict[str, Any]]:
+    """Level 2 mask (exclude_depths per curve) shipped in the QC split plan."""
+    plan = split_plan_from_scope(scope)
+    if not plan:
+        return []
+    mask = plan.get("masked_intervals")
+    return [entry for entry in mask if isinstance(entry, dict)] if isinstance(mask, list) else []
+
+
 def target_bounds(config: dict[str, Any]) -> tuple[float, float] | None:
     """Optional plausible range as 'min,max'. Empty means no bounds filtering."""
     raw = config.get("targetBounds")
@@ -89,9 +124,11 @@ def regressor_requirements(config: dict[str, Any]) -> list[str]:
 
 
 def build_labeled_table(
-    conn, scope: dict[str, Any], features: list[str], target: str, tolerance: float
+    conn, scope: dict[str, Any], features: list[str], target: str, tolerance: float,
+    exclude_depths: list[dict[str, Any]] | None = None,
 ) -> FeatureTable:
-    """Feature matrix with the target as the last column. Rows without a target are dropped."""
+    """Feature matrix with the target as the last column. Rows without a target are dropped.
+    QC exclude_depths masks are applied here — explicitly, not by silent drops."""
     _assert_target_in_scope(scope, target)
     table = build_feature_table(
         conn,
@@ -104,7 +141,30 @@ def build_labeled_table(
         },
     )
     ordered = _order_columns(table, features, target)
+    if exclude_depths:
+        ordered = _apply_sample_mask(ordered, exclude_depths)
     return ordered
+
+
+def _apply_sample_mask(table: FeatureTable, exclude_depths: list[dict[str, Any]]) -> FeatureTable:
+    """Level 2 sample mask: drop rows whose (well, depth) any QC-masked curve
+    flags. The row could carry a masked sample through any feature column, so
+    the depth match alone decides. Applied at table build so masked depths
+    never reach the estimator."""
+    masked_depths: dict[str, set[float]] = {}
+    for entry in exclude_depths:
+        well_key = str(entry.get("well_id") or "").lower()
+        depths = masked_depths.setdefault(well_key, set())
+        depths.update(round(float(depth), 3) for depth in entry.get("exclude_depths") or [])
+    keep: list[bool] = []
+    for row in table.rows:
+        blocked = masked_depths.get(str(row.well_id).lower(), set())
+        keep.append(round(float(row.depth), 3) not in blocked)
+    if all(keep):
+        return table
+    matrix = table.matrix[np.array(keep, dtype=bool)]
+    rows = [row for row, ok in zip(table.rows, keep) if ok]
+    return FeatureTable(feature_names=table.feature_names, rows=rows, matrix=matrix)
 
 
 def build_feature_only_table(
@@ -204,7 +264,10 @@ def train_model(conn, scope: dict[str, Any], config: dict[str, Any]) -> tuple[di
     tolerance = depth_tolerance(config)
     bounds = target_bounds(config)
 
-    table = build_labeled_table(conn, scope, features, target, tolerance)
+    table = build_labeled_table(
+        conn, scope, features, target, tolerance,
+        exclude_depths=sample_mask_from_scope(scope),
+    )
     matrix = table.matrix
     rows = list(table.rows)
     if bounds is not None:
@@ -229,7 +292,7 @@ def train_model(conn, scope: dict[str, Any], config: dict[str, Any]) -> tuple[di
     transformed, y_all = transformed[usable], matrix[usable, -1]
     rows = [row for row, keep in zip(rows, usable) if keep]
 
-    requested = blind_well_ids(config)
+    requested, blind_source = effective_blind_wells(scope, config)
     train_idx, blind_idx, matched, unmatched = split_blind_indices(rows, requested)
     if requested and unmatched:
         raise ValueError(
@@ -259,6 +322,13 @@ def train_model(conn, scope: dict[str, Any], config: dict[str, Any]) -> tuple[di
         "log_flags": flags,
         "random_state": random_state,
         "estimator": serialize_estimator(estimator),
+        "lineage": _model_lineage(scope, config, {
+            "algorithm": algorithm,
+            "blind_source": blind_source,
+            "blind_wells": blind_wells,
+            "dropped_features": dropped,
+            "masked_sample_count": _masked_count(scope, rows),
+        }),
     }
     summary = {
         "algorithm": algorithm,
@@ -269,10 +339,52 @@ def train_model(conn, scope: dict[str, Any], config: dict[str, Any]) -> tuple[di
         "train_sample_count": int(train_idx.size),
         "blind_sample_count": int(blind_idx.size),
         "blind_wells": blind_wells,
+        "blind_well_source": blind_source,
         "resubstitution": resubstitution,
         **scored,
     }
     return model, summary
+
+
+def _model_lineage(scope: dict[str, Any], config: dict[str, Any], extras: dict[str, Any]) -> dict[str, Any]:
+    """Lineage block appended to the final model package: which QC plan, what
+    was excluded and why, and the split configuration the model was trained
+    under. Saved models carry this forward so every prediction is auditable."""
+    plan = split_plan_from_scope(scope)
+    lineage: dict[str, Any] = {
+        "qc_plan_id": str(plan.get("plan_id") or "") if plan else "",
+        "split": {
+            "train_wells": list(plan.get("train_wells") or []) if plan else [],
+            "blind_wells": list(plan.get("blind_wells") or []) if plan else [],
+            "excluded": list(plan.get("excluded") or []) if plan else [],
+            "blind_well_source": extras.get("blind_source", "none"),
+        },
+        "excluded_reasons": {
+            str(entry.get("well_name") or entry.get("well_id")): list(entry.get("reasons") or [])
+            for entry in (plan.get("excluded") or [])
+            if isinstance(entry, dict)
+        } if plan else {},
+        "masked_intervals": sample_mask_from_scope(scope),
+        "masked_sample_count": extras.get("masked_sample_count", 0),
+        "dropped_features": list(extras.get("dropped_features") or []),
+        "algorithm": str(extras.get("algorithm") or ""),
+    }
+    random_state = config.get("randomState")
+    if random_state is not None:
+        lineage["split"]["random_state"] = random_state
+    return lineage
+
+
+def _masked_count(scope: dict[str, Any], rows: list) -> int:
+    """How many table rows fell inside QC-masked depths (before the mask)."""
+    mask = sample_mask_from_scope(scope)
+    if not mask or not rows:
+        return 0
+    by_well: dict[str, set[float]] = {}
+    for entry in mask:
+        depths = by_well.setdefault(str(entry.get("well_id") or "").lower(), set())
+        depths.update(round(float(depth), 3) for depth in entry.get("exclude_depths") or [])
+    return sum(1 for row in rows if round(float(row.depth), 3) in by_well.get(str(row.well_id).lower(), set()))
 
 
 def predict_table(
@@ -287,6 +399,9 @@ def predict_table(
     if len(flags) != len(features):
         raise ValueError("This model bundle is corrupted (feature/transform mismatch). Retrain it.")
     table = build_feature_only_table(conn, scope, features, depth_tolerance(config), config.get("missingPolicy"))
+    mask = sample_mask_from_scope(scope)
+    if mask:
+        table = _apply_sample_mask(table, mask)
     transformed = apply_log_transform(table.matrix, flags)
     usable = np.isfinite(transformed).all(axis=1)
     if not bool(usable.any()):

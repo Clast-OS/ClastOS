@@ -34,12 +34,15 @@ const sharedFeatureFields: WorkflowNodeRegistration['configFields'] = [
 export const TrainRegressorNode: WorkflowNodeRegistration = {
   type: 'ml_train_regressor',
   displayName: 'Train Regressor',
-  description: 'Trains a tree regressor on scoped feature curves to predict a target curve. Holds out blind wells for honest scoring and emits a reusable model bundle.',
+  description: 'Trains a tree regressor on scoped feature curves to predict a target curve. Inherits blind wells from the QC split plan and the best algorithm from a wired Benchmark node; split lineage is recorded in the model bundle.',
   icon: Cpu,
   category: 'Machine Learning',
   kind: 'compute',
   color: '#2D1B4E',
-  inputs: [{ id: 'scope', name: 'Training scope', type: 'scope', required: true, multiple: false }],
+  inputs: [
+    { id: 'scope', name: 'Training scope (clean_scope from QC)', type: 'scope', required: true, multiple: false },
+    { id: 'benchmark', name: 'Benchmark ranking (optional)', type: 'run_summary', required: false, multiple: false },
+  ],
   outputs: [
     { id: 'model', name: 'Trained model', type: 'model', required: true, multiple: false },
     { id: 'summary', name: 'Run summary', type: 'run_summary', required: true, multiple: false },
@@ -51,8 +54,9 @@ export const TrainRegressorNode: WorkflowNodeRegistration = {
     // from the connected Scope ("Use scope curves"), never assumed. Stale
     // defaults here used to demand curves nobody selected.
     featureMeasurements: '',
-    algorithm: 'extratrees',
+    algorithm: '',
     blindWellIds: '',
+    blindWellSource: 'qc_split_plan',
     targetBounds: '',
     logFeatures: '',
     depthTolerance: 0.01,
@@ -65,12 +69,13 @@ export const TrainRegressorNode: WorkflowNodeRegistration = {
       key: 'algorithm',
       label: 'Algorithm',
       type: 'select',
-      helpText: 'Tree regressor to fit. ExtraTrees matches the best PINN-lab baseline.',
+      helpText: 'Tree regressor to fit. Empty inherits best_algorithm from a wired Benchmark node; the Benchmark ranking is computed on train wells only.',
       placeholder: null,
-      required: true,
-      defaultValue: 'extratrees',
+      required: false,
+      defaultValue: '',
       options: [
-        { label: 'ExtraTrees (recommended)', value: 'extratrees' },
+        { label: 'Inherit from Benchmark (recommended)', value: '' },
+        { label: 'ExtraTrees', value: 'extratrees' },
         { label: 'Random Forest', value: 'random_forest' },
       ],
     },
@@ -78,7 +83,7 @@ export const TrainRegressorNode: WorkflowNodeRegistration = {
       key: 'blindWellIds',
       label: 'Blind wells (advanced)',
       type: 'text',
-      helpText: 'Manual override for the Training selection panel. Comma-separated well names or ids held out of training.',
+      helpText: 'Manual override for the Training selection panel. Empty inherits the QC split plan\'s blind wells automatically.',
       placeholder: 'e.g. B-1',
       required: false,
       defaultValue: '',
@@ -127,7 +132,7 @@ export const TrainRegressorNode: WorkflowNodeRegistration = {
     autoAttachScope: true,
     zoneModeDefault: 'full_dataset',
     requiredMeasurements: [],
-    hintText: 'Scope resolves the target and feature curves picked in the Training selection panel.',
+    hintText: 'Wire the QC Audit\'s clean_scope here: Train inherits blind wells from its split plan and the winning algorithm from a wired Benchmark node.',
   },
 }
 

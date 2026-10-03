@@ -16,6 +16,8 @@ from services.workflow_regressor import (
     build_labeled_table,
     depth_tolerance,
     log_feature_flags,
+    sample_mask_from_scope,
+    split_plan_from_scope,
     target_bounds,
     train_features,
     train_target,
@@ -68,7 +70,10 @@ def run_benchmark(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[s
     bounds = target_bounds(config)
     random_state = _random_state(config)
 
-    table = build_labeled_table(conn, scope, features, target, tolerance)
+    table = build_labeled_table(
+        conn, scope, features, target, tolerance,
+        exclude_depths=sample_mask_from_scope(scope),
+    )
     matrix, rows = table.matrix, list(table.rows)
     if bounds is not None:
         low, high = bounds
@@ -92,6 +97,21 @@ def run_benchmark(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[s
     transformed, y = transformed[usable], matrix[usable, -1]
     rows = [row for row, keep in zip(rows, usable) if keep]
 
+    # Leakage guard: when a QC split plan rides on the scope, every RMSE/R2
+    # number is computed exclusively over train_wells. Blind wells are not
+    # scored here (they belong to the final honest evaluation in Train), and
+    # excluded wells never influence the ranking.
+    plan = split_plan_from_scope(scope)
+    if plan and (plan.get("train_wells") or plan.get("blind_wells")):
+        train_names = {str(name).lower() for name in plan.get("train_wells") or []}
+        if train_names:
+            rows, transformed, y = _restrict_to_train_wells(rows, transformed, y, train_names)
+            if not rows:
+                raise ValueError(
+                    "No benchmark rows remain after restricting to the QC split plan's "
+                    "train wells. Check the split plan or widen the scope."
+                )
+
     wells = _well_keys(rows)
     if len(wells) < 2:
         raise ValueError(
@@ -100,6 +120,7 @@ def run_benchmark(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[s
         )
     results = [_score_algorithm(algorithm, transformed, y, rows, wells, random_state) for algorithm in algorithms]
     results.sort(key=lambda item: item["rmse"])
+    coverage_ruling = _enforce_qc_coverage_ruling(scope, features, dropped)
     return {
         "target": target,
         "feature_names": features,
@@ -109,6 +130,53 @@ def run_benchmark(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[s
         "cv_mode": "leave_one_well_out",
         "results": results,
         "best_algorithm": results[0]["algorithm"],
+        "qc_plan_id": str(plan.get("plan_id") or "") if plan else "",
+        "feature_coverage_ruling": coverage_ruling,
+    }
+
+
+def _restrict_to_train_wells(rows: list, transformed: np.ndarray, y: np.ndarray, train_names: set[str]):
+    keep = [str(row.well_name or "").lower() in train_names or str(row.well_id).lower() in train_names for row in rows]
+    if all(keep):
+        return rows, transformed, y
+    mask = np.array(keep, dtype=bool)
+    return (
+        [row for row, ok in zip(rows, keep) if ok],
+        transformed[mask],
+        y[mask],
+    )
+
+
+def _enforce_qc_coverage_ruling(
+    scope: dict[str, Any], features: list[str], dropped: list[str]
+) -> dict[str, Any] | None:
+    """Leakage guard: when Benchmark's dropped_features conflict with the QC
+    Audit's feature coverage, the QC Audit ruling wins. A feature the user
+    required in Scope (coverage entry present) must not be silently dropped
+    by the benchmark path — flag it so the scope gets repaired before Train."""
+    metadata = scope.get("metadata") if isinstance(scope, dict) else None
+    coverage = metadata.get("qc_feature_coverage") if isinstance(metadata, dict) else None
+    if not isinstance(coverage, list) or not dropped:
+        return None
+    conflicts: list[str] = []
+    for feature in dropped:
+        wanted = feature.lower()
+        for item in coverage:
+            if not isinstance(item, dict):
+                continue
+            if str(item.get("requirement") or "").lower() == wanted:
+                conflicts.append(feature)
+                break
+    if not conflicts:
+        return None
+    return {
+        "rule": "qc_audit_wins",
+        "conflicting_features": conflicts,
+        "action": "flagged",
+        "detail": (
+            f"QC Audit required [{', '.join(conflicts)}] in Scope but the benchmark "
+            "could not resolve them; the QC ruling stands — re-scope these features before training."
+        ),
     }
 
 

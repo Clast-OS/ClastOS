@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from tests.test_workflow_regressor import _scope_config, _seed_regressor_features
+from tests.test_workflow_regressor import _scope_config, _seed_regressor_features, _seed_third_well
 from tests.workflow_fixtures import workflow_client  # noqa: F401
 
 FEATURES = "gamma_ray, bulk_density, neutron_porosity, deep_resistivity"
@@ -163,3 +163,119 @@ def test_benchmark_requires_features_and_target(workflow_client):
     assert response.status_code == 200
     assert data["status"] == "error", data
     assert "No features selected" in data["nodes"][1]["error"]["message"]
+
+
+def test_benchmark_accepts_clean_scope_and_ranks_train_wells_only(workflow_client):
+    """Wired through the QC clean_scope port, the benchmark ranks on train
+    wells only: blind B-1 never influences RMSE/R2, and the QC plan id rides
+    on the summary. Three wells so two remain after the blind holdout."""
+    wells = _seed_regressor_features() + [_seed_third_well()]
+    spec = {
+        "name": "Benchmark Clean Scope",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {"id": "qc", "type": "ml_qc_audit", "config": {}},
+            {
+                "id": "benchmark",
+                "type": "ml_model_benchmark",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": FEATURES,
+                    "algorithms": "extratrees",
+                    "depthTolerance": 0.01,
+                    "randomState": 42,
+                },
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "qc", "targetPortId": "scope"},
+            {"sourceNodeId": "qc", "sourcePortId": "clean_scope", "targetNodeId": "benchmark", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    summary = data["nodes"][2]["outputs"]["summary"]
+    assert summary["well_count"] == 2
+    assert summary["sample_count"] == 20
+    per_well = summary["results"][0]["per_well"]
+    assert {item["well_name"] for item in per_well} == {"A-1", "C-1"} or {
+        item["well_name"] for item in per_well
+    } == {"A-1", "B-1"}
+    plan_id = data["nodes"][1]["outputs"]["clean_scope"]["metadata"]["split_plan"]["plan_id"]
+    assert summary["qc_plan_id"] == plan_id
+
+
+def test_benchmark_qc_coverage_ruling_flags_conflict(workflow_client):
+    """When the benchmark drops a feature the QC Audit verified as covered,
+    the summary carries the QC-wins ruling instead of the silent drop."""
+    wells = _seed_regressor_features() + [_seed_third_well()]
+    config = _scope_config([w["id"] for w in wells])
+    config["requirements"].append({"axis": "measurement", "value": "caliper", "source": "ml_hint"})
+    config["selection"]["curve_name_filter"].append("CAL")
+    spec = {
+        "name": "Benchmark Coverage Ruling",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": config},
+            {"id": "qc", "type": "ml_qc_audit", "config": {"plausibleRange": False}},
+            {
+                "id": "benchmark",
+                "type": "ml_model_benchmark",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": f"{FEATURES}, caliper",
+                },
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "qc", "targetPortId": "scope"},
+            {"sourceNodeId": "qc", "sourcePortId": "clean_scope", "targetNodeId": "benchmark", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    summary = data["nodes"][2]["outputs"]["summary"]
+    assert summary["dropped_features"] == ["caliper"]
+    ruling = summary["feature_coverage_ruling"]
+    assert ruling["rule"] == "qc_audit_wins"
+    assert ruling["conflicting_features"] == ["caliper"]
+
+
+def test_benchmark_without_qc_still_works(workflow_client):
+    """Backwards compatible: a raw scope (no QC plan) benchmarks as before."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Benchmark Raw Scope",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {
+                "id": "benchmark",
+                "type": "ml_model_benchmark",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": FEATURES,
+                    "algorithms": "extratrees",
+                },
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "benchmark", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    summary = data["nodes"][1]["outputs"]["summary"]
+    assert summary["well_count"] == 2
+    assert summary["qc_plan_id"] == ""
+    assert summary["feature_coverage_ruling"] is None
