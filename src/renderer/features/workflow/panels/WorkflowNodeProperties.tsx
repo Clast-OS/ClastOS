@@ -4,9 +4,12 @@ import { WorkflowNodeConfigField } from './WorkflowNodeConfigField'
 import { WorkflowNodeHints } from './WorkflowNodeHints'
 import { WorkflowOutputConfigSection } from './WorkflowOutputConfigSection'
 import { WorkflowPropertiesTabs } from './WorkflowPropertiesTabs'
+import { WorkflowRunSummary } from './WorkflowRunSummary'
 import { WorkflowScopePreview } from './WorkflowScopePreview'
 import { CrossplotScopePanel } from '../editor/components/CrossplotScopePanel'
 import { ScopeOraclePanel } from '../editor/components/ScopeOraclePanel'
+import { QcAuditPropertiesPanel } from '../editor/components/QcAuditPropertiesPanel'
+import { QcSummaryTable, qcSummaryRows } from '../editor/components/QcSummaryTable'
 import { PredictRegressorPropertiesPanel } from '../editor/components/PredictRegressorPropertiesPanel'
 import { TrainRegressorPropertiesPanel } from '../editor/components/TrainRegressorPropertiesPanel'
 import { UserNodeWorkflowProperties } from '../editor/components/UserNodeWorkflowProperties'
@@ -17,6 +20,7 @@ import type { Well } from '../../project-browser/types'
 import type { WorkflowBindingMatch } from '../editor/resolveAutoBindings'
 import type { WorkflowNodeRegistration } from '../editor/nodes/types'
 import type { WorkflowNode, OutputConfig } from '../editor/types'
+import { isFieldVisible } from '../editor/types'
 
 interface Props {
   workflowId: string
@@ -36,6 +40,7 @@ interface Props {
 export function WorkflowNodeProperties(props: Props) {
   const [activeTab, setActiveTab] = useState<'config' | 'save'>('config')
   const isVshaleNode = props.registration.type === 'vshale'
+  const isQcAuditNode = props.registration.type === 'ml_qc_audit'
   const isTrainRegressorNode = props.registration.type === 'ml_train_regressor'
   const isPredictRegressorNode = props.registration.type === 'ml_predict'
   const isCrossplotNode = isWorkflowCrossplotViewType(props.registration.type)
@@ -47,6 +52,7 @@ export function WorkflowNodeProperties(props: Props) {
   const datasetOptions = Array.from(
     new Set(props.wells.flatMap((well) => well.datasets.map((dataset) => dataset.name)))
   ).sort((left, right) => left.localeCompare(right))
+  const hasQcSummary = isQcAuditNode && qcSummaryRows(props.node.outputs).length > 0
   const save = <WorkflowOutputConfigSection
     value={props.node.outputConfig}
     onChange={props.onChangeOutput}
@@ -56,7 +62,18 @@ export function WorkflowNodeProperties(props: Props) {
     onChangeCurveName={(value) => props.onChangeField('curveName', value)}
     onChangeWriteEnabled={(value) => props.onChangeField('writeEnabled', value)}
   />
-  const config = <><WorkflowBindingSection bindings={props.bindings} labels={props.labels} onApply={props.onApplyBinding} />{props.registration.configFields.length > 0 && <div className="space-y-2"><p className="text-xs uppercase tracking-widest text-slate-500">Configuration</p>{props.registration.configFields.map((field) => <WorkflowNodeConfigField key={field.key} field={field} value={props.node.config[field.key]} onChange={(value) => props.onChangeField(field.key, value)} />)}</div>}</>
+  const visibleFields = props.registration.configFields.filter((field) => isFieldVisible(field, props.node.config))
+  const config = <>
+    <WorkflowBindingSection bindings={props.bindings} labels={props.labels} onApply={props.onApplyBinding} />
+    {visibleFields.length > 0 && (
+      <div className="space-y-2">
+        <p className="text-xs uppercase tracking-widest text-slate-500">Configuration</p>
+        {visibleFields.map((field) => (
+          <WorkflowNodeConfigField key={field.key} field={field} value={props.node.config[field.key]} onChange={(value) => props.onChangeField(field.key, value)} />
+        ))}
+      </div>
+    )}
+  </>
 
   return (
     <div className="space-y-4 p-4 overflow-y-auto h-full">
@@ -82,10 +99,28 @@ export function WorkflowNodeProperties(props: Props) {
       {isTrainRegressorNode && (
         <TrainRegressorPropertiesPanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />
       )}
+      {isQcAuditNode && (
+        <>
+          <WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} configLabel="Select" saveLabel="Results" />
+          {activeTab === 'config' ? (
+            <>
+              <QcAuditPropertiesPanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />
+              {config}
+            </>
+          ) : hasQcSummary ? (
+            <QcSummaryTable outputs={props.node.outputs} />
+          ) : (
+            <p className="text-[11px] text-slate-500">No audit results yet — run the module from the Select tab.</p>
+          )}
+        </>
+      )}
       {isPredictRegressorNode && (
         <PredictRegressorPropertiesPanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />
       )}
-      {!isVshaleNode && !isUserNode && !isCrossplotNode && (showTabs ? <><WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} />{activeTab === 'config' ? config : save}</> : <>{showsOutputConfig && save}{config}</>)}
+      {!isVshaleNode && !isUserNode && !isCrossplotNode && !isQcAuditNode && (showTabs ? <><WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} />{activeTab === 'config' ? config : save}</> : <>{showsOutputConfig && save}{config}</>)}
+      {!isQcAuditNode && typeof props.node.outputs?.summary !== 'undefined' && (
+        <WorkflowRunSummary summary={props.node.outputs.summary} />
+      )}
     </div>
   )
 }

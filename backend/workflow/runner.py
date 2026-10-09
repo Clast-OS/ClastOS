@@ -74,7 +74,8 @@ def _inputs(spec, node, results: dict[str, dict]) -> dict:
 
 def _model_source_scope(spec, node, results: dict[str, dict]) -> object | None:
     """Predict wired only to Train's model output reuses Train's resolved scope
-    so predictions run on the same wells/features Train used."""
+    so predictions run on the same wells/features Train used. Accepts the
+    scope from either a raw Scope port or a QC clean_scope port."""
     model_edge = next(
         (
             edge for edge in spec.edges
@@ -86,12 +87,12 @@ def _model_source_scope(spec, node, results: dict[str, dict]) -> object | None:
         return None
     source_scope = next(
         (
-            results[edge.source_node_id]["scope"]
+            results[edge.source_node_id][edge.source_port_id]
             for edge in spec.edges
             if edge.target_node_id == model_edge.source_node_id
             and edge.target_port_id == "scope"
-            and edge.source_port_id == "scope"
-            and isinstance(results.get(edge.source_node_id, {}).get("scope"), (dict, list))
+            and edge.source_port_id in ("scope", "clean_scope")
+            and isinstance(results.get(edge.source_node_id, {}).get(edge.source_port_id), (dict, list))
         ),
         None,
     )

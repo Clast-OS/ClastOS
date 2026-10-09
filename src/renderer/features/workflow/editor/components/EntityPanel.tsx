@@ -18,7 +18,6 @@ interface Props {
   onClearAll: () => void;
   matchingIds: string[];
   renderAccessory?: (row: Row) => ReactNode;
-  defaultShowAll?: boolean;
 }
 
 export function EntityPanel({
@@ -30,12 +29,12 @@ export function EntityPanel({
   onClearAll,
   matchingIds,
   renderAccessory,
-  defaultShowAll = false,
 }: Props) {
-  const [showNonMatching, setShowNonMatching] = useState(defaultShowAll);
   const [isOpen, setIsOpen] = useState(true);
 
-  const visibleRows = showNonMatching ? rows : rows.filter((r) => r.satisfies);
+  // Rows already arrive cross-filtered by the other panels, so "All" selects
+  // everything in context while "Match" selects only requirement-matching rows.
+  const visibleRows = rows;
   const matchingCount = matchingIds.length;
   // How many of the visible matching items are currently selected
   const selectedMatchingCount = matchingIds.filter(id => selected.includes(id)).length;
@@ -59,13 +58,10 @@ export function EntityPanel({
            <button
             onClick={(e) => {
               e.stopPropagation();
-              setShowNonMatching(!showNonMatching);
+              onSelectAll(visibleRows.map((row) => row.id));
             }}
-            className={`text-[8px] px-1 py-0.5 rounded border transition-colors ${
-              showNonMatching
-                ? 'bg-slate-700 border-slate-600 text-slate-300'
-                : 'border-slate-700 text-slate-500 hover:text-slate-400'
-            }`}
+            title="Select every row in context"
+            className="text-[8px] px-1 py-0.5 rounded border border-slate-700 text-slate-500 hover:text-slate-400"
           >
             All
           </button>
@@ -92,7 +88,7 @@ export function EntityPanel({
         <div className="max-h-48 overflow-y-auto bg-slate-900/30">
           {visibleRows.length === 0 ? (
             <div className="p-4 text-center">
-              <p className="text-[10px] text-slate-600 italic">No {showNonMatching ? 'items' : 'matching items'}.</p>
+              <p className="text-[10px] text-slate-600 italic">No items.</p>
             </div>
           ) : (
             <div className="divide-y divide-slate-800/50">

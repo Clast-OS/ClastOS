@@ -3,6 +3,7 @@ import { CrossplotNode } from './crossplot'
 import { PickettPlotNode } from './pickett'
 import { ClusterAnalysisNode, PrincipalComponentAnalysisNode } from './machineLearning'
 import { ModelBenchmarkNode, QcAuditNode } from './diagnostics'
+import { PhysicsPriorNode } from './physics'
 import { PredictRegressorNode, TrainRegressorNode } from './regressor'
 import { ScopeNode } from './scope'
 import { userNodeRegistration } from './userNode'
@@ -12,6 +13,7 @@ import type { WorkflowNodeRegistration } from './types'
 const NODE_REGISTRY: WorkflowNodeRegistration[] = [
   ScopeNode,
   VshaleNode,
+  PhysicsPriorNode,
   PrincipalComponentAnalysisNode,
   ClusterAnalysisNode,
   TrainRegressorNode,
@@ -21,12 +23,14 @@ const NODE_REGISTRY: WorkflowNodeRegistration[] = [
   CrossplotNode,
   PickettPlotNode,
 ]
-const LEGACY_PLOT_NODE_TYPES = new Set(['crossplot', 'well_canvas', 'user_nodes'])
+// Plot views with bespoke workflow handling (custom nodes or result views
+// opened from workflow nodes) are never auto-adapted into palette nodes.
+const BESPOKE_PLOT_NODE_TYPES = new Set(['crossplot', 'well_canvas', 'user_nodes', 'qc_coverage'])
 const isNode = (node: WorkflowNodeRegistration | undefined): node is WorkflowNodeRegistration => Boolean(node)
 
 function adaptPlotNode(type: string): WorkflowNodeRegistration | undefined {
   const plot = getPlotRegistration(type)
-  if (!plot || plot.type === 'workflow' || LEGACY_PLOT_NODE_TYPES.has(plot.type)) return undefined
+  if (!plot || plot.type === 'workflow' || BESPOKE_PLOT_NODE_TYPES.has(plot.type)) return undefined
   return {
     type: plot.type,
     displayName: plot.displayName,

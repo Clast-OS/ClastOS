@@ -3,6 +3,7 @@ import type { TabNode } from 'flexlayout-react';
 import type { PlotComponentProps } from '../plots/types';
 import { useWellCanvasBootstrap } from './useWellCanvasBootstrap';
 import { useWellCanvasSession } from './useWellCanvasSession';
+import { useWellCanvasTabSelection } from './useWellCanvasTabSelection';
 import { WellCanvasEmptyState } from './WellCanvasEmptyState';
 import { WellCanvasMainLayout } from './WellCanvasMainLayout';
 
@@ -29,6 +30,7 @@ const WellCanvasView: FC<PlotComponentProps & { isVisible?: boolean; layoutNode?
         };
     }, [boot.engineRef, layoutNode]);
     const session = useWellCanvasSession(boot, visible);
+    useWellCanvasTabSelection(documentId);
     if (!boot.canvasId) return <WellCanvasEmptyState {...session.emptyDropProps} />;
     return <WellCanvasMainLayout viewport={session.viewport} overlay={session.overlay} />;
 };

@@ -3,6 +3,8 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { electronStorage } from '../lib/electronStorage'
 
+export type WellCanvasCurveSubItem = 'curve' | 'shading' | null
+
 export interface PlotInstance {
   documentId: string
   type: string
@@ -11,6 +13,12 @@ export interface PlotInstance {
   scrollY?: number
   zoomLevel?: number
   selectedTrackId?: string | null
+  selectedCurveInstanceId?: string | null
+  selectedCurveInstanceIds?: string[]
+  selectedCurveSubItem?: WellCanvasCurveSubItem
+  cursorDepth?: number | null
+  crosshairEnabled?: boolean
+  isPropertiesPanelOpen?: boolean
   chartId?: string
   activeChartTab?: number
   mountedAt: number
@@ -38,7 +46,7 @@ export const usePlotInstanceStore = create<PlotInstanceState>()(
         const baseConfig = config as Record<string, unknown> | undefined
         const newInstance: PlotInstance = {
           documentId, type, config, mountedAt: Date.now(),
-          ...(type === 'well_canvas' ? { canvasId: (baseConfig?.canvasId as string | null) ?? null, scrollY: 0, zoomLevel: 1, selectedTrackId: null } : {}),
+          ...(type === 'well_canvas' ? { canvasId: (baseConfig?.canvasId as string | null) ?? null, scrollY: 0, zoomLevel: 1, selectedTrackId: null, selectedCurveInstanceId: null, selectedCurveInstanceIds: [], selectedCurveSubItem: null, cursorDepth: null, crosshairEnabled: true, isPropertiesPanelOpen: false } : {}),
           ...(type === 'crossplot' ? { chartId: (baseConfig?.chartId as string) ?? crypto.randomUUID(), activeChartTab: 0 } : {}),
         }
         set((s) => ({ instances: { ...s.instances, [documentId]: newInstance } }))

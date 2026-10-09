@@ -19,7 +19,9 @@ export function WorkflowNodeConfigField({ field, value, onChange }: Props) {
         <input type="checkbox" checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} />
       ) : field.type === 'select' ? (
         <select className={shared} value={String(value ?? '')} onChange={handleText}>
-          {field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          {field.options?.map((option) => option.disabled
+            ? <option key={option.value} value={option.value} disabled>{option.label}</option>
+            : <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       ) : (
         <input

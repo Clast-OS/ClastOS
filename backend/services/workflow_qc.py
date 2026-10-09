@@ -15,12 +15,14 @@ MIN_ROLLING_WINDOW = 3
 MIN_ROLLING_SAMPLES = 5
 # Level 1 (well-level) split: hold 1–2 clean wells out as blind, and reject
 # wells whose curves carry spikes or too little valid coverage to train on.
+# The rejection bar is user-settable (maxWellOutlierFraction, default 0.1):
+# 0 rejects on any flagged sample, >= 1 disables well rejection entirely
+# (sparse spikes are still masked at Level 2 either way).
+DEFAULT_MAX_WELL_OUTLIER_FRACTION = 0.1
 DEFAULT_BLIND_WELL_COUNT = 1
 MAX_BLIND_WELL_COUNT = 2
 # A well is "low coverage" when less than this share of its samples are valid.
 MIN_WELL_COVERAGE_FRACTION = 0.5
-# Spike rule at well level: any outlier count above this share rejects the well.
-MAX_WELL_OUTLIER_FRACTION = 0.1
 # Caps for the visual QC payload: enough to plot flags and coverage bars
 # without shipping whole curves inside the report.
 MAX_OUTLIER_DEPTHS = 50
@@ -69,6 +71,7 @@ def audit_scope(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[str
             "depth_gap_factor": gap_factor,
             "outlier_method": method,
             "rolling_window": window,
+            "max_well_outlier_fraction": _max_outlier_fraction(config),
         },
     }
 
@@ -122,6 +125,7 @@ def build_split_plan(
     """
     well_count = int(config.get("blindWellCount") or DEFAULT_BLIND_WELL_COUNT)
     well_count = max(1, min(well_count, MAX_BLIND_WELL_COUNT))
+    max_share = _max_outlier_fraction(config)
     well_flags = _well_flags(curves)
     excluded: list[dict[str, Any]] = []
     candidates: list[dict[str, Any]] = []
@@ -129,15 +133,21 @@ def build_split_plan(
         curves_for_well = [c for c in curves if str(c.get("well_id")) == entry["well_id"]]
         samples = sum(int(c.get("sample_count") or 0) for c in curves_for_well) or 1
         flagged = entry["outlier_count"] + entry["out_of_range_count"] + entry["missing_count"]
+        spike_share = (entry["outlier_count"] + entry["out_of_range_count"]) / samples
         reasons: list[str] = []
-        if "outliers" in entry["flags"] or "out_of_range" in entry["flags"]:
-            reasons.append("spikes")
-        if flagged / samples > MAX_WELL_OUTLIER_FRACTION or (
-            "missing_samples" in entry["flags"]
-            and sum(int(c.get("valid_count") or 0) for c in curves_for_well) / samples < MIN_WELL_COVERAGE_FRACTION
-        ):
-            if "low_coverage" not in reasons:
-                reasons.append("low_coverage")
+        # Sparse spikes stay in the well: Level 2 masks those exact depths.
+        # Only a contaminated well (spikes across a large share of samples)
+        # is rejected outright. None of this applies when the user disables
+        # well rejection (max share >= 1): every well stays a candidate.
+        if max_share is not None:
+            if spike_share > max_share:
+                reasons.append("spikes")
+            if flagged / samples > max_share or (
+                "missing_samples" in entry["flags"]
+                and sum(int(c.get("valid_count") or 0) for c in curves_for_well) / samples < MIN_WELL_COVERAGE_FRACTION
+            ):
+                if "low_coverage" not in reasons:
+                    reasons.append("low_coverage")
         if reasons:
             excluded.append({"well_id": entry["well_id"], "well_name": entry["well_name"], "reasons": reasons})
         else:
@@ -496,6 +506,25 @@ def _outlier_method(config: dict[str, Any]) -> str:
     if raw not in OUTLIER_METHODS:
         raise ValueError(f"Outlier method must be one of: {', '.join(OUTLIER_METHODS)}.")
     return raw
+
+
+def _max_outlier_fraction(config: dict[str, Any]) -> float | None:
+    """User-set well-rejection bar: the flagged-sample share above which a
+    well is rejected (default 0.1). 0 rejects on any flagged sample; values
+    >= 1 disable well rejection entirely. Unparseable or negative values fall
+    back to the default, matching the other numeric QC settings."""
+    raw = config.get("maxWellOutlierFraction")
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return DEFAULT_MAX_WELL_OUTLIER_FRACTION
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return DEFAULT_MAX_WELL_OUTLIER_FRACTION
+    if value < 0:
+        return DEFAULT_MAX_WELL_OUTLIER_FRACTION
+    if value >= 1:
+        return None
+    return value
 
 
 def _rolling_window(config: dict[str, Any]) -> int:

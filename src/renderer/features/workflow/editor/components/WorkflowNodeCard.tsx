@@ -4,6 +4,7 @@ import type { NodeExecutionMode, NodeStatus } from '../types'
 import { usePropertiesStore } from '../../../../stores/propertiesStore'
 import { useWorkflowStore } from '../../store'
 import { getNodeByType } from '../nodes'
+import { runWorkflow } from '../runWorkflow'
 import { resolveUserNodeLabel } from '../nodes/userNodeLabel'
 import { isUserNodeType } from '../nodes/userNode'
 import { WorkflowNodePortPairRow } from './WorkflowNodePortPairRow'
@@ -77,7 +78,7 @@ export const WorkflowNodeCard = memo(({ data, isConnectable }: NodeProps) => {
       </div>
       {node.status === 'stale' && <div className="border-t border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs text-amber-400">Upstream changed - re-run needed</div>}
       {node.status === 'error' && node.error && <div className="truncate border-t border-red-500/20 bg-red-500/10 px-3 py-1 text-xs text-red-400">{node.error}</div>}
-      {node.executionMode === 'lazy' && node.status !== 'running' && <div className="border-t border-elevated px-3 py-2"><button type="button" onClick={(event) => { event.stopPropagation(); console.log('[workflow] manual run:', workflowData.nodeId) }} className="w-full rounded-[6px] bg-elevated px-2 py-1 text-xs text-slate-300 transition-colors hover:bg-borderColor">Run</button></div>}
+      {node.executionMode === 'lazy' && node.status !== 'running' && <div className="border-t border-elevated px-3 py-2"><button type="button" onClick={(event) => { event.stopPropagation(); void runWorkflow(workflowData.workflowId, workflowData.nodeId) }} title="Run this node and its upstream scope" className="w-full rounded-[6px] bg-elevated px-2 py-1 text-xs text-slate-300 transition-colors hover:bg-borderColor">Run</button></div>}
     </div>
   )
 })

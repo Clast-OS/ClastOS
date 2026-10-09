@@ -97,30 +97,41 @@ def _valid_intervals_by_curve(conn: Any, well_id: str) -> dict[str, list[list[fl
         " ORDER BY c.curve_id, cd.depth",
         [well_id],
     ).fetchall()
-    intervals: dict[str, list[list[float]]] = {}
-    current_curve: str | None = None
-    start: float | None = None
-    last_valid: float | None = None
-    step: float | None = None
+    depths_by_curve: dict[str, list[float]] = {}
+    declared_step: dict[str, float | None] = {}
     for curve_id, depth, sample_rate in rows:
-        curve_id = str(curve_id)
-        depth = float(depth)
-        if curve_id != current_curve:
-            if current_curve is not None and start is not None and last_valid is not None:
-                intervals.setdefault(current_curve, []).append([start, last_valid])
-            current_curve = curve_id
-            start = depth
-            last_valid = depth
-            step = float(sample_rate) if sample_rate is not None and float(sample_rate) > 0 else None
-            continue
-        if step is not None and last_valid is not None and depth - last_valid > step * 1.5:
-            intervals.setdefault(current_curve, []).append([start, last_valid])
-            start = depth
-        last_valid = depth
-    if current_curve is not None and start is not None and last_valid is not None:
-        intervals.setdefault(current_curve, []).append([start, last_valid])
+        key = str(curve_id)
+        depths_by_curve.setdefault(key, []).append(float(depth))
+        if key not in declared_step:
+            declared_step[key] = (
+                float(sample_rate) if sample_rate is not None and float(sample_rate) > 0 else None
+            )
+    intervals: dict[str, list[list[float]]] = {}
+    for curve_id, depths in depths_by_curve.items():
+        # No loader stamps sample_rate today, so the gap step comes from the
+        # data itself (median sample spacing). Without this every curve
+        # collapses to one spanning interval and depth gaps render as covered.
+        step = declared_step[curve_id] or _median_step(depths)
+        start = depths[0]
+        previous = depths[0]
+        for depth in depths[1:]:
+            if step > 0 and depth - previous > step * 1.5:
+                intervals.setdefault(curve_id, []).append([round(start, 3), round(previous, 3)])
+                start = depth
+            previous = depth
+        intervals.setdefault(curve_id, []).append([round(start, 3), round(previous, 3)])
     _INTERVAL_CACHE[cache_key] = intervals
     return intervals
+
+
+def _median_step(depths: list[float]) -> float:
+    if len(depths) < 2:
+        return 0.0
+    steps = sorted(depths[i + 1] - depths[i] for i in range(len(depths) - 1))
+    mid = len(steps) // 2
+    if len(steps) % 2:
+        return steps[mid]
+    return (steps[mid - 1] + steps[mid]) / 2.0
 
 
 def _curve_detail(conn: Any, well_id: str) -> list[dict[str, Any]]:

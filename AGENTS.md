@@ -32,12 +32,18 @@ and the Product Bible disagree, flag it explicitly.
 Do these steps in order. Do not skip them.
 
 1. Read this file completely.
-2. Read `docs/CODEMAP.md` if the task touches architecture, routing, stores,
+2. Read `START-HERE.md` — it maps the backend and renderer directories and
+   points at the right index for the task.
+3. Read `docs/CODEMAP.md` if the task touches architecture, routing, stores,
    workflows, or backend domains.
-3. Read the relevant Product Bible sections before changing data model, UI
+4. Read the relevant Product Bible sections before changing data model, UI
    behavior, workflows, or interpretation logic.
-4. Inspect the nearby code and tests before editing.
-5. Only then write code.
+5. Inspect the nearby code and tests before editing.
+6. Only then write code.
+
+Prefer a generated index over grepping when one covers the task:
+`docs/codemap/api-routes.md` (endpoints), `docs/TOOLS.md` (agent tools),
+`docs/TESTS.md` (tests). Never hand-edit those three files.
 
 ## Repository Exploration Rules
 
@@ -412,6 +418,13 @@ Canonical commands:
 - Backend tests: `npm run test:backend`
 - Full suite: `npm run test:full`
 - DesignerUX validation: `cd DesignerUX && npm run lint`
+- Doc reference check: `npm run docs:check`
+- Generated doc freshness: `npm run docs:verify`
+- Regenerate derived docs: `npm run docs:generate`
+
+`npm run docs:check` and `docs:verify` run on commit via lint-staged. A stale
+path reference in `AGENTS.md` or `docs/*.md`, or an out-of-date generated
+index, fails the commit.
 
 Run the full suite when:
 - the task spans both stacks broadly

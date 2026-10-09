@@ -8,6 +8,7 @@ import { listUserNodes } from '../../../user-nodes/api';
 import { getCachedUserNode } from '../../../user-nodes/userNodeRegistryCache';
 import type { UserNodeRecord } from '../../../user-nodes/types';
 import { downstreamRequirements } from './scopeRequirementHints';
+import { fetchArchiveMeasurementRequirements } from './scopeAutoSeed';
 import { mergeUniverses } from './scopeUniverseMerge';
 import { isUserNodeType } from '../nodes/userNode';
 import type { WorkflowEdge, WorkflowNode } from '../types';
@@ -43,8 +44,17 @@ export function clearScopeOracleUniverseCache() {
   oracleUniverseCache.clear();
 }
 
+// Scope nodes already auto-seeded from the archive vocabulary this session.
+// Once-only: clearing seeded requirements afterwards is the user taking over,
+// and reseeding would fight them.
+const autoSeededScopeNodes = new Set<string>();
+
+export function clearScopeAutoSeedCache() {
+  autoSeededScopeNodes.clear();
+}
+
 export function useScopeOracleEffects(
-  _workflowId: string,
+  workflowId: string,
   nodeId: string,
   requirement: ScopeRequirement | null,
   requirements: ScopeRequirement[],
@@ -88,11 +98,26 @@ export function useScopeOracleEffects(
 
     const inferred = downstreamRequirements(edges, nodes, nodeId, userNodes, getNodeByType);
     if (!userNodesLoaded && preservesPendingUserNodeRequirements(outgoingEdges, nodes, requirements, inferred, userNodes)) return;
-    if (inferred.length === 0 || sameRequirements(requirements, inferred)) return;
+    if (inferred.length === 0) {
+      // Agnostic downstream (QC Audit, ML with empty config) contributes no
+      // priors. Seed once from the live archive vocabulary so the Scope
+      // passes automatically with no typing; afterwards the Scope owns them.
+      // Never held hostage by the user-node registry when no user node is
+      // even connected.
+      const needsUserNodes = outgoingEdges.some((edge) => {
+        const target = nodes.find((item) => item.id === edge.targetNodeId);
+        return target !== undefined && isUserNodeType(target.type);
+      });
+      if (requirements.length === 0 && activeProjectId && (userNodesLoaded || !needsUserNodes)) {
+        seedScopeFromVocabulary(workflowId, nodeId, setRequirement, setRequirements);
+      }
+      return;
+    }
+    if (sameRequirements(requirements, inferred)) return;
 
     setRequirement(inferred[0]);
     setRequirements(inferred);
-  }, [edges, nodes, nodeId, requirement, requirements, setRequirement, setRequirements, userNodes, userNodesLoaded]);
+  }, [activeProjectId, edges, nodes, nodeId, requirement, requirements, setRequirement, setRequirements, userNodes, userNodesLoaded, workflowId]);
 
   // 2. Universe Fetch Effect
   useEffect(() => {
@@ -130,6 +155,33 @@ export function useScopeOracleEffects(
   // Expose restore on the setRequirement callback's closure
   // (typed to match the reader in useScopeOracleTargetInfo — no `any`).
   (setRequirement as ((req: ScopeRequirement | null) => void) & { __restoreFromHint?: () => void }).__restoreFromHint = restoreFromHint;
+}
+
+function seedScopeFromVocabulary(
+  workflowId: string,
+  nodeId: string,
+  setRequirement: (req: ScopeRequirement | null) => void,
+  setRequirements: (reqs: ScopeRequirement[]) => void,
+) {
+  const key = `${workflowId}:${nodeId}`;
+  if (autoSeededScopeNodes.has(key)) return;
+  autoSeededScopeNodes.add(key);
+  void (async () => {
+    try {
+      const seeded = await fetchArchiveMeasurementRequirements();
+      if (seeded.length === 0) return;
+      // The user may have typed requirements while the vocabulary loaded.
+      const latest = useWorkflowStore.getState().getNode(workflowId, nodeId);
+      const current = (latest?.config as { requirements?: unknown } | undefined)?.requirements;
+      if (Array.isArray(current) && current.length > 0) return;
+      setRequirement(seeded[0]);
+      setRequirements(seeded);
+    } catch {
+      // Vocabulary unreachable: the Scope stays empty and the manual adder
+      // plus per-node feature fields remain available. No retry; reconnecting
+      // or typing requirements moves the Scope forward instead.
+    }
+  })();
 }
 
 async function fetchUniverse(projectId: string, requirement: ScopeRequirement) {

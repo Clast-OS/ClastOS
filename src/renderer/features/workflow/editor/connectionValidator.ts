@@ -18,6 +18,12 @@ const COMPATIBLE: Record<PortType, PortType[]> = {
   trigger: ['trigger'],
 }
 
+// Train and Benchmark fit estimators: they must read the QC Audit
+// clean_scope (which carries the split plan + train-only limits), never a
+// raw Scope. The backend stays permissive so saved workflows and the API
+// keep running, but the editor refuses new raw-scope wires going forward.
+const QC_GATED_SCOPE_TARGETS = new Set(['ml_train_regressor', 'ml_model_benchmark'])
+
 export function validateConnection(
   sourceNodeType: string,
   sourcePortId: string,
@@ -30,6 +36,16 @@ export function validateConnection(
   const sourcePort = source.outputs.find((port) => port.id === sourcePortId)
   const targetPort = target.inputs.find((port) => port.id === targetPortId)
   if (!sourcePort || !targetPort) return { valid: false, reason: 'Port not found' }
+  if (
+    targetPortId === 'scope'
+    && QC_GATED_SCOPE_TARGETS.has(targetNodeType)
+    && !(sourceNodeType === 'ml_qc_audit' && sourcePortId === 'clean_scope')
+  ) {
+    return {
+      valid: false,
+      reason: 'Connect the QC Audit clean_scope output instead of the raw scope — Train and Benchmark require the QC split plan for leak-free fitting',
+    }
+  }
   const plotLabel = targetNodeType === WORKFLOW_PICKETT_NODE_TYPE ? 'pickett plot' : 'crossplot'
   if (isCrossplotViewType(targetNodeType) && targetPortId === 'scope') {
     const valid = ['scope', 'scope_list', 'curve_float', 'run_summary'].includes(sourcePort.type)

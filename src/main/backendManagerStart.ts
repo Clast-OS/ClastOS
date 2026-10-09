@@ -3,6 +3,7 @@ import { app } from 'electron';
 import { findOpenPort, tryUsePort } from './backendUtils';
 import { waitForBackendReady } from './backendManagerLifecycle';
 import { devBackendPath } from './pythonResolver';
+import { writeBackendPortFile } from './backendPortFile';
 
 export const startBackendProcess = async (
     pythonExecutable: string,
@@ -38,5 +39,8 @@ export const startBackendProcess = async (
 
     await waitForBackendReady(port, proc);
     console.log(`Python backend is ready on port ${port}`);
+    // Covers initial start and restarts (both flow through here). External
+    // agent workspaces discover the port from this file and verify /health.
+    await writeBackendPortFile(port, proc.pid ?? null);
     return { port, process: proc };
 };

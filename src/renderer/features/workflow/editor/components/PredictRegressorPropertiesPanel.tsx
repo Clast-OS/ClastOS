@@ -59,6 +59,16 @@ export function PredictRegressorPropertiesPanel({ workflowId, nodeId, config }: 
   const activeModel = modelSource === 'wire' ? incoming.model : null
   const savedSelection = savedModels?.find((item) => item.model_id === savedModelId) ?? null
 
+  // Scope provenance for the run: a direct scope wire wins; otherwise a Train
+  // model wire reuses the Train node's scope (raw or QC clean_scope). With
+  // neither, the well roster below is project fallback and the run must fail.
+  const scopeEdge = workflow?.edges.find((edge) => edge.targetNodeId === nodeId && edge.targetPortId === 'scope') ?? null
+  const scopeSource = scopeEdge ? workflow?.nodes.find((node) => node.id === scopeEdge.sourceNodeId) : undefined
+  const scopeContract = (scopeSource?.outputs?.scope ?? scopeSource?.outputs?.clean_scope) as
+    | { resolved?: unknown[] }
+    | undefined
+  const scopeRanEmpty = Boolean(scopeEdge) && Array.isArray(scopeContract?.resolved) && scopeContract.resolved.length === 0
+
   return (
     <div className="space-y-3 rounded-[6px] border border-elevated bg-base p-3">
       <div className="flex items-center justify-between gap-3">
@@ -78,6 +88,12 @@ export function PredictRegressorPropertiesPanel({ workflowId, nodeId, config }: 
       </div>
       {isRunning && <p className="animate-pulse text-[11px] text-slate-400">Applying the model to scoped wells — the panel updates when the run finishes.</p>}
       {node?.error && <p className="text-[11px] text-red-400">{node.error}</p>}
+      {!scopeEdge && incoming.connected && (
+        <p className="text-[11px] text-slate-500">No Scope wire — Predict reuses the Train node&apos;s scope, including its QC split plan.</p>
+      )}
+      {scopeRanEmpty && (
+        <p className="text-[11px] text-amber-300">The connected Scope resolved no curves — check its requirements and dataset filter, then re-run.</p>
+      )}
 
       <label className="space-y-1 text-[11px] text-slate-300">
         <span>Model source</span>

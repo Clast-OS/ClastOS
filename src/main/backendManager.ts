@@ -1,7 +1,9 @@
 import { ChildProcess } from 'child_process';
 import { startBackendProcess } from './backendManagerStart';
 import { restartBackendProcess } from './backendManagerRestart';
+import { preferredBackendPort } from './backendUtils';
 import type { BackendManager, ElectronStore } from './backendManagerTypes';
+import { removeBackendPortFile } from './backendPortFile';
 import { CRASH_WINDOW_MS, MAX_CRASH_RESTARTS, RESTART_BACKOFF_BASE_MS, RESTART_BACKOFF_MAX_MS } from './backendManagerTypes';
 
 export const createBackendManager = (pythonExecutable: string, backendPath: string, store: ElectronStore): BackendManager => {
@@ -38,7 +40,9 @@ export const createBackendManager = (pythonExecutable: string, backendPath: stri
     const start = async (preferredPort?: number) => {
         clearRestartTimer();
         crashTimestamps = [];
-        const result = await startBackendProcess(pythonExecutable, backendPath, preferredPort);
+        // CLASTOS_PORT pins the backend for static-URL clients; explicit
+        // callers (restarts keep the current port) win over the environment.
+        const result = await startBackendProcess(pythonExecutable, backendPath, preferredPort ?? preferredBackendPort());
         port = result.port; process = result.process;
         isStopping = false;
         watch(result.process);
@@ -59,6 +63,7 @@ export const createBackendManager = (pythonExecutable: string, backendPath: stri
         isStopping = true;
         clearRestartTimer();
         if (process) { process.kill(); process = null; }
+        void removeBackendPortFile();
     };
     return { getPort, process, start, restart, stop };
 };

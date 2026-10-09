@@ -6,10 +6,12 @@ import numpy as np
 
 from petrophysics.prediction.regressor import (
     SUPPORTED_ALGORITHMS,
+    algorithm_capabilities,
     apply_log_transform,
     fit_regressor,
     predict_regressor,
     regression_metrics,
+    with_well_categories,
 )
 from services.workflow_ml import features_present_in_scope
 from services.workflow_regressor import (
@@ -21,6 +23,9 @@ from services.workflow_regressor import (
     target_bounds,
     train_features,
     train_target,
+    validate_split_plan_consistency,
+    well_indicators_enabled,
+    with_well_indicators,
 )
 
 DEFAULT_ALGORITHMS = ("extratrees", "random_forest")
@@ -70,7 +75,7 @@ def run_benchmark(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[s
     bounds = target_bounds(config)
     random_state = _random_state(config)
 
-    table = build_labeled_table(
+    table, _masked = build_labeled_table(
         conn, scope, features, target, tolerance,
         exclude_depths=sample_mask_from_scope(scope),
     )
@@ -102,6 +107,7 @@ def run_benchmark(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[s
     # scored here (they belong to the final honest evaluation in Train), and
     # excluded wells never influence the ranking.
     plan = split_plan_from_scope(scope)
+    validate_split_plan_consistency(scope)
     if plan and (plan.get("train_wells") or plan.get("blind_wells")):
         train_names = {str(name).lower() for name in plan.get("train_wells") or []}
         if train_names:
@@ -118,7 +124,22 @@ def run_benchmark(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[s
             "Benchmark cross-validation needs at least 2 wells with the target in the scope. "
             "Scope more wells, or use the Train node for a single-well fit."
         )
-    results = [_score_algorithm(algorithm, transformed, y, rows, wells, random_state) for algorithm in algorithms]
+    # Well indicators (when enabled) are built once over the full matrix so
+    # every LOWO fold shares identical columns; held-out wells encode as zeros.
+    # Native-categorical algorithms (CatBoost) instead receive well names per
+    # fold and encode them internally; no indicator columns are needed.
+    indicator_wells: list[str] = []
+    if well_indicators_enabled(config):
+        transformed, indicator_wells = with_well_indicators(transformed, rows)
+    cat_names = (
+        [str(row.well_name or row.well_id) for row in rows]
+        if any(algorithm_capabilities(name).get("native_categories", False) for name in algorithms)
+        else []
+    )
+    results = [
+        _score_algorithm(algorithm, transformed, y, rows, wells, random_state, features, flags, cat_names or None)
+        for algorithm in algorithms
+    ]
     results.sort(key=lambda item: item["rmse"])
     coverage_ruling = _enforce_qc_coverage_ruling(scope, features, dropped)
     return {
@@ -131,6 +152,7 @@ def run_benchmark(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[s
         "results": results,
         "best_algorithm": results[0]["algorithm"],
         "qc_plan_id": str(plan.get("plan_id") or "") if plan else "",
+        "well_indicator_wells": indicator_wells,
         "feature_coverage_ruling": coverage_ruling,
     }
 
@@ -187,15 +209,29 @@ def _score_algorithm(
     rows: list,
     wells: list[tuple[str, str]],
     random_state: int,
+    feature_names: list[str] | None = None,
+    log_flags: list[bool] | None = None,
+    cat_names: list[str] | None = None,
 ) -> dict[str, Any]:
     """Out-of-fold scores: each well is predicted by a model that never saw it."""
+    native = bool(algorithm_capabilities(algorithm).get("native_categories", False))
+    names = cat_names if (cat_names and native) else None
     prediction = np.full(y.shape, np.nan)
     per_well: list[dict[str, Any]] = []
     for well_id, well_name in wells:
         test = np.array([i for i, row in enumerate(rows) if str(row.well_id) == well_id], dtype=int)
         train = np.array([i for i in range(len(rows)) if str(rows[i].well_id) != well_id], dtype=int)
-        model = fit_regressor(transformed[train], y[train], algorithm, random_state)
-        prediction[test] = predict_regressor(model, transformed[test])
+        model = fit_regressor(
+            transformed[train], y[train], algorithm, random_state,
+            feature_names=feature_names, log_flags=log_flags,
+            cat_values=[names[i] for i in train.tolist()] if names else None,
+        )
+        test_matrix = (
+            with_well_categories(transformed[test], [names[i] for i in test.tolist()])
+            if names
+            else transformed[test]
+        )
+        prediction[test] = predict_regressor(model, test_matrix)
         per_well.append({
             "well_id": well_id,
             "well_name": well_name,

@@ -4,6 +4,7 @@ import type { IJsonModel } from 'flexlayout-react'
 import type { WorkspaceState, Workspace } from './workspaceState'
 import { defaultLayout } from './workspaceState'
 import { getPlotRegistration } from '../plots'
+import { destroyStalePlotInstances } from './plotInstanceCleanup'
 
 type Set = Parameters<StateCreator<WorkspaceState>>[0]
 type Get = Parameters<StateCreator<WorkspaceState>>[1]
@@ -22,6 +23,7 @@ export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
   | 'duplicateWorkspace' | 'setActiveWorkspace' | 'updateWorkspaceLayout'
   | 'setExplorerWidth' | 'setPropertiesWidth' | 'toggleExplorer'
   | 'toggleProperties' | 'openPlotInWorkspace' | 'updatePlotInWorkspace'
+  | 'focusPlotInWorkspace'
 > {
   return {
     createWorkspace: (name: string) => set((state) => {
@@ -33,16 +35,18 @@ export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
       return { workspaces: [...state.workspaces, ws], activeWorkspaceId: ws.id }
     }),
 
-    deleteWorkspace: (id: string) => set((state) => {
-      const remaining = state.workspaces.filter(w => w.id !== id)
-      return {
-        workspaces: remaining,
-        activeWorkspaceId: state.activeWorkspaceId === id
-          ? (remaining[0]?.id ?? null)
-          : state.activeWorkspaceId,
-      }
-    }),
-
+    deleteWorkspace: (id: string) => {
+      set((state) => {
+        const remaining = state.workspaces.filter(w => w.id !== id)
+        return {
+          workspaces: remaining,
+          activeWorkspaceId: state.activeWorkspaceId === id
+            ? (remaining[0]?.id ?? null)
+            : state.activeWorkspaceId,
+        }
+      })
+      destroyStalePlotInstances()
+    },
     renameWorkspace: (id: string, name: string) => set((state) => ({
       workspaces: state.workspaces.map(w =>
         w.id === id ? { ...w, name, modifiedAt: Date.now() } : w
@@ -62,11 +66,14 @@ export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
 
     setActiveWorkspace: (id: string) => set({ activeWorkspaceId: id }),
 
-    updateWorkspaceLayout: (id: string, model: IJsonModel) => set((state) => ({
-      workspaces: state.workspaces.map(w =>
-        w.id === id ? { ...w, layout: model, modifiedAt: Date.now() } : w
-      ),
-    })),
+    updateWorkspaceLayout: (id: string, model: IJsonModel) => {
+      set((state) => ({
+        workspaces: state.workspaces.map(w =>
+          w.id === id ? { ...w, layout: model, modifiedAt: Date.now() } : w
+        ),
+      }))
+      destroyStalePlotInstances()
+    },
 
     openPlotInWorkspace: (plotType: string, options) => {
       const state = get()
@@ -159,6 +166,31 @@ export function createWorkspaceActions(set: Set, get: Get): Pick<WorkspaceState,
       return true
     },
 
+    focusPlotInWorkspace: (documentId: string) => {
+      const state = get()
+      const workspaceId = state.activeWorkspaceId
+      if (!workspaceId) return false
+
+      const workspace = state.workspaces.find(w => w.id === workspaceId)
+      if (!workspace) return false
+
+      const result = focusLayoutTab(workspace.layout.layout as LayoutNode, documentId)
+      if (!result.focused) return false
+
+      const nextLayout: IJsonModel = {
+        ...workspace.layout,
+        layout: result.node as IJsonModel['layout'],
+      }
+      set((s) => ({
+        workspaces: s.workspaces.map(w =>
+          w.id === workspaceId
+            ? { ...w, layout: nextLayout, modifiedAt: Date.now() }
+            : w
+        ),
+      }))
+      return true
+    },
+
     setExplorerWidth: (w: number) => set({ explorerWidth: Math.max(160, Math.min(480, w)) }),
     setPropertiesWidth: (w: number) => set({ propertiesWidth: Math.max(200, Math.min(520, w)) }),
     toggleExplorer: () => set((s) => ({ explorerCollapsed: !s.explorerCollapsed })),
@@ -188,4 +220,39 @@ function updateLayoutTab(node: LayoutNode, documentId: string, options?: PlotOpt
     return result.node
   })
   return updated ? { node: { ...node, children: nextChildren }, updated } : { node, updated: false }
+}
+
+function focusLayoutTab(node: LayoutNode, documentId: string): { node: LayoutNode; focused: boolean } {
+  if (node.type === 'tab') {
+    return { node, focused: node.id === documentId }
+  }
+
+  const children = node.children
+  if (!children?.length) return { node, focused: false }
+
+  let focusedChildIndex = -1
+  let descendantFocused = false
+  const nextChildren = children.map((child, index) => {
+    const result = focusLayoutTab(child, documentId)
+    if (result.focused && focusedChildIndex === -1) {
+      focusedChildIndex = index
+      descendantFocused = true
+    } else if (result.focused) {
+      descendantFocused = true
+    }
+    return result.node
+  })
+
+  if (node.type === 'tabset' && focusedChildIndex >= 0) {
+    return {
+      node: { ...node, active: true, selected: focusedChildIndex, children: nextChildren },
+      focused: true,
+    }
+  }
+  if (node.type === 'tabset') {
+    return { node: { ...node, active: false, children: nextChildren }, focused: false }
+  }
+  return descendantFocused
+    ? { node: { ...node, children: nextChildren }, focused: true }
+    : { node, focused: false }
 }

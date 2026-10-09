@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import uuid
 
+import pytest
+
 from database.connection import get_db
 from tests.test_workflow_regressor import _scope_config, _seed_regressor_features, _seed_third_well
 from tests.workflow_fixtures import workflow_client  # noqa: F401
@@ -109,6 +111,73 @@ def test_qc_split_plan_rejects_spiked_well(workflow_client):
     assert "A-1" not in plan["blind_wells"]
 
 
+def _run_qc_plan(workflow_client, well_ids: list[str], config: dict) -> dict:
+    spec = {
+        "name": "QC Fraction Workflow",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config_with_cal(well_ids)},
+            {"id": "qc", "type": "ml_qc_audit", "config": config},
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "qc", "targetPortId": "scope"},
+        ],
+    }
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    return data["nodes"][1]["outputs"]
+
+
+def test_qc_outlier_fraction_disables_rejection(workflow_client):
+    """maxWellOutlierFraction >= 1 keeps every well a candidate: the
+    contaminated well still trains, and its spike depths stay masked."""
+    wells = _seed_regressor_features()
+    _seed_corrupted_curve(next(w["id"] for w in wells if w["name"] == "A-1"))
+    outputs = _run_qc_plan(
+        workflow_client,
+        [w["id"] for w in wells],
+        {"outlierSigmas": 2, "maxWellOutlierFraction": 1},
+    )
+    plan = outputs["clean_scope"]["metadata"]["split_plan"]
+    assert plan["excluded"] == []
+    assert plan["train_wells"] == ["A-1"]
+    assert plan["blind_wells"] == ["B-1"]
+    assert outputs["summary"]["thresholds"]["max_well_outlier_fraction"] is None
+    cal = next(entry for entry in plan["masked_intervals"] if entry["curve_name"] == "CAL")
+    assert 1000.0 in cal["exclude_depths"]
+
+
+def test_qc_outlier_fraction_zero_is_strict(workflow_client):
+    """maxWellOutlierFraction 0 rejects on any flagged sample: the single
+    MAD spike is enough to exclude the well."""
+    wells = _seed_regressor_features()
+    _seed_corrupted_curve(next(w["id"] for w in wells if w["name"] == "A-1"))
+    outputs = _run_qc_plan(
+        workflow_client,
+        [w["id"] for w in wells],
+        {"outlierMethod": "mad", "plausibleRange": False, "maxWellOutlierFraction": 0},
+    )
+    plan = outputs["clean_scope"]["metadata"]["split_plan"]
+    assert [entry["well_name"] for entry in plan["excluded"]] == ["A-1"]
+
+
+def test_qc_outlier_fraction_invalid_falls_back_to_default(workflow_client):
+    """Unparseable or negative values behave as the 0.1 default instead of
+    failing or silently disabling rejection."""
+    wells = _seed_regressor_features()
+    _seed_corrupted_curve(next(w["id"] for w in wells if w["name"] == "A-1"))
+    for raw in ("abc", -0.5):
+        outputs = _run_qc_plan(
+            workflow_client,
+            [w["id"] for w in wells],
+            {"outlierSigmas": 2, "maxWellOutlierFraction": raw},
+        )
+        plan = outputs["clean_scope"]["metadata"]["split_plan"]
+        assert [entry["well_name"] for entry in plan["excluded"]] == ["A-1"]
+        assert outputs["summary"]["thresholds"]["max_well_outlier_fraction"] == 0.1
+
+
 def test_qc_split_plan_masks_outlier_depths(workflow_client):
     """Level 2: outlier depths become explicit exclude_depths in the plan."""
     wells = _seed_regressor_features()
@@ -168,6 +237,59 @@ def test_qc_train_limits_exclude_blind_wells(workflow_client):
     assert limits["well_names"] == ["A-1", "B-1"]
     assert all(curve["well_name"] in {"A-1", "B-1"} for curve in limits["curves"])
     assert all(curve["well_name"] != "C-1" for curve in limits["curves"])
+
+
+def test_qc_train_curves_unaffected_by_blind_well_spike(workflow_client):
+    """Blind-independence: detection is per-curve plus config/seeded
+    thresholds, so corrupting the blind well must not change the train wells'
+    own reports or thresholds."""
+    wells = _seed_regressor_features() + [_seed_third_well()]
+    well_ids = [w["id"] for w in wells]
+    before = _run_qc(workflow_client, well_ids, {})
+    _seed_corrupted_curve(next(w["id"] for w in wells if w["name"] == "C-1"))
+    after = _run_qc(workflow_client, well_ids, {})
+    for well_name in ("A-1", "B-1"):
+        before_curves = sorted(
+            (c for c in before["curves"] if c["well_name"] == well_name),
+            key=lambda c: c["curve_name"],
+        )
+        after_curves = sorted(
+            (c for c in after["curves"] if c["well_name"] == well_name),
+            key=lambda c: c["curve_name"],
+        )
+        assert [c["curve_name"] for c in before_curves] == [c["curve_name"] for c in after_curves]
+        for old, new in zip(before_curves, after_curves):
+            assert old["flags"] == new["flags"]
+            assert old["stats"] == new["stats"]
+            assert old["outlier_depths"] == new["outlier_depths"]
+    assert before["thresholds"] == after["thresholds"]
+
+
+def test_split_plan_limits_mismatch_rejected():
+    """The train_limits check is load-bearing: a scope whose limits disagree
+    with its split plan is refused instead of fitting on untrusted limits."""
+    from services.workflow_regressor import validate_split_plan_consistency
+
+    plan = {"train_wells": ["A-1"], "blind_wells": ["B-1"], "excluded": []}
+    matching = {
+        "resolved": [],
+        "metadata": {
+            "split_plan": plan,
+            "train_limits": {"well_names": ["A-1"], "curves": []},
+        },
+    }
+    validate_split_plan_consistency(matching)
+    validate_split_plan_consistency({"resolved": []})
+    validate_split_plan_consistency({"resolved": [], "metadata": {"split_plan": plan}})
+    tampered = {
+        "resolved": [],
+        "metadata": {
+            "split_plan": plan,
+            "train_limits": {"well_names": ["A-1", "B-1"], "curves": []},
+        },
+    }
+    with pytest.raises(ValueError, match="disagree on the train wells"):
+        validate_split_plan_consistency(tampered)
 
 
 def test_qc_audit_flags_outlier_gap_missing_and_coverage(workflow_client):

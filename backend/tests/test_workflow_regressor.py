@@ -73,6 +73,463 @@ def test_train_predict_roundtrip_with_blind_well(workflow_client):
     assert rows[0] == 2
 
 
+def test_train_ridge_with_well_indicators_roundtrip(workflow_client):
+    """Ridge plus per-well baselines trains, replays through Predict, and
+    records the indicator order in the bundle and lineage."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Regressor Ridge Indicators",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "algorithm": "ridge",
+                    "wellIndicators": True,
+                    "blindWellIds": "B-1",
+                },
+            },
+            {
+                "id": "predict",
+                "type": "ml_predict",
+                "config": {"featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity", "depthTolerance": 0.01},
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "predict", "targetPortId": "scope"},
+            {"sourceNodeId": "train", "sourcePortId": "model", "targetNodeId": "predict", "targetPortId": "model"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    train_outputs = data["nodes"][1]["outputs"]
+    assert train_outputs["summary"]["algorithm"] == "ridge"
+    assert train_outputs["summary"]["blind_wells"] == ["B-1"]
+    assert train_outputs["model"]["well_indicators"] == {"wells": ["A-1", "B-1"]}
+    assert train_outputs["model"]["lineage"]["well_indicator_wells"] == ["A-1", "B-1"]
+    assert train_outputs["summary"]["train_sample_count"] == ROW_COUNT
+    predict_outputs = data["nodes"][2]["outputs"]
+    assert predict_outputs["summary"]["sample_count"] == 2 * ROW_COUNT
+    assert predict_outputs["summary"]["algorithm"] == "ridge"
+
+
+def test_train_gardner_calibrates_and_predicts(workflow_client):
+    """The calibrated Gardner prior fits through the same ports as the trees:
+    closed-form calibration, joblib bundle, Predict replay."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Regressor Gardner",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity",
+                    "algorithm": "gardner",
+                    "blindWellIds": "B-1",
+                },
+            },
+            {
+                "id": "predict",
+                "type": "ml_predict",
+                "config": {"featureMeasurements": "gamma_ray, bulk_density, neutron_porosity", "depthTolerance": 0.01},
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "predict", "targetPortId": "scope"},
+            {"sourceNodeId": "train", "sourcePortId": "model", "targetNodeId": "predict", "targetPortId": "model"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    summary = data["nodes"][1]["outputs"]["summary"]
+    assert summary["algorithm"] == "gardner"
+    assert summary["blind_wells"] == ["B-1"]
+    assert isinstance(summary["rmse"], float) and summary["rmse"] > 0
+    assert isinstance(summary["r2"], float)
+    predict_outputs = data["nodes"][2]["outputs"]
+    assert predict_outputs["summary"]["sample_count"] == 2 * ROW_COUNT
+
+
+def test_train_gardner_without_density_fails_clearly(workflow_client):
+    """Gardner without a density feature refuses with guidance, not a KeyError."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Regressor Gardner No Density",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, neutron_porosity",
+                    "algorithm": "gardner",
+                },
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "error", data
+    assert "density feature" in data["nodes"][1]["error"]["message"]
+
+
+def test_train_hgb_roundtrip(workflow_client):
+    """R-01: HistGradientBoosting trains and predicts through workflow ports."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Regressor HGB",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "algorithm": "hgb",
+                    "blindWellIds": "B-1",
+                },
+            },
+            {
+                "id": "predict",
+                "type": "ml_predict",
+                "config": {"featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity", "depthTolerance": 0.01},
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "predict", "targetPortId": "scope"},
+            {"sourceNodeId": "train", "sourcePortId": "model", "targetNodeId": "predict", "targetPortId": "model"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    train_outputs = data["nodes"][1]["outputs"]
+    assert train_outputs["summary"]["algorithm"] == "hgb"
+    assert train_outputs["summary"]["blind_wells"] == ["B-1"]
+    assert isinstance(train_outputs["summary"]["rmse"], float)
+    predict_outputs = data["nodes"][2]["outputs"]
+    assert predict_outputs["summary"]["sample_count"] == 2 * ROW_COUNT
+    assert predict_outputs["summary"]["algorithm"] == "hgb"
+
+
+def test_train_hgb_quantile_roundtrip(workflow_client):
+    """R-01: HistGradientBoosting quantile (hgb_p90) roundtrip."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Regressor HGB P90",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "algorithm": "hgb_p90",
+                    "blindWellIds": "B-1",
+                },
+            },
+            {
+                "id": "predict",
+                "type": "ml_predict",
+                "config": {"featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity", "depthTolerance": 0.01},
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "predict", "targetPortId": "scope"},
+            {"sourceNodeId": "train", "sourcePortId": "model", "targetNodeId": "predict", "targetPortId": "model"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    train_outputs = data["nodes"][1]["outputs"]
+    assert train_outputs["summary"]["algorithm"] == "hgb_p90"
+    predict_outputs = data["nodes"][2]["outputs"]
+    assert predict_outputs["summary"]["sample_count"] == 2 * ROW_COUNT
+
+
+def test_train_huber_roundtrip(workflow_client):
+    """R-02: Huber robust linear regressor trains and predicts through workflow ports."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Regressor Huber",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "algorithm": "huber",
+                    "wellIndicators": True,
+                    "blindWellIds": "B-1",
+                },
+            },
+            {
+                "id": "predict",
+                "type": "ml_predict",
+                "config": {"featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity", "depthTolerance": 0.01},
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "predict", "targetPortId": "scope"},
+            {"sourceNodeId": "train", "sourcePortId": "model", "targetNodeId": "predict", "targetPortId": "model"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    train_outputs = data["nodes"][1]["outputs"]
+    assert train_outputs["summary"]["algorithm"] == "huber"
+    assert train_outputs["model"]["well_indicators"] == {"wells": ["A-1", "B-1"]}
+    assert data["nodes"][2]["outputs"]["summary"]["algorithm"] == "huber"
+
+
+def test_train_bayesian_ridge_roundtrip(workflow_client):
+    """R-03: BayesianRidge trains and predicts through workflow ports."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Regressor BayesianRidge",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "algorithm": "bayesian_ridge",
+                    "blindWellIds": "B-1",
+                },
+            },
+            {
+                "id": "predict",
+                "type": "ml_predict",
+                "config": {"featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity", "depthTolerance": 0.01},
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "predict", "targetPortId": "scope"},
+            {"sourceNodeId": "train", "sourcePortId": "model", "targetNodeId": "predict", "targetPortId": "model"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    assert data["nodes"][1]["outputs"]["summary"]["algorithm"] == "bayesian_ridge"
+    assert data["nodes"][2]["outputs"]["summary"]["algorithm"] == "bayesian_ridge"
+
+
+def test_train_elasticnet_roundtrip(workflow_client):
+    """R-04: ElasticNetCV trains and predicts through workflow ports."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Regressor ElasticNet",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "algorithm": "elasticnet",
+                    "blindWellIds": "B-1",
+                },
+            },
+            {
+                "id": "predict",
+                "type": "ml_predict",
+                "config": {"featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity", "depthTolerance": 0.01},
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "predict", "targetPortId": "scope"},
+            {"sourceNodeId": "train", "sourcePortId": "model", "targetNodeId": "predict", "targetPortId": "model"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    assert data["nodes"][1]["outputs"]["summary"]["algorithm"] == "elasticnet"
+    assert data["nodes"][2]["outputs"]["summary"]["algorithm"] == "elasticnet"
+
+
+def test_train_mlp_roundtrip(workflow_client):
+    """R-05: MLPRegressor trains and predicts through workflow ports."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Regressor MLP",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "algorithm": "mlp",
+                    "blindWellIds": "B-1",
+                },
+            },
+            {
+                "id": "predict",
+                "type": "ml_predict",
+                "config": {"featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity", "depthTolerance": 0.01},
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "predict", "targetPortId": "scope"},
+            {"sourceNodeId": "train", "sourcePortId": "model", "targetNodeId": "predict", "targetPortId": "model"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    assert data["nodes"][1]["outputs"]["summary"]["algorithm"] == "mlp"
+    assert data["nodes"][2]["outputs"]["summary"]["algorithm"] == "mlp"
+
+
+def test_train_catboost_native_categories_roundtrip(workflow_client):
+    """R-06: CatBoost consumes well identity natively (no one-hot columns):
+    roundtrip works and the bundle records the categorical path."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Regressor CatBoost",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "algorithm": "catboost",
+                    "blindWellIds": "B-1",
+                },
+            },
+            {
+                "id": "predict",
+                "type": "ml_predict",
+                "config": {"featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity", "depthTolerance": 0.01},
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "predict", "targetPortId": "scope"},
+            {"sourceNodeId": "train", "sourcePortId": "model", "targetNodeId": "predict", "targetPortId": "model"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    train_outputs = data["nodes"][1]["outputs"]
+    assert train_outputs["summary"]["algorithm"] == "catboost"
+    assert train_outputs["summary"]["blind_wells"] == ["B-1"]
+    assert train_outputs["model"]["native_categories"] is True
+    assert train_outputs["model"]["well_indicators"] is None
+    predict_outputs = data["nodes"][2]["outputs"]
+    assert predict_outputs["summary"]["sample_count"] == 2 * ROW_COUNT
+    assert predict_outputs["summary"]["algorithm"] == "catboost"
+
+
+def test_train_catboost_predicts_unseen_well(workflow_client):
+    """A well the booster never saw encodes as its raw name and still gets
+    finite predictions (graceful categorical generalization)."""
+    wells = _seed_regressor_features()
+    third = _seed_third_well()
+    train_ids = [w["id"] for w in wells]
+    spec = {
+        "name": "Regressor CatBoost Unseen",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config(train_ids)},
+            {"id": "scope_new", "type": "scope", "config": _scope_config([third["id"]])},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "algorithm": "catboost",
+                    "blindWellIds": "B-1",
+                },
+            },
+            {
+                "id": "predict",
+                "type": "ml_predict",
+                "config": {"featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity", "depthTolerance": 0.01},
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+            {"sourceNodeId": "scope_new", "sourcePortId": "scope", "targetNodeId": "predict", "targetPortId": "scope"},
+            {"sourceNodeId": "train", "sourcePortId": "model", "targetNodeId": "predict", "targetPortId": "model"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    summary = data["nodes"][3]["outputs"]["summary"]
+    assert summary["predicted_wells"] == ["C-1"]
+    assert summary["sample_count"] == ROW_COUNT
+
+
 def test_predict_saved_model_without_wire(workflow_client):
     """Predict can load a saved model directly: no Train node or model edge needed."""
     wells = _seed_regressor_features()
@@ -269,6 +726,52 @@ def test_predict_via_model_edge_inherits_train_scope(workflow_client):
     assert len(rows) == 1
     assert rows[0][0] == "compressional_dt"
     assert rows[0][1] == "us/ft"
+
+
+def test_predict_via_model_edge_inherits_qc_clean_scope(workflow_client):
+    """Model-edge inheritance follows QC clean_scope ports too: Predict with
+    only a Train model wire predicts on the wells Train was scoped on."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Regressor QC Predict Workflow",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {"id": "qc", "type": "ml_qc_audit", "config": {}},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "algorithm": "extratrees",
+                },
+            },
+            {
+                "id": "predict",
+                "type": "ml_predict",
+                "config": {
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "depthTolerance": 0.01,
+                },
+            },
+        ],
+        # NOTE: no scope -> predict edge; scope -> qc -> train, then model only.
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "qc", "targetPortId": "scope"},
+            {"sourceNodeId": "qc", "sourcePortId": "clean_scope", "targetNodeId": "train", "targetPortId": "scope"},
+            {"sourceNodeId": "train", "sourcePortId": "model", "targetNodeId": "predict", "targetPortId": "model"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    errors = {n["node_id"]: (n.get("error") or {}).get("message") for n in data["nodes"] if n.get("error")}
+    assert data["status"] == "done", f"run failed: {errors}"
+    summary = data["nodes"][3]["outputs"]["summary"]
+    assert summary["sample_count"] == 2 * ROW_COUNT
+    assert set(summary["predicted_wells"]) == {"A-1", "B-1"}
 
 
 def test_predict_without_scope_fails_clearly(workflow_client):
@@ -828,6 +1331,175 @@ def test_train_applies_qc_sample_mask_to_table(workflow_client):
     # and B-1 is held blind by the split plan (1 clean well held out of 1).
     assert summary["blind_wells"] == ["B-1"] or summary["blind_wells"] == []
     assert summary["train_sample_count"] + summary["blind_sample_count"] + model["lineage"]["masked_sample_count"] <= 20
+
+
+def _scope_config_with_caliper(well_ids: list[str]) -> dict:
+    """Scope config that also requires caliper, so the seeded CAL curve both
+    enters QC coverage and can trigger a spike/low-coverage well exclusion."""
+    config = _scope_config(well_ids)
+    config["requirements"].append({"axis": "measurement", "value": "caliper", "source": "ml_hint"})
+    config["selection"]["curve_name_filter"].append("CAL")
+    return config
+
+
+def test_train_drops_qc_excluded_wells_from_both_sides(workflow_client):
+    """Level 1 enforcement: the spiky A-1 well leaves train AND blind sides
+    entirely — only clean B-1 rows fit and score."""
+    wells = _seed_regressor_features()
+    _seed_corrupted_curve(next(w["id"] for w in wells if w["name"] == "A-1"))
+    spec = {
+        "name": "Regressor Excluded Wells",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config_with_caliper([w["id"] for w in wells])},
+            {"id": "qc", "type": "ml_qc_audit", "config": {}},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "algorithm": "extratrees",
+                },
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "qc", "targetPortId": "scope"},
+            {"sourceNodeId": "qc", "sourcePortId": "clean_scope", "targetNodeId": "train", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    summary = data["nodes"][2]["outputs"]["summary"]
+    model = data["nodes"][2]["outputs"]["model"]
+    # B-1 is the sole clean well: all 10 of its rows train, nothing is blind,
+    # and every surviving A-1 row is reported as excluded.
+    assert summary["train_sample_count"] == ROW_COUNT
+    assert summary["blind_sample_count"] == 0
+    assert summary["resubstitution"] is True
+    assert summary["excluded_sample_count"] > 0
+    assert model["lineage"]["excluded_reasons"]["A-1"] == ["spikes", "low_coverage"]
+    assert model["lineage"]["excluded_sample_count"] == summary["excluded_sample_count"]
+
+
+def test_train_override_reinstates_excluded_well_as_blind(workflow_client):
+    """An explicit blindWellIds override wins over the exclusion: the named
+    well is kept for honest blind evaluation instead of being dropped."""
+    wells = _seed_regressor_features()
+    _seed_corrupted_curve(next(w["id"] for w in wells if w["name"] == "A-1"))
+    spec = {
+        "name": "Regressor Excluded Override",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config_with_caliper([w["id"] for w in wells])},
+            {"id": "qc", "type": "ml_qc_audit", "config": {}},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "algorithm": "extratrees",
+                    "blindWellIds": "A-1",
+                },
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "qc", "targetPortId": "scope"},
+            {"sourceNodeId": "qc", "sourcePortId": "clean_scope", "targetNodeId": "train", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    summary = data["nodes"][2]["outputs"]["summary"]
+    assert summary["blind_wells"] == ["A-1"]
+    assert summary["blind_well_source"] == "config_override"
+    assert summary["blind_sample_count"] > 0
+    assert summary["train_sample_count"] == ROW_COUNT
+    assert summary["excluded_sample_count"] == 0
+
+
+def test_train_keeps_sparsely_spiked_well_and_masks_depth(workflow_client):
+    """Sparse spikes stay in the well: a single MAD outlier (1 of 60 samples)
+    is masked at Level 2 instead of rejecting the whole well at Level 1."""
+    wells = _seed_regressor_features()
+    _seed_corrupted_curve(next(w["id"] for w in wells if w["name"] == "A-1"))
+    spec = {
+        "name": "Regressor Sparse Spike",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config_with_caliper([w["id"] for w in wells])},
+            {"id": "qc", "type": "ml_qc_audit", "config": {"outlierMethod": "mad", "plausibleRange": False}},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "algorithm": "extratrees",
+                },
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "qc", "targetPortId": "scope"},
+            {"sourceNodeId": "qc", "sourcePortId": "clean_scope", "targetNodeId": "train", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    plan = data["nodes"][1]["outputs"]["clean_scope"]["metadata"]["split_plan"]
+    assert plan["excluded"] == []
+    summary = data["nodes"][2]["outputs"]["summary"]
+    # A-1 trains minus its single masked depth; B-1 is the blind well.
+    assert summary["train_sample_count"] == ROW_COUNT - 1
+    assert summary["blind_sample_count"] == ROW_COUNT
+    assert summary["excluded_sample_count"] == 0
+
+
+def test_train_starved_by_blind_holdout_names_every_stage(workflow_client):
+    """The starved-train refusal shows where every labeled row went and how
+    to fix it, instead of the bare 'scope more wells'."""
+    wells = _seed_regressor_features()
+    well_a = next(w for w in wells if w["name"] == "A-1")
+    spec = {
+        "name": "Regressor Starved Train",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([well_a["id"]])},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                    "algorithm": "extratrees",
+                    "blindWellIds": "A-1",
+                },
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "error", data
+    message = data["nodes"][1]["error"]["message"]
+    assert "Only 0 training row(s) remain" in message
+    assert "Labeled table held 10 rows" in message
+    assert "10 rows are held blind in [A-1]" in message
+    assert "narrow" in message and "blindWellIds" in message
 
 
 def test_train_names_missing_features_split_across_datasets(workflow_client):

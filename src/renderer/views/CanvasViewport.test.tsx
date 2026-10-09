@@ -30,9 +30,9 @@ describe('CanvasViewport', () => {
                 />,
             );
         });
-        const scroller = host.querySelector('.absolute.inset-0.overflow-x-scroll') as HTMLDivElement | null;
+        const scroller = host.querySelector('.absolute.inset-0.overflow-auto') as HTMLDivElement | null;
         const wrapper = host.querySelector('.relative.h-full') as HTMLDivElement | null;
-        expect(scroller?.className).toContain('overflow-x-scroll');
+        expect(scroller?.className).toContain('overflow-auto');
         expect(wrapper?.style.width).toBe('100%');
         expect(wrapper?.style.minWidth).toBe('320px');
         act(() => root.unmount());

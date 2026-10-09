@@ -4,11 +4,10 @@ import type { CanvasDocument, CurveData } from './models';
 import type { CurveTrack } from './CurveTrack';
 import type { FormationTop } from '../../lib/formationTopsApi';
 import { computePrimaryViewport, computePanelViewport } from './ViewportCalculator';
+import { DEFAULT_WELL_SEPARATOR_GAP } from './wellTrackLayout';
 import { renderFormationTops } from './FormationTopsRenderer';
 import type { RenderTrack } from './types';
 import type { WellGroup } from './CanvasEngineSetup';
-
-const DEFAULT_WELL_SEPARATOR_GAP = 48;
 
 type FlattenedTrack = RenderTrack & { panelId: string };
 

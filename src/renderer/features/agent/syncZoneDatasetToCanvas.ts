@@ -1,6 +1,7 @@
 import { useAppStore } from '../../shared/stores/appStore'
 import { useProjectStore } from '../../shared/stores/projectStore'
 import { useCanvasStore } from '../../stores/canvasStore'
+import { openWellCanvasTab } from '../../stores/wellCanvasTabs'
 
 const text = (value: unknown) => typeof value === 'string' ? value : ''
 
@@ -15,6 +16,7 @@ export async function syncZoneDatasetToCanvas(params: Record<string, unknown>): 
   store.setActiveWell(wellId, wellName)
   const canvasId = text(params.canvas_id) || await store.openWellCanvasForWell(wellId, wellName)
   store.setActiveCanvas(canvasId)
+  openWellCanvasTab(canvasId)
   const canvas = useCanvasStore.getState().canvases.find((item) => item.canvasId === canvasId)
   const track = canvas?.panels.flatMap((panel) => panel.tracks).find((item) => item.trackType === 'zones' && item.zoneDatasetId === datasetId)
   if (!canvas) return

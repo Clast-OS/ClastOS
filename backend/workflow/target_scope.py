@@ -28,6 +28,8 @@ def _requirements(node) -> list[dict]:
         return _ml_requirements(node.config)
     if node.type in {"ml_train_regressor", "ml_predict"}:
         return _regressor_requirements(node.config)
+    if node.type == "physics_prior":
+        return _physics_requirements(node.config)
     if not str(node.type).startswith("user_node:"):
         return []
     node_id = str(node.config.get("userNodeId") or str(node.type).split("user_node:", 1)[-1])
@@ -92,4 +94,20 @@ def _regressor_requirements(config: dict) -> list[dict]:
     for value in regressor_requirements(config):
         axis = _feature_axis(value)
         result.append({"axis": axis, "value": value.split(":", 1)[-1], "source": "ml_hint"})
+    return result
+
+
+def _physics_requirements(config: dict) -> list[dict]:
+    """Density plus target when set: the prior needs density to predict and
+    the target for calibration and overlap scoring."""
+    from services.workflow_physics import physics_density_feature, physics_target
+
+    values = [physics_density_feature(config)]
+    target = physics_target(config)
+    if target:
+        values.append(target)
+    result = []
+    for value in values:
+        axis = _feature_axis(value)
+        result.append({"axis": axis, "value": value.split(":", 1)[-1], "source": "physics_hint"})
     return result

@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import type { CanvasDocument, Track, CurveOnTrack } from '../../../canvas-engine/models';
-import { DEPTH_TRACK_WIDTH } from '../../../canvas-engine/DepthTrack';
+import { computeWellTrackLayout } from '../../../canvas-engine/wellTrackLayout';
 
 export interface TrackLayoutItem {
     panelId: string;
     trackId: string;
+    wellId: string;
     x: number;
     width: number;
 }
@@ -28,17 +29,12 @@ export interface CurveContext {
 
 export function useTrackLayout(activeCanvas: CanvasDocument | null): TrackLayout {
     return useMemo(() => {
-        const items: TrackLayoutItem[] = [];
-        let currentX = DEPTH_TRACK_WIDTH;
-        if (activeCanvas) {
-            activeCanvas.panels.forEach((panel) => {
-                panel.tracks.forEach((track) => {
-                    items.push({ panelId: panel.panelId, trackId: track.trackId, x: currentX, width: track.width });
-                    currentX += track.width;
-                });
-            });
-        }
-        return { items, totalWidth: currentX };
+        if (!activeCanvas) return { items: [], totalWidth: 0 };
+        const layout = computeWellTrackLayout(activeCanvas.panels, activeCanvas.wellSeparatorWidth);
+        return {
+            items: layout.items.map((item) => ({ panelId: item.panelId, trackId: item.trackId, wellId: item.wellId, x: item.x, width: item.width })),
+            totalWidth: layout.totalWidth,
+        };
     }, [activeCanvas]);
 }
 

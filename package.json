@@ -24,6 +24,15 @@
     "build": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && vite build",
     "typecheck": "tsc --noEmit",
     "prepare": "simple-git-hooks",
+    "docs:check": "node scripts/check-doc-refs.mjs",
+    "docs:verify": "npm run docs:check && npm run docs:verify:api && npm run docs:verify:tools && npm run docs:verify:tests",
+    "docs:verify:api": "python3 backend/scripts/generate_api_routes.py --check",
+    "docs:verify:tools": "python3 backend/scripts/generate_tool_catalog.py --check",
+    "docs:verify:tests": "node scripts/generate-test-index.mjs --check",
+    "docs:generate": "npm run docs:generate:api && npm run docs:generate:tools && npm run docs:generate:tests",
+    "docs:generate:api": "python3 backend/scripts/generate_api_routes.py",
+    "docs:generate:tools": "python3 backend/scripts/generate_tool_catalog.py",
+    "docs:generate:tests": "node scripts/generate-test-index.mjs",
     "build:backend": "./scripts/build-backend.sh",
     "dist": "npm run build && electron-builder",
     "dist:mac": "npm run build && electron-builder --mac",
@@ -86,6 +95,15 @@
   "lint-staged": {
     "src/renderer/**/*.{ts,tsx}": [
       "eslint --max-warnings 0"
+    ],
+    "{AGENTS.md,START-HERE.md,README.md,docs/**/*.md}": [
+      "node scripts/check-doc-refs.mjs"
+    ],
+    "backend/api/**/*.py": [
+      "python3 backend/scripts/generate_api_routes.py --check"
+    ],
+    "backend/agent/tools/**/*.py": [
+      "python3 backend/scripts/generate_tool_catalog.py --check"
     ]
   },
   "repository": {

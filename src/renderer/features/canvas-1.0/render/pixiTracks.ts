@@ -149,9 +149,15 @@ export function drawCurveTrack(ctx: RenderContext, layout: PanelLayout, tl: Trac
     maxText.x = x + width - maxText.width - 10;
     maxText.y = rowTop + template.rowHeight - 9;
     ctx.root.addChild(maxText);
-    // Live value at the cursor depth (classic template behavior).
+    // Live value at the cursor depth (classic template behavior). Gated by the
+    // same gap notion as the canvas-engine renderer: no nearby sample means
+    // the curve is empty here, not equal to its nearest sample.
     const data = ctx.data.get(curve.curveId);
-    const liveValue = cursorDepth !== null && data ? data.value[findNearestDepth(data.depth, cursorDepth)] ?? null : null;
+    const nearest = cursorDepth !== null && data ? findNearestDepth(data.depth, cursorDepth) : -1;
+    const raw = nearest >= 0 && data && Math.abs((data.depth[nearest] ?? NaN) - (cursorDepth ?? NaN)) <= gapThreshold(data.depth) / 2
+      ? data.value[nearest]
+      : null;
+    const liveValue = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
     if (liveValue !== null) {
       const liveText = new PIXI.Text(
         Number.isFinite(liveValue) ? formatLiveValue(liveValue) : '-',

@@ -51,6 +51,8 @@ export type WorkflowConfigFieldType =
 export interface WorkflowConfigOption {
   label: string
   value: string
+  /** Render as a non-selectable group header (category separator inside a select). */
+  disabled?: boolean
 }
 
 export interface WorkflowConfigField {
@@ -62,6 +64,14 @@ export interface WorkflowConfigField {
   required: boolean
   defaultValue: string | number | boolean | null
   options?: WorkflowConfigOption[]
+  /** Show this field only when another config value matches (e.g. per-method thresholds). */
+  visibleWhen?: { key: string; equals: string | number | boolean }
+}
+
+export function isFieldVisible(field: WorkflowConfigField, config: Record<string, unknown>): boolean {
+  const rule = field.visibleWhen
+  if (!rule) return true
+  return config[rule.key] === rule.equals
 }
 
 export interface WorkflowInputBindingRule {

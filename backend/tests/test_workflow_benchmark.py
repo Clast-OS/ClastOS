@@ -279,3 +279,117 @@ def test_benchmark_without_qc_still_works(workflow_client):
     assert summary["well_count"] == 2
     assert summary["qc_plan_id"] == ""
     assert summary["feature_coverage_ruling"] is None
+
+
+def test_benchmark_ranks_catboost_native_categories(workflow_client):
+    """R-06: CatBoost competes in LOWO with native well categories; the
+    summary carries no indicator columns for it."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Benchmark CatBoost",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {
+                "id": "benchmark",
+                "type": "ml_model_benchmark",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": FEATURES,
+                    "algorithms": "catboost, extratrees",
+                    "depthTolerance": 0.01,
+                    "randomState": 42,
+                },
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "benchmark", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    summary = data["nodes"][1]["outputs"]["summary"]
+    assert {result["algorithm"] for result in summary["results"]} == {"catboost", "extratrees"}
+    assert summary["well_indicator_wells"] == []
+    rmses = [result["rmse"] for result in summary["results"]]
+    assert rmses == sorted(rmses)
+
+
+def test_benchmark_ranks_ridge_gardner_with_indicators(workflow_client):
+    """New algorithms compete in LOWO on equal footing: same folds, same
+    well-indicator columns, ranked by pooled RMSE."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Benchmark New Algorithms",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {
+                "id": "benchmark",
+                "type": "ml_model_benchmark",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": FEATURES,
+                    "algorithms": "extratrees, ridge, gardner",
+                    "wellIndicators": True,
+                    "depthTolerance": 0.01,
+                    "randomState": 42,
+                },
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "benchmark", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    summary = data["nodes"][1]["outputs"]["summary"]
+    assert {result["algorithm"] for result in summary["results"]} == {"extratrees", "ridge", "gardner"}
+    assert summary["well_indicator_wells"] == ["A-1", "B-1"]
+    rmses = [result["rmse"] for result in summary["results"]]
+    assert rmses == sorted(rmses)
+    assert summary["best_algorithm"] == summary["results"][0]["algorithm"]
+
+
+def test_benchmark_ranks_all_wave1_algorithms(workflow_client):
+    """All Wave 1 algorithms participate in Benchmark LOWO shootout."""
+    wells = _seed_regressor_features()
+    spec = {
+        "name": "Benchmark Wave 1 Shootout",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": _scope_config([w["id"] for w in wells])},
+            {
+                "id": "benchmark",
+                "type": "ml_model_benchmark",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": FEATURES,
+                    "algorithms": "ridge, hgb, huber, bayesian_ridge, elasticnet, mlp",
+                    "depthTolerance": 0.01,
+                    "randomState": 42,
+                },
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "benchmark", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    summary = data["nodes"][1]["outputs"]["summary"]
+    scored_algos = {result["algorithm"] for result in summary["results"]}
+    assert scored_algos == {"ridge", "hgb", "huber", "bayesian_ridge", "elasticnet", "mlp"}
+    rmses = [result["rmse"] for result in summary["results"]]
+    assert rmses == sorted(rmses)
+    assert summary["best_algorithm"] == summary["results"][0]["algorithm"]
+

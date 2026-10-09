@@ -2,6 +2,7 @@ import { useImportWizardStore } from '../import-wizard'
 import { useCanvasStore } from '../../stores/canvasStore'
 import { useAppStore } from '../../shared/stores/appStore'
 import { useProjectStore } from '../../shared/stores/projectStore'
+import { openWellCanvasTab } from '../../stores/wellCanvasTabs'
 import { syncZoneDatasetToCanvas } from './syncZoneDatasetToCanvas'
 import { dispatchCrossplotUiAction } from './crossplotUiAction'
 import { dispatchHistogramUiAction } from './histogramUiAction'
@@ -42,14 +43,18 @@ export async function dispatchAgentUiAction(action: AgentUiAction): Promise<void
     if (!wellId) return
     useAppStore.getState().setSelection([], wellId, 'agent')
     useCanvasStore.getState().setActiveWell(wellId, wellName)
-    await useCanvasStore.getState().openWellCanvasForWell(wellId, wellName)
+    const canvasId = await useCanvasStore.getState().openWellCanvasForWell(wellId, wellName)
+    openWellCanvasTab(canvasId, wellName)
     return
   }
   if (action.action === 'reload_canvases') {
     const canvasId = getString(action.params.canvas_id)
     useAppStore.getState().setCurrentView('wellCanvas')
     await useCanvasStore.getState().loadCanvasesFromDB()
-    if (canvasId) useCanvasStore.getState().setActiveCanvas(canvasId)
+    if (canvasId) {
+      const canvasName = useCanvasStore.getState().canvases.find((canvas) => canvas.canvasId === canvasId)?.name
+      openWellCanvasTab(canvasId, canvasName)
+    }
     return
   }
   if (action.action === 'sync_zone_dataset') {

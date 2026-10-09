@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../shared/stores/appStore';
 import { useProjectStore } from '../shared/stores/projectStore';
 import { useCanvasStoreSelectors } from '../features/canvas/hooks/useCanvasStoreSelectors';
 import { useCanvasStore } from '../stores/canvasStore';
+import { bindCanvasToWellCanvasTab } from '../stores/wellCanvasTabs';
 import { nextDefaultCanvasName } from '../stores/slices/canvasFactory';
 import { useNextCanvasName } from './useCanvasViewSelectors';
 import { useWellCanvasViewState } from './useWellCanvasViewState';
@@ -15,7 +16,7 @@ import type { WellCanvasCurveMetadata } from './wellCanvasCurveMetadata';
 
 type PlotCfg = Pick<PlotComponentProps, 'documentId' | 'config' | 'onConfigChange'>;
 
-function assignFreeCanvasOrCreateEmpty(updateInstance: (u: { canvasId: string }) => void): void {
+function assignFreeCanvasOrCreateEmpty(bindCanvas: (canvasId: string) => void): void {
     const canvases = useCanvasStore.getState().canvases;
     const allInstances = usePlotInstanceStore.getState().instances;
     const usedIds = new Set(
@@ -23,12 +24,12 @@ function assignFreeCanvasOrCreateEmpty(updateInstance: (u: { canvasId: string })
     );
     const free = canvases.find((c) => !usedIds.has(c.canvasId));
     if (free) {
-        updateInstance({ canvasId: free.canvasId });
+        bindCanvas(free.canvasId);
         return;
     }
     const st = useCanvasStore.getState();
     const newId = st.createCanvas(nextDefaultCanvasName(st.canvases));
-    updateInstance({ canvasId: newId });
+    bindCanvas(newId);
 }
 
 export function useWellCanvasBootstrap({ documentId, config, onConfigChange }: PlotCfg) {
@@ -45,6 +46,12 @@ export function useWellCanvasBootstrap({ documentId, config, onConfigChange }: P
     const canvasId = instance?.canvasId ?? null;
 
     const activeCanvas = canvasId ? store.canvases.find((c) => c.canvasId === canvasId) ?? null : null;
+
+    // Dual-writes the tab binding: live plot instance (drives this view) plus
+    // the workspace layout config (survives reload, lets tab lookup find it).
+    const bindCanvasToView = useCallback((nextCanvasId: string) => {
+        bindCanvasToWellCanvasTab(documentId, nextCanvasId);
+    }, [documentId]);
 
     useEffect(() => {
         if (!instance || !currentProjectPath) return;
@@ -65,16 +72,16 @@ export function useWellCanvasBootstrap({ documentId, config, onConfigChange }: P
                 ? latestCanvases.some((canvas) => canvas.canvasId === latestCanvasId)
                 : false;
             if (stillValid) return;
-            assignFreeCanvasOrCreateEmpty(updateInstance);
+            assignFreeCanvasOrCreateEmpty(bindCanvasToView);
         };
         void ensureCanvasBinding();
         return () => {
             cancelled = true;
         };
-    }, [currentProjectPath, documentId, instance, store.canvases, updateInstance]);
+    }, [currentProjectPath, documentId, instance, store.canvases, bindCanvasToView]);
 
     return {
-        instance, updateInstance, s, activeTheme, selectedDepths, selectionColor, currentProjectPath, activeProject,
+        instance, updateInstance, bindCanvasToView, s, activeTheme, selectedDepths, selectionColor, currentProjectPath, activeProject,
         store, nextCanvasName, engineRef, curveMetadataByWellRef, setLocalError, canvasId, activeCanvas,
     };
 }

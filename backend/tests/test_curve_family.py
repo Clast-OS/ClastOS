@@ -89,6 +89,35 @@ def test_coverage_detail_reports_only_good_depth_intervals(workflow_client):
     assert curve["pct_valid"] == 80.0
 
 
+def test_coverage_detail_splits_depth_gaps_without_sample_rate(workflow_client):
+    """No loader stamps sample_rate: the gap step must come from the data, or
+    a curve with a hole renders one spanning interval (false full coverage)."""
+    import uuid
+
+    from services.project_coverage import invalidate_coverage_intervals
+
+    invalidate_coverage_intervals()
+    conn = get_db.get_connection()
+    well_id, dataset_id, loaded_by = conn.execute(
+        "SELECT well_id, dataset_id, loaded_by FROM curves WHERE curve_name = 'GAMMA' LIMIT 1"
+    ).fetchone()
+    curve_id = str(uuid.uuid4())
+    conn.execute(
+        "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_name_original, "
+        "curve_type, unit_original, unit, depth_from, depth_to, point_count, measurement, loaded_by) "
+        "VALUES (?, ?, ?, 'RHOX', 'RHOX', 'raw', 'g/cc', 'g/cc', 1000, 1005, 4, 'bulk_density', ?)",
+        [curve_id, dataset_id, well_id, loaded_by],
+    )
+    for depth in (1000.0, 1000.5, 1001.0, 1005.0):
+        conn.execute(
+            "INSERT INTO curve_data VALUES (?, ?, ?, ?, ?, ?, 0)",
+            [curve_id, depth, depth, 2.3, 2.3, "g/cc"],
+        )
+    detail = workflow_client.get(f"/project/coverage?well_id={well_id}").json()
+    curve = next(item for item in detail["curves"] if item["curve_id"] == curve_id)
+    assert curve["valid_intervals"] == [[1000.0, 1001.0], [1005.0, 1005.0]]
+
+
 def test_coverage_endpoint_matrix_and_detail(workflow_client):
     client = workflow_client
     matrix = client.get("/project/coverage").json()

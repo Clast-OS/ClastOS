@@ -28,11 +28,13 @@ def _clean_scope(scope: dict[str, Any], summary: dict[str, Any]) -> dict[str, An
 
     The original scope output is never mutated: downstream Benchmark/Train nodes
     read blindWellIds from split_plan.blind_wells through this port instead of
-    copying them by hand, and the sample mask rides along as masked_intervals.
+    copying them by hand, the sample mask rides along as masked_intervals, and
+    Train/Benchmark drop split_plan.excluded wells from every fit.
     """
     clean = dict(scope)
     metadata = dict(clean.get("metadata") or {})
     metadata["split_plan"] = summary.get("split_plan") or {}
+    metadata["train_limits"] = summary.get("train_limits") or {}
     metadata["qc_feature_coverage"] = summary.get("feature_coverage") or []
     metadata["qc_thresholds"] = summary.get("thresholds") or {}
     clean["metadata"] = metadata

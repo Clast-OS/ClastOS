@@ -62,11 +62,21 @@ def _log_task_end(task: asyncio.Task) -> None:
         logger.error("Background task ended with error: %s", exc)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    startup_event()
-    try:
-        yield
-    finally:
-        await shutdown_event()
+    # The custom lifespan replaces Starlette's default router lifespan, so
+    # mounted sub-app lifespans never start on their own. Build a fresh MCP
+    # sub-app per entry (its session manager runs exactly once per instance)
+    # and swap it into the /mcp mount, then enter its lifespan explicitly.
+    # Re-entry happens in tests and dev reloads; production enters once.
+    fresh_mcp_app = build_mcp_http_app()
+    for route in app.routes:
+        if getattr(route, "path", None) == "/mcp" and hasattr(route, "app"):
+            route.app = fresh_mcp_app
+    async with fresh_mcp_app.router.lifespan_context(app):
+        startup_event()
+        try:
+            yield
+        finally:
+            await shutdown_event()
 app = FastAPI(title="ClastOS Backend", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
@@ -81,6 +91,13 @@ app.add_middleware(
 )
 for _router in ROUTERS:
     app.include_router(_router)
+# MCP is a mounted Starlette sub-app, not an APIRouter, so it cannot live in
+# api/registry.py ROUTERS. Read-only external-agent tools; panel untouched.
+# The import-time instance is a placeholder: lifespan swaps in a fresh build
+# per entry (see above).
+from api.mcp_server import build_mcp_http_app
+
+app.mount("/mcp", build_mcp_http_app())
 @app.get("/health")
 def health_check() -> dict[str, str]:
     return {"status": "ok"}

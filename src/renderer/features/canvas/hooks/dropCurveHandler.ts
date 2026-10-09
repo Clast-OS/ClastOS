@@ -1,5 +1,6 @@
 import type { CanvasEngine } from '../../canvas-engine/CanvasEngine';
 import type { CurveOnTrack } from '../../canvas-engine/models';
+import { computeWellTrackLayout } from '../../canvas-engine/wellTrackLayout';
 import type { CurveDragPayload } from '../../../shared/types/drag';
 import { fetchBackendJson } from '../../../lib/backendClient';
 import { useCanvasStore } from '../../../stores/canvasStore';
@@ -18,7 +19,7 @@ interface DropParams {
     dropX: number;
     curveMetadataByWellRef: React.RefObject<Record<string, CurveMetadata[]>>;
     engineRef: React.RefObject<CanvasEngine | null>;
-    activeCanvas: { canvasId: string; panels: Array<{ panelId: string; tracks: Array<{ trackId: string; trackType?: string; width: number; curves: CurveOnTrack[] }> }> } | null;
+    activeCanvas: { canvasId: string; wellSeparatorWidth?: number; panels: Array<{ panelId: string; tracks: Array<{ trackId: string; trackType?: string; width: number; curves: CurveOnTrack[] }> }> } | null;
     nextCanvasName: string;
     createCanvas: (name: string) => string;
     setActiveCanvas: (canvasId: string) => void;
@@ -66,20 +67,18 @@ export async function handleDropCurve(params: DropParams) {
     let dropTarget = engineRef.current?.getDropTargetAtX(dropX) ?? null;
     // Fallback: engine may not be synced yet; resolve target from canvas document directly.
     if (!dropTarget) {
-        const DEPTH_TRACK_WIDTH = 80;
-        let cx = DEPTH_TRACK_WIDTH;
-        outer: for (const panel of canvas.panels) {
-            for (const track of panel.tracks) {
-                if (dropX >= cx && dropX < cx + track.width) {
-                    const edgeThreshold = Math.max(8, Math.min(24, track.width * 0.12));
-                    const localX = dropX - cx;
-                    const ti = panel.tracks.findIndex((t) => t.trackId === track.trackId);
-                    if (localX <= edgeThreshold) dropTarget = { type: 'insert', panelId: panel.panelId, insertIndex: ti };
-                    else if (localX >= track.width - edgeThreshold) dropTarget = { type: 'insert', panelId: panel.panelId, insertIndex: ti + 1 };
-                    else dropTarget = { type: 'track', panelId: panel.panelId, trackId: track.trackId };
-                    break outer;
-                }
-                cx += track.width;
+        const layout = computeWellTrackLayout(canvas.panels, canvas.wellSeparatorWidth);
+        outer: for (const item of layout.items) {
+            if (dropX >= item.x && dropX < item.x + item.width) {
+                const panel = canvas.panels.find((p) => p.panelId === item.panelId);
+                const track = panel?.tracks.find((t) => t.trackId === item.trackId);
+                const edgeThreshold = Math.max(8, Math.min(24, item.width * 0.12));
+                const localX = dropX - item.x;
+                const ti = panel?.tracks.findIndex((t) => t.trackId === item.trackId) ?? -1;
+                if (localX <= edgeThreshold) dropTarget = { type: 'insert', panelId: item.panelId, insertIndex: ti };
+                else if (localX >= item.width - edgeThreshold) dropTarget = { type: 'insert', panelId: item.panelId, insertIndex: ti + 1 };
+                else if (track) dropTarget = { type: 'track', panelId: item.panelId, trackId: item.trackId };
+                break outer;
             }
         }
     }

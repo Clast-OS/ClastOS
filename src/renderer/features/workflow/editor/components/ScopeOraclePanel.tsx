@@ -8,6 +8,7 @@ import { useScopeOracleOutputsSync } from './useScopeOracleOutputsSync';
 import { useScopeOracleTargetInfo } from './useScopeOracleTargetInfo';
 import { useScopeOracleUniverseSync } from './useScopeOracleUniverseSync';
 import { useScopeOracleEffects } from './useScopeOracleEffects';
+import { buildInventoryUniverse } from './scopeInventoryUniverse';
 import { uniqueRequirements } from './scopeRequirementHints';
 import type { ScopeRequirement } from '../contracts/scopeV1';
 
@@ -17,13 +18,24 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const activeProjectId = useProjectStore((state) => state.activeProject?.project_id);
   const state = useScopeOracleConfigState({ activeProjectId, config, nodeId, workflowId });
   const { handleRequirementsChange, requirements } = state;
+  // Requirement changes go through the config-persisting handlers (not the raw
+  // state setters): the backend run spec is built from node config, so hints,
+  // restores, seeds, and clears must land there to reach execution.
   useScopeOracleEffects(workflowId, nodeId, state.requirement, state.requirements, state.handleRequirementChange, state.handleRequirementsChange, state.setUniverse, state.handleSelectionChange);
-  const { visibleCurveGroups, visibleDatasetGroups, visibleWells, readiness } = useScopeOracleSelectors(state.universe, state.selection, state.requirement);
-  const activeRequirementKey = useScopeOracleUniverseSync({ activeProjectId, requirement: state.requirement, requirements: state.requirements, setUniverse: state.setUniverse });
-  const pendingOutputs = useMemo(() => buildScopeOracleOutputs(state.universe, state.selection, state.requirement, state.requirements, readiness), [readiness, state.requirement, state.requirements, state.selection, state.universe]);
-  const { isPassing, onPass } = useScopeOracleOutputsSync({ activeRequirementKey, handleSelectionChange: state.handleSelectionChange, nodeId, pendingOutputs, selection: state.selection, universe: state.universe, workflowId });
   const { handleRestore, isConnected, targetNodeLabel } = useScopeOracleTargetInfo(nodeId, state.handleRequirementChange as ((...args: never[]) => void) & { __restoreFromHint?: () => void });
-  const wellNamesMap = useMemo(() => Object.fromEntries((state.universe?.wells || []).map((item) => [item.well_id, item.well_name])), [state.universe]);
+  // Connected with zero requirements (agnostic downstream): whole-database
+  // scope over the live project inventory. Never blocked for requirements.
+  const projectWells = useProjectStore((s) => s.wells);
+  const wholeDatabase = isConnected && !state.requirement && state.requirements.length === 0;
+  const effectiveUniverse = useMemo(
+    () => state.universe ?? (wholeDatabase ? buildInventoryUniverse(projectWells) : null),
+    [state.universe, wholeDatabase, projectWells],
+  );
+  const { visibleCurveGroups, visibleDatasetGroups, visibleWells, readiness } = useScopeOracleSelectors(effectiveUniverse, state.selection, state.requirement, state.requirements, isConnected);
+  const activeRequirementKey = useScopeOracleUniverseSync({ activeProjectId, requirement: state.requirement, requirements: state.requirements, setUniverse: state.setUniverse });
+  const pendingOutputs = useMemo(() => buildScopeOracleOutputs(effectiveUniverse, state.selection, state.requirement, state.requirements, readiness, wholeDatabase), [readiness, wholeDatabase, state.requirement, state.requirements, state.selection, effectiveUniverse]);
+  const { isPassing, onPass } = useScopeOracleOutputsSync({ activeRequirementKey, handleSelectionChange: state.handleSelectionChange, nodeId, pendingOutputs, selection: state.selection, universe: effectiveUniverse, workflowId });
+  const wellNamesMap = useMemo(() => Object.fromEntries(((effectiveUniverse)?.wells || []).map((item) => [item.well_id, item.well_name])), [effectiveUniverse]);
   const handleAddRequirement = useCallback((item: ScopeRequirement) => {
     // Manual Scope requirements (manual_override) are how agnostic downstream
     // nodes (QC Audit, ML) get their inputs: Scope defines them, nodes consume.
@@ -49,7 +61,7 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
     requirements={state.requirements}
     selection={state.selection}
     targetNodeLabel={targetNodeLabel}
-    universe={state.universe}
+    universe={effectiveUniverse}
     visibleCurveGroups={visibleCurveGroups}
     visibleDatasetGroups={visibleDatasetGroups}
     visibleWells={visibleWells}

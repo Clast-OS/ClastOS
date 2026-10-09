@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { fireEvent } from '../../../../test-utils'
 import { EntityPanel } from './EntityPanel'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -19,29 +20,57 @@ function mount(node: ReactElement) {
   return host
 }
 
-const panel = (props?: { defaultShowAll?: boolean }) => (
-  <EntityPanel
-    label="Curves"
-    rows={rows}
-    selected={[]}
-    onToggle={() => {}}
-    onSelectAll={() => {}}
-    onClearAll={() => {}}
-    matchingIds={['GR']}
-    defaultShowAll={props?.defaultShowAll}
-  />
-)
+const button = (host: Element, label: string) =>
+  [...host.querySelectorAll('button')].find((item) => item.textContent === label)
 
-describe('EntityPanel default visibility', () => {
-  it('hides non-matching rows by default', () => {
-    const host = mount(panel())
-    expect(host.textContent).toContain('GR')
-    expect(host.textContent).not.toContain('RHOB')
-  })
-
-  it('shows all rows by default when defaultShowAll is set', () => {
-    const host = mount(panel({ defaultShowAll: true }))
+describe('EntityPanel selection', () => {
+  it('always shows matching and non-matching rows', () => {
+    const host = mount(
+      <EntityPanel
+        label="Curves"
+        rows={rows}
+        selected={[]}
+        onToggle={() => {}}
+        onSelectAll={() => {}}
+        onClearAll={() => {}}
+        matchingIds={['GR']}
+      />,
+    )
     expect(host.textContent).toContain('GR')
     expect(host.textContent).toContain('RHOB')
+  })
+
+  it('All selects every row in context, not just matching rows', () => {
+    const onSelectAll = vi.fn()
+    const host = mount(
+      <EntityPanel
+        label="Curves"
+        rows={rows}
+        selected={[]}
+        onToggle={() => {}}
+        onSelectAll={onSelectAll}
+        onClearAll={() => {}}
+        matchingIds={['GR']}
+      />,
+    )
+    fireEvent.click(button(host, 'All')!)
+    expect(onSelectAll).toHaveBeenCalledWith(['GR', 'RHOB'])
+  })
+
+  it('Match selects only requirement-matching rows', () => {
+    const onSelectAll = vi.fn()
+    const host = mount(
+      <EntityPanel
+        label="Curves"
+        rows={rows}
+        selected={[]}
+        onToggle={() => {}}
+        onSelectAll={onSelectAll}
+        onClearAll={() => {}}
+        matchingIds={['GR']}
+      />,
+    )
+    fireEvent.click(button(host, 'Match')!)
+    expect(onSelectAll).toHaveBeenCalledWith(['GR'])
   })
 })

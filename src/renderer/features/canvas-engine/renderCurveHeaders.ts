@@ -1,7 +1,7 @@
 import * as PIXI from 'pixi.js';
 import { findNearestDepth } from './viewportUtils';
 import type { CurveData, RenderTrack } from './types';
-import { valueStyle, createCurveLabelStyle, createCurveMonoStyle, formatScaleValue, formatLiveValue } from './curveTrackUtils';
+import { valueStyle, createCurveLabelStyle, createCurveMonoStyle, formatScaleValue, formatLiveValue, gapThreshold } from './curveTrackUtils';
 import type { HeaderTemplateConfig } from './curveTrackUtils';
 
 export function renderCurveHeaders(
@@ -38,7 +38,9 @@ export function renderCurveHeaders(
         const maxText = new PIXI.Text(formatScaleValue(curve.scaleMax), createCurveMonoStyle(color));
         maxText.position.set(track.width - maxText.width - 10, rowTop + template.rowHeight - 9);
         headerContainer.addChild(maxText);
-        const liveValue = cursorDepth !== null && data ? data.value[findNearestDepth(data.depth, cursorDepth)] ?? null : null;
+        const nearest = cursorDepth !== null && data ? findNearestDepth(data.depth, cursorDepth, gapThreshold(data.depth) / 2) : -1;
+        const raw = nearest >= 0 ? data?.value[nearest] : null;
+        const liveValue = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
         if (template.showLiveValue && liveValue !== null && liveValue !== undefined) {
             const liveText = new PIXI.Text(`${Number.isFinite(liveValue) ? formatLiveValue(liveValue) : '-'}`, valueStyle);
             liveText.position.set(track.width - liveText.width - 10, rowTop - 1);

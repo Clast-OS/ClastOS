@@ -1,246 +1,70 @@
 ---
 # ClastOS — Codebase Map
-**Generated:** 2026-03-28
-**Updated:** 2026-05-06 (user-node endpoint overrides)
-**Status:** Snapshot — file-size guidance lives in AGENTS.md (120/200 lines), not the 80-line rule previously claimed here.
+
+**Status:** Reference map for agents and new contributors. Read
+[`START-HERE.md`](START-HERE.md) first, then jump to the section you need via
+the table of contents below.
+
+- **Product behavior and data model:** `docs/ProductBible.md` (authoritative)
+- **Agent rules:** `AGENTS.md` (authoritative)
+- **API routes:** [`docs/codemap/api-routes.md`](codemap/api-routes.md) — generated, never hand-edit
+- **Agent tools:** [`docs/TOOLS.md`](TOOLS.md) — generated, never hand-edit
+- **Tests:** [`docs/TESTS.md`](TESTS.md) — generated, never hand-edit
+
+Generated files are refreshed by `npm run docs:generate`. Path references in
+this file are validated by `npm run docs:check`, which fails the commit if any
+referenced file has moved.
+
+## Table of Contents
+
+- [Backend API Endpoints](#backend-api-endpoints)
+- [Database Tables](#database-tables)
+- [Project Browser](#project-browser)
+- [Project Access](#project-access)
+- [Frontend Stores](#frontend-stores)
+- [Agent Feature (src/renderer/features/agent/)](#agent-feature-srcrendererfeaturesagent)
+- [App Shell](#app-shell)
+- [Import Wizard](#import-wizard)
+- [Frontend Tooling](#frontend-tooling)
+- [Repo Tooling](#repo-tooling)
+- [Agent Backend (backend/agent/)](#agent-backend-backendagent)
+- [User Node Registry (backend/services/user_nodes/)](#user-node-registry-backendservicesuser_nodes)
+- [User Nodes Frontend (src/renderer/features/user-nodes/)](#user-nodes-frontend-srcrendererfeaturesuser-nodes)
+- [Project Browser (src/renderer/features/project-browser/)](#project-browser-srcrendererfeaturesproject-browser)
+- [Workflow Frontend (src/renderer/features/workflow/)](#workflow-frontend-srcrendererfeaturesworkflow)
+- [Workflow Backend Nodes (backend/workflow/nodes/)](#workflow-backend-nodes-backendworkflownodes)
+- [Workflow Plot Integration](#workflow-plot-integration)
+- [Canvas Engine (features/canvas-engine/)](#canvas-engine-featurescanvas-engine)
+- [Canvas Hooks (features/canvas/hooks/)](#canvas-hooks-featurescanvashooks)
+- [Canvas Views (src/renderer/views/)](#canvas-views-srcrendererviews)
+- [Canvas 1.0 (features/canvas-1.0/) — preview, side-by-side with classic canvas](#canvas-10-featurescanvas-10--preview-side-by-side-with-classic-canvas)
+- [Loading Feature (features/loading/)](#loading-feature-featuresloading)
+- [Import Wizard (features/import-wizard/) (NEW)](#import-wizard-featuresimport-wizard-new)
+- [Recovery Additions (2026-04-14)](#recovery-additions-2026-04-14)
+- [Shared Components (src/renderer/components/)](#shared-components-srcrenderercomponents)
+- [Petrophysics Equations (backend/petrophysics/equations/vshale/)](#petrophysics-equations-backendpetrophysicsequationsvshale)
+- [Backend Services (backend/services/)](#backend-services-backendservices)
+- [Electron Main Process (src/main/)](#electron-main-process-srcmain)
+- [Backend App/Test Harness](#backend-apptest-harness)
+- [External Agent Workspace (MCP)](#external-agent-workspace-mcp)
+- [IPC Channels](#ipc-channels)
+- [Zone System (WP1–WP12)](#zone-system-wp1wp12)
+- [Test Coverage](#test-coverage)
+- [Known Gaps](#known-gaps)
 
 ## Backend API Endpoints
-### Auth
-- GET /current-user — backend/api/auth.py:8
 
-### Canvases
-- GET /canvases — backend/api/canvases.py:41
-- GET /canvases/{canvas_id} — backend/api/canvases.py:51
-- POST /canvases — backend/api/canvases.py:61
-- PUT /canvases/{canvas_id} — backend/api/canvases.py:71
-- DELETE /canvases/{canvas_id} — backend/api/canvases.py:81
+The route table is **generated**, not hand-maintained. Regenerate with:
 
-### Curves
-- GET /curves — backend/api/curves.py:17
-- GET /curve-data/{curve_id} — backend/api/curves.py:23
-- GET /wells/{well_id}/depth-range — backend/api/curves.py:33
-- POST /curves/display-defaults — backend/api/curves.py:41
-- GET /wells/{well_id}/auto-layout — backend/api/curves.py:47
-- GET /admin/pwls-status — backend/api/curves.py:53
-- POST /admin/pwls-sync — backend/api/curves.py:60
-- PATCH /curves/{curve_id}/measurement — backend/api/curves.py:127
-- GET /measurements — backend/api/curves.py:137
-- POST /dev/set-active-project — backend/api/curves.py:196
+```bash
+cd backend && python3 scripts/generate_api_routes.py
+```
 
-### Projects
-- POST /projects/create — backend/api/projects.py:18
-- PATCH /projects/settings — backend/api/projects.py:28
-- GET /projects/discover — backend/api/projects.py:40
-- POST /projects/open — backend/api/projects.py:45
-- POST /projects/close — backend/api/projects.py:62
-- GET /projects/metadata — backend/api/projects.py:69
-- GET /projects/wells — backend/api/projects.py:74
-  - Project-browser refreshes now also return the active `project_id`, which lets renderer state repair missing/stale project ids before workflow scope requests
+- Current table: [`docs/codemap/api-routes.md`](codemap/api-routes.md) — 142 routes
+- Source of truth: `backend/api/registry.py` (`ROUTERS`)
 
-### Project Datasets
-- POST /projects/wells/{well_id}/datasets — backend/api/project_datasets.py:21
-- PATCH /projects/datasets/{dataset_id} — backend/api/project_datasets.py:35
-
-### Project Items
-- DELETE /projects/wells/{well_id} — backend/api/project_items.py:24
-- DELETE /projects/datasets/{dataset_id} — backend/api/project_items.py:40
-- DELETE /projects/curves/{curve_id} — backend/api/project_items.py:56
-- POST /admin/cleanup-empty-curves — backend/api/project_items.py:15
-
-### Project Trash
-- GET /projects/trash — backend/api/project_trash.py:12
-- POST /projects/trash/empty — backend/api/project_trash.py:20
-  - Permanently purges inactive wells/datasets/curves/data via `purge_trash` (counts + retained report); vault archive rows kept with cleared well links
-- POST /projects/trash/{item_type}/{item_id}/restore — backend/api/project_trash.py:28
-
-### Project Text Curves
-- GET /text-curve-data/{curve_id} — backend/api/project_text_curves.py:25
-- DELETE /text-curve-data/{curve_id}/{depth} — backend/api/project_text_curves.py:11
-
-### Project Entity Deletes
-- **project_entities package entrypoint** — backend/database/project_entities/__init__.py:1
-  - Split package holding the current user/project helpers plus the active dataset/curve removal implementations (the stale sibling `project_entities.py` shadow module was deleted; the legacy well-tree query now lives only in `backend/ontology/views.py`)
-- **curve_lineage.py** — backend/database/project_entities/curve_lineage.py:5
-  - Shared lineage helpers for project-item deletes: descendant detachment order is deepest-first, and dataset delete order is leaf-to-root so DuckDB self-referential `parent_curve_id` chains can be dismantled safely
-- **delete_dataset.py** — backend/database/project_entities/delete_dataset.py:7
-  - Dataset removal now deactivates the dataset after deactivating its curves leaf-to-root, avoiding DuckDB’s on-disk parent-row delete internal error while still removing the dataset from active project views
-- **delete_curve.py** — backend/database/project_entities/delete_curve.py:6
-  - Curve removal now detaches descendant lineage one row at a time, deepest-first, and marks the source curve inactive instead of deleting the row
-- **trash.py** — backend/database/project_entities/trash.py:6
-  - Lists top-level inactive wells, datasets, and curves for the project-browser Trash view without duplicating curves hidden by an inactive parent dataset/well
-- **trash_restore.py** — backend/database/project_entities/trash_restore.py:5
-  - Restores soft-deleted wells, datasets, or curves by reactivating the item and required active-tree parents
-- **trash_purge.py** — backend/database/project_entities/trash_purge.py:1
-  - Empty-Trash purge in staged commits (DuckDB parent-side FK checks ignore same-transaction child deletes; nested IN-subqueries over lineage joins crash the 1.4.x planner, so id sets are flat IN-lists); doomed curves ancestor to active curves are retained with data and reported
-- **depth_units.py** — backend/services/depth_units.py:1
-  - File-depth to project-unit conversion on LAS/DLIS commit (m/ft/in/tenth-inch/cm/mm; unknown units pass through); originals stay in `depth_original`
-- **test_project_entity_deletes.py** — backend/tests/test_project_entity_deletes.py:36
-  - Regression coverage for soft-deleting cross-dataset refs plus same-dataset lineage chains
-- **test_project_entity_file_delete.py** — backend/tests/test_project_entity_file_delete.py:10
-  - File-backed regression for workflow-result dataset deletion on a real DuckDB file, ensuring the dataset disappears from the ontology well tree without triggering DuckDB internals
-- **test_project_trash.py** — backend/tests/test_project_trash.py:11
-  - Regression coverage for Trash listing and restoring dataset/curve soft-deletes
-
-### Crossplot
-- GET /crossplot/data — backend/api/crossplot.py:30
-- GET /crossplot/mineral-lines — backend/api/crossplot.py:41
-- POST /crossplot/resolve-curve — backend/api/crossplot.py:50
-- POST /crossplot/trendline/classical — backend/api/crossplot.py:59
-- POST /crossplot/trendline/ml — backend/api/crossplot.py:70
-
-### Histogram
-- GET /histogram/data — backend/api/histogram.py:31
-
-### Loading
-- POST /load/analyze — backend/api/loading_routes.py:26
-- POST /load/commit — backend/api/loading_commit.py:43
-- GET /load/debug-lasio — backend/api/loading_routes.py:20
-
-### Vault
-- POST /vault/store — backend/api/vault.py:17
-- GET /vault/verify/{file_id} — backend/api/vault.py:30
-- GET /vault/files — backend/api/vault.py:42
-
-### Catalog (NEW)
-- GET /catalog — backend/api/catalog.py:20
-- POST /catalog/filter — backend/api/catalog.py:27
-- GET /catalog/wells/{well_id} — backend/api/catalog.py:38
-- POST /catalog/refresh — backend/api/catalog.py:48
-
-### Inventory (NEW)
-- GET /project/inventory — backend/api/inventory.py:41
-- POST /project/inventory/preview — backend/api/inventory.py:85
-- POST /resolve/columns — backend/api/inventory.py:149
-- POST /resolve/learn — backend/api/inventory.py:180
-- GET /pwls/browse — backend/api/inventory.py:203
-
-### Inventory Intents (NEW)
-- GET /intents — backend/api/intent_routes/router.py:1
-- GET /intents/vocabulary — backend/api/intent_routes/router.py:1
-- GET /intents/{intent_id} — backend/api/intent_routes/router.py:1
-- POST /intents/{intent_id}/preview — backend/api/intent_routes/router.py:1
-- POST /intents — backend/api/intent_routes/router.py:1
-- POST /intents/active — backend/api/intent_routes/router.py:1
-
-### Ontology (NEW)
-- GET /ontology/types — backend/api/ontology.py
-- GET /ontology/search — backend/api/ontology.py
-- GET /ontology/objects/{object_type}/{object_id} — backend/api/ontology.py
-- GET /ontology/links — backend/api/ontology.py
-  - Read facade over live tables: backend/ontology/registry.py, models.py,
-    objects.py, links.py, search.py, service.py, views.py; project-scoped,
-    active-only, no schema change except vault_files.project_id (below).
-    Tops/zones scoped via wells join (formation_tops has no project_id).
-  - Nested inventory view `views.inventory_wells(conn, project_id)` is the
-    canonical project-scoped well tree for agent tools, slash commands
-    (`slash_dispatch/parse/index` via `resolve_project_id`), crossplot scope
-    (`tools/crossplot_support.well_index`), and renderer `/projects/wells`.
-    The legacy `get_wells_with_datasets` (live package, stale shadow module,
-    and `project_service` re-export) was removed; its shape contract lives on
-    in test_ontology_views.py, scoping in test_slash_ontology_scope.py.
-  - Vault project scoping: `vault_files.project_id` (tables/vault_audit.py,
-    backfilled by services/migration.py on project open; linked rows take the
-    well's project, unlinked rows the sole project, ambiguous rows left NULL).
-    `vault/vault_store.py` stamps it on write. Ontology vault reads filter on
-    it directly.
-  - Agent read tools: backend/agent/tools/ontology.py
-    (`get_ontology_object`, `search_ontology_objects`, `list_ontology_links`;
-    data + chat domains). `tools/inventory.py:list_wells/list_datasets` are
-    fully cut over to the ontology view.
-
-### Agent (NEW)
-- GET /agent/providers — backend/api/agent.py:9
-- GET /agent/profiles — backend/api/agent.py:11
-- POST /agent/profiles — backend/api/agent.py:13
-- PATCH /agent/profiles/{profile_id} — backend/api/agent.py:15
-- DELETE /agent/profiles/{profile_id} — backend/api/agent.py:17
-- GET /agent/models — backend/api/agent.py:21
-- POST /agent/models — backend/api/agent.py:54
-- POST /agent/profiles/{profile_id}/connect — backend/api/agent.py:25
-- GET /agent/profiles/{profile_id}/local-server/status — backend/api/agent_routes/local_server_route.py:11
-- POST /agent/profiles/{profile_id}/local-server/start — backend/api/agent_routes/local_server_route.py:16
-- POST /agent/profiles/{profile_id}/local-server/stop — backend/api/agent_routes/local_server_route.py:26
-- POST /agent/profiles/{profile_id}/oauth/start — backend/api/agent.py:31
-- POST /agent/profiles/{profile_id}/oauth/complete — backend/api/agent.py:35
-- DELETE /agent/profiles/{profile_id}/auth — backend/api/agent.py:39
-- GET /agent/manifest — backend/api/agent.py:43
-- POST /agent/chat — backend/api/agent.py:47
-- GET /agent/threads/{thread_id} — backend/api/agent.py:54
-- GET /agent/threads/{thread_id}/events — backend/api/agent.py:61
-- POST /agent/tool-approvals/{approval_id} — backend/api/agent.py:69
-- POST /agent/tool-approvals/{approval_id}/reject — backend/api/agent.py:73
-
-### Schemas (NEW)
-- GET /schemas/{name} — backend/api/schemas_api.py:14
-- GET /schemas/ — backend/api/schemas_api.py:29
-
-### Node Contracts (NEW)
-- GET /nodes/contracts — backend/api/node_contracts.py:11
-- GET /nodes/contracts/{node_type} — backend/api/node_contracts.py:23
-
-### Scope Resolution (NEW)
-- POST /scope/resolve — backend/api/scope.py:11
-  - minimal M1 resolver for well/dataset/curve/zone filtering against live project tables
-- **scope_oracle.py** — backend/services/scope_oracle.py:6
-  - Builds the oracle universe for agent/workflow scope selection; now parameterizes queries by `project_id` so “all wells” stays inside the active project
-- **workflow_scope_oracle_selection.py** — backend/services/workflow_scope_oracle_selection.py:8
-  - Builds workflow Scope contracts from single `requirement` or multi `requirements[]` configs and annotates resolved rows with requirement metadata
-- **workflow_scope_oracle_query.py** — backend/services/workflow_scope_oracle_query.py:8
-  - Query helper for workflow Scope oracle selections; emits canonical alias/PWLS measurements plus dataset type for downstream user-node binding
-- **curve_requirement_sql.py** — backend/services/curve_requirement_sql.py:4
-  - Shared alias/PWLS-backed SQL expressions for canonical measurement and mnemonic matching used by the scope oracle and workflow scope node
-- **test_scope_oracle_service.py** — backend/tests/test_scope_oracle_service.py:78
-  - Covers alias-derived `gamma_ray` matching for curves with null `measurement`, plus project-scoped filtering
-
-### Workflow Runner (NEW)
-- GET /workflow/manifest — backend/api/workflow_runner.py:10
-- POST /workflow/run — backend/api/workflow_runner.py:15
-- GET /workflow/run/{run_id} — backend/api/workflow_runner.py:25
-- GET /schemas/ — backend/api/schemas_api.py:29
-
-### Workflow Nodes (native)
-- `scope`, `vshale`, `ml_pca`, `ml_cluster_analysis` — backend/workflow/nodes/{scope,vshale,ml}.py
-- `ml_train_regressor` — backend/workflow/nodes/regressor.py
-  - Trains an ExtraTrees/RandomForest regressor on scoped features for any target measurement; blind-well holdout, `model` + `run_summary` outputs (estimator travels as JSON-safe base64 joblib)
-- `ml_predict` — backend/workflow/nodes/regressor.py
-  - Applies a `ml_train_regressor` model bundle to any scope; writes versioned `<TARGET>_PRED` curves via `save_curve_output`
-- Regressor orchestration — backend/services/workflow_regressor.py (scope→matrix→fit/score via services/workflow_ml alignment)
-- Pure regressor science — backend/petrophysics/prediction/regressor.py (fit/predict/metrics/serialize, no DB/FastAPI)
-- Frontend registrations — src/renderer/features/workflow/editor/nodes/regressor.ts (explicit NODE_REGISTRY entry in editor/nodes/index.ts)
-
-### User Nodes (NEW)
-- GET /user-nodes — backend/api/user_nodes.py:7
-  - Lists global and active-project `.node.json` contracts, with project nodes overriding global nodes by ID
-- GET /user-nodes/{node_id} — backend/api/user_nodes.py:22
-  - Returns one normalized user-node contract with validation errors, code hash, and Agent visibility status
-- POST /user-nodes/{node_id}/run — backend/api/user_nodes.py:30
-  - Dry-runs one active valid user node in an isolated subprocess, returning typed-dict outputs or traceback without writing to DuckDB
-- POST /user-nodes/{node_id}/run-and-persist — backend/api/user_nodes.py:45
-  - Runs one active valid user node, validates outputs, then persists eligible Curve outputs through workflow outputConfig
-- POST /user-nodes/project-contracts — backend/api/user_nodes.py:27
-  - Saves a project-scoped `.node.json` contract into active project `UserNodes/{id}/`, then returns the normalized registry record
-
-### Zones — Datasets (NEW)
-- POST /zones/datasets — backend/api/zones_datasets.py:17
-- GET /zones/datasets?well_id=X — backend/api/zones_datasets.py:27
-- GET /zones/datasets/{dataset_id} — backend/api/zones_datasets.py:35
-- PATCH /zones/datasets/{dataset_id} — backend/api/zones_datasets.py:45
-- DELETE /zones/datasets/{dataset_id} — backend/api/zones_datasets.py:55
-
-### Zones — Edit (NEW)
-- POST /zones/datasets/{dataset_id}/edit — backend/api/zones_edit.py:14
-- POST /zones/datasets/{dataset_id}/undo — backend/api/zones_edit.py:28
-- GET /zones/datasets/{dataset_id}/journal — backend/api/zones_edit.py:40
-
-### Formation Tops (Compat)
-- GET /formation-tops — backend/api/formation_tops_compat.py:14
-- POST /formation-tops — backend/api/formation_tops_compat.py:22
-
-### Import Wizard (NEW)
-- POST /import/fingerprint — backend/api/import_commit.py:298
-- POST /import/parse-xlsx — backend/api/import_commit.py:335
-- POST /import/validate — backend/api/import_commit.py:385
-- POST /import/commit — backend/api/import_commit.py:404
+To add a route, add the router to `ROUTERS` and re-run the generator. Never
+edit the generated table by hand.
 
 ## Database Tables
 Tables split into `backend/database/tables/`:
@@ -267,7 +91,7 @@ Tables split into `backend/database/tables/`:
 - Import wizard tables — backend/database/tables/tables_import_wizard.py
   - `rca_basic_properties`, `scal_relative_permeability`, `scal_curve_data`, sidecars, `correction_log`, `file_fingerprints`
 - Session tables — backend/database/tables/tables_sessions.py
-- Workflow runner tables — backend/database/tables/wf_runner.py
+- Workflow runner tables — backend/database/tables/workflow_runs.py
 - Display tables — backend/database/tables/tables_display.py
 
 ## Project Browser
@@ -399,6 +223,8 @@ Tables split into `backend/database/tables/`:
   - Repo-root pyenv pin now matches `backend/.python-version` (`3.11.9`) so root-level `python` commands use the same interpreter as backend commands during the PydanticAI migration
 
 ## Agent Backend (backend/agent/)
+- **prompt_rules.py** — backend/agent/prompt_rules.py:1
+  - `DOMAIN_INSTRUCTIONS` keyed by the same domain names as `get_tools_for_domain`, plus the shared `SYSTEM_PROMPT`/`BASE_PROMPT` text. This is the file to edit when changing agent tone or per-domain routing rules; `system_prompt.py` layers the SOP-first routing on top
 - **system_prompt.py** — backend/agent/system_prompt.py:1
   - Shared SOP-first prompt for the live PydanticAI runtime; routes all petrophysical computation through SOP/user-node native nodes via `preview_sop_plan`/`execute_sop_plan` and removes direct-calculation language from the default prompt
 - **deps.py** — backend/agent/deps.py:6
@@ -479,7 +305,7 @@ Tables split into `backend/database/tables/`:
   - Also stores staged document evidence (`inventory_document_candidates`) and persisted briefings (`inventory_briefings`)
 - **services/osdu_reference_data.py** — backend/services/osdu_reference_data.py:1
   - Explicit pinned OSDU M27/v0.30.0 manifest download, checksum, reference-value import, and reviewed PWLS-to-OSDU main-family crosswalk seeding
-- **scripts/sync_osdu_reference_data.py** — backend/scripts/sync_osdu_reference_data.py:1
+- **backend/scripts/sync_osdu_reference_data.py** — backend/scripts/sync_osdu_reference_data.py:1
   - Explicit project-database sync command; supports template-only import or namespace instantiation
 - **database/seed_pwls/measurement_pwls_seed.py** — internal ClastOS measurement vocabulary, each row mapping a ClastOS `internal_code` to a PWLS property and canonical unit; the resolver's PWLS bridge makes every mnemonic whose PWLS property matches resolve to that measurement. Extended with unambiguous PWLS-backed borehole quantities absent from ClastOS (count rate, array conductivity, EM phase shift, phase-shift resistivity, neutron capture cross-section, water holdup, penetration rate, hole deviation). QC/flag/generic properties are intentionally excluded
 - **database/seed_pwls/reviewed_aliases.py** — reviewed PWLS property-to-ClastOS mappings closing property-level gaps (caliper/photoelectric/density/shale/resistivity/temperature families); no raw mnemonic aliases are invented
@@ -666,29 +492,36 @@ Tables split into `backend/database/tables/`:
 - **hooks/useProjectBrowserEffects.ts** — browser side effects
 - **shared/types/drag.ts** — drag MIME contracts for wells, datasets, curves, zones, and canvas documents
 
-## Workflow Foundation (src/renderer/workflow/)
-### Core Types & Runtime
-- **types.ts** — core workflow contracts
-- **runtimeTypes.ts** — runtime value types
-- **runtimeError.ts** — execution error types
-- **runtimeValueCasts.ts** — value casting utilities
-- **runWorkflowNode.ts** — single-node execution dispatcher
-- **runWorkflow.ts** — sends backend-runnable workflow specs, including `user_node:{id}`, `ml_pca`, and `ml_cluster_analysis` nodes, to `/workflow/run`; now triggers persisted-curve project/canvas refresh via `workflowPersistRefresh.ts` after successful reruns and launches renderer-side Crossplot view nodes after their scoped parents complete
-- **runWorkflowUserNode.test.ts** — coverage that renderer workflow runs include `user_node:{id}` specs
-- **runWorkflowPersistRefresh.test.ts** — jsdom regression proving workflow reruns remap plotted overwritten curves before the refresh event fan-out
-- **workflowRunnerClient.ts** — HTTP client for workflow runner
-- **workflowSpecAdapter.ts** — React Flow to WorkflowSpec adapter
-- **workflowCurveCache.ts** — curve caching for node config
-- **curveAliasTokens.ts** — alias token parsing
-- **scopeText.ts** — scope query text serialization
-- **resolveIntervalRange.ts** — MD interval resolution
-- **resolveScopeWells.ts** — well selector resolution
+## Workflow Frontend (src/renderer/features/workflow/)
+
+The old flat `src/renderer/workflow/` layout is gone. Four subdirectories own
+the feature; there are no loose top-level modules.
+
+| Directory | Files | Owns |
+| --- | --- | --- |
+| `store/` | 14 | Zustand graph state, split into `create*Actions` slices plus `types.ts`, `graph.ts`, `normalize.ts`, `persistConfig.ts` |
+| `editor/` | 136 | React Flow canvas, node runtime, run/refresh pipeline, scope resolution |
+| `nodes/` | 12 | Node definitions and contracts, discovered via `import.meta.glob` |
+| `panels/` | 10 | Node property panels (Vshale, Scope, crossplot, user-node routing) |
+
+### Key Modules
+- **editor/runWorkflow.ts** — sends backend-runnable workflow specs (including `user_node:{id}`, `ml_pca`, `ml_cluster_analysis`) to `/workflow/run`, then triggers persisted-curve project/canvas refresh via `workflowPersistRefresh.ts` and launches renderer-side Crossplot view nodes after their scoped parents complete
+- **editor/workflowRunnerClient.ts** — HTTP client for the workflow runner
+- **editor/workflowSpecAdapter.ts** — React Flow graph to `WorkflowSpec` adapter
+- **editor/runUserNodeFromScope.ts** — user-node execution from a connected Scope node
+- **store/index.ts** — store barrel; consumers import selectors from here
 
 ## Workflow Backend Nodes (backend/workflow/nodes/)
 - **scope.py** — backend/workflow/nodes/scope.py:12
   - Oracle-backed scope execution now supports single `requirement` and multi `requirements[]` configs while keeping the legacy query fallback active
 - **ml.py** — backend/workflow/nodes/ml.py
   - Backend workflow adapters for Principal Component Analysis and Cluster Analysis; both consume Scope Oracle feature rows and emit curve/model/summary outputs
+- **qc.py** — backend/workflow/nodes/qc.py
+  - QC Audit node (`ml_qc_audit`); consumes `scope:scope`, emits `summary:run_summary` plus `clean_scope:scope` (filtered scope copy carrying `split_plan{train_wells, blind_wells, excluded, masked_intervals}` + QC coverage/thresholds in metadata)
+- **benchmark.py** — backend/workflow/nodes/benchmark.py
+  - Model Benchmark node (`ml_model_benchmark`); consumes `scope:scope` (QC `clean_scope` when wired), emits ranked `summary:run_summary` computed over train wells only with QC-wins coverage ruling
+- **regressor.py** — backend/workflow/nodes/regressor.py
+  - Train node (`ml_train_regressor`) consumes `scope:scope` + optional `benchmark:run_summary` (inherits `best_algorithm` when algorithm unset) and inherits blind wells from the QC split plan; Predict node (`ml_predict`) consumes `scope` + `model`
 - **user_node.py** — dynamic backend workflow node for `user_node:{id}`; accepts one `scope` input and executes a verified user-node contract
 - **resolveScopedCurveDecision.ts** — curve binding strategy
 - **selectScopeDatasets.ts** — dataset selection helper
@@ -709,6 +542,9 @@ Tables split into `backend/database/tables/`:
 - **nodes/types.ts** — node type definitions
 - **nodes/vshale.ts** — Vshale (alias-based)
 - **nodes/machineLearning.ts** — Machine Learning workflow registrations for PCA and Cluster Analysis with configurable Scope Oracle feature lists and algorithm parameters
+- **nodes/diagnostics.ts** — QC Audit (`ml_qc_audit`, emits `clean_scope:scope`) and Model Benchmark (`ml_model_benchmark`, train-wells-only hint) registrations
+- **nodes/regressor.ts** — Train Regressor (optional `benchmark:run_summary` input, Benchmark-inherit algorithm option, QC split-plan blind wells) and Predict registrations
+- **components/resolveQcSplitPlan.ts** — walks upstream `clean_scope` wires to surface the QC split plan for the Train panel (read-only inherited blinds + manual override)
 - **nodes/scope.ts** — Scope Oracle node with `Wells` and `Scope (v1)` outputs
 - **nodes/crossplot.ts** — Plot-category Crossplot launcher node with explicit X/Y curve inputs; seeds the existing Crossplot workspace from connected axes, its own outputs, or inherited parent scope
 - **nodes/pickett.ts** — Plot-category Pickett Plot launcher node duplicated from Crossplot with R_t/porosity inputs, log-log defaults, auto-scaled porosity limits, and Archie water-saturation line defaults
@@ -773,18 +609,17 @@ Tables split into `backend/database/tables/`:
 - **resolveAutoBindings.ts** — project-browser curve matching helper for node input auto-binding
 
 ## Workflow Plot Integration
-- **Workflow plot registration** — src/renderer/plots/workflow/index.ts:6
-- **Workflow properties panel** — src/renderer/plots/workflow/WorkflowProperties.tsx:1, now routes selected workflow nodes through `WorkflowNodeProperties` so custom Scope/Vshale panels render
-- **Workflow properties tabs** — src/renderer/plots/workflow/WorkflowPropertiesTabs.tsx:6
-- **Workflow node properties** — src/renderer/plots/workflow/WorkflowNodeProperties.tsx, routes user nodes to the generic contract-driven Models/Config panel
-- **Workflow node hints** — src/renderer/plots/workflow/WorkflowNodeHints.tsx:7
-- **Workflow scope preview** — src/renderer/plots/workflow/WorkflowScopePreview.tsx:11
-- **Workflow well multi-field** — src/renderer/plots/workflow/WorkflowWellMultiField.tsx
-- **Workflow node config field** — src/renderer/plots/workflow/WorkflowNodeConfigField.tsx:8
-- **Workflow binding section** — src/renderer/plots/workflow/WorkflowBindingSection.tsx:8
-- **Workflow output config section** — src/renderer/plots/workflow/WorkflowOutputConfigSection.tsx:8
+- **Workflow plot registration** — src/renderer/features/workflow/panels/index.ts
+- **Workflow properties panel** — src/renderer/features/workflow/panels/WorkflowProperties.tsx:1, now routes selected workflow nodes through `WorkflowNodeProperties` so custom Scope/Vshale panels render
+- **Workflow properties tabs** — src/renderer/features/workflow/panels/WorkflowPropertiesTabs.tsx:6
+- **Workflow node properties** — src/renderer/features/workflow/panels/WorkflowNodeProperties.tsx, routes user nodes to the generic contract-driven Models/Config panel
+- **Workflow node hints** — src/renderer/features/workflow/panels/WorkflowNodeHints.tsx:7
+- **Workflow scope preview** — src/renderer/features/workflow/panels/WorkflowScopePreview.tsx:11
+- **Workflow node config field** — src/renderer/features/workflow/panels/WorkflowNodeConfigField.tsx:8
+- **Workflow binding section** — src/renderer/features/workflow/panels/WorkflowBindingSection.tsx:8
+- **Workflow output config section** — src/renderer/features/workflow/panels/WorkflowOutputConfigSection.tsx:8
 - **Workflow graph view** — src/renderer/views/WorkflowView.tsx:38
-- **Plot registry helpers** — src/renderer/plots/index.tsx:20 (`getPlotsByGroup` excludes `workflow` from Plot menus), src/renderer/plots/index.tsx:29 (`getWorkflowNodes`)
+- **Plot registry helpers** — src/renderer/features/index.ts:24 (`getPlotsByGroup` excludes `workflow` from Plot menus), src/renderer/features/index.ts:33 (`getWorkflowNodes`)
 - **Data Coverage pane** — src/renderer/features/data-coverage/plotRegistration.ts:1; per-well vertical SVG coverage view with curve depth bars, valid-sample opacity, formation-top intervals, and reported log range; opened from the Project Browser Coverage node
 - **DataCoveragePlot.tsx** — fetches `/project/coverage` plus formation tops, bounds the max-to-min depth axis to all active well datasets, and renders the reference-style depth strip, stratigraphy column, curve tracks, dotted log coverage, and validity legend
 - **DataCoverageProperties.tsx** — per-well coverage pane properties summary
@@ -891,7 +726,7 @@ Tables split into `backend/database/tables/`:
 - **components/ColumnMappingGrid.tsx** — column-to-measurement mapping grid with approve/skip actions
 
 ## Recovery Additions (2026-04-14)
-- **backend/database/seed_pwls.py** — PWLS seeding that prefers repo-root `PWLS/` bundle, falls back to legacy `backend/database/data/`, then to a built-in minimal subset
+- **backend/database/seed_pwls/__init__.py** — PWLS seeding that prefers repo-root `PWLS/` bundle, falls back to legacy `backend/database/data/`, then to a built-in minimal subset
 - **backend/database/tables/tables_catalog.py** — Layer 0 catalog table creation plus legacy-column migration/backfill for recovered PWLS tables
 - **backend/services/measurement_resolver.py** — column-to-measurement resolver cascade: exact alias → normalized alias → PWLS bridge → token guess → synthetic-prefix strip (LFP_DT → DT, unit-gated) → description+unit match (phrase-match a human channel description, with slowness disambiguation and vendor synonyms, gated by a QC/tool blocklist and a unit-family check) → native PWLS identity (a real PWLS property with no curated code becomes a native ClastOS measurement keyed by the property slug; curated codes always win) → unresolved
   - **Reviewed alias outranks a seed row.** One mnemonic can carry several PWLS properties across vendors, and vendor `company_code` order is arbitrary. NPHI is both a generic `porosity` and a specific `thermal neutron porosity`; the generic one sorted first and neutron logs were being handed the vague `porosity` code. A candidate whose PWLS property carries an approved `semantic_alias_reviews` row is now promoted over one that only has a `measurement_pwls_map` seed row, so NPHI/NPHU/TPHI resolve to `neutron_porosity` per ProductBible:1860. Mnemonics with no reviewed candidate keep the row they always got
@@ -904,7 +739,7 @@ Tables split into `backend/database/tables/`:
 - **backend/services/well_inventory.py** — comprehensive per-well archive inventory: data categories (from the archive's directory taxonomy), resolved curve count/list, acquiring tools, evidence-based special-log detection, core/tops availability, documents/tables, depth coverage, and quality gaps. Data-bearing wells are the primary view; interpretation/document material is grouped into a clearly-labeled `analysis_queue` (available for optional PDF analysis and typed-record import) instead of being presented as loadable wells
 - **backend/services/facies_tops.py** — reads the machine-readable interpretation workbooks (`05.PETROPHYSICAL INTERPRETATION/*Facies*.xlsx`) into per-well depth-bounded facies/lithology intervals; the distinct interval boundaries are the depositional/lithologic tops. Surfaced as *available* typed interval data (staged, never committed), unlike the narrative+figure biostrat/formation-pressure PDFs which yield almost no structured tops
 - **backend/services/dataset_validation.py** — range validation using `curve_health_defaults`
-- **PWLS/** — checked-in PWLS vendor bundle (`companies.json`, `tools.json`, `curves.json`, `curvesByTool.json`, `properties.json`, `loggingMethods.json`, `toolClasses.json`) used by `backend/database/seed_pwls.py`
+- **PWLS/** — checked-in PWLS vendor bundle (`companies.json`, `tools.json`, `curves.json`, `curvesByTool.json`, `properties.json`, `loggingMethods.json`, `toolClasses.json`) used by `backend/database/seed_pwls/__init__.py`
 - **backend/tests/test_catalog_table_migrations.py** — regression coverage for upgrading older PWLS catalog table shapes
 - **backend/loaders/las_header_parser.py** — LAS mnemonic fallback into `measurement_resolver`
 - **src/renderer/features/app/components/MainLayout.tsx** — alternate shell path; mounts `ImportWizardPanel` and `AgentPanel`, but the current app entry does not route through it
@@ -976,6 +811,26 @@ Tables split into `backend/database/tables/`:
 - **backend/tests/conftest.py** — shared backend fixtures; `las_parser_db` is no longer `autouse`, curves/crossplot seeds now use `lightweight=True`, and read-only curves/crossplot clients are reused at module scope to reduce repeated project/bootstrap cost
 - **backend/tests/test_main_startup.py** — regression coverage for disabling background startup tasks in tests
 
+## External Agent Workspace (MCP)
+
+Read-only terminal access to the live app for off-the-shelf harnesses (Pi CLI).
+The in-app chat panel stays primary; writes and approvals stay in-app.
+Setup and user guide: [`docs/external-agent-workspace.md`](external-agent-workspace.md).
+
+- **backend/api/mcp_server.py** — FastMCP server with 8 tools (6 read-only: `get_open_project`, `get_canvas_context`, `list_wells`, `search_objects`, `get_object_details`, `list_links`; plus `propose_change` and `check_proposal` for the proposal queue); project scoping via `backend/ontology/` `resolve_project_id`; plain-English `{"error"}` failures. Stateless HTTP + JSON responses, loopback-only DNS-rebinding hosts. Built fresh per lifespan entry (`build_mcp_http_app`) because the session manager runs once per instance.
+- **backend/api/proposals.py** — proposal queue routes (`POST /proposals`, `GET /proposals/pending`, `GET /proposals/{id}`, `POST /proposals/{id}/decision`); registered in `api/registry.py`. Validation errors → 422 with plain English.
+- **backend/services/proposals.py** — proposal storage, validation, and accept-apply: zone proposals replay one canvas-style zone creation per interval (split/merge/rename ops) into a new `zonation` dataset; creations and decisions audit-logged (`agent_action` true on propose, false on decide).
+- **backend/database/tables/proposals/** — `agent_proposals` table (well-scoped, no `project_id`, like zone datasets); wired into `init_schema` so new and existing project DBs gain it on open.
+- **src/renderer/features/agent/proposals/** — proposal queue client: `proposalsApi.ts`, Zustand `useProposalStore.ts` (5s polling while a project is open), `ProposalDecisionCard.tsx` (accept/reject/modify with inline interval editing, floating card), `openProposalWell.ts`, `applyAcceptedProposal.ts` (shows the applied dataset via `syncZoneDatasetToCanvas`).
+- **src/renderer/features/canvas/zones/ProposalZonesOverlay.tsx** — pending zone proposals as purple DOM bands on matching zones tracks (reuses `zoneViewMath`); composed into the zones overlay by `useCanvasZones.tsx`, which also starts proposal polling.
+- **backend/main.py** — mounts the server at `/mcp` (a Starlette sub-app, not an APIRouter, so it cannot live in `api/registry.py`); lifespan swaps in a fresh build and enters its lifespan explicitly (the custom `lifespan=` replaces Starlette's default router lifespan).
+- **backend/mcp_bridge.py** — stdio↔HTTP relay so pi's static `mcp.json` reaches the per-launch port; resolves `~/.clastos/backend.port`, verifies `/health`, forwards tools/list + tools/call only.
+- **src/main/backendPortFile.ts** — writes/removes `~/.clastos/backend.port` (`{port, pid, startedAt}`); wired into `backendManagerStart.ts` (after ready, covers restarts) and `backendManager.ts` stop.
+- **src/main/backendPortUtils.ts** — `preferredBackendPort()` reads `CLASTOS_PORT` (1–65535, else ignored with a warning); `backendManager.start()` passes it through so static-URL clients get a pinned backend, with random-port fallback.
+- **backend/tests/test_mcp_server.py** — protocol + tool coverage against a real two-well project, incl. live-snapshot grounding, no-project plain-English errors, and the propose→wait→verdict loop.
+- **backend/tests/test_mcp_bridge.py** — port-file resolution and health-gate units.
+- **backend/tests/test_proposals.py** — propose/list/decide/apply coverage: validation, accept writes a named zone dataset with exact intervals, double-decide rejected, modify-accept path.
+
 ## IPC Channels
 - get-backend-port
 - dialog:openFolder
@@ -986,7 +841,7 @@ Tables split into `backend/database/tables/`:
 ### Backend — Zone DB Tables
 - **zone_datasets** — zone dataset registry per well (id, well_id, name, kind, envelope_top/base_md)
 - **zone_slots** — partitioned depth intervals (id, dataset_id, parent_slot_id, ord, top/base_md, zone_name, color)
-- Tables: backend/database/tables/zone_datasets.py, zone_slots.py, zone_journal.py
+- Tables: backend/database/tables/zones/table_zone_datasets.py, zone_slots.py, zone_journal.py
 
 ### Backend — Zone API
 - POST /zones/datasets — create dataset (api/zones_dataset.py)
@@ -1003,19 +858,19 @@ Tables split into `backend/database/tables/`:
 - GET /schemas/{name}, GET /schemas/ — serve JSON Schema files (api/schemas_api.py)
 
 ### Backend — Zone Services
-- backend/services/zones/: 22 files — apply_ops, apply_strategies, apply_to_wells, apply_well_writer, db_loader, delete_slot, errors, op_*, ops_*, sibling_group, tops_init, undo_redo, validation, zone_dataset_naming
+- backend/services/zones/: 22 files — apply_ops, apply_strategies, apply_to_wells, apply_well_writer, db_loader, errors, op_*, ops_*, sibling_group, tops_init, undo_redo, validation, zone_dataset_naming
 - backend/services/catalog/: well_catalog.py, predicates.py
-- backend/services/curve_aliases.py — PWLS alias resolution
+- backend/database/seed_pwls/seed_curve_aliases.py — PWLS alias seeding; live resolution in backend/services/measurement_resolver.py
 - backend/services/dataset_validation.py — dataset validation rules
 - backend/services/measurement_resolver.py — column-to-measurement resolution
 - backend/services/unit_conversion.py — unit conversion utilities
-- backend/services/project_datasets.py — project dataset CRUD
-- backend/services/project_browser_zones.py — zone data for browser tree
+- backend/api/project_items.py — project dataset CRUD
+- backend/ontology/views.py — zone data for the browser well tree
 - backend/services/workflow_curve_output/ — save workflow curves; overwrite saves now return replacement ids so the renderer can retarget plotted curves on rerun, including duplicate retired ids
-- backend/services/workflow_curve_series.py — curve series assembly
-- backend/services/workflow_output_dataset.py — workflow output datasets
-- backend/services/workflow_vshale_multi.py — multi-well Vshale
-- backend/services/workflow_vshale_service.py — Vshale linear service
+- backend/services/workflow_curve_output/lineage.py — curve series assembly
+- backend/services/workflow_curve_output/dataset.py — workflow output datasets
+- backend/services/workflow_vshale/scope_rows.py — multi-well Vshale
+- backend/services/workflow_vshale.py — Vshale linear service
 
 ### Backend — Workflow Engine (backend/workflow/)
 - **spec.py** — `WorkflowSpec`, `NodeSpec`, `EdgeSpec`, `OutputConfigSpec`
@@ -1053,16 +908,15 @@ Tables split into `backend/database/tables/`:
 - **Zones dock tab**: src/renderer/features/wellCanvas/ZoneCreator/ZonesTabPanel.tsx:9
 - **Dataset create dialog**: src/renderer/features/wellCanvas/ZoneCreator/ZoneDatasetCreateDialog.tsx:8
 - **Slot editor**: src/renderer/features/wellCanvas/ZoneCreator/ZoneSlotList.tsx:10, ZoneSlotRow.tsx, ZoneColorPicker.tsx, useLinkedBoundaries.ts
-- **Canvas envelope helper**: src/renderer/features/wellCanvas/ZoneCreator/useZoneCanvasEnvelope.ts
 - **Creation mode ops**: src/renderer/features/wellCanvas/ZoneCreator/useZoneCreationMode.ts:7
 - **Auto-naming helper**: src/renderer/features/wellCanvas/ZoneCreator/nextZonationName.ts:9, nextZonationName.test.ts
-- **Track+dataset bootstrap for right-click Create Zones**: src/renderer/features/wellCanvas/ZoneCreator/startZoneCreation.ts:17
+- **Track+dataset bootstrap for right-click Create Zones**: src/renderer/views/zoneCreationMouse.ts
 - **Auto-color palette shuffle**: src/renderer/features/wellCanvas/ZoneCreator/partitionSlots.ts:13
 - **Zone Creator Panel files**: ZoneCreatorPanel.tsx, ZoneCreatorWellPicker.tsx, ZoneCreatorDatasetPicker.tsx, ZoneCreatorSlotInspector.tsx, zoneCreatorStore.ts
 
 ### Frontend — Zonation Dataset Canvas Flow (2026-04-10)
 - **Dataset drag/drop**: src/renderer/features/canvas/hooks/dropDatasetHandler.ts:17
-- **Zones track properties**: src/renderer/features/canvas-engine/ZonesTrackPropertiesSection.tsx:7
+- **Zones track properties**: src/renderer/features/canvas-engine/ZoneCreationSection.tsx
 - **Dataset properties editor**: src/renderer/features/canvas-engine/DatasetInspectorCard.tsx:10 (`unassigned` + `zonation` type switching)
 - **Create-zones session wiring**: src/renderer/views/useWellCanvasSession.ts:26
 - **Canvas context-menu suppression**: src/renderer/views/CanvasContextMenu.tsx:11, src/renderer/views/CanvasContextMenu.test.tsx:1
@@ -1079,12 +933,12 @@ Tables split into `backend/database/tables/`:
   - Zone creation now shows `Fill Gaps`, `Keep Gaps`, and `Cancel` only after the exit prompt is armed; `Cancel` hides the prompt and keeps zone creation mode active
 
 ### Backend — Empty Dataset Flow (2026-04-10)
-- **Empty dataset creation defaults to `unassigned`**: backend/services/project_datasets.py:12
+- **Empty dataset creation defaults to `unassigned`**: backend/api/project_items.py
 
 ### Project Browser — Zone Tree (2026-04-10)
-- **Zone datasets in well tree payload**: backend/services/project_browser_zones.py:7, backend/database/project_entities.py:26
-- **Delete single zone from browser**: backend/api/zones_edit.py:48, backend/services/zones/delete_slot.py:9
-- **Zone tree node UI**: src/renderer/features/project-browser/components/ZoneNode.tsx:15
+- **Zone datasets in well tree payload**: backend/ontology/views.py:115
+- **Delete single zone from browser**: backend/api/zones_edit.py:48, backend/services/zones/zone_crud.py:79
+- **Zone tree node UI**: backend/ontology/views.py:115
 - **Browser types include dataset `source` + `zones`**: src/renderer/features/project-browser/types.ts:32
 - **Zone dataset/zone browser selection syncs Zone Creator**: src/renderer/features/project-browser/hooks/useProjectBrowserInspectActions.ts:48
 - **Zone delete actions in browser menu**: src/renderer/features/project-browser/components/ProjectContextMenu.tsx:91, src/renderer/features/project-browser/hooks/useProjectBrowserDeleteActions.ts:10
@@ -1096,76 +950,15 @@ Tables split into `backend/database/tables/`:
 - **Auto-attach**: workflow/autoAttachScope.ts — adds Scope node when compute node is dropped on empty canvas
 
 ## Test Coverage
-### Backend tests
-- **test_auth.py** — test_api_current_user
-- **test_canvases_api_crud.py** — CRUD operations
-- **test_canvases_api_sanitization.py** — Stale reference cleanup
-- **test_crossplot_data_single_well.py** — Single well queries
-- **test_crossplot_data_multi_well.py** — Multi-well queries
-- **test_crossplot_filters.py** — Filter evaluation
-- **test_crossplot_trendlines_classical.py** — Classical trendlines
-- **test_crossplot_trendlines_ml.py** — ML trendlines
-- **test_curves_api_admin.py** — Admin endpoints
-- **test_curves_api_data.py** — Curve data queries
-- **test_curves_api_dev.py** — Dev endpoints
-- **test_curves_api_metadata.py** — Metadata endpoints
-- **test_multi_well_trendline.py** — Multi-well trendline filtering
-- **test_las_parser_basic.py** — Basic LAS parsing
-- **test_las_parser_edge_cases.py** — Edge cases
-- **test_project_creation.py** — Project creation
-- **test_schema.py** — Schema initialization
-- **test_vault.py** — Vault operations
-- **test_workflow_runner.py** — workflow manifest/run/scope integration, including manual GR endpoint and row-override Vshale coverage
-- **test_measurement_resolver.py** — Column-to-measurement resolution
-- **test_measurement_resolver_identity.py** — Neutron porosity carries `neutron_porosity`; core/lab and interpreted total porosity stay `porosity`; a different porosity code is never substituted; resolution is byte-identical across repeated reads
-- **test_unit_conversion_validation.py** — Unit conversion validation
-- **test_zones_*.py** — Zone CRUD, invariants, edit-ops, from-tops, apply-to-wells
-- **test_catalog.py** — Project catalog
 
-### Frontend tests
-- **features/canvas-engine/__tests__/publicApi.test.ts** — Canvas engine API
-- **features/crossplot/__tests__/publicApi.test.ts** — Crossplot API
-- **features/project-browser/__tests__/dragStart.test.tsx** — Drag-and-drop
-- **shared/__tests__/events.test.ts** — Event bus
-- **shared/__tests__/selectionStore.test.ts** — Selection store
-- **stores/workflowStore.test.ts** — Workflow defaults, ordering, sizing
-- **views/WorkflowView.test.tsx** — Workflow view render
-- **features/workflow/editor/connectionValidator.test.ts** — Connection validation
-- **workflow/nodes/index.test.ts** — Node registry
-- **workflow/buildScopePreview.test.ts** — Scope preview
-- **workflow/formatWorkflowConnection.test.ts** — Connection formatting
-- **features/canvas/hooks/fetchDropCurveMetadata.test.ts** — Drop curve metadata
+The test inventory is **generated**. See [`docs/TESTS.md`](TESTS.md) for all
+331 test files grouped by area, plus the canonical run commands. Regenerate
+with `npm run docs:generate`.
+
+Tests live beside the code they cover: `backend/tests/test_*.py` for the
+backend, `src/**/*.test.ts(x)` for the renderer.
 
 ## Known Gaps
 - Formation Tops Editing UI
 - DLIS parser (LAS only currently)
 - Import Wizard: unit conversion on import, cross-row validation
-
-## File Length Compliance
-- **Total files:** ~750+
-- **Files >80 lines:** 8 files (99% compliance)
-- **Target:** 100% compliance
-
-## New Files Since Last Audit (Uncommitted)
-### Backend API (~10 files)
-- agent.py, catalog.py, import_commit.py, inventory.py, nl_scope.py, nl_scope_models.py, node_contracts.py, project_datasets.py, schemas_api.py, scope.py, workflow.py, workflow_models.py, workflow_plan.py, workflow_runner.py, zones_bulk.py, zones_bulk_models.py, zones_dataset.py, zones_edit.py
-
-### Backend Database (~8 files)
-- tables_catalog.py, tables_import_wizard.py, tables_sessions.py, wf_runner.py, tables/zones/*.py, data/
-- seed_pwls.py, backfill_measurement.py, project_browser_curve_query.py
-
-### Backend Services (~15 files)
-- catalog/*.py, curves_aliases.py, dataset_validation.py, measurement_resolver.py, project_browser_zones.py, project_datasets.py, unit_conversion.py, workflow_*.py, zones/*.py
-
-### Backend Workflow (~10 files)
-- spec.py, runner.py, executor.py, manifest.py, errors.py, persistence.py, run_*.py, scope/*.py, nodes/*.py
-
-### Frontend Workflow (~45 files)
-- runtime*.ts, runWorkflowNode.ts, workflowRunnerClient.ts, workflowSpecAdapter.ts, curveAliasTokens.ts, scopeText.ts, resolve*.ts, select*.ts, get*.ts, open*.ts, canvas*.ts, build*.ts, format*.ts, autoAttachScope.ts, nodes/*.ts, components/*.tsx
-- buildScopePreview.test.ts, formatWorkflowConnection.test.ts, nodes/index.test.ts
-
-### Frontend Canvas/Zones (~20 files)
-- ZoneCreator/*.tsx, zonesTrackStore.ts, zonesApi.ts, reloadZoneDataset.ts, syncZoneTrackDataset.ts, trackTypes/*.ts, dropDatasetHandler.ts, canvasDataErrors.ts, fetchDropCurveMetadata.ts
-
-### Frontend Other (~15 files)
-- import-wizard/*.tsx, workflowRunStore.ts, WorkflowProperties*.tsx, WorkflowNodeHints.tsx, WorkflowNodeProperties.tsx

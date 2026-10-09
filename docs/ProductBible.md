@@ -1108,7 +1108,8 @@ Superseded: the agent lives in the right-dock `AgentPanel` (purple toolbar
 affordance), not a bottom bar. What survives from this section: agent output
 in purple, every response ending with executable suggested actions, and the
 accept/reject/modify philosophy — enforced today through tool-approval cards
-and the deferred-approval queue rather than in-canvas proposal cards. The
+and the deferred-approval queue, plus in-canvas proposal cards for zone
+proposals from any agent surface (panel or terminal). The
 scan-line Ghost overlay itself is deferred.
 
 #### Agent Confidence
@@ -1154,8 +1155,8 @@ Default: dock visible; content follows the active workspace tab.
 | D-050 | 4px grid |
 | D-051 | Three density modes. Chrome only. |
 | D-052 | Command palette specified; live substitute is slash commands (deferred) |
-| D-053 | Agent surface is the right-dock panel with approval cards (bar deferred) |
-| D-054 | Agent proposals on log display in purple, accept/reject in place |
+| D-053 | Agent surface is the right-dock panel with approval cards (bar deferred). External MCP workspace allowed as a secondary surface for terminal harnesses (panel stays primary; proposal decisions stay in-app) |
+| D-054 | Agent proposals on log display in purple, accept/reject in place (live for zone proposals via the proposal queue; scan-line Ghost overlay still deferred) |
 | D-055 | Agent confidence: three-dot indicator, never percentage |
 | D-056 | Side panel: dock with Explorer / Palette / Zones / Inventory (5-tab scheme deferred) |
 | D-057 | Border radius: 6px |

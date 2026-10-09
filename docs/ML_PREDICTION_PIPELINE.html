@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClastOS · Regression Workflow — Scope → QC → Benchmark → Train → Predict</title>
+<style>
+  :root{
+    --bg:#0f141b; --panel:#171e28; --panel2:#1e2735; --line:#2b3648;
+    --txt:#e8edf4; --mut:#9aa7bd; --acc:#38bdf8; --grn:#34d399; --amb:#fbbf24;
+    --blu:#60a5fa; --red:#f87171; --pur:#8B5CF6;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+    --sans:Inter,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--sans);line-height:1.55}
+  header{padding:36px 32px 20px;max-width:1180px;margin:0 auto}
+  header .kicker{color:var(--acc);font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+  h1{font-size:30px;margin:8px 0 6px;line-height:1.25}
+  header p.sub{color:var(--mut);max-width:920px;margin:6px 0}
+  header .meta{font-family:var(--mono);font-size:12px;color:var(--mut);margin-top:12px}
+  header .meta code{color:var(--txt)}
+  header .ste{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:11px;color:var(--grn);border:1px solid #14532d;background:#052e1b;border-radius:20px;padding:2px 10px}
+  main{max-width:1180px;margin:0 auto;padding:0 32px 80px}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:24px 26px;margin:18px 0}
+  section h2{margin:0 0 4px;font-size:20px}
+  section p.lead{color:var(--mut);margin:4px 0 16px}
+  h3{font-size:15px;margin:22px 0 8px;color:var(--acc)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mut);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  td.num,.num{font-family:var(--mono);white-space:nowrap}
+  code,.mono{font-family:var(--mono);font-size:12.5px}
+  code{background:#0b1017;border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+  .pill{display:inline-block;font-family:var(--mono);font-size:11px;border-radius:20px;padding:2px 10px;border:1px solid var(--line)}
+  .pill.live{color:var(--grn);border-color:#14532d;background:#052e1b}
+  .pill.gap{color:var(--amb);border-color:#713f12;background:#2a1a05}
+  .pill.info{color:var(--blu);border-color:#1e3a8a;background:#0b1e3a}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  .card{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:14px 16px}
+  .card h4{margin:0 0 6px;font-size:14px}
+  .card p,.card li{font-size:13px;color:#cdd6e4}
+  .card ul,.card ol{margin:6px 0 0;padding-left:18px}
+  .flowwrap{overflow-x:auto;background:#0b1017;border:1px solid var(--line);border-radius:6px;padding:10px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:10px 0 0}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .journey{border-left:3px solid var(--acc);padding:8px 14px;margin:12px 0;background:#0b1017;border-radius:0 6px 6px 0}
+  .journey b{color:var(--acc)}
+  .journey ol{margin:6px 0;padding-left:20px;font-size:13px;color:#cdd6e4}
+  .warn{background:#2a1a05;border:1px solid #713f12;border-radius:6px;padding:10px 14px;font-size:13px;color:#fde68a}
+  .ok{background:#052e1b;border:1px solid #14532d;border-radius:6px;padding:10px 14px;font-size:13px;color:#a7f3d0}
+  footer{color:var(--mut);font-size:12px;max-width:1180px;margin:0 auto;padding:0 32px 60px;font-family:var(--mono)}
+  a{color:var(--acc)}
+  svg text{font-family:var(--mono)}
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker">ClastOS · Petrophysics ML · regression workflow</div>
+  <h1>Scope → QC Audit → Benchmark → Train → Predict</h1>
+  <p class="sub">This document shows the live regression pipeline. QC Audit controls the data split. Benchmark selects the algorithm. Train fits the model. Predict writes the curve. Every handoff is wired. No manual copy step remains. Blind wells never touch fitting or selection.</p>
+  <div><span class="ste">WRITTEN IN ASD-STE100 SIMPLIFIED TECHNICAL ENGLISH</span></div>
+  <div class="meta">Nodes: <code>backend/workflow/nodes/scope.py, qc.py, benchmark.py, regressor.py</code> · logic: <code>backend/services/workflow_qc.py, workflow_benchmark.py, workflow_regressor.py</code> · UI: <code>src/renderer/features/workflow/editor/nodes/diagnostics.ts, regressor.ts</code> · generated 2026-10-04</div>
+</header>
+<main>
+
+<section>
+  <h2>1 · Pipeline graph</h2>
+  <p class="lead">A solid line is a wired connection. The editor refuses raw scope wires into Train and Benchmark. It accepts only the QC <code>clean_scope</code>. Old saved workflows still run.</p>
+  <div class="flowwrap">
+  <svg viewBox="0 0 1040 460" width="100%" height="auto" role="img" aria-label="Regression pipeline graph">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#38bdf8"></path>
+      </marker>
+      <marker id="arrM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#8B5CF6"></path>
+      </marker>
+      <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#34d399"></path>
+      </marker>
+    </defs>
+
+    <!-- Scope -->
+    <rect x="20" y="165" width="170" height="120" rx="6" fill="#171e28" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="34" y="191" font-size="13" fill="#e8edf4" font-weight="bold">Scope Oracle</text>
+    <text x="34" y="209" font-size="11" fill="#9aa7bd">type: scope</text>
+    <text x="34" y="227" font-size="10.5" fill="#9aa7bd">wells +</text>
+    <text x="34" y="241" font-size="10.5" fill="#9aa7bd">features + target</text>
+    <text x="34" y="265" font-size="10" fill="#34d399">out: scope:scope ▸</text>
+
+    <!-- QC -->
+    <rect x="280" y="30" width="210" height="150" rx="6" fill="#171e28" stroke="#fbbf24" stroke-width="1.5"/>
+    <text x="294" y="56" font-size="13" fill="#e8edf4" font-weight="bold">◈ QC Audit</text>
+    <text x="294" y="74" font-size="11" fill="#9aa7bd">type: ml_qc_audit</text>
+    <text x="294" y="92" font-size="10.5" fill="#cdd6e4">report + split plan —</text>
+    <text x="294" y="106" font-size="10.5" fill="#cdd6e4">no change to raw data</text>
+    <text x="294" y="128" font-size="10" fill="#38bdf8">◂ in: scope:scope</text>
+    <text x="294" y="142" font-size="10" fill="#34d399">out: summary:run_summary ▸</text>
+    <text x="294" y="156" font-size="10" fill="#34d399">out: clean_scope:scope ▸</text>
+    <text x="294" y="170" font-size="9.5" fill="#9aa7bd">split_plan + train_limits</text>
+
+    <!-- Benchmark -->
+    <rect x="280" y="280" width="210" height="150" rx="6" fill="#171e28" stroke="#fbbf24" stroke-width="1.5"/>
+    <text x="294" y="306" font-size="13" fill="#e8edf4" font-weight="bold">◈ Model Benchmark</text>
+    <text x="294" y="324" font-size="11" fill="#9aa7bd">type: ml_model_benchmark</text>
+    <text x="294" y="342" font-size="10.5" fill="#cdd6e4">train wells only —</text>
+    <text x="294" y="356" font-size="10.5" fill="#cdd6e4">ranked RMSE / R²</text>
+    <text x="294" y="378" font-size="10" fill="#38bdf8">◂ in: scope (clean) </text>
+    <text x="294" y="392" font-size="10" fill="#34d399">out: summary + best ▸</text>
+    <text x="294" y="406" font-size="9.5" fill="#9aa7bd">best_algorithm + qc_plan_id</text>
+
+    <!-- Train -->
+    <rect x="580" y="165" width="210" height="150" rx="6" fill="#171e28" stroke="#8B5CF6" stroke-width="1.5"/>
+    <text x="594" y="191" font-size="13" fill="#e8edf4" font-weight="bold">◈ Train Regressor</text>
+    <text x="594" y="209" font-size="11" fill="#9aa7bd">type: ml_train_regressor</text>
+    <text x="594" y="227" font-size="10.5" fill="#cdd6e4">inherits blinds + winner —</text>
+    <text x="594" y="241" font-size="10.5" fill="#cdd6e4">drops excluded wells</text>
+    <text x="594" y="263" font-size="10" fill="#38bdf8">◂ in: scope + benchmark</text>
+    <text x="594" y="277" font-size="10" fill="#34d399">out: model:model ▸</text>
+    <text x="594" y="291" font-size="9.5" fill="#9aa7bd">model carries lineage</text>
+
+    <!-- Predict -->
+    <rect x="860" y="165" width="160" height="150" rx="6" fill="#171e28" stroke="#34d399" stroke-width="1.5"/>
+    <text x="874" y="191" font-size="13" fill="#e8edf4" font-weight="bold">◈ Predict</text>
+    <text x="874" y="209" font-size="11" fill="#9aa7bd">type: ml_predict</text>
+    <text x="874" y="227" font-size="10.5" fill="#cdd6e4">no training —</text>
+    <text x="874" y="241" font-size="10.5" fill="#cdd6e4">use only the model</text>
+    <text x="874" y="263" font-size="10" fill="#38bdf8">◂ scope + model</text>
+    <text x="874" y="277" font-size="10" fill="#34d399">out: &lt;T&gt;_PRED ▸</text>
+
+    <!-- edges -->
+    <path d="M190,200 C235,200 235,95 278,95" fill="none" stroke="#38bdf8" stroke-width="1.6" marker-end="url(#arr)"/>
+    <text x="205" y="140" font-size="10" fill="#38bdf8">scope</text>
+    <path d="M490,95 L578,200" fill="none" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrG)"/>
+    <text x="498" y="140" font-size="10" fill="#34d399">clean_scope</text>
+    <path d="M490,350 L578,280" fill="none" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrG)"/>
+    <text x="498" y="335" font-size="10" fill="#34d399">clean_scope</text>
+    <path d="M490,405 C540,405 540,300 578,290" fill="none" stroke="#8B5CF6" stroke-width="1.6" marker-end="url(#arrM)"/>
+    <text x="498" y="360" font-size="10" fill="#8B5CF6">best_algorithm</text>
+    <path d="M790,225 L858,225" fill="none" stroke="#8B5CF6" stroke-width="2" marker-end="url(#arrM)"/>
+    <text x="792" y="217" font-size="10" fill="#8B5CF6">model</text>
+    <path d="M190,265 C400,265 450,330 640,330 L640,317" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.8" marker-end="url(#arr)"/>
+    <text x="330" y="322" font-size="10" fill="#9aa7bd">scope (prediction wells)</text>
+  </svg>
+  </div>
+  <div class="legend">
+    <span><span class="sw" style="background:#38bdf8"></span><code>scope</code> connection</span>
+    <span><span class="sw" style="background:#34d399"></span><code>clean_scope</code> (QC split plan rides along)</span>
+    <span><span class="sw" style="background:#8B5CF6"></span><code>model</code> / ranking handoff (Train → Predict, Benchmark → Train)</span>
+  </div>
+</section>
+
+<section>
+  <h2>2 · Node catalogue</h2>
+  <p class="lead">Each row is one live node. The code enforces the ports. Port code is in <code>backend/workflow/nodes/*.py</code>. Function code is in <code>backend/services/</code>.</p>
+  <table>
+    <tr><th>Node</th><th>Ports</th><th>Key configuration</th><th>Function</th></tr>
+    <tr>
+      <td><b>Scope Oracle</b> <span class="pill live">LIVE</span><br><code>scope</code><br><span class="mono">nodes/scope.py:37</span></td>
+      <td class="mono">out: scope:scope<br>out: wells:scope_list</td>
+      <td class="mono">requirements[] (measurement/mnemonic), well_ids, depth range</td>
+      <td>It is the source of truth. It finds candidate curves. It makes <code>resolved[]</code> rows. All other nodes use this data. They do not read wells directly.</td>
+    </tr>
+    <tr>
+      <td><b>QC Audit</b> <span class="pill live">LIVE</span><br><code>ml_qc_audit</code><br><span class="mono">nodes/qc.py:42</span></td>
+      <td class="mono">in: scope:scope (required)<br>out: summary:run_summary<br>out: clean_scope:scope</td>
+      <td class="mono">outlierMethod zscore|mad|iqr, outlierSigmas 4, rollingWindow 0, plausibleRange on, depthGapFactor 5, blindWellCount 1</td>
+      <td>It writes a report for each curve (<code>missing_samples, depth_gaps, outliers, out_of_range, constant, empty</code>). It builds the split plan (section 3). <code>clean_scope</code> is a copy of the input scope. It carries <code>split_plan, train_limits, qc_feature_coverage, qc_thresholds</code> in metadata. It does not change raw data.</td>
+    </tr>
+    <tr>
+      <td><b>Model Benchmark</b> <span class="pill live">LIVE</span><br><code>ml_model_benchmark</code><br><span class="mono">nodes/benchmark.py:26</span></td>
+      <td class="mono">in: scope:scope (required)<br>out: summary:run_summary</td>
+      <td class="mono">targetMeasurement (required), featureMeasurements, algorithms: extratrees, random_forest, ridge, gardner; wellIndicators, targetBounds, logFeatures, depthTolerance 0.01, randomState 42</td>
+      <td>It tests each algorithm. It uses one train well as test data. It trains on the other train wells. It repeats this for each train well. Blind and excluded wells never enter scoring. It sends <code>{results[rmse,r2,per_well], best_algorithm, qc_plan_id, feature_coverage_ruling}</code>. It needs a minimum of 2 train wells.</td>
+    </tr>
+    <tr>
+      <td><b>Train Regressor</b> <span class="pill live">LIVE</span><br><code>ml_train_regressor</code><br><span class="mono">nodes/regressor.py:161</span></td>
+      <td class="mono">in: scope:scope (required)<br>in: benchmark:run_summary (optional)<br>out: model:model + summary</td>
+      <td class="mono">targetMeasurement, featureMeasurements, algorithm: extratrees | random_forest | ridge | gardner (empty = inherit winner), wellIndicators, blindWellIds (empty = inherit plan), blindWellSource, targetBounds, logFeatures, depthTolerance, randomState</td>
+      <td>It fits one algorithm. It uses target rows minus excluded wells. It holds out whole blind wells. It inherits blinds and algorithm automatically. A manual value always wins. Well indicators add one baseline per well for linear models. It sends a model package with full lineage (section 5).</td>
+    </tr>
+    <tr>
+      <td><b>Physics Prior</b> <span class="pill live">LIVE</span><br><code>physics_prior</code><br><span class="mono">nodes/physics.py:51</span></td>
+      <td class="mono">in: scope:scope (required)<br>out: result:curve_float + summary</td>
+      <td class="mono">densityFeature, targetMeasurement, mode calibrated|classic, curveName, writeEnabled, depthTolerance</td>
+      <td>It computes a Gardner sonic baseline from density with no training. Calibrated mode fits the power law on target rows. Classic mode uses textbook constants and needs no target. It writes versioned baseline curves plus overlap scores where measured target exists.</td>
+    </tr>
+    <tr>
+      <td><b>Predict</b> <span class="pill live">LIVE</span><br><code>ml_predict</code><br><span class="mono">nodes/regressor.py:169</span></td>
+      <td class="mono">in: scope:scope + model:model<br>out: result:curve_float + summary</td>
+      <td class="mono">modelSource wire|saved, savedModelId, predictWellIds, missingPolicy drop|mean, curveName, writeEnabled</td>
+      <td>It uses the model package on scoped features. It writes a versioned <code>&lt;TARGET&gt;_PRED</code> curve. It does not train. It accepts a wired model or a stored model.</td>
+    </tr>
+  </table>
+</section>
+
+<section>
+  <h2>3 · Data split procedure</h2>
+  <p class="lead">Use two levels. Do not mix them. Random row splits give false results. Adjacent depths relate to each other. The unit is always one whole well.</p>
+  <div class="grid2">
+    <div class="card"><h4>Level 1 · Well split (train / blind / excluded)</h4>
+      <ul>
+        <li>QC Audit finds wells with spikes or low coverage. It removes them from both sides. It records the reason for each well.</li>
+        <li>QC Audit holds out 1 or 2 clean wells as blind wells. They stay in the scope. No fit may use them.</li>
+        <li>Remaining clean wells are train wells. If too few clean wells exist, the plan records <code>no_blind_wells</code>. Training continues without a blind score.</li>
+        <li>Train drops excluded wells from its table. A manual <code>blindWellIds</code> value reinstates a named well for blind scoring.</li>
+      </ul>
+    </div>
+    <div class="card"><h4>Level 2 · Sample mask (depth rows)</h4>
+      <ul>
+        <li>QC Audit lists outlier depths per curve as <code>exclude_depths[]</code>. Methods: z-score, MAD, IQR, rolling window, plausible range.</li>
+        <li>The table build applies the mask explicitly. Masked rows never reach the estimator. Counts are reported, never hidden.</li>
+        <li>Predict applies the same mask. Masked depths give no prediction.</li>
+      </ul>
+    </div>
+  </div>
+  <h3>Split plan content</h3>
+  <table>
+    <tr><th>Field</th><th>Content</th><th>Readers</th></tr>
+    <tr><td class="mono">train_wells / blind_wells</td><td>Well names per side</td><td class="mono">Benchmark (train filter) · Train (blind split)</td></tr>
+    <tr><td class="mono">excluded[{well_id, well_name, reasons}]</td><td>Reasons: <code>spikes</code>, <code>low_coverage</code></td><td class="mono">Train (row filter) · lineage</td></tr>
+    <tr><td class="mono">masked_intervals[]</td><td><code>exclude_depths</code> per well and curve, with reason</td><td class="mono">table build (Train, Benchmark, Predict)</td></tr>
+    <tr><td class="mono">plan_id</td><td>Stable hash of the plan content</td><td class="mono">model lineage · Benchmark summary</td></tr>
+    <tr><td class="mono">status ok | no_blind_wells</td><td>Whether an honest blind score is possible</td><td class="mono">Train summary (<code>resubstitution</code> flag)</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>4 · Leak guards</h2>
+  <p class="lead">Each guard is enforced in code and proven by a test. Blind wells never touch fitting or selection.</p>
+  <table>
+    <tr><th>Guard</th><th>Enforcement</th><th>Proof</th></tr>
+    <tr><td>Benchmark scores train wells only</td><td class="mono">run_benchmark restricts rows to plan train wells before cross-validation</td><td class="mono">3-well clean_scope test: blind well absent from per-well results</td></tr>
+    <tr><td>Excluded wells never train</td><td class="mono">train_model drops their rows; override reinstates named wells only</td><td class="mono">spiked-well drop test + override test</td></tr>
+    <tr><td>Detection ignores blind data</td><td>Detection uses per-curve samples plus configuration and seeded ranges only. No pooled statistic crosses wells.</td><td class="mono">blind-well spike test: train reports byte-identical before/after</td></tr>
+    <tr><td>Plan and limits must agree</td><td class="mono">validate_split_plan_consistency: limits must name exactly the plan train wells</td><td class="mono">tamper unit test (mismatch refused; missing limits pass)</td></tr>
+    <tr><td>QC ruling wins conflicts</td><td class="mono">A required-but-dropped feature flags qc_audit_wins instead of dropping silently</td><td class="mono">coverage-ruling benchmark test</td></tr>
+    <tr><td>Topology holds going forward</td><td class="mono">Editor refuses raw scope wires into Train/Benchmark; backend stays permissive for saved work</td><td class="mono">connectionValidator tests (reject 2, accept 3)</td></tr>
+  </table>
+  <div class="warn"><b>Order matters:</b> Run QC Audit first, then Benchmark on the train subset, then Train. If you score blind wells during selection, the reported R² will be too high.</div>
+</section>
+
+<section>
+  <h2>5 · Wiring reference</h2>
+  <table>
+    <tr><th>Connection</th><th>Ports</th><th>Behavior</th></tr>
+    <tr><td>Scope → QC</td><td class="mono">scope.scope → qc.scope</td><td><span class="pill live">WIRED</span> required; QC Audit stops without <code>resolved[]</code></td></tr>
+    <tr><td>Scope → Physics</td><td class="mono">scope.scope → physics.scope</td><td><span class="pill live">WIRED</span> needs a density curve; add the target for calibration and scoring</td></tr>
+    <tr><td>QC → Benchmark</td><td class="mono">qc.clean_scope → benchmark.scope</td><td><span class="pill live">WIRED</span> rankings use train wells only; needs 2 train wells with target</td></tr>
+    <tr><td>QC → Train</td><td class="mono">qc.clean_scope → train.scope</td><td><span class="pill live">WIRED</span> blinds inherited; excluded wells dropped; mask applied</td></tr>
+    <tr><td>Benchmark → Train</td><td class="mono">benchmark.summary → train.benchmark</td><td><span class="pill live">WIRED</span> empty algorithm inherits <code>best_algorithm</code>; explicit value wins</td></tr>
+    <tr><td>Train → Predict</td><td class="mono">train.model → predict.model (+ scope.scope → predict.scope)</td><td><span class="pill live">WIRED</span> only model connection in the pipeline</td></tr>
+  </table>
+  <div class="ok"><b>Rule:</b> The Train panel shows inherited blind wells as read-only with the plan id. Flip the lock switch to override. The override seeds from the QC recommendation.</div>
+</section>
+
+<section>
+  <h2>6 · Full run procedure</h2>
+  <div class="journey"><b>A · Quick data check (5 minutes).</b><ol><li>Scope: Select wells. Require <code>target + features</code> (the oracle shows coverage).</li><li>Run QC Audit. If status is <code>ok</code>, continue. If <code>warning</code>, repair the scope or accept the exclusions.</li><li>Run Benchmark on <code>clean_scope</code>. Record <code>best_algorithm + per_well RMSE</code>.</li></ol></div>
+  <div class="journey"><b>B · Blind-safe training.</b><ol><li>Wire <code>clean_scope</code> to Train and <code>summary</code> to the benchmark port. Leave algorithm and blinds empty to inherit.</li><li>Run Train. It fits on train wells, scores blind wells, and records lineage (<code>qc_plan_id, excluded reasons, split, mask counts</code>).</li><li>Predict blind wells and wells without target. This writes versioned <code>DT_PRED</code>. Show predicted data against measured data in a crossplot.</li></ol></div>
+</section>
+
+<section>
+  <h2>7 · Where to verify</h2>
+  <table>
+    <tr><th>Layer</th><th>File</th><th>Tests</th></tr>
+    <tr><td>QC + split</td><td class="mono">backend/services/workflow_qc.py</td><td class="mono">test_workflow_qc_audit.py (split plan, spike rejection, mask, train limits, blind-independence)</td></tr>
+    <tr><td>Benchmark</td><td class="mono">backend/services/workflow_benchmark.py</td><td class="mono">test_workflow_benchmark.py (LOWO ranking, clean-scope restriction, coverage ruling)</td></tr>
+    <tr><td>Train / split / lineage</td><td class="mono">backend/services/workflow_regressor.py</td><td class="mono">test_workflow_regressor.py (blind inheritance + override, algorithm handoff, excluded drop, mask, lineage, ridge/indicators, gardner)</td></tr>
+    <tr><td>Physics prior</td><td class="mono">backend/services/workflow_physics.py + nodes/physics.py</td><td class="mono">test_workflow_physics_prior.py (calibrated write, classic without target, missing density, bad mode)</td></tr>
+    <tr><td>Node connections</td><td class="mono">backend/workflow/nodes/qc.py, benchmark.py, regressor.py, physics.py</td><td class="mono">workflow run-API specifications in each test module</td></tr>
+    <tr><td>Editor + panels</td><td class="mono">nodes/diagnostics.ts, regressor.ts, resolveQcSplitPlan.ts, TrainRegressorPropertiesPanel.tsx</td><td class="mono">connectionValidator.test.ts · workflow suite (174 tests total)</td></tr>
+  </table>
+</section>
+
+</main>
+<footer>ClastOS · docs/ML_PREDICTION_PIPELINE.html · Scope → QC → Benchmark → Train → Predict · ASD-STE100 · live code has priority over this document — report differences before you change function.</footer>
+</body>
+</html>

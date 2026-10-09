@@ -18,6 +18,10 @@ export function handleWheel(
 ): void {
     const primaryViewport = computePrimaryViewport(canvasDocument, screenHeight);
     if (!primaryViewport) return;
+    // A horizontal-dominant gesture (trackpad swipe, shift+wheel, horizontal
+    // wheel) belongs to the native overflow-x scroller behind the canvas: let
+    // it through instead of claiming it for depth panning.
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
     event.preventDefault();
     const { panelId, viewport } = primaryViewport;
     const rect = (event.target as HTMLCanvasElement).getBoundingClientRect();

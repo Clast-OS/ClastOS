@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useProjectStore } from '../../../shared/stores/projectStore';
 import { useZonesTrackStore } from '../../wellCanvas/zonesTrackStore';
 import { useCanvasStore } from '../canvasStore';
@@ -11,9 +11,13 @@ import { useZoneDragCommit } from './useZoneDragCommit';
 import { useZoneTrackCaptureHandlers } from './useZoneTrackCaptureHandlers';
 import { useZoneTrackDatasetSync } from './useZoneTrackDatasetSync';
 import { ZonesOverlay } from './ZonesOverlay';
+import { ProposalZonesOverlay } from './ProposalZonesOverlay';
+import { ProposalDecisionCard } from '../../agent/proposals/ProposalDecisionCard';
+import { useProposalStore } from '../../agent/proposals/useProposalStore';
 
 export function useCanvasZones(params: CanvasZonesParams) {
     const refreshProjectBrowser = useProjectStore((state) => state.refreshProjectBrowser);
+    const projectId = useProjectStore((state) => state.currentProject?.project_id ?? null);
     const datasetsByWell = useZonesTrackStore((state) => state.datasetsByWell);
     const loadedDatasets = useZonesTrackStore((state) => state.loadedDatasets);
     const loadDatasetsForWell = useZonesTrackStore((state) => state.loadDatasetsForWell);
@@ -25,6 +29,12 @@ export function useCanvasZones(params: CanvasZonesParams) {
     const selectTrack = useCanvasStore((state) => state.selectTrack);
     const [state, setState] = useState(EMPTY_ZONE_STATE);
     const zoneTrackViews = useMemo(() => buildZoneTrackViews(params.activeCanvas, params.surfaceHeight, params.trackLayoutItems, loadedDatasets), [loadedDatasets, params.activeCanvas, params.surfaceHeight, params.trackLayoutItems]);
+    const startPolling = useProposalStore((state) => state.startPolling);
+    const stopPolling = useProposalStore((state) => state.stopPolling);
+    useEffect(() => {
+        startPolling(projectId);
+        return () => stopPolling();
+    }, [projectId, startPolling, stopPolling]);
     useZoneTrackDatasetSync({ activeCanvasId: params.activeCanvasId, zoneTrackViews, loadDataset, setError: params.setError, updateTrackProperties: params.updateTrackProperties });
     const edits = useZoneDatasetEdits({ activeCanvasId: params.activeCanvasId, primaryWellId: params.primaryWellId, primaryWellName: params.primaryWellName, refreshProjectBrowser, loadDatasetsForWell, setLoadedDataset, updateTrackProperties: params.updateTrackProperties, datasetsByWell });
     const creationMode = useZoneCreationMode({ activeCanvasId: params.activeCanvasId, surfaceHeight: params.surfaceHeight, focusSurface: params.focusSurface, removeTrack: params.removeTrack, setError: params.setError, setState, applyOps: edits.applyOps, zoneTrackViews });
@@ -35,6 +45,10 @@ export function useCanvasZones(params: CanvasZonesParams) {
         beginZoneCreation: creationMode.beginZoneCreation,
         finalizeCreation: creationMode.finalizeCreation,
         zoneCreationMode: activeTrackId !== null,
-        zonesOverlay: params.activeCanvas ? <ZonesOverlay activeTrackId={activeTrackId} handleCanvasClick={creationPointer.handleCanvasClick} handleCanvasContextMenu={creationPointer.handleCanvasContextMenu} handleCanvasMove={creationPointer.handleCanvasMove} handleTrackDown={trackHandlers.handleTrackDown} handleTrackLeave={trackHandlers.handleTrackLeave} handleTrackMove={trackHandlers.handleTrackMove} setState={setState} state={state} surfaceHeight={params.surfaceHeight} zoneTrackViews={zoneTrackViews} /> : null,
+        zonesOverlay: params.activeCanvas ? <>
+            <ZonesOverlay activeTrackId={activeTrackId} handleCanvasClick={creationPointer.handleCanvasClick} handleCanvasContextMenu={creationPointer.handleCanvasContextMenu} handleCanvasMove={creationPointer.handleCanvasMove} handleTrackDown={trackHandlers.handleTrackDown} handleTrackLeave={trackHandlers.handleTrackLeave} handleTrackMove={trackHandlers.handleTrackMove} setState={setState} state={state} surfaceHeight={params.surfaceHeight} zoneTrackViews={zoneTrackViews} />
+            <ProposalZonesOverlay views={zoneTrackViews} />
+            <ProposalDecisionCard />
+        </> : null,
     };
 }

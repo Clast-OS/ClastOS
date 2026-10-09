@@ -46,7 +46,7 @@ export const createSelectionSlice: StateCreator<CanvasState, [], [], SelectionSl
     zoneCreationExitPromptTrackId: null,
     linkedSelection: createEmptyLinkedSelection(),
 
-    setActiveCanvas: createSetActiveCanvas(set),
+    setActiveCanvas: createSetActiveCanvas(set, get),
     setActiveWell: createSetActiveWell(set),
     selectCurve: createSelectCurve(set),
     selectTrack: createSelectTrack(set, get),

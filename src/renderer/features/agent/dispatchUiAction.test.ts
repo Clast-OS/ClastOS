@@ -4,6 +4,7 @@ import { useImportWizardStore } from '../import-wizard'
 import { useCanvasStore } from '../../stores/canvasStore'
 import { useAppStore } from '../../shared/stores/appStore'
 import { useProjectStore } from '../../shared/stores/projectStore'
+import { usePlotInstanceStore } from '../../stores/plotInstanceStore'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
 import { defaultWorkspaceState } from '../../stores/workspaceState'
 import { useCrossplotStore } from '../crossplot/crossplotStore'
@@ -14,6 +15,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   const initialChart = CROSSPLOT_STORE_DEFAULTS.createDefaultChart('Crossplot 1')
   useWorkspaceStore.setState(defaultWorkspaceState())
+  usePlotInstanceStore.setState({ hasHydrated: true, instances: {} })
   useCrossplotStore.setState({
     charts: [initialChart],
     activeChartId: initialChart.chartId,
@@ -51,10 +53,13 @@ describe('dispatchAgentUiAction', () => {
   it('reloads canvases after an agent canvas edit', async () => {
     const loadCanvasesFromDB = vi.fn(async () => undefined)
     const setActiveCanvas = vi.fn()
-    useCanvasStore.setState({ loadCanvasesFromDB, setActiveCanvas })
+    const openPlotInWorkspace = vi.fn(() => 'well_canvas-1')
+    useCanvasStore.setState({ canvases: [], loadCanvasesFromDB, setActiveCanvas })
+    useWorkspaceStore.setState({ ...useWorkspaceStore.getState(), openPlotInWorkspace })
     await dispatchAgentUiAction({ action: 'reload_canvases', params: { canvas_id: 'canvas-1' } })
     expect(useAppStore.getState().currentView).toBe('wellCanvas')
     expect(loadCanvasesFromDB).toHaveBeenCalledOnce()
+    expect(openPlotInWorkspace).toHaveBeenCalledWith('well_canvas', { name: 'Well Canvas', config: { canvasId: 'canvas-1' } })
     expect(setActiveCanvas).toHaveBeenCalledWith('canvas-1')
   })
 

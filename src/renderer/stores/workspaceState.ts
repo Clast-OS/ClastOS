@@ -29,6 +29,7 @@ export interface WorkspaceState {
     plotType: string,
     options?: { name?: string; config?: unknown }
   ) => string | null
+  focusPlotInWorkspace: (documentId: string) => boolean
   updatePlotInWorkspace: (
     documentId: string,
     options?: { name?: string; config?: unknown }
@@ -84,4 +85,5 @@ type Actions = Pick<WorkspaceState,
   | 'duplicateWorkspace' | 'setActiveWorkspace' | 'updateWorkspaceLayout'
   | 'setExplorerWidth' | 'setPropertiesWidth' | 'toggleExplorer'
   | 'toggleProperties' | 'openPlotInWorkspace' | 'updatePlotInWorkspace'
+  | 'focusPlotInWorkspace'
 >

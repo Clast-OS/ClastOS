@@ -33,6 +33,8 @@ export const QcAuditNode: WorkflowNodeRegistration = {
     depthGapFactor: 5,
     // Well-level (Level 1) split sizing: how many clean wells to hold out as blind.
     blindWellCount: 1,
+    // Well-rejection bar: flagged-sample share above which a well is rejected.
+    maxWellOutlierFraction: 0.1,
   },
   configFields: [
     // Target and features are owned by QcAuditPropertiesPanel (scope-driven
@@ -117,6 +119,15 @@ export const QcAuditNode: WorkflowNodeRegistration = {
       required: false,
       defaultValue: 1,
     },
+    {
+      key: 'maxWellOutlierFraction',
+      label: 'Max flagged share per well',
+      type: 'number',
+      helpText: 'Wells with more than this share of flagged samples are rejected from train and blind (0.1 = 10%). 0 rejects on any flagged sample. 1 disables well rejection — sparse spikes are still masked, never silently dropped.',
+      placeholder: '0.1',
+      required: false,
+      defaultValue: 0.1,
+    },
   ],
   inputBindings: {},
   customization: { config: true, inputBinding: false, outputNaming: false },
@@ -175,10 +186,19 @@ export const ModelBenchmarkNode: WorkflowNodeRegistration = {
       key: 'algorithms',
       label: 'Algorithms',
       type: 'text',
-      helpText: 'Comma-separated algorithms to score. Empty benchmarks extratrees and random_forest.',
+      helpText: 'Comma-separated algorithms to score: extratrees, random_forest, ridge, gardner, hgb, huber, bayesian_ridge, elasticnet, mlp, catboost. Empty benchmarks extratrees and random_forest. Gardner needs a density feature.',
       placeholder: 'e.g. extratrees, random_forest',
       required: false,
       defaultValue: 'extratrees, random_forest',
+    },
+    {
+      key: 'wellIndicators',
+      label: 'Per-well baselines',
+      type: 'toggle',
+      helpText: 'Score with one-hot well columns appended, matching Train runs that enable per-well baselines. Off by default.',
+      placeholder: null,
+      required: false,
+      defaultValue: false,
     },
     {
       key: 'targetBounds',

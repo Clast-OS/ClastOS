@@ -95,6 +95,42 @@ describe('PredictRegressorPropertiesPanel', () => {
     expect(container.textContent).toContain('Save tab')
   })
 
+  it('reassures when scope comes only through the Train model wire', async () => {
+    const store = useWorkflowStore.getState()
+    const workflowId = store.createWorkflow('Workflow 1')
+    const scopeId = store.addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const trainId = store.addNode(workflowId, 'ml_train_regressor', { x: 120, y: 0 })
+    const predictId = store.addNode(workflowId, 'ml_predict', { x: 240, y: 0 })
+    store.addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: trainId, targetPortId: 'scope' })
+    store.addEdge(workflowId, { sourceNodeId: trainId, sourcePortId: 'model', targetNodeId: predictId, targetPortId: 'model' })
+    useWorkflowStore.getState().applyNodeExecutionResult(workflowId, trainId, {
+      model: { algorithm: 'extratrees', target: 'DT', feature_names: [] },
+      summary: {},
+    })
+
+    const { container } = await renderPanel(workflowId, predictId)
+    await act(flush)
+
+    expect(container.textContent).toContain('reuses the Train node')
+  })
+
+  it('warns when the connected Scope resolved no curves', async () => {
+    const store = useWorkflowStore.getState()
+    const workflowId = store.createWorkflow('Workflow 1')
+    const scopeId = store.addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const predictId = store.addNode(workflowId, 'ml_predict', { x: 240, y: 0 })
+    store.addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: predictId, targetPortId: 'scope' })
+    useWorkflowStore.getState().applyNodeExecutionResult(workflowId, scopeId, {
+      wells: [],
+      scope: { resolved: [] },
+    })
+
+    const { container } = await renderPanel(workflowId, predictId)
+    await act(flush)
+
+    expect(container.textContent).toContain('resolved no curves')
+  })
+
   it('reports the written curve when saving succeeds', async () => {
     const store = useWorkflowStore.getState()
     const workflowId = store.createWorkflow('Workflow 1')

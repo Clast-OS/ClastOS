@@ -72,4 +72,50 @@ describe('validateConnection', () => {
       reason: 'Cannot connect model to scope',
     })
   })
+
+  it('rejects raw scope on the train scope port (QC gate)', () => {
+    expect(validateConnection('scope', 'scope', 'ml_train_regressor', 'scope')).toEqual({
+      valid: false,
+      reason: 'Connect the QC Audit clean_scope output instead of the raw scope — Train and Benchmark require the QC split plan for leak-free fitting',
+    })
+  })
+
+  it('rejects raw scope on the benchmark scope port (QC gate)', () => {
+    expect(validateConnection('scope', 'scope', 'ml_model_benchmark', 'scope')).toEqual({
+      valid: false,
+      reason: 'Connect the QC Audit clean_scope output instead of the raw scope — Train and Benchmark require the QC split plan for leak-free fitting',
+    })
+  })
+
+  it('accepts QC clean_scope on the train and benchmark scope ports', () => {
+    expect(validateConnection('ml_qc_audit', 'clean_scope', 'ml_train_regressor', 'scope')).toEqual({
+      valid: true,
+      reason: null,
+    })
+    expect(validateConnection('ml_qc_audit', 'clean_scope', 'ml_model_benchmark', 'scope')).toEqual({
+      valid: true,
+      reason: null,
+    })
+  })
+
+  it('still accepts raw scope on the predict scope port', () => {
+    expect(validateConnection('scope', 'scope', 'ml_predict', 'scope')).toEqual({
+      valid: true,
+      reason: null,
+    })
+  })
+
+  it('accepts the benchmark ranking on the train benchmark port', () => {
+    expect(validateConnection('ml_model_benchmark', 'summary', 'ml_train_regressor', 'benchmark')).toEqual({
+      valid: true,
+      reason: null,
+    })
+  })
+
+  it('accepts scope on the physics prior scope port', () => {
+    expect(validateConnection('scope', 'scope', 'physics_prior', 'scope')).toEqual({
+      valid: true,
+      reason: null,
+    })
+  })
 })

@@ -4,7 +4,9 @@ import type { OracleUniverse, ScopeSelection, ScopeRequirement, ScopeReadiness }
 export function useScopeOracleSelectors(
   universe: OracleUniverse | null,
   selection: ScopeSelection,
-  requirement: ScopeRequirement | null
+  requirement: ScopeRequirement | null,
+  requirements: ScopeRequirement[] = [],
+  isConnected = false,
 ) {
   // Zones for the selected zonation dataset
   const selectedZones = useMemo(() => {
@@ -93,9 +95,12 @@ export function useScopeOracleSelectors(
   const readiness = useMemo((): ScopeReadiness => {
     const blockers: string[] = [];
     const warnings: string[] = [];
-    const axisLabel = requirement?.value || 'unknown';
+    // Connected with zero requirements (agnostic downstream): whole-database
+    // scope. Never blocked for lack of requirements — the inventory is the pool.
+    const wholeDatabase = isConnected && !requirement && requirements.length === 0;
+    const axisLabel = requirement?.value || (wholeDatabase ? 'database' : 'unknown');
 
-    if (!requirement) {
+    if (!requirement && !wholeDatabase) {
       blockers.push('NO_REQUIREMENTS_SET');
       return { status: 'blocked', blockers, warnings };
     }
@@ -141,7 +146,7 @@ export function useScopeOracleSelectors(
 
     const status = blockers.length > 0 ? 'blocked' : warnings.length > 0 ? 'warning' : 'ready';
     return { status, blockers, warnings };
-  }, [universe, selection, requirement]);
+  }, [universe, selection, requirement, requirements, isConnected]);
 
   return { visibleCurveGroups, visibleDatasetGroups, visibleWells, readiness };
 }

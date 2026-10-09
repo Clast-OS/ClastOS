@@ -3,6 +3,7 @@ import { CrossplotPlot } from './crossplot/plotRegistration'
 import { HistogramPlot } from './histogram/plotRegistration'
 import { DataCoveragePlotRegistration } from './data-coverage/plotRegistration'
 import { UserNodesPlot } from './user-nodes/plotRegistration'
+import { QcCoveragePlotRegistration } from './workflow/qcCoverageRegistration'
 import { WellCanvasPlot } from './wellCanvas/plotRegistration'
 import { WorkflowPlot } from './workflow/panels'
 import type { PlotRegistration } from './types'
@@ -14,6 +15,7 @@ export const PLOT_REGISTRY: PlotRegistration[] = [
   HistogramPlot,
   WorkflowPlot,
   DataCoveragePlotRegistration,
+  QcCoveragePlotRegistration,
   UserNodesPlot,
 ]
 

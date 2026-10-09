@@ -17,6 +17,7 @@ import DeleteConfirmBox from './components/DeleteConfirmBox';
 import TrashSection from './components/TrashSection';
 import { useProjectBrowserEffects } from './hooks/useProjectBrowserEffects';
 import { useProjectBrowserInspectActions, useProjectBrowserDeleteActions, useProjectBrowserOpenActions } from './hooks/useProjectBrowserActions';
+import { openWellCanvasTab } from '../../stores/wellCanvasTabs';
 import { usePlotInstanceStore } from '../../stores/plotInstanceStore'
 import { getActiveWorkspaceTab } from '../../components/activeWorkspaceTab'
 import type { ContextMenuState, DeleteConfirm, SavedWorkflow, Well } from './types';
@@ -113,8 +114,10 @@ const ProjectBrowser: React.FC = () => {
             window.alert(error instanceof Error ? error.message : 'Failed to open saved workflow.');
         }
     }, [openPlotInWorkspace, refreshProjectBrowser, setActiveWorkflow, setCurrentView, upsertWorkflow]);
-    const handleOpenCoverage = useCallback((wellId: string, wellName: string) => {
-        clearContext();
+    const handleOpenCanvas = useCallback((canvasId: string, canvasName: string) => {
+        openWellCanvasTab(canvasId, canvasName);
+    }, []);
+    const handleOpenCoverage = useCallback((wellId: string, wellName: string) => {        clearContext();
         if (propertiesCollapsed) toggleProperties();
         setRightDockView('properties');
         setCurrentView('analysis');
@@ -175,7 +178,7 @@ const ProjectBrowser: React.FC = () => {
                             {workflows.length > 0 && <SavedWorkflowSection workflows={workflows} expanded={workflowsExpanded} selectedNode={selectedNode} onToggle={() => setExpandedNodes((value) => ({ ...value, 'workflow-folder': !workflowsExpanded }))} onOpenWorkflow={(workflow) => void handleOpenWorkflow(workflow)} onWorkflowContextMenu={(event, workflow, nodeId) => handleContextMenu(event, 'workflow', workflow, nodeId)} />}
                             {savedModels.length > 0 && <SavedModelsSection models={savedModels} expanded={savedModelsExpanded} selectedNode={selectedNode} onToggle={() => setExpandedNodes((value) => ({ ...value, 'saved-models-folder': !savedModelsExpanded }))} onOpenModel={handleOpenSavedModel} />}
                             {(wells as Well[]).map((well) => (
-                                <WellNode key={well.well_id} well={well} canvases={canvasesForWell(well.well_id)} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onToggleNode={toggleNode} onToggleNodeById={toggleNodeById} onNodeClick={handleNodeClick} onWellDragStart={handleWellDragStart} onWellInspect={handleWellInspect} onOpenWell={handleOpenWell} onContextMenu={handleContextMenu} onDatasetDragStart={handleDatasetDragStart} onDatasetInspect={handleDatasetInspect} onCurveDragStart={handleCurveDragStart} onCurveInspect={handleCurveInspect} onCanvasDragStart={handleCanvasDragStart} onSelectNode={setSelectedNode} fetchFormationTops={fetchFormationTops} onSetActiveWell={setActiveWell} onSetActiveCanvas={setActiveCanvas} onSetCurrentView={setCurrentView} onOpenCoverage={handleOpenCoverage} />
+                                <WellNode key={well.well_id} well={well} canvases={canvasesForWell(well.well_id)} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onToggleNode={toggleNode} onToggleNodeById={toggleNodeById} onNodeClick={handleNodeClick} onWellDragStart={handleWellDragStart} onWellInspect={handleWellInspect} onOpenWell={handleOpenWell} onContextMenu={handleContextMenu} onDatasetDragStart={handleDatasetDragStart} onDatasetInspect={handleDatasetInspect} onCurveDragStart={handleCurveDragStart} onCurveInspect={handleCurveInspect} onCanvasDragStart={handleCanvasDragStart} onSelectNode={setSelectedNode} fetchFormationTops={fetchFormationTops} onSetActiveWell={setActiveWell} onSetActiveCanvas={setActiveCanvas} onOpenCanvas={handleOpenCanvas} onSetCurrentView={setCurrentView} onOpenCoverage={handleOpenCoverage} />
                             ))}
                         </>
                 }

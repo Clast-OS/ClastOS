@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { persistedCanvasIds } from '../../../stores/slices/canvasHelpers';
+import { openWellCanvasTab } from '../../../stores/wellCanvasTabs';
 import type { Curve, Dataset, Well, ContextMenuState } from '../types';
 import { CURVE_DRAG_MIME, DATASET_DRAG_MIME, WELL_DRAG_MIME, CANVAS_DRAG_MIME, type CurveDragPayload, type DatasetDragPayload, type WellDragPayload, type CanvasDragPayload } from '../../../shared/types/drag';
 import type { AppView } from '../../../shared/stores/appStore';
@@ -9,7 +10,8 @@ interface CanvasItem { canvasId: string; name: string; }
 export function useProjectBrowserOpenActions(projectUnit: string, setActiveWell: (wellId: string, wellName: string) => void, openWellCanvasForWell: (wellId: string, wellName: string) => Promise<string>, setCurrentView: (view: AppView) => void, setContextMenu: (v: ContextMenuState | null) => void, setSelectedNode: (v: string | null) => void, setDeleteConfirm: (v: any) => void, setExpandedNodes: React.Dispatch<React.SetStateAction<Record<string, boolean>>>, setFormationTops: React.Dispatch<React.SetStateAction<Record<string, { depth: number; value: string }[]>>>, canvases: Array<{ canvasId: string; name: string; panels: Array<{ tracks: Array<{ curves: Array<{ wellId: string }> }> }> }>, saveStatusByCanvasId: Record<string, 'saving' | 'saved' | null | undefined>) {
     const handleOpenWell = useCallback(async (wellId: string, wellName: string) => {
         setActiveWell(wellId, wellName);
-        await openWellCanvasForWell(wellId, wellName);
+        const canvasId = await openWellCanvasForWell(wellId, wellName);
+        openWellCanvasTab(canvasId, wellName);
         setCurrentView('wellCanvas');
         setContextMenu(null);
     }, [setActiveWell, openWellCanvasForWell, setCurrentView, setContextMenu]);

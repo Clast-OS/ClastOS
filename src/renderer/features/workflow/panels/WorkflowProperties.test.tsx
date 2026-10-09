@@ -158,4 +158,40 @@ describe('WorkflowProperties', () => {
     document.body.innerHTML = ''
     clearScopeOracleUniverseCache()
   })
+
+  it('shows QC audit selection and results on separate tabs', () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    usePropertiesStore.setState({ context: null })
+    useProjectStore.setState({ wells: [] })
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    const nodeId = state.addNode(workflowId, 'ml_qc_audit', { x: 0, y: 0 })
+    state.updateNodeOutputs(workflowId, nodeId, {
+      summary: {
+        status: 'warning',
+        curves: [
+          {
+            well_id: 'w1', well_name: 'A-1', curve_name: 'CAL', measurement: 'caliper',
+            flags: ['outliers'], sample_count: 10, valid_count: 9, missing_count: 1,
+            stats: { depth_gap_count: 0, outlier_count: 2 },
+          },
+        ],
+      },
+    })
+    usePropertiesStore.getState().setContext({ type: 'workflow_node', workflowId, nodeId })
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    document.body.appendChild(host)
+    act(() => root.render(<WorkflowProperties />))
+    expect(host.textContent).toContain('Select')
+    expect(host.textContent).toContain('Results')
+    // Results table is hidden until its tab opens.
+    expect(host.textContent).not.toContain('CAL')
+    const resultsButton = Array.from(host.querySelectorAll('button')).find((button) => button.textContent === 'Results')
+    act(() => resultsButton?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(host.textContent).toContain('CAL')
+    expect(host.textContent).toContain('OUT')
+    act(() => root.unmount())
+    document.body.innerHTML = ''
+  })
 })

@@ -3,7 +3,7 @@ import { syncVisibleWellCanvasInstance } from '../syncVisibleWellCanvasInstance'
 
 type SetState = (partial: Partial<CanvasState> | ((state: CanvasState) => Partial<CanvasState>)) => void;
 
-export function createSetActiveCanvas(set: SetState) {
+export function createSetActiveCanvas(set: SetState, get: () => CanvasState) {
     return (canvasId: string | null) => {
         set({
             activeCanvasId: canvasId,
@@ -12,7 +12,10 @@ export function createSetActiveCanvas(set: SetState) {
             selectedCurveInstanceIds: [],
             isPropertiesPanelOpen: false,
         });
-        syncVisibleWellCanvasInstance(canvasId);
+        syncVisibleWellCanvasInstance(
+            canvasId,
+            get().canvases.map((canvas) => canvas.canvasId),
+        );
     };
 }
 

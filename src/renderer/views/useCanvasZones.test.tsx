@@ -25,7 +25,7 @@ it('shows first-edge state immediately when zone creation begins', async () => {
   const root = createRoot(host);
   document.body.appendChild(host);
   function Test() {
-    const zones = useCanvasZones({ activeCanvas: canvas, activeCanvasId: 'canvas-1', primaryWellId: 'well-1', primaryWellName: 'Well 1', focusSurface: vi.fn(), surfaceHeight: 600, trackLayoutItems: [{ panelId: 'panel-1', trackId: 'track-zones', x: 80, width: 96 }], updateTrackProperties: vi.fn(), removeTrack: vi.fn(), setError: vi.fn() });
+    const zones = useCanvasZones({ activeCanvas: canvas, activeCanvasId: 'canvas-1', primaryWellId: 'well-1', primaryWellName: 'Well 1', focusSurface: vi.fn(), surfaceHeight: 600, trackLayoutItems: [{ panelId: 'panel-1', trackId: 'track-zones', wellId: 'well-1', x: 80, width: 96 }], updateTrackProperties: vi.fn(), removeTrack: vi.fn(), setError: vi.fn() });
     beginZoneCreation = zones.beginZoneCreation;
     return <>{zones.zonesOverlay}</>;
   }
@@ -45,7 +45,7 @@ it('captures the first edge on the first left click in zone creation mode', asyn
   const root = createRoot(host);
   document.body.appendChild(host);
   function Test() {
-    const zones = useCanvasZones({ activeCanvas: canvas, activeCanvasId: 'canvas-1', primaryWellId: 'well-1', primaryWellName: 'Well 1', focusSurface: vi.fn(), surfaceHeight: 600, trackLayoutItems: [{ panelId: 'panel-1', trackId: 'track-zones', x: 80, width: 96 }], updateTrackProperties: vi.fn(), removeTrack: vi.fn(), setError: vi.fn() });
+    const zones = useCanvasZones({ activeCanvas: canvas, activeCanvasId: 'canvas-1', primaryWellId: 'well-1', primaryWellName: 'Well 1', focusSurface: vi.fn(), surfaceHeight: 600, trackLayoutItems: [{ panelId: 'panel-1', trackId: 'track-zones', wellId: 'well-1', x: 80, width: 96 }], updateTrackProperties: vi.fn(), removeTrack: vi.fn(), setError: vi.fn() });
     beginZoneCreation = zones.beginZoneCreation;
     return <>{zones.zonesOverlay}</>;
   }
@@ -90,7 +90,7 @@ it('renders draggable capture overlays for existing zone tracks', async () => {
   const root = createRoot(host);
   document.body.appendChild(host);
   function Test() {
-    const zones = useCanvasZones({ activeCanvas: canvas, activeCanvasId: 'canvas-1', primaryWellId: 'well-1', primaryWellName: 'Well 1', focusSurface: vi.fn(), surfaceHeight: 600, trackLayoutItems: [{ panelId: 'panel-1', trackId: 'track-zones', x: 80, width: 96 }], updateTrackProperties: vi.fn(), removeTrack: vi.fn(), setError: vi.fn() });
+    const zones = useCanvasZones({ activeCanvas: canvas, activeCanvasId: 'canvas-1', primaryWellId: 'well-1', primaryWellName: 'Well 1', focusSurface: vi.fn(), surfaceHeight: 600, trackLayoutItems: [{ panelId: 'panel-1', trackId: 'track-zones', wellId: 'well-1', x: 80, width: 96 }], updateTrackProperties: vi.fn(), removeTrack: vi.fn(), setError: vi.fn() });
     return <>{zones.zonesOverlay}</>;
   }
   await act(async () => { root.render(<Test />); });
@@ -129,7 +129,7 @@ it('lets non-boundary clicks bubble through existing zone tracks', async () => {
   const root = createRoot(host);
   document.body.appendChild(host);
   function Test() {
-    const zones = useCanvasZones({ activeCanvas: canvas, activeCanvasId: 'canvas-1', primaryWellId: 'well-1', primaryWellName: 'Well 1', focusSurface: vi.fn(), surfaceHeight: 600, trackLayoutItems: [{ panelId: 'panel-1', trackId: 'track-zones', x: 80, width: 96 }], updateTrackProperties: vi.fn(), removeTrack: vi.fn(), setError: vi.fn() });
+    const zones = useCanvasZones({ activeCanvas: canvas, activeCanvasId: 'canvas-1', primaryWellId: 'well-1', primaryWellName: 'Well 1', focusSurface: vi.fn(), surfaceHeight: 600, trackLayoutItems: [{ panelId: 'panel-1', trackId: 'track-zones', wellId: 'well-1', x: 80, width: 96 }], updateTrackProperties: vi.fn(), removeTrack: vi.fn(), setError: vi.fn() });
     return <div onMouseDown={onMouseDown}>{zones.zonesOverlay}</div>;
   }
   await act(async () => { root.render(<Test />); });

@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import type { CurveOnTrack, TrackType } from '../features/canvas-engine/models';
-import { DEPTH_TRACK_WIDTH } from '../features/canvas-engine/DepthTrack';
+import { computeWellTrackLayout } from '../features/canvas-engine/wellTrackLayout';
 
-export interface TrackLayoutItem { panelId: string; trackId: string; x: number; width: number; }
+export interface TrackLayoutItem { panelId: string; trackId: string; wellId: string; x: number; width: number; }
 
 interface CanvasWithPanels {
+    wellSeparatorWidth?: number;
     panels: Array<{
         panelId: string;
         tracks: Array<{ trackId: string; width: number; curves: CurveOnTrack[]; trackType?: TrackType }>;
@@ -13,17 +14,12 @@ interface CanvasWithPanels {
 
 export function useTrackLayout(activeCanvas: CanvasWithPanels | null): { items: TrackLayoutItem[]; totalWidth: number } {
     return useMemo(() => {
-        const items: TrackLayoutItem[] = [];
-        let currentX = DEPTH_TRACK_WIDTH;
-        if (activeCanvas) {
-            activeCanvas.panels.forEach((panel) => {
-                panel.tracks.forEach((track) => {
-                    items.push({ panelId: panel.panelId, trackId: track.trackId, x: currentX, width: track.width });
-                    currentX += track.width;
-                });
-            });
-        }
-        return { items, totalWidth: currentX };
+        if (!activeCanvas) return { items: [], totalWidth: 0 };
+        const layout = computeWellTrackLayout(activeCanvas.panels, activeCanvas.wellSeparatorWidth);
+        return {
+            items: layout.items.map((item) => ({ panelId: item.panelId, trackId: item.trackId, wellId: item.wellId, x: item.x, width: item.width })),
+            totalWidth: layout.totalWidth,
+        };
     }, [activeCanvas]);
 }
 
