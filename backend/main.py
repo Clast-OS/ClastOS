@@ -68,15 +68,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # and swap it into the /mcp mount, then enter its lifespan explicitly.
     # Re-entry happens in tests and dev reloads; production enters once.
     fresh_mcp_app = build_mcp_http_app()
+    previous_apps: dict[int, object] = {}
     for route in app.routes:
         if getattr(route, "path", None) == "/mcp" and hasattr(route, "app"):
+            previous_apps[id(route)] = route.app
             route.app = fresh_mcp_app
-    async with fresh_mcp_app.router.lifespan_context(app):
-        startup_event()
-        try:
-            yield
-        finally:
-            await shutdown_event()
+    try:
+        async with fresh_mcp_app.router.lifespan_context(app):
+            startup_event()
+            try:
+                yield
+            finally:
+                await shutdown_event()
+    finally:
+        # Restore the previous mount so a nested lifespan entry (tests,
+        # dev reloads) never strands later requests on this exited build.
+        # Only restores when still ours: a deeper entry owns the mount then.
+        for route in app.routes:
+            if id(route) in previous_apps and route.app is fresh_mcp_app:
+                route.app = previous_apps[id(route)]
 app = FastAPI(title="ClastOS Backend", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,

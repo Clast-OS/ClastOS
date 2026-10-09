@@ -16,7 +16,12 @@ def test_startup_skips_background_tasks_when_disabled(monkeypatch):
     monkeypatch.setattr(main, "get_orchestrator", lambda: _Orchestrator())
     
     async def run_test():
-        async with main.lifespan(None):
+        # Lifespan needs a real app since the MCP mount swap iterates
+        # app.routes; None stopped working when the fresh-per-entry
+        # MCP sub-app landed. Lifespan restores the previous mount on
+        # exit, so this entry cannot strand other tests sharing the
+        # process on an exited session manager.
+        async with main.lifespan(main.app):
             pass
             
     import asyncio

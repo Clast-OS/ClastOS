@@ -101,6 +101,12 @@ def main() -> int:
         action="store_true",
         help="exit 1 if the committed table differs from live routes (does not write)",
     )
+    parser.add_argument(
+        "paths",
+        nargs="*",
+        help="accepted and ignored: lint-staged appends staged filenames, "
+        "but the check always covers the whole live route registry",
+    )
     args = parser.parse_args()
 
     rendered = render(collect())

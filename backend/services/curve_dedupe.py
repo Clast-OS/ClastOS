@@ -5,6 +5,11 @@ same mnemonic. Only the latest stays active in the project browser; every
 older version moves to trash (is_active = FALSE, restorable, purged via
 Empty Trash). Permanent deletion is intentionally left to the trash purge —
 never done silently here.
+
+Explicit-use only: this is NOT wired into migration or the LAS/DLIS commit
+path. Duplicates stay visible so the crossplot/histogram ambiguity UX can
+surface candidates with a user choice (Product Bible D-025); consolidation
+happens only when the user (or an explicit caller) invokes it.
 """
 from __future__ import annotations
 

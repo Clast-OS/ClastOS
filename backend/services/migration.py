@@ -24,11 +24,6 @@ def run_migration(conn: duckdb.DuckDBPyConnection) -> None:
             raise
     _backfill_vault_project_ids(conn)
     _drop_legacy_curve_data_not_null(conn)
-    try:
-        from services.curve_dedupe import dedupe_duplicate_curves
-        dedupe_duplicate_curves(conn)
-    except Exception as e:
-        logger.warning("Migration could not consolidate duplicate curves: %s", e)
 
 
 def _backfill_vault_project_ids(conn: duckdb.DuckDBPyConnection) -> None:

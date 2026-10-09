@@ -77,9 +77,6 @@ def commit_las(
         conn.execute("ROLLBACK")
         raise e
 
-    from services.curve_dedupe import dedupe_duplicate_curves
-    dedupe_duplicate_curves(conn, well_id)
-
     log_las_load(conn, user_id, well_id, well_name, filename)
     cleanup_empty_curves(conn)
 
