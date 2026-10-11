@@ -9,91 +9,42 @@ import { resolveTrainScope } from './resolveTrainScope'
 
 interface Props { workflowId: string; nodeId: string; config: Record<string, unknown> }
 
-const csv = (value: unknown): string[] =>
-  typeof value === 'string' ? value.split(',').map((item) => item.trim()).filter(Boolean) : []
-
 /**
- * QC Audit selection: what the audit covers, picked — not typed — from the
- * connected Scope. Empty means "audit everything the Scope passes" and every
- * box renders checked; unticking writes the explicit remainder.
+ * QC Audit coverage: the audit covers everything the connected Scope
+ * passes — there is no second curve picker here. Pick curves once in the
+ * Scope node; narrow features (if needed) in Benchmark/Train, which inherit
+ * the Scope list when left empty.
  */
 export function QcAuditPropertiesPanel({ workflowId, nodeId, config }: Props) {
   const projectWells = useProjectStore((s) => s.wells)
   const workflow = useWorkflowStore((s) => s.getWorkflow(workflowId))
   const openPlotInWorkspace = useWorkspaceStore((s) => s.openPlotInWorkspace)
-  const updateNodeConfig = useWorkflowStore((s) => s.updateNodeConfig)
   const node = workflow?.nodes.find((item) => item.id === nodeId)
   const auditedCurves = useMemo(() => qcPlotCurves(node?.outputs), [node?.outputs])
   const [running, setRunning] = useState(false)
   const scope = useMemo(() => resolveTrainScope(workflow, nodeId, projectWells), [workflow, nodeId, projectWells])
-  const patch = (next: Record<string, unknown>) => updateNodeConfig(workflowId, nodeId, { ...config, ...next })
-
-  const target = typeof config.targetMeasurement === 'string' ? config.targetMeasurement.trim() : ''
-  const features = csv(config.featureMeasurements)
-  // Picker options follow the Scope curve picks (what the backend matches);
-  // requirement measurements are the fallback when nothing is picked yet.
-  const scopeOptions = useMemo(() => {
-    const fromCurves: Array<{ axis: 'measurement' | 'mnemonic'; value: string }> = []
-    for (const curve of scope.curves) {
-      const value = (curve.measurement ?? curve.name).trim()
-      if (!value || fromCurves.some((item) => item.value.toLowerCase() === value.toLowerCase())) continue
-      fromCurves.push({ axis: curve.measurement ? 'measurement' : 'mnemonic', value })
-    }
-    return fromCurves.length > 0 ? fromCurves : scope.measurements
-  }, [scope.curves, scope.measurements])
-  // The list must always show every available curve — not just what the Scope
-  // currently passes — or narrowing once could never be undone. Inventory
-  // options come from the scoped wells (all project wells before selection).
-  const allOptions = useMemo(() => {
-    const scopedIds = new Set(scope.wells.map((item) => item.wellId.toLowerCase()))
-    const options = [...scopeOptions]
-    for (const well of projectWells) {
-      if (scopedIds.size > 0 && !scopedIds.has(well.well_id.toLowerCase())) continue
-      for (const dataset of well.datasets) {
-        for (const curve of dataset.curves) {
-          const value = (curve.measurement ?? curve.name).trim()
-          if (!value || options.some((item) => item.value.toLowerCase() === value.toLowerCase())) continue
-          options.push({ axis: curve.measurement ? 'measurement' : 'mnemonic', value })
-        }
-      }
-    }
-    return options
-  }, [projectWells, scope.wells, scopeOptions])
-  const allValues = allOptions.map((item) => item.value)
-  const effectiveFeatures = features.length > 0 ? features : allValues
-  const targetOptions = useMemo(() => {
-    const values = allOptions.map((item) => item.value)
-    return target && !values.some((item) => item.toLowerCase() === target.toLowerCase()) ? [target, ...values] : values
-  }, [allOptions, target])
-
-  const toggleFeature = (value: string) => {
-    const lower = value.toLowerCase()
-    const checked = effectiveFeatures.some((item) => item.toLowerCase() === lower)
-    const next = checked
-      ? effectiveFeatures.filter((item) => item.toLowerCase() !== lower)
-      : [...effectiveFeatures, value]
-    const ordered = allValues.filter((item) => next.some((entry) => entry.toLowerCase() === item.toLowerCase()))
-    const extras = next.filter((item) => !ordered.some((entry) => entry.toLowerCase() === item.toLowerCase()))
-    const combined = [...ordered, ...extras]
-    // A full set with no target is the same as "audit everything": keep
-    // config empty. With a target set the list must stay explicit, or the
-    // Scope would collapse to the target alone.
-    const full = combined.length === allValues.length && allValues.length > 0
-    patch({ featureMeasurements: !target && full ? '' : combined.join(', ') })
-  }
-
-  const selectAll = () => {
-    // Back to audit-everything: empty config with no target, or the explicit
-    // full list with a target set (so the Scope keeps passing every curve).
-    patch({ featureMeasurements: target ? allValues.join(', ') : '' })
-  }
 
   const isRunning = running || node?.status === 'running'
+  // The prediction target lives in the downstream Train/Benchmark node, not
+  // here. Surface it so the QC step still answers "what are we predicting?"
+  const downstreamTarget = useMemo(() => {
+    if (!workflow) return ''
+    const downstreamIds = new Set(
+      workflow.edges.filter((edge) => edge.sourceNodeId === nodeId).map((edge) => edge.targetNodeId),
+    )
+    for (const candidate of workflow.nodes) {
+      if (!downstreamIds.has(candidate.id)) continue
+      if (candidate.type !== 'ml_train_regressor' && candidate.type !== 'ml_model_benchmark') continue
+      const value = candidate.config.targetMeasurement
+      if (typeof value === 'string' && value.trim()) return value.trim()
+    }
+    return ''
+  }, [workflow, nodeId])
 
   return (
     <div className="space-y-3 rounded-[6px] border border-elevated bg-base p-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs uppercase tracking-widest text-slate-500">Audit selection</p>
+        <p className="text-xs uppercase tracking-widest text-slate-500">Audit coverage</p>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -126,60 +77,26 @@ export function QcAuditPropertiesPanel({ workflowId, nodeId, config }: Props) {
       </div>
       {node?.error && <p className="text-[11px] text-red-400">{node.error}</p>}
       {!scope.connected && (
-        <p className="text-[11px] text-slate-500">Connect a Scope node to pick the audited target and measurements from its selection.</p>
+        <p className="text-[11px] text-slate-500">Connect a Scope node — the audit covers every curve the Scope passes.</p>
       )}
       {scope.connected && (
         <>
-          <label className="space-y-1 text-[11px] text-slate-300">
-            <span>Target curve (optional)</span>
-            <select
-              className="w-full rounded-[6px] border border-elevated bg-base px-2 py-1 text-slate-200"
-              value={target}
-              onChange={(e) => {
-                const next = e.target.value
-                // Features render checked while config stays empty ("audit
-                // everything"). Lock that visible set in when a target is
-                // picked, or the Scope would collapse to the target alone and
-                // the other curves could never come back.
-                if (features.length === 0 && allValues.length > 0) {
-                  patch({ targetMeasurement: next, featureMeasurements: allValues.join(', ') })
-                } else {
-                  patch({ targetMeasurement: next })
-                }
-              }}
-              aria-label="Target curve"
-            >
-              <option value="">No target — audit features only</option>
-              {targetOptions.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </label>
-          <div className="space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] text-slate-300">Measurements ({effectiveFeatures.length} selected)</p>
-              {allOptions.length > 0 && (
-                <button
-                  type="button"
-                  onClick={selectAll}
-                  className="rounded-[6px] border border-elevated px-2 py-0.5 text-[10px] text-slate-400 hover:text-slate-200"
-                >
-                  Select all
-                </button>
-              )}
-            </div>
-            {allOptions.length === 0 && <p className="text-[11px] text-slate-500">No measurements in scope yet. Select curves in the Scope node.</p>}
-            <div className="max-h-[160px] space-y-1 overflow-y-auto">
-              {allOptions.map((item) => {
-                const checked = effectiveFeatures.some((entry) => entry.toLowerCase() === item.value.toLowerCase())
-                return (
-                  <label key={`${item.axis}:${item.value}`} className="flex cursor-pointer items-center gap-2 text-[11px] text-slate-300">
-                    <input type="checkbox" checked={checked} onChange={() => toggleFeature(item.value)} className="accent-purple-500" />
-                    <span className="font-mono">{item.value}</span>
-                    <span className="text-slate-500">{item.axis}</span>
-                  </label>
-                )
-              })}
-            </div>
-          </div>
+          <p className="text-[11px] text-slate-300">
+            Audits all {scope.curves.length} scope curve{scope.curves.length !== 1 ? 's' : ''} across {scope.wells.length} well{scope.wells.length !== 1 ? 's' : ''} — no second picker. Narrow curves in the Scope node; outlier and split settings below shape the report.
+          </p>
+          <p className="text-[11px] text-slate-500">
+            {downstreamTarget
+              ? <>Prediction target (set in Train): <span className="font-mono text-slate-300">{downstreamTarget}</span></>
+              : 'No prediction target set yet — pick it in the Train node; the Scope includes it automatically.'}
+          </p>
+          {scope.curves.length > 0 && (
+            <p className="font-mono text-[11px] text-slate-500">
+              {scope.curves.map((curve) => curve.measurement ?? curve.name).join(', ')}
+            </p>
+          )}
+          {scope.curves.length === 0 && (
+            <p className="text-[11px] text-slate-500">No curves in scope yet. Select curves in the Scope node.</p>
+          )}
         </>
       )}
     </div>

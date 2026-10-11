@@ -7,12 +7,13 @@ import { useNodePaletteStore } from '../nodePaletteStore'
 import { getNodesByCategory } from '../nodes'
 import { userNodeType } from '../nodes/userNode'
 import { buildNodePaletteGroups, paletteItemId, type NodePaletteItem } from './nodePaletteGroups'
+import { isQcPipelineTarget, quickAddNodeFromPalette } from '../pipelineTemplates'
 
 interface Props {
   workflowId: string | null
 }
 
-export function WorkflowNodePalette({ workflowId: _workflowId }: Props) {
+export function WorkflowNodePalette({ workflowId }: Props) {
   const [userNodes, setUserNodes] = useState<UserNodeRecord[]>([])
   const [creatingCategory, setCreatingCategory] = useState(false)
   const [categoryDraft, setCategoryDraft] = useState('')
@@ -87,6 +88,7 @@ export function WorkflowNodePalette({ workflowId: _workflowId }: Props) {
           onAssignNodeCategory={assignNodeCategory}
           onDragEnd={() => setDraggingItemId(null)}
           onDragStart={setDraggingItemId}
+          onDoubleClickItem={(type) => quickAddNodeFromPalette(workflowId, type)}
           onToggleCollapsed={toggleCategoryCollapsed}
         />
       ))}
@@ -100,6 +102,7 @@ function PaletteGroup({
   draggingItemId,
   items,
   onAssignNodeCategory,
+  onDoubleClickItem,
   onDragEnd,
   onDragStart,
   onToggleCollapsed,
@@ -109,6 +112,7 @@ function PaletteGroup({
   draggingItemId: string | null
   items: NodePaletteItem[]
   onAssignNodeCategory: (nodeId: string, category: string) => void
+  onDoubleClickItem: (type: string) => void
   onDragEnd: () => void
   onDragStart: (itemId: string) => void
   onToggleCollapsed: (category: string) => void
@@ -148,6 +152,7 @@ function PaletteGroup({
             <PaletteItem
               key={paletteItemId(item)}
               item={item}
+              onDoubleClickItem={onDoubleClickItem}
               onDragEnd={onDragEnd}
               onDragStart={onDragStart}
             />
@@ -160,10 +165,12 @@ function PaletteGroup({
 
 function PaletteItem({
   item,
+  onDoubleClickItem,
   onDragEnd,
   onDragStart,
 }: {
   item: NodePaletteItem
+  onDoubleClickItem: (type: string) => void
   onDragEnd: () => void
   onDragStart: (itemId: string) => void
 }) {
@@ -173,6 +180,7 @@ function PaletteItem({
       <div
         draggable
         onDragEnd={onDragEnd}
+        onDoubleClick={() => onDoubleClickItem(userNodeType(item.node.id))}
         onDragStart={(event) => {
           event.dataTransfer.setData('workflow-node-type', userNodeType(item.node.id))
           event.dataTransfer.setData(PALETTE_ITEM_TRANSFER_TYPE, itemId)
@@ -181,6 +189,7 @@ function PaletteItem({
         }}
         className="flex cursor-grab select-none items-center gap-2 px-3 py-2 text-sm text-slate-400 transition-colors hover:bg-elevated hover:text-white"
         style={{ borderLeft: '3px solid var(--color-info)' }}
+        title="Double-click to quick-add"
       >
         <FileCode2 size={13} className="shrink-0" />
         <span className="truncate">{item.node.name}</span>
@@ -188,10 +197,12 @@ function PaletteItem({
     )
   }
   const Icon = item.node.icon
+  const pipelineTarget = isQcPipelineTarget(item.node.type)
   return (
     <div
       draggable
       onDragEnd={onDragEnd}
+      onDoubleClick={() => onDoubleClickItem(item.node.type)}
       onDragStart={(event) => {
         event.dataTransfer.setData('workflow-node-type', item.node.type)
         event.dataTransfer.setData(PALETTE_ITEM_TRANSFER_TYPE, itemId)
@@ -200,6 +211,7 @@ function PaletteItem({
       }}
       className="flex cursor-grab select-none items-center gap-2 px-3 py-2 text-sm text-slate-400 transition-colors hover:bg-elevated hover:text-white"
       style={{ borderLeft: `3px solid ${item.node.color}` }}
+      title={pipelineTarget ? `Double-click to drop Scope + QC Audit + ${item.node.displayName}, wired` : 'Double-click to quick-add'}
     >
       <Icon size={13} className="shrink-0" />
       <span className="truncate">{item.node.displayName}</span>

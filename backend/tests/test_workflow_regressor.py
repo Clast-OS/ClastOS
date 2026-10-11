@@ -916,8 +916,8 @@ def test_train_requires_target_in_scope(workflow_client):
     assert "GRX" in data["nodes"][1]["error"]["message"]
 
 
-def test_train_requires_explicit_features(workflow_client):
-    """Empty feature selection fails cleanly instead of assuming defaults."""
+def test_train_inherits_scope_features_when_empty(workflow_client):
+    """Empty features inherit the Scope requirements minus target (pick once)."""
     wells = _seed_regressor_features()
     spec = {
         "name": "Regressor Workflow",
@@ -938,8 +938,117 @@ def test_train_requires_explicit_features(workflow_client):
     data = response.json()
 
     assert response.status_code == 200
+    assert data["status"] == "done", data
+    summary = data["nodes"][1]["outputs"]["summary"]
+    assert summary["feature_names"] == ["gamma_ray", "bulk_density", "neutron_porosity", "deep_resistivity"]
+    assert summary["target"] == "DT"
+
+
+def test_train_empty_features_and_empty_scope_still_fails(workflow_client):
+    """Inherit mode with nothing to inherit fails cleanly."""
+    wells = _seed_regressor_features()
+    config = _scope_config([w["id"] for w in wells])
+    config["requirements"] = [{"axis": "mnemonic", "value": "DT", "source": "ml_hint"}]
+    config["selection"]["curve_name_filter"] = ["DT"]
+    spec = {
+        "name": "Regressor Workflow",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": config},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {"targetMeasurement": "DT", "featureMeasurements": ""},
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
     assert data["status"] == "error", data
     assert "No features selected" in data["nodes"][1]["error"]["message"]
+
+
+def test_train_tolerates_different_mnemonics_for_same_measurement(workflow_client):
+    """Wells using GR vs GR_1 for gamma_ray train fine when features name the
+    measurement once — the reported failure mode listed both mnemonics."""
+    wells = _seed_regressor_features()
+    with get_db.locked_connection() as conn:
+        conn.execute("UPDATE curves SET curve_name = 'GR_1', curve_name_original = 'GR_1' WHERE curve_name = 'GRX' AND well_id = ?", [wells[1]["id"]])
+    config = _scope_config([w["id"] for w in wells])
+    config["selection"]["curve_name_filter"] = ["GRX", "GR_1", "RHOB", "NPHI", "RD", "DT"]
+    spec = {
+        "name": "Regressor Workflow",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": config},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "gamma_ray, bulk_density, neutron_porosity, deep_resistivity",
+                },
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+
+
+def test_train_merges_same_measurement_mnemonics(workflow_client):
+    """The reported failure: features name GR and GR_1 while L05-style wells
+    hold one each. Same-measurement mnemonics collapse to one feature
+    instead of demanding one dataset holding both."""
+    wells = _seed_regressor_features()
+    other = next(w for w in wells if w["name"] != "A-1")
+    with get_db.locked_connection() as conn:
+        conn.execute(
+            "UPDATE curves SET curve_name = 'GR_1', curve_name_original = 'GR_1' "
+            "WHERE curve_name = 'GRX' AND well_id = ?",
+            [other["id"]],
+        )
+    config = _scope_config([w["id"] for w in wells])
+    config["selection"]["curve_name_filter"] = ["GRX", "GR_1", "RHOB", "NPHI", "RD", "DT"]
+    spec = {
+        "name": "Regressor Workflow",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": config},
+            {
+                "id": "train",
+                "type": "ml_train_regressor",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "GRX, bulk_density, neutron_porosity, deep_resistivity, GR_1",
+                },
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "train", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    summary = data["nodes"][1]["outputs"]["summary"]
+    assert summary["feature_names"] == ["gamma_ray", "bulk_density", "neutron_porosity", "deep_resistivity"]
+    assert summary["merged_features"] == {"gamma_ray": ["GRX", "GR_1"]}
+    model = data["nodes"][1]["outputs"]["model"]
+    assert model["feature_names"] == ["gamma_ray", "bulk_density", "neutron_porosity", "deep_resistivity"]
+    assert model["lineage"]["merged_features"] == {"gamma_ray": ["GRX", "GR_1"]}
 
 
 def test_train_requires_explicit_target(workflow_client):
@@ -1259,8 +1368,9 @@ def test_train_model_carries_qc_lineage(workflow_client):
             {"id": "scope", "type": "scope", "config": config},
             # Default plausible range flags every A-1 CAL sample: the well is
             # excluded for spikes, leaving B-1 as the sole clean well (no blind
-            # holdout possible, recorded as no_blind_wells).
-            {"id": "qc", "type": "ml_qc_audit", "config": {}},
+            # holdout possible, recorded as no_blind_wells). Rejection pinned
+            # explicitly: the default keeps it off for quick runs.
+            {"id": "qc", "type": "ml_qc_audit", "config": {"maxWellOutlierFraction": 0.1}},
             {
                 "id": "train",
                 "type": "ml_train_regressor",
@@ -1351,7 +1461,7 @@ def test_train_drops_qc_excluded_wells_from_both_sides(workflow_client):
         "name": "Regressor Excluded Wells",
         "nodes": [
             {"id": "scope", "type": "scope", "config": _scope_config_with_caliper([w["id"] for w in wells])},
-            {"id": "qc", "type": "ml_qc_audit", "config": {}},
+            {"id": "qc", "type": "ml_qc_audit", "config": {"maxWellOutlierFraction": 0.1}},
             {
                 "id": "train",
                 "type": "ml_train_regressor",
@@ -1394,7 +1504,7 @@ def test_train_override_reinstates_excluded_well_as_blind(workflow_client):
         "name": "Regressor Excluded Override",
         "nodes": [
             {"id": "scope", "type": "scope", "config": _scope_config_with_caliper([w["id"] for w in wells])},
-            {"id": "qc", "type": "ml_qc_audit", "config": {}},
+            {"id": "qc", "type": "ml_qc_audit", "config": {"maxWellOutlierFraction": 0.1}},
             {
                 "id": "train",
                 "type": "ml_train_regressor",

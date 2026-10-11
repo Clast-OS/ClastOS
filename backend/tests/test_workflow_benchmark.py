@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from tests.test_workflow_regressor import _scope_config, _seed_regressor_features, _seed_third_well
 from tests.workflow_fixtures import workflow_client  # noqa: F401
+from database.connection import get_db
 
 FEATURES = "gamma_ray, bulk_density, neutron_porosity, deep_resistivity"
 
@@ -144,7 +145,8 @@ def test_benchmark_rejects_unknown_algorithm(workflow_client):
     assert "not_a_model" in message
 
 
-def test_benchmark_requires_features_and_target(workflow_client):
+def test_benchmark_inherits_scope_features_when_empty(workflow_client):
+    """Target-only config inherits Scope requirements minus target."""
     wells = _seed_regressor_features()
     spec = {
         "name": "Benchmark Workflow",
@@ -161,8 +163,51 @@ def test_benchmark_requires_features_and_target(workflow_client):
     data = response.json()
 
     assert response.status_code == 200
-    assert data["status"] == "error", data
-    assert "No features selected" in data["nodes"][1]["error"]["message"]
+    assert data["status"] == "done", data
+    assert data["nodes"][1]["outputs"]["summary"]["feature_names"] == [
+        "gamma_ray", "bulk_density", "neutron_porosity", "deep_resistivity",
+    ]
+
+
+def test_benchmark_merges_same_measurement_mnemonics(workflow_client):
+    """Same collapse as Train: GR + GR_1 requested while wells hold one each."""
+    wells = _seed_regressor_features()
+    other = next(w for w in wells if w["name"] != "A-1")
+    with get_db.locked_connection() as conn:
+        conn.execute(
+            "UPDATE curves SET curve_name = 'GR_1', curve_name_original = 'GR_1' "
+            "WHERE curve_name = 'GRX' AND well_id = ?",
+            [other["id"]],
+        )
+    config = _scope_config([w["id"] for w in wells])
+    config["selection"]["curve_name_filter"] = ["GRX", "GR_1", "RHOB", "NPHI", "RD", "DT"]
+    spec = {
+        "name": "Benchmark Workflow",
+        "nodes": [
+            {"id": "scope", "type": "scope", "config": config},
+            {
+                "id": "benchmark",
+                "type": "ml_model_benchmark",
+                "config": {
+                    "targetMeasurement": "DT",
+                    "featureMeasurements": "GRX, bulk_density, neutron_porosity, deep_resistivity, GR_1",
+                    "algorithms": "ridge",
+                },
+            },
+        ],
+        "edges": [
+            {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "benchmark", "targetPortId": "scope"},
+        ],
+    }
+
+    response = workflow_client.post("/workflow/run", json={"spec": spec})
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["status"] == "done", data
+    summary = data["nodes"][1]["outputs"]["summary"]
+    assert summary["feature_names"] == ["gamma_ray", "bulk_density", "neutron_porosity", "deep_resistivity"]
+    assert summary["merged_features"] == {"gamma_ray": ["GRX", "GR_1"]}
 
 
 def test_benchmark_accepts_clean_scope_and_ranks_train_wells_only(workflow_client):

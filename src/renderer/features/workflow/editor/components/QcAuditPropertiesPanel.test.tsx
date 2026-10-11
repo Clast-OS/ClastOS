@@ -64,124 +64,34 @@ describe('QcAuditPropertiesPanel', () => {
     return { workflowId, qcId }
   }
 
-  it('checks every scope measurement by default with no typing', async () => {
+  it('renders no curve picker — the audit covers the whole scope', async () => {
     const { workflowId, qcId } = setup()
     const { container } = await renderPanel(workflowId, qcId)
     await act(flush)
-    const labels = boxes(container).map((box) => box.parentElement?.textContent)
-    expect(labels.join(' ')).toContain('GR')
-    expect(labels.join(' ')).toContain('RHOB')
-    expect(boxes(container).every((box) => box.checked)).toBe(true)
-    expect(container.textContent).toContain('2 selected')
+    expect(boxes(container)).toHaveLength(0)
+    expect(container.textContent).toContain('Audits all')
+    expect(container.textContent).toContain('GR')
+    expect(container.textContent).toContain('RHOB')
   })
 
-  it('unticking writes the explicit remainder into node config', async () => {
+  it('ignores legacy featureMeasurements config instead of narrowing', async () => {
     const { workflowId, qcId } = setup()
+    useWorkflowStore.getState().updateNodeConfig(workflowId, qcId, { featureMeasurements: 'GR', targetMeasurement: 'RHOB' })
     const { container } = await renderPanel(workflowId, qcId)
     await act(flush)
-    const first = boxes(container)[0]
-    await act(async () => {
-      fireEvent.click(first)
-    })
-    const node = useWorkflowStore.getState().getWorkflow(workflowId)?.nodes.find((item) => item.id === qcId)
-    expect(node?.config.featureMeasurements).toBe('RHOB')
-    expect(boxes(container).filter((box) => box.checked)).toHaveLength(1)
+    expect(boxes(container)).toHaveLength(0)
+    // Both scope curves still listed even though legacy config names one.
+    expect(container.textContent).toContain('GR')
+    expect(container.textContent).toContain('RHOB')
   })
 
-  it('locks in the displayed features when a target is picked', async () => {
-    const { workflowId, qcId } = setup()
+  it('prompts to connect a scope when unwired', async () => {
+    const store = useWorkflowStore.getState()
+    const workflowId = store.createWorkflow('Workflow 2')
+    const qcId = store.addNode(workflowId, 'ml_qc_audit', { x: 0, y: 0 })
     const { container } = await renderPanel(workflowId, qcId)
     await act(flush)
-    const select = container.querySelector('select[aria-label="Target curve"]') as HTMLSelectElement
-    await act(async () => {
-      fireEvent.change(select, { target: { value: 'GR' } })
-    })
-    const node = useWorkflowStore.getState().getWorkflow(workflowId)?.nodes.find((item) => item.id === qcId)
-    // All displayed features materialize so the Scope keeps passing them
-    // alongside the target instead of collapsing to the target alone.
-    expect(node?.config.targetMeasurement).toBe('GR')
-    expect(String(node?.config.featureMeasurements).split(',').map((item) => item.trim()).sort()).toEqual(['GR', 'RHOB'])
-  })
-
-  it('keeps the full feature list explicit while a target is set', async () => {
-    const { workflowId, qcId } = setup()
-    const { container } = await renderPanel(workflowId, qcId)
-    await act(flush)
-    const select = container.querySelector('select[aria-label="Target curve"]') as HTMLSelectElement
-    await act(async () => {
-      fireEvent.change(select, { target: { value: 'GR' } })
-    })
-    // Unticking then re-ticking all boxes restores the full explicit list,
-    // so "select all curves" keeps working with a target set.
-    const [first] = boxes(container)
-    await act(async () => {
-      fireEvent.click(first)
-    })
-    await act(async () => {
-      fireEvent.click(first)
-    })
-    const node = useWorkflowStore.getState().getWorkflow(workflowId)?.nodes.find((item) => item.id === qcId)
-    expect(String(node?.config.featureMeasurements).split(',').map((item) => item.trim()).sort()).toEqual(['GR', 'RHOB'])
-  })
-
-  it('offers scope measurements as target options', async () => {
-    const { workflowId, qcId } = setup()
-    const { container } = await renderPanel(workflowId, qcId)
-    await act(flush)
-    const select = container.querySelector('select[aria-label="Target curve"]') as HTMLSelectElement
-    expect(select).toBeTruthy()
-    expect(select.textContent).toContain('GR')
-  })
-
-  it('lists inventory curves beyond what the scope currently passes', async () => {
-    useProjectStore.setState({
-      wells: [
-        {
-          well_id: 'w1',
-          well_name: 'A-1',
-          datasets: [
-            {
-              id: 'd1',
-              name: 'Raw LAS',
-              dataset_type: 'las',
-              curves: [
-                { curve_id: 'c1', name: 'GR', curve_type: 'log', point_count: 10, measurement: 'gamma_ray' },
-                { curve_id: 'c2', name: 'CAL', curve_type: 'log', point_count: 10, measurement: 'caliper' },
-              ],
-            },
-          ],
-        },
-      ],
-    })
-    const { workflowId, qcId } = setup()
-    // Narrow the audit so the scope only passes GR…
-    useWorkflowStore.getState().updateNodeConfig(workflowId, qcId, { featureMeasurements: 'GR' })
-    const { container } = await renderPanel(workflowId, qcId)
-    await act(flush)
-    // …yet every available curve stays visible and selectable.
-    const labels = boxes(container).map((box) => box.parentElement?.textContent)
-    expect(labels.join(' ')).toContain('caliper')
-    const caliper = boxes(container).find((box) => box.parentElement?.textContent?.includes('caliper'))
-    expect(caliper?.checked).toBe(false)
-  })
-
-  it('select all restores audit-everything with no target', async () => {
-    const { workflowId, qcId } = setup()
-    const { container } = await renderPanel(workflowId, qcId)
-    await act(flush)
-    const [first] = boxes(container)
-    await act(async () => {
-      fireEvent.click(first)
-    })
-    expect(useWorkflowStore.getState().getWorkflow(workflowId)?.nodes.find((item) => item.id === qcId)?.config.featureMeasurements).toBe('RHOB')
-    const selectAll = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Select all')
-    expect(selectAll).toBeTruthy()
-    await act(async () => {
-      fireEvent.click(selectAll!)
-    })
-    const node = useWorkflowStore.getState().getWorkflow(workflowId)?.nodes.find((item) => item.id === qcId)
-    expect(node?.config.featureMeasurements).toBe('')
-    expect(boxes(container).every((box) => box.checked)).toBe(true)
+    expect(container.textContent).toContain('Connect a Scope node')
   })
 
   it('opens the audit plot in a new tab once the node has audited curves', async () => {
@@ -224,5 +134,23 @@ describe('QcAuditPropertiesPanel', () => {
     )
     const passedConfig = openPlotInWorkspace.mock.calls[0][1].config as { curves: unknown[] }
     expect(passedConfig.curves).toHaveLength(1)
+  })
+
+  it('surfaces the downstream Train target instead of picking it here', async () => {
+    const { workflowId, qcId } = setup()
+    const store = useWorkflowStore.getState()
+    const trainId = store.addNode(workflowId, 'ml_train_regressor', { x: 240, y: 0 }, { targetMeasurement: 'DT' })
+    store.addEdge(workflowId, { sourceNodeId: qcId, sourcePortId: 'clean_scope', targetNodeId: trainId, targetPortId: 'scope' })
+    const { container } = await renderPanel(workflowId, qcId)
+    await act(flush)
+    expect(container.textContent).toContain('Prediction target (set in Train)')
+    expect(container.textContent).toContain('DT')
+  })
+
+  it('points at the Train node when no target is set downstream', async () => {
+    const { workflowId, qcId } = setup()
+    const { container } = await renderPanel(workflowId, qcId)
+    await act(flush)
+    expect(container.textContent).toContain('No prediction target set yet')
   })
 })

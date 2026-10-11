@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — do not edit by hand. Run:
      node scripts/generate-test-index.mjs -->
 
-**358 test files, ~1391 test cases across 22 areas.**
+**363 test files, ~1428 test cases across 22 areas.**
 
 Test counts are regex-derived and approximate; treat them as a size hint,
 not a coverage claim.
@@ -21,8 +21,8 @@ npm run test:full          # both stacks
 
 | Area | Files | Cases |
 | --- | --- | --- |
-| `backend/tests` | 167 | 803 |
-| `features/workflow` | 49 | 178 |
+| `backend/tests` | 169 | 822 |
+| `features/workflow` | 52 | 196 |
 | `features/agent` | 28 | 72 |
 | `features/canvas-1.0` | 8 | 57 |
 | `features/canvas-engine` | 13 | 47 |
@@ -85,7 +85,7 @@ npm run test:full          # both stacks
 - `backend/tests/test_crossplot_trendlines_ml.py` — 5
 - `backend/tests/test_crossplot_zone_interval.py` — 2
 - `backend/tests/test_curve_data_null_migration.py` — 1
-- `backend/tests/test_curve_dedupe.py` — 3
+- `backend/tests/test_curve_dedupe.py` — 4
 - `backend/tests/test_curve_family.py` — 11
 - `backend/tests/test_curves_api_admin.py` — 2
 - `backend/tests/test_curves_api_data.py` — 3
@@ -94,6 +94,7 @@ npm run test:full          # both stacks
 - `backend/tests/test_dataset_naming.py` — 3
 - `backend/tests/test_db_orchestrator_loop_reuse.py` — 1
 - `backend/tests/test_db_orchestrator.py` — 3
+- `backend/tests/test_deep_regressor.py` — 5
 - `backend/tests/test_depth_shift_constant.py` — 1
 - `backend/tests/test_depth_units.py` — 7
 - `backend/tests/test_digital_log_inventory.py` — 19
@@ -142,11 +143,12 @@ npm run test:full          # both stacks
 - `backend/tests/test_ontology_api.py` — 2
 - `backend/tests/test_ontology_service.py` — 12
 - `backend/tests/test_ontology_views.py` — 3
+- `backend/tests/test_openmp_guard.py` — 1
 - `backend/tests/test_osdu_reference_data.py` — 2
 - `backend/tests/test_petrophysics_operator_failures.py` — 2
 - `backend/tests/test_petrophysics_operator_success.py` — 3
 - `backend/tests/test_predict_persist_repro.py` — 2
-- `backend/tests/test_prediction_regressor_algorithms.py` — 21
+- `backend/tests/test_prediction_regressor_algorithms.py` — 29
 - `backend/tests/test_proactive.py` — 9
 - `backend/tests/test_project_creation.py` — 3
 - `backend/tests/test_project_entity_deletes.py` — 3
@@ -196,14 +198,14 @@ npm run test:full          # both stacks
 - `backend/tests/test_vault_additive.py` — 2
 - `backend/tests/test_vault_project_backfill.py` — 3
 - `backend/tests/test_vault_store_verify.py` — 4
-- `backend/tests/test_workflow_benchmark.py` — 11
+- `backend/tests/test_workflow_benchmark.py` — 12
 - `backend/tests/test_workflow_curve_output_overwrite.py` — 2
 - `backend/tests/test_workflow_library_api.py` — 3
 - `backend/tests/test_workflow_ml_nodes.py` — 2
 - `backend/tests/test_workflow_model_library.py` — 2
 - `backend/tests/test_workflow_physics_prior.py` — 4
 - `backend/tests/test_workflow_qc_audit.py` — 18
-- `backend/tests/test_workflow_regressor.py` — 36
+- `backend/tests/test_workflow_regressor.py` — 39
 - `backend/tests/test_workflow_run_store.py` — 4
 - `backend/tests/test_workflow_runner.py` — 8
 - `backend/tests/test_workflow_scope_multi_requirement.py` — 1
@@ -219,20 +221,21 @@ npm run test:full          # both stacks
 - `src/renderer/features/workflow/editor/components/EntityPanel.test.tsx` — 3
 - `src/renderer/features/workflow/editor/components/nodePaletteGroups.test.ts` — 2
 - `src/renderer/features/workflow/editor/components/PredictRegressorPropertiesPanel.test.tsx` — 5
-- `src/renderer/features/workflow/editor/components/QcAuditPropertiesPanel.test.tsx` — 8
+- `src/renderer/features/workflow/editor/components/QcAuditPropertiesPanel.test.tsx` — 6
 - `src/renderer/features/workflow/editor/components/QcCoveragePlot.test.tsx` — 4
 - `src/renderer/features/workflow/editor/components/QcCoverageView.test.tsx` — 4
 - `src/renderer/features/workflow/editor/components/QcSummaryTable.test.tsx` — 3
 - `src/renderer/features/workflow/editor/components/ReadinessCard.test.tsx` — 1
 - `src/renderer/features/workflow/editor/components/RequirementStrip.test.tsx` — 7
 - `src/renderer/features/workflow/editor/components/resolvePredictModel.test.ts` — 3
-- `src/renderer/features/workflow/editor/components/resolveTrainScope.test.ts` — 6
+- `src/renderer/features/workflow/editor/components/resolveTrainScope.test.ts` — 7
 - `src/renderer/features/workflow/editor/components/scopeAutoSeed.test.ts` — 4
 - `src/renderer/features/workflow/editor/components/scopeInventoryUniverse.test.ts` — 2
 - `src/renderer/features/workflow/editor/components/scopeOracleOutputs.test.ts` — 2
 - `src/renderer/features/workflow/editor/components/ScopeOraclePanel.test.tsx` — 8
 - `src/renderer/features/workflow/editor/components/ScopePickers.test.tsx` — 3
 - `src/renderer/features/workflow/editor/components/scopeRequirementHints.test.ts` — 9
+- `src/renderer/features/workflow/editor/components/trainFeatureRepair.test.ts` — 5
 - `src/renderer/features/workflow/editor/components/userNodeEndpointConfig.test.ts` — 2
 - `src/renderer/features/workflow/editor/components/UserNodeEndpointPreview.test.tsx` — 5
 - `src/renderer/features/workflow/editor/components/UserNodeParamControl.test.tsx` — 1
@@ -250,12 +253,14 @@ npm run test:full          # both stacks
 - `src/renderer/features/workflow/editor/components/VshalePreviewRows.test.tsx` — 6
 - `src/renderer/features/workflow/editor/components/vshaleStats.test.ts` — 1
 - `src/renderer/features/workflow/editor/components/WorkflowNodePalette.test.tsx` — 1
+- `src/renderer/features/workflow/editor/components/WorkflowNodePaletteDoubleClick.test.tsx` — 2
 - `src/renderer/features/workflow/editor/components/WorkflowToolbar.test.tsx` — 4
 - `src/renderer/features/workflow/editor/connectionValidator.test.ts` — 15
 - `src/renderer/features/workflow/editor/nodes/userNode.test.ts` — 1
 - `src/renderer/features/workflow/editor/nodes/userNodeLabel.test.ts` — 1
 - `src/renderer/features/workflow/editor/openSavedModelWorkflow.test.ts` — 1
 - `src/renderer/features/workflow/editor/openSavedWorkflow.test.ts` — 2
+- `src/renderer/features/workflow/editor/pipelineTemplates.test.ts` — 12
 - `src/renderer/features/workflow/editor/runUserNodeFromScope.test.ts` — 1
 - `src/renderer/features/workflow/editor/runWorkflow.test.ts` — 6
 - `src/renderer/features/workflow/editor/runWorkflowPersistRefresh.test.ts` — 1

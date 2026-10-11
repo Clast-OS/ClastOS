@@ -17,7 +17,46 @@ from petrophysics.prediction.regressor import (
     serialize_estimator,
     with_well_categories,
 )
-from services.workflow_ml import FeatureTable, build_feature_table, features_present_in_scope
+from services.workflow_ml import FeatureTable, build_feature_table, features_present_in_scope, measurements_for_feature
+
+
+def collapse_duplicate_measurement_features(
+    scope: dict[str, Any], features: list[str]
+) -> tuple[list[str], dict[str, list[str]]]:
+    """Merge requested features that name the same physical log.
+
+    Wells often carry one log under different mnemonics (GR here, GR_1
+    there). Listing each mnemonic as a separate feature demands one dataset
+    holding all of them, which no well satisfies — yet every well holds the
+    shared measurement. Features resolving to exactly one shared measurement
+    collapse to that measurement name (one feature per well/dataset block,
+    whichever curve instantiates it there). Features with no, empty, or
+    ambiguous (multi-measurement) resolutions pass through untouched.
+
+    Returns (collapsed features in first-appearance order, {measurement: [merged aliases]}).
+    """
+    canonical_of: dict[str, str] = {}
+    for feature in features:
+        resolved = measurements_for_feature(scope, feature)
+        if len(resolved) == 1:
+            canonical_of[feature] = resolved[0]
+    if not canonical_of:
+        return list(features), {}
+    by_canonical: dict[str, list[str]] = {}
+    for feature in features:
+        key = canonical_of.get(feature, feature)
+        group_key = key.lower()
+        by_canonical.setdefault(group_key, []).append(feature)
+    collapsed: list[str] = []
+    merged: dict[str, list[str]] = {}
+    for _key, group in by_canonical.items():
+        canonical = canonical_of.get(group[0], group[0])
+        if len(group) > 1:
+            collapsed.append(canonical)
+            merged[canonical] = list(group)
+        else:
+            collapsed.append(group[0])
+    return collapsed, merged
 
 
 def train_features(config: dict[str, Any]) -> list[str]:
@@ -209,6 +248,23 @@ def log_feature_flags(config: dict[str, Any], features: list[str]) -> list[bool]
     return [normalize_name(name) in wanted for name in features]
 
 
+def _log_flags_with_merged_aliases(
+    config: dict[str, Any],
+    pre_collapse: list[str],
+    features: list[str],
+    merged: dict[str, list[str]],
+) -> list[bool]:
+    """Log-transform flags that survive the same-log collapse: a collapsed
+    feature is transformed when the user named it or any merged-away alias
+    (e.g. logFeatures RD still hits the deep_resistivity it merged into)."""
+    per_name = dict(zip([normalize_name(name) for name in pre_collapse], log_feature_flags(config, pre_collapse)))
+    output: list[bool] = []
+    for name in features:
+        members = merged.get(name, [name])
+        output.append(any(per_name.get(normalize_name(member), False) for member in members))
+    return output
+
+
 def depth_tolerance(config: dict[str, Any]) -> float:
     try:
         tolerance = float(config.get("depthTolerance") or 0.01)
@@ -224,6 +280,38 @@ def regressor_requirements(config: dict[str, Any]) -> list[str]:
     raw = config.get("targetMeasurement")
     target = raw.strip() if isinstance(raw, str) and raw.strip() else ""
     return _unique(train_features(config) + ([target] if target else []))
+
+
+def scope_default_features(scope: dict[str, Any], target: str) -> list[str]:
+    """Inherit mode: every Scope requirement minus the target, preserving order.
+
+    Lets Train/Benchmark run with empty featureMeasurements so the curve list
+    is picked once in Scope instead of re-typed per node. Falls back to the
+    distinct resolved measurements when the scope carries no requirements
+    (whole-database selection scope)."""
+    banned = normalize_name(target)
+    seen: set[str] = set()
+    output: list[str] = []
+    requirements = [item for item in scope.get("requirements") or [] if isinstance(item, dict) and item.get("value")]
+    for item in requirements:
+        value = str(item["value"]).strip()
+        if not value or normalize_name(value) == banned or normalize_name(value) in seen:
+            continue
+        seen.add(normalize_name(value))
+        output.append(value)
+    # Requirements present but all excluded (e.g. target-only scope): stay
+    # empty so the caller fails cleanly instead of inventing a feature.
+    if requirements:
+        return output
+    for row in scope.get("resolved") or []:
+        if not isinstance(row, dict):
+            continue
+        value = str(row.get("measurement") or row.get("curve_name") or "").strip()
+        if not value or normalize_name(value) == banned or normalize_name(value) in seen:
+            continue
+        seen.add(normalize_name(value))
+        output.append(value)
+    return output
 
 
 def build_labeled_table(
@@ -365,6 +453,9 @@ def train_model(conn, scope: dict[str, Any], config: dict[str, Any]) -> tuple[di
     features = train_features(config)
     target = train_target(config)
     if not features:
+        # Inherit mode: pick once in Scope, train on everything minus target.
+        features = scope_default_features(scope, target)
+    if not features:
         raise ValueError(
             "No features selected. Pick feature measurements in the Train node "
             "(“Use scope curves”) so the scope resolves them."
@@ -380,6 +471,10 @@ def train_model(conn, scope: dict[str, Any], config: dict[str, Any]) -> tuple[di
             "Pick feature measurements the scoped wells actually hold."
         )
     features = resolvable
+    # Same-log collapse: GR + GR_1 (one measurement, different mnemonics per
+    # well) become a single gamma_ray feature instead of an impossible
+    # conjunction. Reported merges are explicit, never silent.
+    features, merged_features = collapse_duplicate_measurement_features(scope, features)
     algorithm = str(config.get("algorithm") or DEFAULT_ALGORITHM).strip().lower()
     if algorithm not in SUPPORTED_ALGORITHMS:
         raise ValueError(f"Algorithm must be one of: {', '.join(SUPPORTED_ALGORITHMS)}.")
@@ -405,7 +500,7 @@ def train_model(conn, scope: dict[str, Any], config: dict[str, Any]) -> tuple[di
         matrix = matrix[in_bounds]
         rows = [row for row, keep in zip(rows, in_bounds) if keep]
 
-    flags = log_feature_flags(config, features)
+    flags = _log_flags_with_merged_aliases(config, resolvable, features, merged_features)
     transformed = apply_log_transform(matrix[:, :-1], flags)
     usable = np.isfinite(transformed).all(axis=1)
     if int(usable.sum()) < 2:
@@ -491,6 +586,7 @@ def train_model(conn, scope: dict[str, Any], config: dict[str, Any]) -> tuple[di
             "blind_source": blind_source,
             "blind_wells": blind_wells,
             "dropped_features": dropped,
+            "merged_features": merged_features,
             "masked_sample_count": int(masked_sample_count),
             "excluded_sample_count": excluded_sample_count,
             "well_indicators": indicator_wells,
@@ -501,6 +597,7 @@ def train_model(conn, scope: dict[str, Any], config: dict[str, Any]) -> tuple[di
         "feature_names": features,
         "requested_features": requested_features,
         "dropped_features": dropped,
+        "merged_features": merged_features,
         "target": target,
         "train_sample_count": int(train_idx.size),
         "blind_sample_count": int(blind_idx.size),
@@ -536,6 +633,7 @@ def _model_lineage(scope: dict[str, Any], config: dict[str, Any], extras: dict[s
         "excluded_sample_count": extras.get("excluded_sample_count", 0),
         "well_indicator_wells": list(extras.get("well_indicators") or []),
         "dropped_features": list(extras.get("dropped_features") or []),
+        "merged_features": dict(extras.get("merged_features") or {}),
         "algorithm": str(extras.get("algorithm") or ""),
     }
     random_state = config.get("randomState")

@@ -91,8 +91,9 @@ def test_qc_split_plan_rejects_spiked_well(workflow_client):
         "nodes": [
             {"id": "scope", "type": "scope", "config": _scope_config_with_cal([w["id"] for w in wells])},
             # Default plausible range flags every CAL sample in A-1: plenty to
-            # trip the spike rejection at well level.
-            {"id": "qc", "type": "ml_qc_audit", "config": {"outlierSigmas": 2}},
+            # trip the spike rejection at well level (pinned 0.1: the default
+            # keeps rejection off for quick runs).
+            {"id": "qc", "type": "ml_qc_audit", "config": {"outlierSigmas": 2, "maxWellOutlierFraction": 0.1}},
         ],
         "edges": [
             {"sourceNodeId": "scope", "sourcePortId": "scope", "targetNodeId": "qc", "targetPortId": "scope"},
@@ -163,8 +164,8 @@ def test_qc_outlier_fraction_zero_is_strict(workflow_client):
 
 
 def test_qc_outlier_fraction_invalid_falls_back_to_default(workflow_client):
-    """Unparseable or negative values behave as the 0.1 default instead of
-    failing or silently disabling rejection."""
+    """Unparseable or negative values behave as the default (rejection off)
+    instead of failing or silently rejecting wells."""
     wells = _seed_regressor_features()
     _seed_corrupted_curve(next(w["id"] for w in wells if w["name"] == "A-1"))
     for raw in ("abc", -0.5):
@@ -174,8 +175,8 @@ def test_qc_outlier_fraction_invalid_falls_back_to_default(workflow_client):
             {"outlierSigmas": 2, "maxWellOutlierFraction": raw},
         )
         plan = outputs["clean_scope"]["metadata"]["split_plan"]
-        assert [entry["well_name"] for entry in plan["excluded"]] == ["A-1"]
-        assert outputs["summary"]["thresholds"]["max_well_outlier_fraction"] == 0.1
+        assert plan["excluded"] == []
+        assert outputs["summary"]["thresholds"]["max_well_outlier_fraction"] == 1
 
 
 def test_qc_split_plan_masks_outlier_depths(workflow_client):

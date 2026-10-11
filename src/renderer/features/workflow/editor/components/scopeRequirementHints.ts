@@ -48,7 +48,18 @@ export function uniqueRequirements(items: ScopeRequirement[]): ScopeRequirement[
 }
 
 function registrationRequirements(reg: WorkflowNodeRegistration | undefined, node: WorkflowNode): ScopeRequirement[] {
+  // QC Audit is agnostic: it audits everything the Scope passes and carries
+  // no curve requirements of its own. Letting its legacy featureMeasurements
+  // config push requirements into Scope only duplicates the Train/Benchmark
+  // picks the user already made.
+  if (node.type === 'ml_qc_audit') return [];
   const configured = configuredFeatureRequirements(node.config);
+  // Inherit mode: empty features means "train on whatever the Scope passes"
+  // (the backend falls back to the Scope requirements). Pushing just the
+  // target here would overwrite the Scope's manual feature list with the
+  // target alone and starve the fit — so contribute nothing and let the
+  // Scope list stand. The Train run validates the target is in Scope.
+  if ((node.type === 'ml_train_regressor' || node.type === 'ml_model_benchmark') && configured.length === 0) return [];
   const target = targetRequirement(node);
   if (configured.length > 0) return [...configured, ...target];
   const values = reg?.scopeHints?.requiredMeasurements ?? [];
@@ -67,9 +78,10 @@ function registrationRequirements(reg: WorkflowNodeRegistration | undefined, nod
   ];
 }
 
-/** Nodes needing a labeled target (Train, Benchmark, QC Audit) scope it too,
- *  or training/benchmark rows carry no label. */
-const TARGET_SCOPING_TYPES = new Set(['ml_train_regressor', 'ml_model_benchmark', 'ml_qc_audit']);
+/** Nodes needing a labeled target (Train, Benchmark) scope it too,
+ *  or training/benchmark rows carry no label. QC Audit is agnostic and
+ *  contributes nothing. */
+const TARGET_SCOPING_TYPES = new Set(['ml_train_regressor', 'ml_model_benchmark']);
 
 function targetRequirement(node: WorkflowNode): ScopeRequirement[] {
   if (!TARGET_SCOPING_TYPES.has(node.type)) return [];
@@ -77,9 +89,19 @@ function targetRequirement(node: WorkflowNode): ScopeRequirement[] {
   if (typeof raw !== 'string' || !raw.trim()) return [];
   const value = raw.includes(':') ? raw.split(':', 2)[1].trim() : raw.trim();
   if (!value) return [];
-  const prefix = raw.includes(':') ? raw.split(':', 2)[0].trim() : '';
-  const axis = prefix === 'mnemonic' || (!prefix && !value.includes('_')) ? 'mnemonic' : 'measurement';
-  return [{ axis, value, source: 'ml_hint' }];
+  return [{ axis: featureAxis(raw.trim()), value, source: 'ml_hint' }];
+}
+
+function featureAxis(value: string): ScopeRequirement['axis'] {
+  const [prefix, term] = value.includes(':') ? value.split(':', 2) : ['', value]
+  if (prefix === 'mnemonic') return 'mnemonic'
+  if (prefix === 'measurement') return 'measurement'
+  // Mnemonics are UPPER_SNAKE (GR, GR_1, NPHI); measurements are
+  // lower_snake (gamma_ray, caliper, sp). The old "_" test called GR_1 a
+  // measurement, which then matched nothing.
+  if (term === term.toUpperCase()) return 'mnemonic'
+  if (term === term.toLowerCase()) return 'measurement'
+  return term.includes('_') ? 'measurement' : 'mnemonic'
 }
 
 function req(axis: ScopeRequirement['axis'], value: string): ScopeRequirement {
@@ -90,8 +112,7 @@ function configuredFeatureRequirements(config: Record<string, unknown>): ScopeRe
   const raw = config.featureMeasurements
   if (typeof raw !== 'string') return []
   return raw.split(',').map((item) => item.trim()).filter(Boolean).map((value) => {
-    const [prefix, term] = value.includes(':') ? value.split(':', 2) : ['', value]
-    const axis = prefix === 'mnemonic' || (!prefix && !term.includes('_')) ? 'mnemonic' : 'measurement'
-    return { axis, value: term, source: 'ml_hint' }
+    const term = value.includes(':') ? value.split(':', 2)[1] : value
+    return { axis: featureAxis(value), value: term, source: 'ml_hint' }
   })
 }

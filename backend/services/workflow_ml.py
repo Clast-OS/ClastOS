@@ -5,9 +5,10 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-from sklearn.cluster import AgglomerativeClustering, DBSCAN, KMeans
-from sklearn.decomposition import PCA
-from sklearn.mixture import GaussianMixture
+
+# sklearn imports live inside fit_pca/fit_clusters: importing them here adds
+# ~150MB (sklearn + scipy + pandas + pyarrow) to every backend boot and every
+# test worker, while clustering/PCA only run on explicit node execution.
 
 
 # Example feature suite for placeholders/docs only. Generic ML nodes are
@@ -137,6 +138,8 @@ def split_values(rows: list[SampleRow], values: np.ndarray) -> list[dict[str, An
 
 
 def fit_pca(table: FeatureTable, config: dict[str, Any]) -> dict[str, Any]:
+    from sklearn.decomposition import PCA
+
     matrix, mean, scale = standardize_matrix(table.matrix, bool(config.get("standardize", True)))
     count = _bounded_count(config.get("nComponents"), 2, min(matrix.shape))
     model = PCA(n_components=count)
@@ -156,6 +159,9 @@ def fit_pca(table: FeatureTable, config: dict[str, Any]) -> dict[str, Any]:
 
 
 def fit_clusters(table: FeatureTable, config: dict[str, Any]) -> dict[str, Any]:
+    from sklearn.cluster import AgglomerativeClustering, DBSCAN, KMeans
+    from sklearn.mixture import GaussianMixture
+
     matrix, mean, scale = standardize_matrix(table.matrix, bool(config.get("standardize", True)))
     algorithm = str(config.get("algorithm") or "kmeans")
     labels: np.ndarray
@@ -308,6 +314,29 @@ def features_present_in_scope(scope: dict[str, Any], features: list[str]) -> lis
     return present
 
 
+def measurements_for_feature(scope: dict[str, Any], feature: str) -> list[str]:
+    """Distinct non-empty measurements of the scope rows matching a requested
+    feature name in any well/dataset block (order of first appearance).
+
+    Powers the same-log collapse: wells often carry one physical log under
+    different mnemonics (GR here, GR_1 there), and both names resolve to
+    rows carrying the same measurement."""
+    resolved = scope.get("resolved") or []
+    if not resolved:
+        return []
+    seen: set[str] = set()
+    output: list[str] = []
+    for block in _group_rows(resolved).values():
+        row = _select_feature_row(block, feature)
+        if row is None:
+            continue
+        measurement = str(row.get("measurement") or "").strip()
+        if measurement and measurement.lower() not in seen:
+            seen.add(measurement.lower())
+            output.append(measurement)
+    return output
+
+
 def _gap_label(
     block_rows: list[dict[str, Any]], requirements: list[str], selected: list[dict[str, Any] | None]
 ) -> str:
@@ -320,14 +349,17 @@ def _gap_label(
 
 def _no_complete_sets_message(requirements: list[str], gaps: list[str], empty_aligned: int) -> str:
     wanted = ", ".join(requirements)
+    hint = (
+        "Features must share one dataset within each well — "
+        "check the Scope dataset filter and curve picks. "
+        "If wells use different mnemonics for the same log (e.g. GR here, "
+        "GR_1 there), list the measurement name once (e.g. gamma_ray) in "
+        "Train/Benchmark features instead of each mnemonic."
+    )
     if gaps:
         shown = "; ".join(gaps[:4])
         extra = f" (+{len(gaps) - 4} more)" if len(gaps) > 4 else ""
-        return (
-            f"No well/dataset holds all of [{wanted}]. {shown}{extra}. "
-            "Features must share one dataset within each well — "
-            "check the Scope dataset filter and curve picks."
-        )
+        return f"No well/dataset holds all of [{wanted}]. {shown}{extra}. {hint}"
     if empty_aligned:
         return (
             f"Curves for [{wanted}] resolve but share no depths within tolerance. "

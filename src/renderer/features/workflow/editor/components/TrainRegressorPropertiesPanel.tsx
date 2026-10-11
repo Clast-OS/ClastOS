@@ -4,8 +4,13 @@ import { useProjectStore } from '../../../../shared/stores/projectStore'
 import { useWorkflowStore } from '../../store'
 import { runWorkflow } from '../runWorkflow'
 import { saveSavedModel } from '../modelLibrary'
-import { resolveTrainScope, syncFeaturesFromScope } from './resolveTrainScope'
+import { resolveTrainScope } from './resolveTrainScope'
 import { resolveQcSplitPlan } from './resolveQcSplitPlan'
+import {
+  buildInventoryMeasurementMap,
+  measurementForName,
+  repairFeaturesToMeasurements,
+} from './trainFeatureRepair'
 
 interface Props { workflowId: string; nodeId: string; config: Record<string, unknown> }
 
@@ -30,24 +35,66 @@ export function TrainRegressorPropertiesPanel({ workflowId, nodeId, config }: Pr
   const features = csv(config.featureMeasurements)
   // Blind wells default to the QC split plan inherited through the clean_scope
   // wire and display read-only; the override switch unlocks manual control.
+  // With no plan upstream yet there is nothing to inherit, so the list is
+  // manual from the start instead of a disabled dead-end.
   const splitPlan = useMemo(() => resolveQcSplitPlan(workflow, nodeId), [workflow, nodeId])
   const overrideBlind = config.blindWellSource === 'manual'
+  const manualMode = overrideBlind || !splitPlan
   const inheritedBlind = splitPlan?.blindWells ?? []
   const manualBlind = csv(config.blindWellIds)
-  const effectiveBlind = overrideBlind ? manualBlind : inheritedBlind
+  const effectiveBlind = manualMode ? manualBlind : inheritedBlind
   const blind = new Set(effectiveBlind.map((item) => item.toLowerCase()))
-  // Picker options follow the Scope curve picks as measurements (what the
-  // backend matches); requirement measurements are the fallback when nothing
-  // is picked yet.
+  // Inventory-backed mnemonic → measurement map for the scoped wells, so
+  // per-well mnemonics (GR here, GR_1 there) resolve to one shared name.
+  const inventoryMap = useMemo(
+    () => buildInventoryMeasurementMap(projectWells, scope.wells.map((item) => item.wellId)),
+    [projectWells, scope.wells],
+  )
+  // Picker options name each log once as its measurement: requirements and
+  // curve picks carrying mnemonics are resolved through the inventory, so
+  // the list never asks for GR and GR_1 as two separate features.
   const scopeOptions = useMemo(() => {
-    const fromCurves: Array<{ axis: 'measurement' | 'mnemonic'; value: string }> = []
-    for (const curve of scope.curves) {
-      const value = (curve.measurement ?? curve.name).trim()
-      if (!value || fromCurves.some((item) => item.value.toLowerCase() === value.toLowerCase())) continue
-      fromCurves.push({ axis: curve.measurement ? 'measurement' : 'mnemonic', value })
+    const options: Array<{ axis: 'measurement' | 'mnemonic'; value: string }> = []
+    const push = (axis: 'measurement' | 'mnemonic', value: string) => {
+      const trimmed = value.trim()
+      if (!trimmed || options.some((item) => item.value.toLowerCase() === trimmed.toLowerCase())) return
+      options.push({ axis, value: trimmed })
     }
-    return fromCurves.length > 0 ? fromCurves : scope.measurements
-  }, [scope.curves, scope.measurements])
+    for (const req of scope.measurements) {
+      if (req.axis === 'measurement') push('measurement', req.value)
+      else {
+        const resolved = measurementForName(inventoryMap, req.value)
+        if (resolved) push('measurement', resolved)
+        else push('mnemonic', req.value)
+      }
+    }
+    for (const curve of scope.curves) {
+      const resolved = (curve.measurement ?? '').trim() || measurementForName(inventoryMap, curve.name)
+      if (resolved) push('measurement', resolved)
+      else if (options.length === 0) push('mnemonic', curve.name)
+    }
+    if (options.length === 0) {
+      const scopedIds = new Set(scope.wells.map((item) => item.wellId.toLowerCase()))
+      for (const well of projectWells) {
+        if (scopedIds.size > 0 && !scopedIds.has(well.well_id.toLowerCase())) continue
+        for (const dataset of well.datasets) {
+          for (const curve of dataset.curves) {
+            const value = (curve.measurement ?? curve.name).trim()
+            if (!value) continue
+            push(curve.measurement ? 'measurement' : 'mnemonic', value)
+          }
+        }
+      }
+    }
+    return options
+  }, [scope.curves, scope.measurements, scope.wells, projectWells, inventoryMap])
+  // Stale mnemonic picks (saved before measurement-first options): one click
+  // rewrites them to measurement names, which also re-scopes the Scope node
+  // through the downstream-requirements effect.
+  const featureRepair = useMemo(
+    () => repairFeaturesToMeasurements(features, inventoryMap),
+    [features, inventoryMap],
+  )
   const targetMeasurementOfTarget = useMemo(() => (
     scope.curves.find((curve) => curve.name.toLowerCase() === target.toLowerCase())?.measurement ?? null
   ), [scope.curves, target])
@@ -67,7 +114,8 @@ export function TrainRegressorPropertiesPanel({ workflowId, nodeId, config }: Pr
   }
 
   const syncFromScope = () => {
-    patch({ featureMeasurements: syncFeaturesFromScope(scope.curves, [target, targetMeasurementOfTarget ?? '']).join(', ') })
+    const banned = new Set([target.toLowerCase(), (targetMeasurementOfTarget ?? '').toLowerCase()].filter(Boolean))
+    patch({ featureMeasurements: scopeOptions.map((item) => item.value).filter((value) => !banned.has(value.toLowerCase())).join(', ') })
   }
   const unavailableFeatures = features.filter(
     (item) => scopeOptions.length > 0 && !scopeOptions.some((option) => option.value.toLowerCase() === item.toLowerCase()),
@@ -90,10 +138,18 @@ export function TrainRegressorPropertiesPanel({ workflowId, nodeId, config }: Pr
   const setBlind = (wellName: string, isBlind: boolean) => {
     const names = scope.wells.map((item) => item.wellName)
     const next = names.filter((name) => (name === wellName ? isBlind : blind.has(name.toLowerCase())))
-    patch({ blindWellIds: next.join(', ') })
+    // Manual picks are explicit: mark the source manual so a later QC run
+    // cannot silently switch back to the inherited plan.
+    patch({ blindWellIds: next.join(', '), blindWellSource: 'manual' })
   }
 
   const toggleOverride = () => {
+    // With no QC plan there is nothing to follow or return to: stay manual
+    // and never wipe the picks.
+    if (!splitPlan) {
+      if (!overrideBlind) patch({ blindWellSource: 'manual', blindWellIds: manualBlind.join(', ') })
+      return
+    }
     // Switching to manual seeds the override with the inherited split so the
     // user edits from the QC recommendation rather than a blank slate.
     patch({ blindWellSource: overrideBlind ? 'qc_split_plan' : 'manual', blindWellIds: overrideBlind ? '' : effectiveBlind.join(', ') })
@@ -188,21 +244,38 @@ export function TrainRegressorPropertiesPanel({ workflowId, nodeId, config }: Pr
           </label>
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] text-slate-300">Features ({features.length} selected)</p>
-              {scope.curves.length > 0 && (
+              <p className="text-[11px] text-slate-300">
+                Features ({features.length === 0 ? `inheriting ${scopeOptions.length}` : `${features.length} selected`})
+              </p>
+              {scopeOptions.length > 0 && (
                 <button
                   type="button"
                   onClick={syncFromScope}
-                  title={`Adopt scope curves: ${scope.curves.map((item) => item.name).join(', ')}`}
+                  title={`Adopt scope curves: ${scopeOptions.map((item) => item.value).join(', ')}`}
                   className="rounded-[6px] border border-elevated px-2 py-0.5 text-[10px] text-slate-400 hover:text-slate-200"
                 >
-                  Use scope curves ({scope.curves.length})
+                  Use scope curves ({scopeOptions.length})
                 </button>
               )}
             </div>
             {scopeOptions.length === 0 && <p className="text-[11px] text-slate-500">No measurements in scope yet. Add requirements in the Scope node.</p>}
             {scopeOptions.length > 0 && features.length === 0 && (
-              <p className="text-[11px] text-amber-300">No features selected — tick curves above or use “Use scope curves”.</p>
+              <p className="text-[11px] text-slate-500">Empty inherits every scope curve minus the target — tick to narrow to a subset.</p>
+            )}
+            {featureRepair.changed && features.length > 0 && (
+              <div className="space-y-1 rounded-[6px] border border-amber-500/40 bg-amber-500/10 p-2">
+                <p className="text-[11px] text-amber-300">
+                  These picks split one log into per-well mnemonics — no dataset holds both, so training fails. Rewrite as measurement names:
+                </p>
+                <p className="font-mono text-[11px] text-amber-200">{featureRepair.repaired.join(', ') || '—'}</p>
+                <button
+                  type="button"
+                  onClick={() => patch({ featureMeasurements: featureRepair.repaired.join(', ') })}
+                  className="rounded-[6px] border border-amber-500/40 px-2 py-0.5 text-[10px] text-amber-200 hover:text-amber-100"
+                >
+                  Use measurement names
+                </button>
+              </div>
             )}
             <div className="max-h-[160px] space-y-1 overflow-y-auto">
               {scopeOptions.map((item) => {
@@ -229,30 +302,36 @@ export function TrainRegressorPropertiesPanel({ workflowId, nodeId, config }: Pr
                 className={`flex items-center gap-1 rounded-[6px] border border-elevated px-2 py-0.5 text-[10px] ${overrideBlind ? 'text-amber-300' : 'text-slate-400 hover:text-slate-200'}`}
               >
                 {overrideBlind ? <Unlock size={10} /> : <Lock size={10} />}
-                {overrideBlind ? 'Manual override active' : 'Follow QC plan'}
+                {overrideBlind ? 'Manual override active' : splitPlan ? 'Follow QC plan' : 'Manual selection'}
               </button>
             </div>
-            {!overrideBlind && splitPlan && (
+            {splitPlan && !overrideBlind && (
               <p className="text-[10px] text-slate-500">
                 Blind wells inherited from the QC split plan{splitPlan.planId ? ` (${splitPlan.planId})` : ''} — read-only. Flip the switch to override.
               </p>
             )}
-            {!overrideBlind && !splitPlan && (
+            {!splitPlan && (
               <p className="text-[10px] text-slate-500">
-                No QC split plan upstream — pick blind wells manually or wire the QC Audit clean_scope.
+                No QC split plan upstream yet — pick the blind wells below. Run QC Audit to get its recommendation.
               </p>
             )}
             {scope.wells.length === 0 && <p className="text-[11px] text-slate-500">No wells in scope yet. Select wells in the Scope node.</p>}
             <div className="max-h-[160px] space-y-1 overflow-y-auto">
               {scope.wells.map((item) => {
                 const isBlind = blind.has(item.wellName.toLowerCase())
+                const datasets = scope.wellCurves.find((well) => well.wellId === item.wellId)?.datasets ?? []
                 return (
                   <div key={item.wellId} className="flex items-center gap-2 text-[11px] text-slate-300">
-                    <span className="min-w-0 flex-1 truncate">{item.wellName}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                      {item.wellName}
+                      {datasets.length > 0 && (
+                        <span className="text-slate-500"> · {datasets.map((dataset) => dataset.datasetName).join(', ')}</span>
+                      )}
+                    </span>
                     <div className="flex overflow-hidden rounded-[6px] border border-elevated">
                       <button
                         type="button"
-                        disabled={!overrideBlind}
+                        disabled={!manualMode}
                         onClick={() => setBlind(item.wellName, false)}
                         className={`px-2 py-0.5 ${!isBlind ? 'bg-accentColor text-white' : 'text-slate-400'} disabled:cursor-not-allowed disabled:opacity-70`}
                       >
@@ -260,7 +339,7 @@ export function TrainRegressorPropertiesPanel({ workflowId, nodeId, config }: Pr
                       </button>
                       <button
                         type="button"
-                        disabled={!overrideBlind}
+                        disabled={!manualMode}
                         onClick={() => setBlind(item.wellName, true)}
                         className={`px-2 py-0.5 ${isBlind ? 'bg-accentColor text-white' : 'text-slate-400'} disabled:cursor-not-allowed disabled:opacity-70`}
                       >
@@ -279,6 +358,9 @@ export function TrainRegressorPropertiesPanel({ workflowId, nodeId, config }: Pr
                 {scope.wellCurves.map((well) => (
                   <div key={well.wellId} className="text-[11px]">
                     <span className="text-slate-200">{well.wellName}</span>
+                    {well.datasets.length > 0 && (
+                      <span className="text-slate-400"> · {well.datasets.map((dataset) => dataset.datasetName).join(', ')}</span>
+                    )}
                     <span className="font-mono text-slate-500"> — {well.curves.join(', ') || 'no curves'}</span>
                   </div>
                 ))}

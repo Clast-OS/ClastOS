@@ -83,7 +83,7 @@ describe('downstreamRequirements', () => {
     expect(result).toEqual([])
   })
 
-  it('scopes only the explicitly configured QC Audit target when features are empty', () => {
+  it('keeps QC Audit agnostic even with a legacy target configured', () => {
     const result = downstreamRequirements(
       [{ id: 'e1', sourceNodeId: 'scope', sourcePortId: 'scope', targetNodeId: 'qc', targetPortId: 'scope' }],
       [node('qc', 'ml_qc_audit', { ...QcAuditNode.defaultConfig, targetMeasurement: 'DT' })],
@@ -92,13 +92,20 @@ describe('downstreamRequirements', () => {
       (type) => type === 'ml_qc_audit' ? QcAuditNode : undefined,
     )
 
-    expect(result.map((item) => `${item.axis}:${item.value}`)).toEqual([
-      'mnemonic:DT',
-    ])
+    // The audit covers everything the Scope passes; a stale target pick in an
+    // old saved workflow must not narrow the Scope.
+    expect(result).toEqual([])
   })
 
-  it('scopes only the explicitly configured Benchmark target when features are empty', () => {
-    const result = downstreamRequirements(
+  it('keeps target-only Train/Benchmark agnostic so inherit mode never narrows Scope', () => {
+    const train = downstreamRequirements(
+      [{ id: 'e1', sourceNodeId: 'scope', sourcePortId: 'scope', targetNodeId: 'train', targetPortId: 'scope' }],
+      [node('train', 'ml_train_regressor', { targetMeasurement: 'DT' })],
+      'scope',
+      [],
+      () => undefined,
+    )
+    const bench = downstreamRequirements(
       [{ id: 'e1', sourceNodeId: 'scope', sourcePortId: 'scope', targetNodeId: 'bench', targetPortId: 'scope' }],
       [node('bench', 'ml_model_benchmark', { ...ModelBenchmarkNode.defaultConfig, targetMeasurement: 'compressional_dt' })],
       'scope',
@@ -106,9 +113,10 @@ describe('downstreamRequirements', () => {
       (type) => type === 'ml_model_benchmark' ? ModelBenchmarkNode : undefined,
     )
 
-    expect(result.map((item) => `${item.axis}:${item.value}`)).toEqual([
-      'measurement:compressional_dt',
-    ])
+    // Empty features means "use the Scope list": pushing just the target
+    // would overwrite the Scope's manual features with the target alone.
+    expect(train).toEqual([])
+    expect(bench).toEqual([])
   })
 
   it('appends the train regressor target so training rows carry a label', () => {

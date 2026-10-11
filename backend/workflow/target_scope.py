@@ -59,9 +59,16 @@ def _matches(row: dict, requirement: dict) -> bool:
     item = row.get("requirement")
     if isinstance(item, dict) and str(item.get("axis") or "").lower() == axis and str(item.get("value") or "").lower() == value:
         return True
+    # Tolerant: a stale config may carry the right name on the wrong axis
+    # (e.g. GR_1 saved as measurement). Either field matching keeps the row
+    # instead of silently dropping the well.
     if axis == "mnemonic":
-        return str(row.get("curve_name") or "").lower() == value
-    return str(row.get("measurement") or row.get("quantity_type") or "").lower() == value
+        if str(row.get("curve_name") or "").lower() == value:
+            return True
+        return str(row.get("measurement") or row.get("quantity_type") or "").lower() == value
+    if str(row.get("measurement") or row.get("quantity_type") or "").lower() == value:
+        return True
+    return str(row.get("curve_name") or "").lower() == value
 
 
 def _feature_axis(value: str) -> str:
@@ -69,7 +76,16 @@ def _feature_axis(value: str) -> str:
         return "mnemonic"
     if value.startswith("measurement:"):
         return "measurement"
-    return "measurement" if "_" in value else "mnemonic"
+    stripped = value.split(":", 1)[-1].strip()
+    # Mnemonics are UPPER_SNAKE by convention (GR, GR_1, NPHI, RHOB, DT);
+    # measurements are lower_snake (gamma_ray, bulk_density, caliper, sp).
+    # The old "_" heuristic misclassified versioned mnemonics like GR_1 as
+    # measurements, which then matched nothing in Scope SQL.
+    if stripped == stripped.upper():
+        return "mnemonic"
+    if stripped == stripped.lower():
+        return "measurement"
+    return "measurement" if "_" in stripped else "mnemonic"
 
 
 def _ml_requirements(config: dict) -> list[dict]:
@@ -88,8 +104,13 @@ def _ml_requirements(config: dict) -> list[dict]:
 
 
 def _regressor_requirements(config: dict) -> list[dict]:
-    from services.workflow_regressor import regressor_requirements
+    from services.workflow_regressor import regressor_requirements, train_features
 
+    # Inherit mode: empty features means "train on whatever the Scope
+    # passes" (scope requirements drive the table build). Narrowing the
+    # scope to the target alone here would starve the fit, so pass through.
+    if not train_features(config):
+        return []
     result = []
     for value in regressor_requirements(config):
         axis = _feature_axis(value)

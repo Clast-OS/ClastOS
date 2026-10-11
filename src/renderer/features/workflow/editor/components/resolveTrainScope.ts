@@ -6,7 +6,14 @@ export interface TrainScopeWell { wellId: string; wellName: string }
 export interface TrainScopeMeasurement { axis: 'measurement' | 'mnemonic'; value: string }
 
 export interface TrainScopeCurve { name: string; measurement: string | null }
-export interface TrainScopeWellCurves { wellId: string; wellName: string; curves: string[] }
+export interface TrainScopeDataset { datasetId: string; datasetName: string }
+export interface TrainScopeWellCurves {
+  wellId: string
+  wellName: string
+  curves: string[]
+  /** Datasets the well contributes to the scope (from the Scope selection). */
+  datasets: TrainScopeDataset[]
+}
 
 export interface TrainScope {
   connected: boolean
@@ -49,6 +56,28 @@ const pushUniqueWell = (wells: TrainScopeWell[], wellId: string, wellName: strin
   if (wellId && !wells.some((item) => item.wellId === wellId)) wells.push({ wellId, wellName: wellName || wellId })
 }
 
+const pushUniqueDataset = (datasets: TrainScopeDataset[], datasetId: string, datasetName: string) => {
+  const name = (datasetName || datasetId).trim()
+  if (!name || datasets.some((item) => item.datasetName.toLowerCase() === name.toLowerCase())) return
+  datasets.push({ datasetId, datasetName: name })
+}
+
+/** Datasets a scoped well contributes: the Scope dataset filter resolved
+ *  against the project inventory (empty filter = all of the well's datasets,
+ *  matching the backend, which applies no dataset filter then). */
+const datasetsForWell = (well: Well | undefined, datasetFilter: string[]): TrainScopeDataset[] => {
+  const datasets: TrainScopeDataset[] = []
+  if (well) {
+    for (const dataset of well.datasets) {
+      if (datasetFilter.length === 0 || datasetFilter.some((name) => name.toLowerCase() === dataset.name.toLowerCase())) {
+        pushUniqueDataset(datasets, dataset.id, dataset.name)
+      }
+    }
+    return datasets
+  }
+  for (const raw of datasetFilter) pushUniqueDataset(datasets, '', String(raw))
+  return datasets
+}
 const pushUniqueMeasurement = (items: TrainScopeMeasurement[], axis: 'measurement' | 'mnemonic', value: string) => {
   const trimmed = value.trim()
   if (!trimmed || items.some((item) => item.axis === axis && item.value.toLowerCase() === trimmed.toLowerCase())) return
@@ -67,7 +96,8 @@ export function resolveTrainScope(
   if (!scopeNode) {
     return { connected: false, fromRun: false, wells: [], measurements: [], curves: [], wellCurves: [] }
   }
-  const selection = (scopeNode.config.selection ?? {}) as { well_ids?: string[]; curve_name_filter?: string[] }
+  const selection = (scopeNode.config.selection ?? {}) as { well_ids?: string[]; dataset_name_filter?: string[]; curve_name_filter?: string[] }
+  const datasetFilter = (selection.dataset_name_filter ?? []).map((name) => String(name))
   const configuredCurves: TrainScopeCurve[] = []
   for (const raw of selection.curve_name_filter ?? []) {
     const name = String(raw).trim()
@@ -96,10 +126,11 @@ export function resolveTrainScope(
         else if (!existing.measurement && measurement) existing.measurement = measurement
         let well = byWell.get(row.well_id)
         if (!well) {
-          well = { wellId: row.well_id, wellName: row.well_name || row.well_id, curves: [] }
+          well = { wellId: row.well_id, wellName: row.well_name || row.well_id, curves: [], datasets: [] }
           byWell.set(row.well_id, well)
         }
         if (!well.curves.some((item) => item.toLowerCase() === name.toLowerCase())) well.curves.push(name)
+        pushUniqueDataset(well.datasets, String(row.dataset_id ?? ''), String(row.dataset_name ?? ''))
       }
     }
     // Resolved rows already honor the scope curve filter; fall back to the
@@ -118,16 +149,23 @@ export function resolveTrainScope(
   const requirements = (scopeNode.config.requirements ?? []) as Array<{ axis?: string; value?: string }>
   const requirement = scopeNode.config.requirement as { axis?: string; value?: string } | undefined
   const wells: TrainScopeWell[] = []
+  const wellCurves: TrainScopeWellCurves[] = []
   for (const wellId of selection.well_ids ?? []) {
     const well = projectWells.find((item) => item.well_id === wellId)
     pushUniqueWell(wells, wellId, well?.well_name ?? wellId)
+    wellCurves.push({
+      wellId,
+      wellName: well?.well_name ?? wellId,
+      curves: configuredCurves.map((curve) => curve.name),
+      datasets: datasetsForWell(well, datasetFilter),
+    })
   }
   const measurements: TrainScopeMeasurement[] = []
   for (const item of [...requirements, ...(requirement?.value ? [requirement] : [])]) {
     if (!item?.value) continue
     pushUniqueMeasurement(measurements, item.axis === 'mnemonic' ? 'mnemonic' : requirementAxis(item.value), item.value)
   }
-  return { connected: true, fromRun: false, wells, measurements, curves: configuredCurves, wellCurves: [] }
+  return { connected: true, fromRun: false, wells, measurements, curves: configuredCurves, wellCurves }
 }
 
 /**

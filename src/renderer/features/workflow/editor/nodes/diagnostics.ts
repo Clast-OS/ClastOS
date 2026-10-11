@@ -34,7 +34,8 @@ export const QcAuditNode: WorkflowNodeRegistration = {
     // Well-level (Level 1) split sizing: how many clean wells to hold out as blind.
     blindWellCount: 1,
     // Well-rejection bar: flagged-sample share above which a well is rejected.
-    maxWellOutlierFraction: 0.1,
+    // Default 1 disables rejection for quick runs (spikes stay masked).
+    maxWellOutlierFraction: 1,
   },
   configFields: [
     // Target and features are owned by QcAuditPropertiesPanel (scope-driven
@@ -123,10 +124,10 @@ export const QcAuditNode: WorkflowNodeRegistration = {
       key: 'maxWellOutlierFraction',
       label: 'Max flagged share per well',
       type: 'number',
-      helpText: 'Wells with more than this share of flagged samples are rejected from train and blind (0.1 = 10%). 0 rejects on any flagged sample. 1 disables well rejection — sparse spikes are still masked, never silently dropped.',
-      placeholder: '0.1',
+      helpText: 'Wells with more than this share of flagged samples are rejected from train and blind (0.1 = 10%). 0 rejects on any flagged sample. 1 disables well rejection (default for quick runs) — sparse spikes are still masked, never silently dropped.',
+      placeholder: '1',
       required: false,
-      defaultValue: 0.1,
+      defaultValue: 1,
     },
   ],
   inputBindings: {},

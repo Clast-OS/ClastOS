@@ -4,8 +4,16 @@ import type { Workflow } from '../types'
 import type { Well } from '../../../project-browser/types'
 
 const wells = [
-  { well_id: 'w1', well_name: 'A-1' },
-  { well_id: 'w2', well_name: 'B-1' },
+  {
+    well_id: 'w1',
+    well_name: 'A-1',
+    datasets: [{ id: 'd1', name: 'Raw LAS', dataset_type: 'las', curves: [] }],
+  },
+  {
+    well_id: 'w2',
+    well_name: 'B-1',
+    datasets: [{ id: 'd2', name: 'Raw LAS', dataset_type: 'las', curves: [] }],
+  },
 ] as Well[]
 
 const scopeNode = (config: Record<string, unknown>, outputs?: Record<string, unknown>) => ({
@@ -32,8 +40,8 @@ describe('resolveTrainScope', () => {
   it('reads wells and measurements from a fresh scope run', () => {
     const selection = { well_ids: ['w1', 'w2'] }
     const resolved = [
-      { well_id: 'w1', well_name: 'A-1', curve_name: 'RHOB', measurement: 'bulk_density', requirement: { axis: 'measurement', value: 'bulk_density' } },
-      { well_id: 'w2', well_name: 'B-1', curve_name: 'DT', measurement: '', requirement: { axis: 'mnemonic', value: 'DT' } },
+      { well_id: 'w1', well_name: 'A-1', dataset_id: 'd1', dataset_name: 'Raw LAS', curve_name: 'RHOB', measurement: 'bulk_density', requirement: { axis: 'measurement', value: 'bulk_density' } },
+      { well_id: 'w2', well_name: 'B-1', dataset_id: 'd2', dataset_name: 'Raw LAS', curve_name: 'DT', measurement: '', requirement: { axis: 'mnemonic', value: 'DT' } },
     ]
     const result = resolveTrainScope(
       workflow(scopeNode({ selection, requirements: [] }, { scope: contract(selection, resolved) })),
@@ -104,8 +112,8 @@ describe('resolveTrainScope', () => {
   it('reports resolved curve names after a fresh run', () => {
     const selection = { well_ids: ['w1'], curve_name_filter: ['GR', 'DT'] }
     const resolved = [
-      { well_id: 'w1', well_name: 'A-1', curve_name: 'GR', measurement: 'gamma_ray', requirement: { axis: 'measurement', value: 'gamma_ray' } },
-      { well_id: 'w1', well_name: 'A-1', curve_name: 'DT', measurement: '', requirement: { axis: 'mnemonic', value: 'DT' } },
+      { well_id: 'w1', well_name: 'A-1', dataset_id: 'd1', dataset_name: 'Raw LAS', curve_name: 'GR', measurement: 'gamma_ray', requirement: { axis: 'measurement', value: 'gamma_ray' } },
+      { well_id: 'w1', well_name: 'A-1', dataset_id: 'd1', dataset_name: 'Raw LAS', curve_name: 'DT', measurement: '', requirement: { axis: 'mnemonic', value: 'DT' } },
     ]
     const result = resolveTrainScope(
       workflow(scopeNode({ selection, requirements: [] }, { scope: contract(selection, resolved) })),
@@ -117,7 +125,23 @@ describe('resolveTrainScope', () => {
       { name: 'GR', measurement: 'gamma_ray' },
       { name: 'DT', measurement: null },
     ])
-    expect(result.wellCurves).toEqual([{ wellId: 'w1', wellName: 'A-1', curves: ['GR', 'DT'] }])
+    expect(result.wellCurves).toEqual([
+      { wellId: 'w1', wellName: 'A-1', curves: ['GR', 'DT'], datasets: [{ datasetId: 'd1', datasetName: 'Raw LAS' }] },
+    ])
+  })
+
+  it('carries the scope datasets per well before the first run', () => {
+    const selection = { well_ids: ['w1', 'w2'], dataset_name_filter: ['Raw LAS'], curve_name_filter: ['GR'] }
+    const result = resolveTrainScope(
+      workflow(scopeNode({ selection, requirements: [] })),
+      'train',
+      wells,
+    )
+    expect(result.fromRun).toBe(false)
+    expect(result.wellCurves).toEqual([
+      { wellId: 'w1', wellName: 'A-1', curves: ['GR'], datasets: [{ datasetId: 'd1', datasetName: 'Raw LAS' }] },
+      { wellId: 'w2', wellName: 'B-1', curves: ['GR'], datasets: [{ datasetId: 'd2', datasetName: 'Raw LAS' }] },
+    ])
   })
 })
 

@@ -15,10 +15,12 @@ from petrophysics.prediction.regressor import (
 )
 from services.workflow_ml import features_present_in_scope
 from services.workflow_regressor import (
+    _log_flags_with_merged_aliases,
     build_labeled_table,
+    collapse_duplicate_measurement_features,
     depth_tolerance,
-    log_feature_flags,
     sample_mask_from_scope,
+    scope_default_features,
     split_plan_from_scope,
     target_bounds,
     train_features,
@@ -59,6 +61,9 @@ def run_benchmark(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[s
     features = train_features(config)
     target = train_target(config)
     if not features:
+        # Inherit mode, same as Train: pick once in Scope.
+        features = scope_default_features(scope, target)
+    if not features:
         raise ValueError(
             "No features selected. Pick feature measurements so the benchmark can align curves."
         )
@@ -70,6 +75,8 @@ def run_benchmark(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[s
             "Pick feature measurements the scoped wells actually hold."
         )
     features = resolvable
+    # Same-log collapse, same as Train: GR + GR_1 become one gamma_ray.
+    features, merged_features = collapse_duplicate_measurement_features(scope, features)
     algorithms = benchmark_algorithms(config)
     tolerance = depth_tolerance(config)
     bounds = target_bounds(config)
@@ -91,7 +98,7 @@ def run_benchmark(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[s
         matrix = matrix[in_bounds]
         rows = [row for row, keep in zip(rows, in_bounds) if keep]
 
-    flags = log_feature_flags(config, features)
+    flags = _log_flags_with_merged_aliases(config, resolvable, features, merged_features)
     transformed = apply_log_transform(matrix[:, :-1], flags)
     usable = np.isfinite(transformed).all(axis=1)
     if int(usable.sum()) < 2:
@@ -146,6 +153,7 @@ def run_benchmark(conn, scope: dict[str, Any], config: dict[str, Any]) -> dict[s
         "target": target,
         "feature_names": features,
         "dropped_features": dropped,
+        "merged_features": merged_features,
         "sample_count": int(y.size),
         "well_count": len(wells),
         "cv_mode": "leave_one_well_out",
