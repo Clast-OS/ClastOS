@@ -37,9 +37,23 @@ def _force_release_duckdb_lock(db_path: str, error_msg: str = "") -> None:
     gc.collect()
 
 
+def _bounded(conn: duckdb.DuckDBPyConnection) -> duckdb.DuckDBPyConnection:
+    # Laptop-first: DuckDB defaults to 80% of system RAM (12GB+ here),
+    # which can OOM a shared machine on one pathological query. Queries in
+    # this app are KBs-to-MBs; beyond budget DuckDB spills to temp disk
+    # instead of dying, so 2GB is generous headroom, not a limit on data.
+    conn.execute("SET memory_limit='2GB'")
+    # Laptop coexistence: DuckDB defaults to every core (10 here), which
+    # contends with Electron, dev servers, and browsers on big parallel
+    # queries. Our queries are ms-scale; 6 threads keeps them fast while
+    # leaving headroom for the rest of the machine.
+    conn.execute("SET threads TO 6")
+    return conn
+
+
 def open_project_database(db_path: str, force: bool = False) -> duckdb.DuckDBPyConnection:
     try:
-        return duckdb.connect(db_path)
+        return _bounded(duckdb.connect(db_path))
     except Exception as exc:
         raw = str(exc)
         wal_path = f"{db_path}.wal"
@@ -48,7 +62,7 @@ def open_project_database(db_path: str, force: bool = False) -> duckdb.DuckDBPyC
         if force:
             _force_release_duckdb_lock(db_path, raw)
             try:
-                return duckdb.connect(db_path)
+                return _bounded(duckdb.connect(db_path))
             except Exception as exc2:
                 raise RuntimeError(
                     f"Project database could not be opened even after recovery "

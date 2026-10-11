@@ -62,3 +62,55 @@ def test_dedupe_is_case_insensitive_and_per_well(workflow_client):
 
 def test_dedupe_no_duplicates_no_changes(workflow_client):
     assert dedupe_duplicate_curves(get_db.get_connection()) == {"trashed": 0, "groups": 0}
+
+
+def test_dedupe_preserves_same_mnemonic_across_datasets(workflow_client):
+    """Same mnemonic in different datasets is legitimate (re-imports land in
+    a new dataset per commit) and must stay active for the ambiguity UX."""
+    conn = get_db.get_connection()
+    well_id = _well_id()
+    dataset_ids = [
+        row[0]
+        for row in conn.execute(
+            "SELECT dataset_id FROM datasets WHERE well_id = ? ORDER BY dataset_id LIMIT 2",
+            [well_id],
+        ).fetchall()
+    ]
+    if len(dataset_ids) < 2:
+        dataset_ids.append(_second_dataset(conn, well_id))
+    first_id = _add_curve_in_dataset(conn, well_id, dataset_ids[0], "RHOB")
+    second_id = _add_curve_in_dataset(conn, well_id, dataset_ids[1], "RHOB")
+
+    result = dedupe_duplicate_curves(conn, well_id)
+
+    assert result == {"trashed": 0, "groups": 0}
+    assert conn.execute("SELECT is_active FROM curves WHERE curve_id = ?", [first_id]).fetchone()[0] is True
+    assert conn.execute("SELECT is_active FROM curves WHERE curve_id = ?", [second_id]).fetchone()[0] is True
+
+
+def _second_dataset(conn, well_id: str) -> str:
+    dataset_id = str(uuid.uuid4())
+    loaded_by = conn.execute(
+        "SELECT loaded_by FROM datasets WHERE well_id = ? LIMIT 1", [well_id]
+    ).fetchone()[0]
+    conn.execute(
+        "INSERT INTO datasets (dataset_id, well_id, dataset_name, dataset_type, "
+        "depth_from, depth_to, depth_type, loaded_by) "
+        "VALUES (?, ?, 'Second Run', 'raw', 1000, 1002, 'MD', ?)",
+        [dataset_id, well_id, loaded_by],
+    )
+    return dataset_id
+
+
+def _add_curve_in_dataset(conn, well_id: str, dataset_id: str, name: str) -> str:
+    loaded_by = conn.execute(
+        "SELECT loaded_by FROM datasets WHERE dataset_id = ?", [dataset_id]
+    ).fetchone()[0]
+    curve_id = str(uuid.uuid4())
+    conn.execute(
+        "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_name_original, "
+        "curve_type, unit, depth_from, depth_to, point_count, measurement, loaded_by) "
+        "VALUES (?, ?, ?, ?, ?, 'raw', 'g/cc', 1000, 1002, 5, 'bulk_density', ?)",
+        [curve_id, dataset_id, well_id, name, name, loaded_by],
+    )
+    return curve_id

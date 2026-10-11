@@ -416,6 +416,7 @@ Canonical commands:
 - Frontend lint: `npm run lint`
 - Frontend tests: `npm run test:frontend`
 - Backend tests: `npm run test:backend`
+- Backend ML tests (torch/boosters, serial by design): `npm run test:backend:ml`
 - Full suite: `npm run test:full`
 - DesignerUX validation: `cd DesignerUX && npm run lint`
 - Doc reference check: `npm run docs:check`

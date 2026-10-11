@@ -74,6 +74,12 @@ def commit_dlis(
         conn.execute("ROLLBACK")
         raise e
 
+    # Same-dataset duplicates only (e.g. a frame carrying one mnemonic twice):
+    # cross-dataset same-name curves are legitimate versions and stay active
+    # for the ambiguity UX. Scoped to the just-written dataset.
+    from services.curve_dedupe import dedupe_duplicate_curves
+    dedupe_duplicate_curves(conn, well_id, dataset_id=dataset_id, actor_user_id=user_id)
+
     log_dlis_load(conn, user_id, well_id, well_name, filename)
     cleanup_empty_curves(conn)
 

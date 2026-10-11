@@ -1,12 +1,7 @@
 from typing import Any
 
-from pydantic_ai.models.anthropic import AnthropicModel
-from pydantic_ai.models.google import GoogleModel
-from pydantic_ai.models.openai import OpenAIChatModel as OpenAIModel
-from pydantic_ai.providers.anthropic import AnthropicProvider
-from pydantic_ai.providers.google import GoogleProvider
-from pydantic_ai.providers.openai import OpenAIProvider
-
+# Provider SDKs import lazily inside build_model: anthropic pulls the
+# google-genai chain (+PIL, ~40MB) that no boot or non-Gemini path needs.
 from .providers import provider_meta
 
 DEFAULT_KEYS = {"ollama": "ollama", "vllm": "vllm", "llama_cpp": "llama_cpp"}
@@ -68,9 +63,18 @@ def build_model(profile: dict[str, Any]):
     kind = _kind(profile)
     token = profile.get("api_key") or profile.get("oauth_access_token")
     if kind == "anthropic":
+        from pydantic_ai.models.anthropic import AnthropicModel
+        from pydantic_ai.providers.anthropic import AnthropicProvider
+
         return AnthropicModel(model_name, provider=AnthropicProvider(api_key=token, base_url=_base_url(profile) or None))
     if kind in GOOGLE_KINDS:
+        from pydantic_ai.models.google import GoogleModel
+        from pydantic_ai.providers.google import GoogleProvider
+
         return GoogleModel(model_name, provider=GoogleProvider(api_key=token, base_url=_base_url(profile) or None))
+    from pydantic_ai.models.openai import OpenAIChatModel as OpenAIModel
+    from pydantic_ai.providers.openai import OpenAIProvider
+
     if kind in OPENAI_COMPAT:
         base_url = _compat_url(kind, _base_url(profile)) or None
         return OpenAIModel(model_name, provider=OpenAIProvider(base_url=base_url, api_key=token or DEFAULT_KEYS.get(kind)))
