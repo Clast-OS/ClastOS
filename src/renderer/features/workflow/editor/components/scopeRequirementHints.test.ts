@@ -149,6 +149,21 @@ describe('downstreamRequirements', () => {
       { axis: 'measurement', value: 'compressional_dt', source: 'ml_hint' },
     ])
   })
+
+  it('labels PHIT scope requirements with the phit hint source', () => {
+    const reg = { type: 'phit', scopeHints: { requiredMeasurements: ['bulk_density', 'neutron_porosity'] } } as WorkflowNodeRegistration
+    const result = downstreamRequirements(
+      [{ id: 'e1', sourceNodeId: 'scope', sourcePortId: 'scope', targetNodeId: 'phit', targetPortId: 'scope' }],
+      [node('phit', 'phit')],
+      'scope',
+      [],
+      (type) => type === 'phit' ? reg : undefined,
+    )
+    expect(result).toEqual([
+      { axis: 'measurement', value: 'bulk_density', source: 'phit_hint' },
+      { axis: 'measurement', value: 'neutron_porosity', source: 'phit_hint' },
+    ])
+  })
 })
 
 function record(): UserNodeRecord {

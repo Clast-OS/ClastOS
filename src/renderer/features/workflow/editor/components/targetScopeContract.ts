@@ -15,6 +15,14 @@ function targetRequirements(nodeType: string, config: Record<string, unknown>) {
     const item = (config.input_requirement ?? config.inputRequirement) as ScopeRequirement | undefined
     return [item?.value ? item : DEFAULT_VSHALE]
   }
+  if (nodeType === 'phit') {
+    const density = typeof config.densityFeature === 'string' && config.densityFeature.trim() ? config.densityFeature.trim() : 'bulk_density'
+    const neutron = typeof config.neutronFeature === 'string' && config.neutronFeature.trim() ? config.neutronFeature.trim() : 'neutron_porosity'
+    return [
+      { axis: 'measurement' as const, value: density, source: 'phit_hint' as const },
+      { axis: 'measurement' as const, value: neutron, source: 'phit_hint' as const },
+    ]
+  }
   if (!nodeType.startsWith('user_node:')) return []
   const node = getCachedUserNode(String(config.userNodeId ?? nodeType.slice('user_node:'.length)))
   if (!node) return []

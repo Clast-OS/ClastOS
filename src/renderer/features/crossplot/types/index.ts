@@ -13,6 +13,7 @@ export type {
 } from './chart';
 export type {
   CrossplotData,
+  CrossplotFilterStatus,
   CrossplotPoint,
   CrossplotRange,
   CrossplotResolvedCurve,

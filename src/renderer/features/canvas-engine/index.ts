@@ -49,6 +49,16 @@ export {
     zoomViewport,
 } from './viewportUtils';
 
+// Scale-direction math shared with Canvas_1.0 (header limits + reversal)
+export type { ScaleEdges } from './scaleMath';
+export {
+    resolveScaleRange,
+    resolveScaleEdges,
+    scaleValueToRatio,
+    scaleRatioToValue,
+    logTickRatios,
+} from './scaleMath';
+
 // UI components owned by this feature
 export { default as PropertiesPanel } from './PropertiesPanel';
 export { default as CanvasTabBar } from './CanvasTabBar';

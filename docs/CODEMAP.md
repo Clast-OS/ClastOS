@@ -431,7 +431,7 @@ Tables split into `backend/database/tables/`:
 - **registry.py** — discovers global/project contracts and applies project-over-global ID precedence
 - **run.py** — validates active/valid status and orchestrates dry-run execution for one user node
 - **persist.py** — runs validated user nodes and persists Curve outputs through the existing workflow curve-output service, honoring workflow curve-name, write-enable config, and multi-ID replacement metadata
-- **workflow_input.py** — builds workflow run requests for user nodes, combining context, typed input bindings, whitespace-normalized params, selected method, scoped endpoint row overrides, row-sliced endpoint stat resolution, and timeout
+- **workflow_input.py** — builds workflow run requests for user nodes, combining context, typed input bindings, whitespace-normalized params, selected method, scoped endpoint row overrides, row-sliced endpoint stat resolution, and timeout; per-zone overrides that diverge from the well-level resolution fail loud (single script invocation cannot honor both) instead of being silently dropped
 - **workflow_bindings.py** — maps Scope `resolved` rows into declared user-node inputs, including Curve, DataFrame, Well, Dataset, Project, and whitespace-normalized input ids
 - **workflow_payloads.py** — JSON payload builders for scoped Curve data, tabular DataFrame rows, Well/Dataset summaries, and Project context
 - **workflow_scope_rows.py** — extracts and requirement-matches scoped curve rows using measurement, curve-name, and dataset-type hints
@@ -505,7 +505,7 @@ the feature; there are no loose top-level modules.
 | `panels/` | 10 | Node property panels (Vshale, Scope, crossplot, user-node routing) |
 
 ### Key Modules
-- **editor/runWorkflow.ts** — sends backend-runnable workflow specs (including `user_node:{id}`, `ml_pca`, `ml_cluster_analysis`) to `/workflow/run`, then triggers persisted-curve project/canvas refresh via `workflowPersistRefresh.ts` and launches renderer-side Crossplot view nodes after their scoped parents complete
+- **editor/runWorkflow.ts** — sends backend-runnable workflow specs (including `user_node:{id}`, `vshale`, `phit`, `physics_prior`, `ml_pca`, `ml_cluster_analysis`) to `/workflow/run`, then triggers persisted-curve project/canvas refresh via `workflowPersistRefresh.ts` and launches renderer-side Crossplot view nodes after their scoped parents complete
 - **editor/workflowRunnerClient.ts** — HTTP client for the workflow runner
 - **editor/workflowSpecAdapter.ts** — React Flow graph to `WorkflowSpec` adapter
 - **editor/runUserNodeFromScope.ts** — user-node execution from a connected Scope node
@@ -522,6 +522,8 @@ the feature; there are no loose top-level modules.
   - Model Benchmark node (`ml_model_benchmark`); consumes `scope:scope` (QC `clean_scope` when wired), emits ranked `summary:run_summary` computed over train wells only with QC-wins coverage ruling
 - **regressor.py** — backend/workflow/nodes/regressor.py
   - Train node (`ml_train_regressor`) consumes `scope:scope` + optional `benchmark:run_summary` (inherits `best_algorithm` when algorithm unset) and inherits blind wells from the QC split plan; Predict node (`ml_predict`) consumes `scope` + `model`
+- **phit.py** — backend/workflow/nodes/phit.py
+  - PHIT node (`phit`); consumes `scope:scope`, emits `result:curve_float` (total porosity) + `matrix_density:curve_float` (RHO_MA_A) + `summary:run_summary` via `services/workflow_phit.py` and `petrophysics/equations/porosity/bateman_konen.py`; per-zone `row_overrides` recompute only their segment (later zones win overlaps)
 - **user_node.py** — dynamic backend workflow node for `user_node:{id}`; accepts one `scope` input and executes a verified user-node contract
 - **resolveScopedCurveDecision.ts** — curve binding strategy
 - **selectScopeDatasets.ts** — dataset selection helper
@@ -538,9 +540,10 @@ the feature; there are no loose top-level modules.
 - **features/workflow/editor/connectionValidator.test.ts** — validation tests
 
 ### Node Registry
-- **nodes/index.ts** — active node registry; exposes `Scope (Oracle)`, `Vshale`, `Principal Component Analysis`, `Cluster Analysis`, `Crossplot`, `Pickett Plot`, and generic `user_node:{id}` draft registrations while filtering legacy plot-backed workflow nodes
+- **nodes/index.ts** — active node registry; exposes `Scope (Oracle)`, `Vshale`, `PHIT from Density-Neutron`, `Principal Component Analysis`, `Cluster Analysis`, `Crossplot`, `Pickett Plot`, and generic `user_node:{id}` draft registrations while filtering legacy plot-backed workflow nodes
 - **nodes/types.ts** — node type definitions
 - **nodes/vshale.ts** — Vshale (alias-based)
+- **nodes/phit.ts** — PHIT from Density-Neutron (Bateman-Konen; `result` + `matrix_density` curve outputs)
 - **nodes/machineLearning.ts** — Machine Learning workflow registrations for PCA and Cluster Analysis with configurable Scope Oracle feature lists and algorithm parameters
 - **nodes/diagnostics.ts** — QC Audit (`ml_qc_audit`, emits `clean_scope:scope`) and Model Benchmark (`ml_model_benchmark`, train-wells-only hint) registrations
 - **nodes/regressor.ts** — Train Regressor (optional `benchmark:run_summary` input, Benchmark-inherit algorithm option, QC split-plan blind wells) and Predict registrations
@@ -557,6 +560,7 @@ the feature; there are no loose top-level modules.
 - **fetchBackend.ts** — shared HTTP client for backend API with retries and default headers; src/renderer/lib/fetchBackend.ts, src/renderer/lib/fetchBackend.test.ts
 - **components/WorkflowToolbar.tsx** — top execution-mode toolbar
 - **components/WorkflowNodePalette.tsx** — dock-hosted palette of draggable categorized workflow nodes, now also listing active valid user nodes as draft cards
+- **editor/pipelineTemplates.ts** — drop planners: QC-gated nodes land as Scope → QC → node, scope-hungry compute nodes (`scopeHints.autoAttachScope` + a `scope` input: vshale, phit, physics_prior, ML, QC) land as Scope → node, everything else lands alone; honored by both canvas drop and palette double-click
 - **components/WorkflowNodeCard.tsx** — custom React Flow node renderer; user-node cards resolve legacy autogenerated labels back to the saved contract name from the editor cache
 - **components/WorkflowNodePortPairRow.tsx** — paired input/output row renderer
 - **components/WorkflowRunStatusPanel.tsx** — execution status panel with SSE streaming
@@ -586,6 +590,10 @@ the feature; there are no loose top-level modules.
 - **components/scopeQueryTypes.ts** — recovered ScopeQuery interface for wells/datasets/curves/zones
 - **components/useScopeOracleSelectors.ts** — cross-filters Scope Oracle well/dataset/curve match lists from requirement-satisfying curve instances, so `Match` on wells or datasets respects the currently selected curve and dataset context
 - **components/useScopeOracleEffects.ts** — edge-driven requirement hydration plus fetch/cache management for the Scope Oracle universe; last successful universes are cached by project+requirement to avoid remount flicker in the properties dock
+- **components/useScopeOracleOutputsSync.ts** — selection seeding reads the cache-merged universe for exactly the active requirements (never the stale merged state from a previous consumer), so reconnecting Scope reseeds from fresh curves instead of sticking blocked
+- **components/scopePhitConnect.test.tsx** — jsdom regression test for the Scope vshale→phit switch: stale gamma selection must reseed to RHOB/NPHI and reach Ready
+- **components/scopeOracleRequirements.ts** — requirement matching helpers; non-matching curves stay untagged (no index-0 fallback), so downstream matchers fall back to measurement/mnemonic identity and unrelated curves can never satisfy another node's requirement
+- **components/scopeOracleRequirements.test.tsx** — regression test that a gamma curve under density-neutron requirements stays untagged and is never picked as a PHIT input
 - **plots/workflow/WorkflowProperties.test.tsx** — jsdom regression coverage that a cached Scope Oracle universe keeps the readiness card stable while the background refresh is still pending
 - **components/VshalePropertiesPanel.tsx** — custom Vshale properties panel with GR method/source controls, deferred inline well/zone search, memoized visible rows, filtered row counts, and direct row editing; left click edits manual endpoint values and right click opens row source/method menus
 - **components/VshalePreviewRows.tsx** — inline Vshale endpoint editor table with separate `Well` / `Zone` columns, same-row value / method editing, and blue overridden-row highlighting
@@ -600,6 +608,14 @@ the feature; there are no loose top-level modules.
 - **components/useVshaleOverrideHistory.ts** — local history hook for inline Vshale row override apply/undo/redo
 - **components/useVshaleOverrideHistory.test.tsx** — jsdom regression test for Vshale override history
 - **components/vshaleConfig.ts** — frontend Vshale config defaults, options, preview-row types, per-row override merge helpers, filtered bulk override helpers, and method labels
+- **components/PhitPropertiesPanel.tsx** — custom PHIT properties panel mirroring Vshale (global filtrate/feature/tolerance controls, deferred well/zone search, memoized rows, bulk + undo/redo, per-row RhoMF editing with reset/propagate menus)
+- **components/PhitPreviewRows.tsx** — inline PHIT pair table (`Well` / `Zone` / `Density` / `Neutron` / `RhoMF`) with paired-sample counts and overridden-row highlighting
+- **components/PhitPreviewRows.test.tsx** — jsdom regression test for typed filtrate edits, down-propagation, reset-to-global, and density-neutron pairing/stale-scope guards
+- **components/PhitRhoMfCell.tsx** — inline filtrate cell; left click enters manual numeric edit, right click resets to global or propagates up/down/zone
+- **components/resolvePhitRows.ts** — oracle-contract + legacy-query preview-row resolver pairing density and neutron curves per well (same-dataset preferred)
+- **components/usePhitStats.ts** — per-row paired density-neutron sample counts within depth tolerance (cached `/curve-data` fetches)
+- **components/phitConfig.ts** — frontend PHIT config defaults, preview-row types, and per-row `row_overrides` merge/bulk helpers
+- **components/useRowOverrideHistory.ts** — generic row-override apply/undo/redo hook; `useVshaleOverrideHistory.ts` is now a thin alias over it
 - **components/vshaleConfig.test.ts** — unit tests for Vshale bulk override helpers
 - **components/vshaleStats.ts** — endpoint-stat math helpers and source/value label mapping
 - **components/useVshaleStats.ts** — live curve-data-backed endpoint-stat loader for Vshale representative rows; now caches curve-data responses by curve id and reruns only when the actual visible-row signature changes
@@ -782,8 +798,9 @@ the feature; there are no loose top-level modules.
 - **workflow_vshale.py** — Vshale workflow execution; now honors `gr_min_source` / `gr_max_source`, manual endpoint inputs, and full-row endpoint overrides during workflow runs
 - **workflow_ml.py** — shared ML workflow execution service that builds Scope Oracle feature matrices, aligns curves by nearest depth tolerance, applies missing-value handling/standardization, and runs PCA or clustering
 - **workflow_vshale/scope_rows.py** — filters shared multi-requirement Scope contracts down to the Vshale input requirement before calculation
-- **workflow_vshale_endpoints.py** — shared Vshale endpoint-source resolution for manual/default/stat/global endpoint selection, full-row override lookup, and shorthand `gr_min` / `gr_max` normalization
+- **workflow_vshale_endpoints.py** — shared Vshale endpoint-source resolution for manual/default/stat/global endpoint selection, full-row override lookup, and shorthand `gr_min` / `gr_max` normalization; plus `zone_config`/`zone_override` for per-zone patch resolution (well:full fallback, untouched zones resolve well-level)
 - **workflow_vshale_config.py** — normalizes shorthand Vshale config into the existing endpoint-source/manual shape before workflow execution
+- **workflow_phit.py** — PHIT workflow execution; pairs density + neutron per well on density depths, honors global `rhoMf` plus per-row `row_overrides` (`{well_id}:{zone_id}` / `{well_id}:full`, same keys as the node config); overridden zones are recomputed per segment with `zone_details` in the summary, untouched zones keep well-level values
 - **petrophysics_operator/** — agent-facing orchestration package that resolves GR-capable wells, builds one single-well Vshale workflow spec per target, executes the runs, and aggregates an operator-level summary
   - `models.py` — Pydantic input/output contracts for the operator (`VshaleOperatorInput`, `OperatorSummary`, failures, per-well results); input accepts well names or UUIDs and forbids unknown fields
   - `discovery.py` — active-well selection plus GR-capable target discovery using the existing scope oracle; resolves explicit target tokens by well UUID or exact well name

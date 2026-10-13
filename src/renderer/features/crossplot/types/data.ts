@@ -19,10 +19,15 @@ export interface MineralLine {
   name: string; color: string; label?: string; labelAt?: number; points: { x: number; y: number }[];
 }
 
+export interface CrossplotFilterStatus {
+  well_id: string; filter_id: string; active: boolean;
+}
+
 export interface CrossplotData {
   wells: CrossplotWellMeta[]; points: CrossplotPoint[]; total_points: number;
   x_range: CrossplotRange; y_range: CrossplotRange; c_range: CrossplotRange;
   ambiguous_matches: Array<Record<string, unknown>>; mineral_lines?: MineralLine[];
+  filter_status?: CrossplotFilterStatus[];
 }
 
 export interface DistributionStats {

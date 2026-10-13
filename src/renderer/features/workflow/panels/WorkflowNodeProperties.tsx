@@ -13,6 +13,7 @@ import { QcSummaryTable, qcSummaryRows } from '../editor/components/QcSummaryTab
 import { PredictRegressorPropertiesPanel } from '../editor/components/PredictRegressorPropertiesPanel'
 import { TrainRegressorPropertiesPanel } from '../editor/components/TrainRegressorPropertiesPanel'
 import { UserNodeWorkflowProperties } from '../editor/components/UserNodeWorkflowProperties'
+import { PhitPropertiesPanel } from '../editor/components/PhitPropertiesPanel'
 import { VshalePropertiesPanel } from '../editor/components/VshalePropertiesPanel'
 import { isWorkflowCrossplotViewType } from '../editor/workflowCrossplot'
 import { isUserNodeType } from '../editor/nodes/userNode'
@@ -40,6 +41,7 @@ interface Props {
 export function WorkflowNodeProperties(props: Props) {
   const [activeTab, setActiveTab] = useState<'config' | 'save'>('config')
   const isVshaleNode = props.registration.type === 'vshale'
+  const isPhitNode = props.registration.type === 'phit'
   const isQcAuditNode = props.registration.type === 'ml_qc_audit'
   const isTrainRegressorNode = props.registration.type === 'ml_train_regressor'
   const isPredictRegressorNode = props.registration.type === 'ml_predict'
@@ -96,6 +98,14 @@ export function WorkflowNodeProperties(props: Props) {
             : save}
         </>
       )}
+      {isPhitNode && (
+        <>
+          <WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} configLabel="Models" saveLabel="Config" />
+          {activeTab === 'config'
+            ? <PhitPropertiesPanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />
+            : save}
+        </>
+      )}
       {isTrainRegressorNode && (
         <TrainRegressorPropertiesPanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />
       )}
@@ -117,7 +127,7 @@ export function WorkflowNodeProperties(props: Props) {
       {isPredictRegressorNode && (
         <PredictRegressorPropertiesPanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />
       )}
-      {!isVshaleNode && !isUserNode && !isCrossplotNode && !isQcAuditNode && (showTabs ? <><WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} />{activeTab === 'config' ? config : save}</> : <>{showsOutputConfig && save}{config}</>)}
+      {!isVshaleNode && !isPhitNode && !isUserNode && !isCrossplotNode && !isQcAuditNode && (showTabs ? <><WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} />{activeTab === 'config' ? config : save}</> : <>{showsOutputConfig && save}{config}</>)}
       {!isQcAuditNode && typeof props.node.outputs?.summary !== 'undefined' && (
         <WorkflowRunSummary summary={props.node.outputs.summary} />
       )}

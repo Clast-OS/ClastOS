@@ -36,6 +36,7 @@ import {
   type Point,
 } from './fillSegments';
 import { gapThreshold } from '../../canvas-engine/curveTrackUtils';
+import { logTickRatios, resolveScaleEdges } from '../../canvas-engine/scaleMath';
 import { drawSelectionBands } from './pixiOverlays';
 import type { Track, CurveOnTrack } from '../types';
 
@@ -137,7 +138,10 @@ export function drawCurveTrack(ctx: RenderContext, layout: PanelLayout, tl: Trac
     nameText.y = rowTop - 1;
     ctx.root.addChild(nameText);
     const monoStyle = labelStyle(9, color, '400');
-    const minText = new PIXI.Text(formatScaleValue(curve.scaleMin), monoStyle);
+    // Same edge rule as the Well Canvas engine: reversed curves show the
+    // larger limit on the left so headers match the drawn polyline.
+    const edges = resolveScaleEdges(curve.scaleMin, curve.scaleMax, curve.scaleReversed);
+    const minText = new PIXI.Text(formatScaleValue(edges.left), monoStyle);
     minText.x = x + 10;
     minText.y = rowTop + template.rowHeight - 9;
     ctx.root.addChild(minText);
@@ -145,7 +149,7 @@ export function drawCurveTrack(ctx: RenderContext, layout: PanelLayout, tl: Trac
     unitText.x = x + (width - unitText.width) / 2;
     unitText.y = rowTop + template.rowHeight - 9;
     ctx.root.addChild(unitText);
-    const maxText = new PIXI.Text(formatScaleValue(curve.scaleMax), labelStyle(9, color, '400'));
+    const maxText = new PIXI.Text(formatScaleValue(edges.right), labelStyle(9, color, '400'));
     maxText.x = x + width - maxText.width - 10;
     maxText.y = rowTop + template.rowHeight - 9;
     ctx.root.addChild(maxText);
@@ -200,14 +204,15 @@ export function drawGrid(
     const isLog = curves.some((c) => c.scaleType === 'log');
     let positions: number[] = [];
     if (gridConfig.vertical === 'minor') {
-      positions = isLog && scaleCurve ? logTicks(scaleCurve.scaleMin, scaleCurve.scaleMax, true) : [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+      positions = isLog && scaleCurve ? logTickRatios(scaleCurve.scaleMin, scaleCurve.scaleMax, scaleCurve.scaleReversed, true) : [];
+      if (positions.length === 0) positions = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
     } else if (gridConfig.vertical === 'custom') {
       const divisions = Math.max(2, Math.min(12, gridConfig.verticalDivisions ?? 4));
       positions = Array.from({ length: divisions - 1 }, (_, idx) => (idx + 1) / divisions);
     } else {
-      positions = isLog && scaleCurve ? logTicks(scaleCurve.scaleMin, scaleCurve.scaleMax, false) : [0.25, 0.5, 0.75];
+      positions = isLog && scaleCurve ? logTickRatios(scaleCurve.scaleMin, scaleCurve.scaleMax, scaleCurve.scaleReversed, false) : [];
+      if (positions.length === 0) positions = [0.25, 0.5, 0.75];
     }
-    if (scaleCurve?.scaleReversed) positions = positions.map((v) => 1 - v);
     grid.lineStyle(1, GRID_COLOR, gridConfig.vertical === 'minor' ? 0.6 : 1);
     positions.forEach((position) => {
       const gridX = x + width * position;
@@ -238,19 +243,9 @@ export function drawGrid(
 
 
 export function logTicks(scaleMin: number, scaleMax: number, minor: boolean): number[] {
-  const logMin = Math.log10(Math.max(scaleMin, 1e-6));
-  const logMax = Math.log10(Math.max(scaleMax, 1e-6));
-  const minExp = Math.floor(logMin);
-  const maxExp = Math.ceil(logMax);
-  const ticks: number[] = [];
-  for (let exp = minExp; exp <= maxExp; exp += 1) {
-    const mults = minor ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [1];
-    for (const mult of mults) {
-      const value = mult * Math.pow(10, exp);
-      const ratio = (Math.log10(value) - logMin) / (logMax - logMin);
-      if (ratio > 0 && ratio < 1) ticks.push(ratio);
-    }
-  }
+  // Kept for backwards compatibility; new code should use logTickRatios
+  // from scaleMath (order-insensitive limits + explicit reversal flag).
+  const ticks = logTickRatios(scaleMin, scaleMax, false, minor);
   return ticks.length > 0 ? ticks : minor ? [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9] : [0.25, 0.5, 0.75];
 }
 

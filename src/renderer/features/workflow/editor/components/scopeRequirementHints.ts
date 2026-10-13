@@ -63,11 +63,12 @@ function registrationRequirements(reg: WorkflowNodeRegistration | undefined, nod
   const target = targetRequirement(node);
   if (configured.length > 0) return [...configured, ...target];
   const values = reg?.scopeHints?.requiredMeasurements ?? [];
-  // vshale keeps its legacy hint source; every other scope-driven node (ML and QC)
-  // uses ml_hint so the Scope panel labels the chips correctly.
+  // vshale and phit keep their specialized hint sources; every other
+  // scope-driven node (ML and QC) uses ml_hint so the Scope panel labels
+  // the chips correctly.
   // Generic nodes are agnostic (requiredMeasurements = []): only explicitly
   // configured features/targets and specialized-node priors reach the Scope.
-  const source: ScopeRequirement['source'] = reg?.type === 'vshale' ? 'vshale_hint' : 'ml_hint';
+  const source: ScopeRequirement['source'] = reg?.type === 'vshale' ? 'vshale_hint' : reg?.type === 'phit' ? 'phit_hint' : 'ml_hint';
   return [
     ...values.map((value) => ({
       axis: 'measurement' as const,

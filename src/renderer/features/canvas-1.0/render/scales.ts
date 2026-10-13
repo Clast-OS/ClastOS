@@ -1,12 +1,13 @@
 /**
  * Pure projection math for Canvas_1.0. No Pixi, no DOM — unit tested.
- * Semantics mirror the old engine (valueToPixel behavior) so tracks look
- * identical: linear normalize, log10 with safe floor, optional reversal.
+ * Direction comes from the `reversed` flag alone (shared scaleMath with
+ * the Well Canvas engine) so both canvases render identical tracks:
+ * header limits are an unordered range, e.g. NPHI 0.45 to -0.15 reversed
+ * always puts 0.45 at the left edge.
  */
+import { resolveScaleRange, scaleValueToRatio } from '../../canvas-engine/scaleMath';
 
 export type ScaleType = 'linear' | 'log';
-
-const LOG_SAFE_MIN = 1e-10;
 
 function clamp01(v: number): number {
   if (Number.isNaN(v)) return 0;
@@ -22,19 +23,12 @@ export function projectValueToX(
   scaleType: ScaleType,
   reversed: boolean,
 ): number {
-  let n: number;
+  if (scaleType !== 'log' && scaleMax === scaleMin) return width / 2;
   if (scaleType === 'log') {
-    const safeMin = Math.max(scaleMin, LOG_SAFE_MIN);
-    const safeMax = Math.max(scaleMax, safeMin * 10);
-    const safeValue = Math.min(Math.max(value, safeMin), safeMax);
-    n = (Math.log10(safeValue) - Math.log10(safeMin)) / (Math.log10(safeMax) - Math.log10(safeMin));
-  } else if (scaleMax === scaleMin) {
-    n = 0.5;
-  } else {
-    n = (value - scaleMin) / (scaleMax - scaleMin);
+    const { lo, hi } = resolveScaleRange(scaleMin, scaleMax);
+    if (hi === lo) return width / 2;
   }
-  if (reversed) n = 1 - n;
-  return clamp01(n) * width;
+  return clamp01(scaleValueToRatio(value, scaleMin, scaleMax, scaleType, reversed)) * width;
 }
 
 /** Map a depth to a pixel Y below the header. */

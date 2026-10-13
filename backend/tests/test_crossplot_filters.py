@@ -94,3 +94,18 @@ def test_cluster_filter(crossplot_client, seeded_crossplot_project: dict[str, An
     response = crossplot_client.get("/crossplot/data", params={"well_ids": data["well_id"], "x_curve": "NEU", "y_curve": "DEN", "filters": json.dumps(filters)})
     passing = [p for p in response.json()["points"] if p["passes_filters"]]
     assert all(p["depth"] in [100.5, 101.0] for p in passing)
+
+
+def test_filter_status_reports_active_and_inactive_filters(crossplot_client, seeded_crossplot_project: dict[str, Any]) -> None:
+    data = seeded_crossplot_project
+    filters = [
+        {"filterId": "f-active", "type": "depth_range", "depthFrom": 100.5, "depthTo": 101.5, "logic": "AND", "enabled": True, "inverted": False},
+        # No tops exist for this formation name, so the formation filter
+        # deactivates and passes everything server-side.
+        {"filterId": "f-inactive", "type": "formation", "formationNames": ["NoSuchFormation"], "logic": "AND", "enabled": True, "inverted": False},
+    ]
+    response = crossplot_client.get("/crossplot/data", params={"well_ids": data["well_id"], "x_curve": "NEU", "y_curve": "DEN", "filters": json.dumps(filters)})
+    assert response.status_code == 200
+    status = {(item["well_id"], item["filter_id"]): item["active"] for item in response.json()["filter_status"]}
+    assert status[(data["well_id"], "f-active")] is True
+    assert status[(data["well_id"], "f-inactive")] is False

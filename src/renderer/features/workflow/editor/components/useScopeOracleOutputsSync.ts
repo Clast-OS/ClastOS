@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWorkflowStore } from '../../store';
-import type { OracleUniverse, ScopeSelection } from '../contracts/scopeV1';
+import type { OracleUniverse, ScopeRequirement, ScopeSelection } from '../contracts/scopeV1';
 import type { ScopeOracleOutputs } from './scopeOracleOutputs';
+import { hasCachedUniverse, readCachedUniverse } from './scopeOracleCache';
+import { resolvedRequirements } from './scopeOracleRequirements';
 import { seedSelection, sameSelection } from './scopeOracleSelection';
 
 interface Params {
+  activeProjectId: string | null | undefined;
   activeRequirementKey: string | null;
   handleSelectionChange: (value: ScopeSelection) => void;
   nodeId: string;
   pendingOutputs: ScopeOracleOutputs | null;
+  requirement: ScopeRequirement | null;
+  requirements: ScopeRequirement[];
   selection: ScopeSelection;
   universe: OracleUniverse | null;
   workflowId: string;
 }
 
-export function useScopeOracleOutputsSync({ activeRequirementKey, handleSelectionChange, nodeId, pendingOutputs, selection, universe, workflowId }: Params) {
+export function useScopeOracleOutputsSync({ activeProjectId, activeRequirementKey, handleSelectionChange, nodeId, pendingOutputs, requirement, requirements, selection, universe, workflowId }: Params) {
   const updateNodeOutputs = useWorkflowStore((state) => state.updateNodeOutputs);
   const [isPassing, setIsPassing] = useState(false);
   const pendingSignature = useMemo(() => JSON.stringify(pendingOutputs), [pendingOutputs]);
@@ -32,8 +37,17 @@ export function useScopeOracleOutputsSync({ activeRequirementKey, handleSelectio
     }
   }, [activeRequirementKey]);
   useEffect(() => {
-    if (!universe) return;
-    const seeded = seedSelection(universe);
+    // Seed from a universe that matches the active requirements — never the
+    // possibly stale merged state left over from a previous requirement key
+    // (e.g. reconnecting Scope from one consumer to another reuses the old
+    // universe for one commit while fresh fetches are in flight). Whole-
+    // database mode (no requirements) seeds from the live inventory universe.
+    const active = resolvedRequirements(requirements, requirement);
+    const seedSource = active.length > 0
+      ? (hasCachedUniverse(activeProjectId, requirements, requirement) ? readCachedUniverse(activeProjectId, requirements, requirement) : null)
+      : universe;
+    if (!seedSource) return;
+    const seeded = seedSelection(seedSource);
     const hasSelection = selection.well_ids.length > 0 || selection.curve_name_filter.length > 0 || selection.dataset_name_filter.length > 0;
     // Any live selection means the user (or a saved workflow) owns it.
     if (hasSelection) selectionSeeded.current = true;
@@ -48,7 +62,7 @@ export function useScopeOracleOutputsSync({ activeRequirementKey, handleSelectio
         handleSelectionChange(seeded);
       }
     }
-  }, [activeRequirementKey, handleSelectionChange, selection, universe]);
+  }, [activeProjectId, activeRequirementKey, handleSelectionChange, requirement, requirements, selection, universe]);
   useEffect(() => {
     if (pendingSignature === lastSignature.current) return;
     lastSignature.current = pendingSignature;

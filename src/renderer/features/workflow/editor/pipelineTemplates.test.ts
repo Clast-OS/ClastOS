@@ -5,8 +5,10 @@ import {
   addTrainPipeline,
   nextFreeRowStart,
   planBenchmarkPipelineDrop,
+  planScopeAttachedDrop,
   planTrainPipelineDrop,
   quickAddNodeFromPalette,
+  wantsAttachedScope,
 } from './pipelineTemplates'
 import { validateConnection } from './connectionValidator'
 
@@ -145,5 +147,56 @@ describe('quickAddNodeFromPalette', () => {
       'ml_qc_audit',
       'ml_model_benchmark',
     ])
+  })
+})
+
+describe('wantsAttachedScope', () => {
+  it('attaches Scope for scope-hungry compute nodes only', () => {
+    expect(wantsAttachedScope('phit')).toBe(true)
+    expect(wantsAttachedScope('vshale')).toBe(true)
+    expect(wantsAttachedScope('physics_prior')).toBe(true)
+    expect(wantsAttachedScope('ml_train_regressor')).toBe(false)
+    expect(wantsAttachedScope('crossplot')).toBe(false)
+    expect(wantsAttachedScope('scope')).toBe(false)
+    expect(wantsAttachedScope('user_node:abc')).toBe(false)
+    expect(wantsAttachedScope('nope')).toBe(false)
+  })
+})
+
+describe('planScopeAttachedDrop', () => {
+  it('plans Scope + PHIT with a valid wire when no Scope exists', () => {
+    const plan = planScopeAttachedDrop('phit', false, { x: 80, y: 120 })
+    expect(plan.nodes.map((node) => node.type)).toEqual(['scope', 'phit'])
+    expect(plan.nodes.map((node) => node.position)).toEqual([
+      { x: 80, y: 120 },
+      { x: 520, y: 120 },
+    ])
+    expect(plan.edges).toEqual([
+      { sourceIndex: 0, sourcePortId: 'scope', targetIndex: 1, targetPortId: 'scope' },
+    ])
+    for (const edge of plan.edges) {
+      const source = plan.nodes[edge.sourceIndex]?.type ?? ''
+      const target = plan.nodes[edge.targetIndex]?.type ?? ''
+      expect(validateConnection(source, edge.sourcePortId, target, edge.targetPortId).valid).toBe(true)
+    }
+  })
+
+  it('plans a lone PHIT when a Scope already exists', () => {
+    const plan = planScopeAttachedDrop('phit', true, { x: 10, y: 20 })
+    expect(plan.nodes).toEqual([{ type: 'phit', position: { x: 10, y: 20 } }])
+    expect(plan.edges).toEqual([])
+  })
+
+  it('quick-adds PHIT with Scope attached, then alone once Scope exists', () => {
+    const store = useWorkflowStore.getState()
+    const workflowId = store.createWorkflow('Pipeline')
+    const first = quickAddNodeFromPalette(workflowId, 'phit')
+    expect(first).toHaveLength(2)
+    expect(store.getWorkflow(workflowId)?.nodes.map((node) => node.type)).toEqual(['scope', 'phit'])
+    expect(store.getWorkflow(workflowId)?.edges).toHaveLength(1)
+    const second = quickAddNodeFromPalette(workflowId, 'phit')
+    expect(second).toHaveLength(1)
+    expect(store.getWorkflow(workflowId)?.nodes.filter((node) => node.type === 'scope')).toHaveLength(1)
+    expect(store.getWorkflow(workflowId)?.nodes.filter((node) => node.type === 'phit')).toHaveLength(2)
   })
 })

@@ -12,15 +12,18 @@ export function resolvedRequirements(requirements: ScopeRequirement[], requireme
 }
 
 export function matchingRequirementIndex(curveName: string, measurement: string, requirements: ScopeRequirement[]) {
-  const index = requirements.findIndex((item) => (
+  // -1 when nothing matches: callers must not fall back to index 0, which
+  // mistags unrelated curves (e.g. a gamma-ray curve as bulk_density) and
+  // every downstream matcher trusts the tag first.
+  return requirements.findIndex((item) => (
     (item.axis === 'measurement' && item.value.toLowerCase() === measurement.toLowerCase()) ||
     (item.axis === 'mnemonic' && item.value.toLowerCase() === curveName.toLowerCase())
   ));
-  return index >= 0 ? index : 0;
 }
 
 export function matchingRequirement(curveName: string, measurement: string, requirements: ScopeRequirement[]) {
-  return requirements[matchingRequirementIndex(curveName, measurement, requirements)];
+  const index = matchingRequirementIndex(curveName, measurement, requirements);
+  return index >= 0 ? requirements[index] : undefined;
 }
 
 export function requirementKey(

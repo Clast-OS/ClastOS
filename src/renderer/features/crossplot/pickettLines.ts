@@ -42,7 +42,11 @@ export function buildPickettSaturationLines(
   const xMin = Math.max(Math.min(range.xMin, range.xMax), 1e-6);
   const xMax = Math.max(Math.max(range.xMin, range.xMax), xMin * 1.01);
   const porosityScale = pickettPorosityScale(range);
-  return normalizedSaturationLines(overlay.saturationLines)
+  // saturationLines predates some persisted overlays: fall back to defaults
+  // rather than crashing the render mid-frame (which would also kill the
+  // histograms drawn right after the Pickett lines).
+  const configured = overlay.saturationLines ?? DEFAULT_PICKETT_SATURATION_LINES;
+  return normalizedSaturationLines(configured)
     .map((sw, index) => ({
       name: pickettLineLabel(sw),
       color: PICKETT_LINE_COLORS[index % PICKETT_LINE_COLORS.length],

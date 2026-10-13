@@ -3,6 +3,7 @@ import { CrossplotNode } from './crossplot'
 import { PickettPlotNode } from './pickett'
 import { ClusterAnalysisNode, PrincipalComponentAnalysisNode } from './machineLearning'
 import { ModelBenchmarkNode, QcAuditNode } from './diagnostics'
+import { PhitNode } from './phit'
 import { PhysicsPriorNode } from './physics'
 import { PredictRegressorNode, TrainRegressorNode } from './regressor'
 import { ScopeNode } from './scope'
@@ -13,6 +14,7 @@ import type { WorkflowNodeRegistration } from './types'
 const NODE_REGISTRY: WorkflowNodeRegistration[] = [
   ScopeNode,
   VshaleNode,
+  PhitNode,
   PhysicsPriorNode,
   PrincipalComponentAnalysisNode,
   ClusterAnalysisNode,

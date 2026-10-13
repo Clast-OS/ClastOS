@@ -8,6 +8,7 @@ import type { CrossplotState } from '../features/crossplot/crossplotStore.types'
 import type { CrossplotConfig } from '../features/crossplot/types';
 import { usePlotInstance } from '../hooks/usePlotInstance';
 import type { PlotComponentProps } from '../plots/types';
+import { usePropertiesStore } from '../stores/propertiesStore';
 import { useWorkspaceStore } from '../stores/workspaceStore';
 import { getActiveWorkspaceTab } from '../components/activeWorkspaceTab';
 
@@ -30,8 +31,14 @@ const AnalysisView: React.FC<AnalysisViewProps> = (props) => {
   const isActiveDocument = activeDocumentId ? activeDocumentId === props.documentId : props.isVisible ?? true;
   const { instance, updateInstance } = usePlotInstance(props, 'crossplot');
   const { activeChartId, charts, selectionAction, selectionColor, selectionTool } = useCrossplotStore(useShallow((s) => ({ activeChartId: s.activeChartId, charts: s.charts, selectionAction: s.selectionAction, selectionColor: s.selectionColor, selectionTool: s.selectionTool })));
+  const setPropertiesContext = usePropertiesStore((s) => s.setContext);
   const persistedConfig = useMemo(() => ({ charts, activeChartId, selectionTool, selectionColor, selectionAction }), [activeChartId, charts, selectionAction, selectionColor, selectionTool]);
   const persistedConfigJson = JSON.stringify(persistedConfig);
+
+  useEffect(() => {
+    if (!isActiveDocument) return;
+    assertCrossplotChartContext(setPropertiesContext);
+  }, [isActiveDocument, activeChartId, setPropertiesContext]);
 
   useEffect(() => {
     if (!instance || !isActiveDocument) return;
@@ -56,11 +63,21 @@ const AnalysisView: React.FC<AnalysisViewProps> = (props) => {
   }, [activeChartId, charts, instance, isActiveDocument, persistedConfig, persistedConfigJson, updateInstance]);
 
   return (
-    <div className="flex flex-1 h-full w-full overflow-hidden">
+    <div
+      className="flex flex-1 h-full w-full overflow-hidden"
+      onFocusCapture={() => assertCrossplotChartContext(setPropertiesContext)}
+      onPointerDownCapture={() => assertCrossplotChartContext(setPropertiesContext)}
+    >
       <CrossplotArea layout="standalone" />
     </div>
   );
 };
+
+function assertCrossplotChartContext(setPropertiesContext: (context: { type: 'crossplot_chart'; chartId: string }) => void) {
+  const state = useCrossplotStore.getState();
+  const chartId = state.activeChartId ?? state.charts[0]?.chartId;
+  if (chartId) setPropertiesContext({ type: 'crossplot_chart', chartId });
+}
 
 function currentPersistedConfig(): PersistedCrossplotState {
   return toPersistedConfig(useCrossplotStore.getState(), useCrossplotStore.getState());

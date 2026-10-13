@@ -1,12 +1,14 @@
 import type { CurveOnTrack } from '../../../canvas-engine/models';
+import { resolveScaleRange, scaleRatioToValue } from '../../../canvas-engine/scaleMath';
 import { mixHex } from './mixHex';
 
 export function resolveReferenceValue(curve: CurveOnTrack) {
     if (Number.isFinite(curve.fill?.referenceValue ?? NaN)) {
         return curve.fill?.referenceValue as number;
     }
-    const zeroInRange = curve.scaleMin <= 0 && curve.scaleMax >= 0;
-    return zeroInRange ? 0 : curve.scaleMin + (curve.scaleMax - curve.scaleMin) / 2;
+    const { lo, hi } = resolveScaleRange(curve.scaleMin, curve.scaleMax);
+    const zeroInRange = lo <= 0 && hi >= 0;
+    return zeroInRange ? 0 : lo + (hi - lo) / 2;
 }
 
 export function resolveReferenceFillDefaults(curve: CurveOnTrack) {
@@ -20,12 +22,9 @@ export function resolveReferenceFillDefaults(curve: CurveOnTrack) {
 }
 
 export function pixelToCurveValue(x: number, curve: CurveOnTrack, trackWidth: number) {
-    let normalized = Math.max(0, Math.min(1, x / trackWidth));
-    if (curve.scaleReversed) normalized = 1 - normalized;
-    if (curve.scaleType === 'log') {
-        const logMin = Math.log10(Math.max(curve.scaleMin, 1e-6));
-        const logMax = Math.log10(Math.max(curve.scaleMax, 1e-6));
-        return Math.pow(10, logMin + normalized * (logMax - logMin));
-    }
-    return curve.scaleMin + normalized * (curve.scaleMax - curve.scaleMin);
+    // Inverse of the shared forward projection (see scaleMath): the pixel
+    // fraction is measured from the left edge and un-reversed with the same
+    // flag, so a dragged baseline lands on the value the curve shows there.
+    if (!(trackWidth > 0)) return curve.scaleMin;
+    return scaleRatioToValue(x / trackWidth, curve.scaleMin, curve.scaleMax, curve.scaleType, curve.scaleReversed);
 }

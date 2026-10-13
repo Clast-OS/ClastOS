@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import ReactDOMServer from 'react-dom/server';
 import AnalysisView from './AnalysisView';
 import { CROSSPLOT_STORE_DEFAULTS } from '../features/crossplot/crossplotStore.defaults';
@@ -8,6 +8,7 @@ import type { CrossplotConfig, CrossplotData } from '../features/crossplot/types
 import { usePlotInstanceStore } from '../stores/plotInstanceStore';
 import { defaultWorkspaceState } from '../stores/workspaceState';
 import { useWorkspaceStore } from '../stores/workspaceStore';
+import { usePropertiesStore } from '../stores/propertiesStore';
 
 vi.mock('../features/crossplot/components/CrossplotArea', () => ({
     default: () => <div data-testid="crossplot-area" />,
@@ -25,6 +26,7 @@ describe('AnalysisView', () => {
     beforeEach(() => {
         usePlotInstanceStore.setState({ hasHydrated: true, instances: {} });
         useWorkspaceStore.setState(defaultWorkspaceState());
+        usePropertiesStore.setState({ context: null });
         const chart = makeChart('initial-chart', 'Initial');
         useCrossplotStore.setState({
             ...persisted(chart),
@@ -162,6 +164,39 @@ describe('AnalysisView', () => {
         expect(chart?.chartId).toBe('active-chart');
         expect(chart?.name).toBe('RHOB vs NPHI');
         expect(chart?.pickettOverlay).toBe(undefined);
+    });
+
+    it('sets crossplot chart properties context when the document is active', async () => {
+        const chart = makeChart('visible-chart', 'Open Crossplot');
+        useCrossplotStore.setState({ ...persisted(chart) });
+
+        render(<AnalysisView documentId="visible" config={{}} onConfigChange={() => {}} isVisible />);
+
+        await waitFor(() => expect(usePropertiesStore.getState().context).toEqual({ type: 'crossplot_chart', chartId: 'visible-chart' }));
+    });
+
+    it('leaves properties context alone while the document is inactive', async () => {
+        const chart = makeChart('hidden-chart', 'Hidden Crossplot');
+        useCrossplotStore.setState({ ...persisted(chart) });
+        usePropertiesStore.setState({ context: { type: 'well', wellId: 'well-9' } });
+
+        render(<AnalysisView documentId="hidden" config={{}} onConfigChange={() => {}} isVisible={false} />);
+
+        await waitFor(() => expect(usePlotInstanceStore.getState().hasHydrated).toBe(true));
+        expect(usePropertiesStore.getState().context).toEqual({ type: 'well', wellId: 'well-9' });
+    });
+
+    it('reasserts crossplot chart context when interacting with the plot', async () => {
+        const chart = makeChart('visible-chart', 'Open Crossplot');
+        useCrossplotStore.setState({ ...persisted(chart) });
+
+        const { container } = render(<AnalysisView documentId="visible" config={{}} onConfigChange={() => {}} isVisible />);
+        await waitFor(() => expect(usePropertiesStore.getState().context?.type).toBe('crossplot_chart'));
+
+        usePropertiesStore.setState({ context: { type: 'well', wellId: 'well-9' } });
+        fireEvent.pointerDown(container.firstChild as Element);
+
+        expect(usePropertiesStore.getState().context).toEqual({ type: 'crossplot_chart', chartId: 'visible-chart' });
     });
 
     it('uses the workspace active tab when FlexLayout visibility props are stale', async () => {

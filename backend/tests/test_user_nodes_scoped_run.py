@@ -69,3 +69,47 @@ def _gamma_scope_row() -> dict:
             "JOIN datasets d ON c.dataset_id = d.dataset_id WHERE c.curve_name = 'GAMMA' LIMIT 1"
         ).fetchone()
     return {"curve_id": row[0], "curve_name": "GAMMA", "measurement": "gamma_ray", "well_id": row[1], "well_name": row[2], "dataset_id": row[3], "dataset_name": row[4], "dataset_type": row[5]}
+
+
+def _zoned_gamma_row() -> dict:
+    row = _gamma_scope_row()
+    row["zones"] = [
+        {"zone_id": "z1", "zone_name": "Upper", "top_md": 1000.0, "base_md": 1001.0},
+        {"zone_id": "z2", "zone_name": "Lower", "top_md": 1001.0, "base_md": 1002.0},
+    ]
+    return row
+
+
+def test_user_node_scoped_run_rejects_divergent_zone_overrides(workflow_client, tmp_path, monkeypatch):
+    """A single script run cannot honor per-zone overrides that resolve a
+    param differently per zone: fail loud instead of silently dropping one."""
+    root = tmp_path / "global_nodes"
+    _write_node(root / "vsh", "vshale_user", name="Vshale", body="def run(context, inputs, params):\n    return {'summary': {'gr_min': params['gr_min']}}\n")
+    monkeypatch.setenv("CLASTOS_USER_NODE_LIBRARY", str(root))
+    row = _zoned_gamma_row()
+    res = workflow_client.post("/user-nodes/vshale_user/run-scoped", json={
+        "scope": {"resolved": [row]},
+        "params": {"gr_min": 12, "endpoint_overrides": {
+            f'{row["well_id"]}:z1': {"gr_min_source": "manual", "gr_min_manual": 40.0},
+            f'{row["well_id"]}:z2': {"gr_min_source": "manual", "gr_min_manual": 80.0},
+        }},
+    })
+    assert res.status_code == 400, res.json()
+    assert "single zone" in res.json()["detail"]
+
+
+def test_user_node_scoped_run_allows_matching_zone_overrides(workflow_client, tmp_path, monkeypatch):
+    """Zone overrides that resolve exactly what the well-level run uses are
+    harmless: the run proceeds with no error."""
+    root = tmp_path / "global_nodes"
+    _write_node(root / "vsh", "vshale_user", name="Vshale", body="def run(context, inputs, params):\n    return {'summary': {'gr_min': params['gr_min']}}\n")
+    monkeypatch.setenv("CLASTOS_USER_NODE_LIBRARY", str(root))
+    row = _zoned_gamma_row()
+    res = workflow_client.post("/user-nodes/vshale_user/run-scoped", json={
+        "scope": {"resolved": [row]},
+        "params": {"gr_min": 12, "endpoint_overrides": {
+            f'{row["well_id"]}:z1': {"gr_min_source": "manual", "gr_min_manual": 12.0},
+        }},
+    })
+    assert res.status_code == 200, res.json()
+    assert res.json()["outputs"]["summary"] == {"gr_min": 12.0}

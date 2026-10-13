@@ -1,5 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { findNearestDepth } from './viewportUtils';
+import { resolveScaleEdges } from './scaleMath';
 import type { CurveData, RenderTrack } from './types';
 import { valueStyle, createCurveLabelStyle, createCurveMonoStyle, formatScaleValue, formatLiveValue, gapThreshold } from './curveTrackUtils';
 import type { HeaderTemplateConfig } from './curveTrackUtils';
@@ -29,13 +30,17 @@ export function renderCurveHeaders(
         const nameText = new PIXI.Text(curve.displayName ?? curve.curveName, createCurveLabelStyle(color, curve.labelFontSize, curve.labelFontWeight, curve.labelFontStyle));
         nameText.position.set((track.width - nameText.width) / 2, rowTop - 1);
         headerContainer.addChild(nameText);
-        const minText = new PIXI.Text(formatScaleValue(curve.scaleMin), createCurveMonoStyle(color));
+        // Edge labels follow the rendered scale: a reversed curve shows its
+        // larger limit on the left (NPHI `0.45 | -0.15`, DT `140 | 40`), so
+        // the header always reads the same limits the polyline is drawn with.
+        const edges = resolveScaleEdges(curve.scaleMin, curve.scaleMax, curve.scaleReversed);
+        const minText = new PIXI.Text(formatScaleValue(edges.left), createCurveMonoStyle(color));
         minText.position.set(10, rowTop + template.rowHeight - 9);
         headerContainer.addChild(minText);
         const unitText = new PIXI.Text(curve.unit ?? '', createCurveMonoStyle(color));
         unitText.position.set((track.width - unitText.width) / 2, rowTop + template.rowHeight - 9);
         headerContainer.addChild(unitText);
-        const maxText = new PIXI.Text(formatScaleValue(curve.scaleMax), createCurveMonoStyle(color));
+        const maxText = new PIXI.Text(formatScaleValue(edges.right), createCurveMonoStyle(color));
         maxText.position.set(track.width - maxText.width - 10, rowTop + template.rowHeight - 9);
         headerContainer.addChild(maxText);
         const nearest = cursorDepth !== null && data ? findNearestDepth(data.depth, cursorDepth, gapThreshold(data.depth) / 2) : -1;

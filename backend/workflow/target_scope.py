@@ -24,6 +24,8 @@ def _requirements(node) -> list[dict]:
     if node.type == "vshale":
         item = node.config.get("input_requirement") or node.config.get("inputRequirement")
         return [item if isinstance(item, dict) and item.get("value") else DEFAULT_REQUIREMENT]
+    if node.type == "phit":
+        return _phit_requirements(node.config)
     if node.type in {"ml_pca", "ml_cluster_analysis"}:
         return _ml_requirements(node.config)
     if node.type in {"ml_train_regressor", "ml_predict"}:
@@ -131,4 +133,15 @@ def _physics_requirements(config: dict) -> list[dict]:
     for value in values:
         axis = _feature_axis(value)
         result.append({"axis": axis, "value": value.split(":", 1)[-1], "source": "physics_hint"})
+    return result
+
+
+def _phit_requirements(config: dict) -> list[dict]:
+    """Density plus neutron: PHIT needs both curves from the scope."""
+    from services.workflow_phit import density_feature, neutron_feature
+
+    result = []
+    for value in (density_feature(config), neutron_feature(config)):
+        axis = _feature_axis(value)
+        result.append({"axis": axis, "value": value.split(":", 1)[-1], "source": "phit_hint"})
     return result

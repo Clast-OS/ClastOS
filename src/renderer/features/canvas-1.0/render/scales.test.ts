@@ -25,9 +25,27 @@ describe('projectValueToX', () => {
     expect(projectValueToX(999, 0, 150, 300, 'linear', false)).toBe(300);
   });
 
-  it('reverses when requested (neutron/sonic semantics)', () => {
-    expect(projectValueToX(0.45, 0.45, -0.15, 200, 'linear', false)).toBe(0);
-    expect(projectValueToX(0.45, 0.45, -0.15, 200, 'linear', true)).toBe(200);
+  it('reverses only via the flag (neutron/sonic semantics)', () => {
+    // Product Bible storage: NPHI 0.45 to -0.15 reversed puts 0.45 left.
+    expect(projectValueToX(0.45, 0.45, -0.15, 200, 'linear', true)).toBe(0);
+    expect(projectValueToX(-0.15, 0.45, -0.15, 200, 'linear', true)).toBe(200);
+    // Mathematical storage renders identically: limits are an unordered range.
+    expect(projectValueToX(0.45, -0.15, 0.45, 200, 'linear', true)).toBe(0);
+    expect(projectValueToX(-0.15, -0.15, 0.45, 200, 'linear', true)).toBe(200);
+    // Without the flag the smaller value sits left.
+    expect(projectValueToX(-0.15, 0.45, -0.15, 200, 'linear', false)).toBe(0);
+    // Sonic DT 140 to 40 reversed puts 140 left.
+    expect(projectValueToX(140, 140, 40, 200, 'linear', true)).toBe(0);
+    expect(projectValueToX(40, 140, 40, 200, 'linear', true)).toBe(200);
+  });
+
+  it('scales RHOB across its 1.95-2.95 header limits', () => {
+    expect(projectValueToX(1.95, 1.95, 2.95, 200, 'linear', false)).toBe(0);
+    expect(projectValueToX(2.45, 1.95, 2.95, 200, 'linear', false)).toBeCloseTo(100, 9);
+    expect(projectValueToX(2.95, 1.95, 2.95, 200, 'linear', false)).toBe(200);
+    // A toggled Reversed flag mirrors the track and its header edges.
+    expect(projectValueToX(1.95, 1.95, 2.95, 200, 'linear', true)).toBe(200);
+    expect(projectValueToX(2.95, 1.95, 2.95, 200, 'linear', true)).toBe(0);
   });
 
   it('maps log decades and clamps non-positive input', () => {
@@ -35,6 +53,9 @@ describe('projectValueToX', () => {
     expect(projectValueToX(2000, 0.2, 2000, 400, 'log', false)).toBe(400);
     expect(projectValueToX(0, 0.2, 2000, 400, 'log', false)).toBe(0);
     expect(projectValueToX(-5, 0.2, 2000, 400, 'log', false)).toBe(0);
+    // Reversed log mirrors the decades instead of clamping them away.
+    expect(projectValueToX(0.2, 0.2, 2000, 400, 'log', true)).toBe(400);
+    expect(projectValueToX(2000, 0.2, 2000, 400, 'log', true)).toBe(0);
   });
 
   it('degenerate equal bounds center instead of dividing by zero', () => {

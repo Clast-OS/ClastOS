@@ -1,4 +1,4 @@
-import type { CrossplotPoint } from '../crossplot/types';
+import type { CrossplotConfig, CrossplotData, CrossplotPoint, MineralLine } from '../crossplot/types';
 import type { ViewportRange } from './crossplotEngineTypes';
 import { evaluateLocalFilters } from './crossplotUtils';
 import { drawAxes } from './crossplotAxisDraw';
@@ -19,20 +19,9 @@ export function renderEngine(e: CrossplotEngine): void {
     ensureEngineTexture(e);
     e.depthRange = e.points.length ? { min: Math.min(...e.points.map((p) => p.depth)), max: Math.max(...e.points.map((p) => p.depth)) } : null;
     drawAxes(e.gridGraphics, e.axisGraphics, e.plotBounds, e.viewport, e.config, e.data, e.app);
-    evaluateLocalFilters(e.points, e.config);
+    evaluateLocalFilters(e.points, e.config, e.data?.filter_status);
     drawEnginePoints(e);
-    const referenceLines = [
-        ...(e.config.showMineralLines ? e.data!.mineral_lines || [] : []),
-        ...buildPickettSaturationLines(e.config.pickettOverlay, {
-            xMin: e.viewport.xMin,
-            xMax: e.viewport.xMax,
-            yMin: e.viewport.yMin,
-            yMax: e.viewport.yMax,
-            dataYMin: e.data.y_range.min,
-            dataYMax: e.data.y_range.max,
-            yUnit: e.data.wells[0]?.y_curve.unit,
-        }),
-    ];
+    const referenceLines = resolveReferenceLines(e.config, e.data, e.viewport);
     if (referenceLines.length > 0) drawMineralLines(e.mineralGraphics, referenceLines, e.viewport, e.plotBounds, e.config);
     else e.mineralGraphics.clear();
     drawHistograms(e.histXGraphics, e.histYGraphics, e.plotBounds, e.viewport, e.config, e.points);
@@ -47,6 +36,29 @@ export function renderEngine(e: CrossplotEngine): void {
 export function drawEnginePoints(e: CrossplotEngine): void {
     if (!e.data || !e.config || !e.viewport) return;
     e.pointPositions = drawPoints(e.pointsContainer, e.points, e.config, e.data, e.viewport, e.plotBounds, e.pointTexture, e.wellContainers, e.spritePool, e.selectedDepths, e.selectionHexColor, e.selectionColorStr, e.depthRange).pointPositions;
+}
+
+// Pure assembly of the reference lines painted on the mineral layer:
+// backend mineralogy lines (only when toggled on) plus the Pickett water
+// saturation lines, which exist solely for overlay-enabled Pickett charts.
+// A plain crossplot therefore always resolves to backend lines or nothing.
+export function resolveReferenceLines(
+    config: CrossplotConfig,
+    data: CrossplotData,
+    viewport: ViewportRange,
+): MineralLine[] {
+    return [
+        ...(config.showMineralLines ? data.mineral_lines || [] : []),
+        ...buildPickettSaturationLines(config.pickettOverlay, {
+            xMin: viewport.xMin,
+            xMax: viewport.xMax,
+            yMin: viewport.yMin,
+            yMax: viewport.yMax,
+            dataYMin: data.y_range.min,
+            dataYMax: data.y_range.max,
+            yUnit: data.wells[0]?.y_curve.unit,
+        }),
+    ];
 }
 
 export function ensureEngineTexture(e: CrossplotEngine): void {

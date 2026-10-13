@@ -1,5 +1,6 @@
 import { useWorkflowStore } from '../store'
 import { validateConnection } from './connectionValidator'
+import { getNodeByType } from './nodes'
 
 /**
  * Pipeline templates: dropping a node that cannot run standalone brings its
@@ -68,6 +69,46 @@ export function planBenchmarkPipelineDrop(hasScope: boolean, rowStart: { x: numb
   return planQcPipelineDrop('ml_model_benchmark', hasScope, rowStart)
 }
 
+/** Horizontal gap between a dropped Scope and its attached compute node. */
+export const SCOPE_ATTACHED_GAP_PX = 440
+
+/**
+ * Compute nodes that land with Scope attached (their registration opts in
+ * via `scopeHints.autoAttachScope` and exposes a `scope` input port).
+ * QC-gated nodes keep their dedicated triple and are excluded here; view
+ * nodes without a scope input (crossplot, pickett) land alone as before.
+ */
+export function wantsAttachedScope(type: string): boolean {
+  if (isQcPipelineTarget(type)) return false
+  const registration = getNodeByType(type)
+  if (registration?.scopeHints?.autoAttachScope !== true) return false
+  return (registration.inputs ?? []).some((input) => input.id === 'scope' && input.type === 'scope')
+}
+
+/** Pure plan: Scope → node with the scope wire when no Scope exists, lone node otherwise. */
+export function planScopeAttachedDrop(type: string, hasScope: boolean, rowStart: { x: number; y: number }): PipelineDropPlan {
+  if (hasScope) {
+    return { nodes: [{ type, position: { ...rowStart } }], edges: [] }
+  }
+  return {
+    nodes: [
+      { type: 'scope', position: { x: rowStart.x, y: rowStart.y } },
+      { type, position: { x: rowStart.x + SCOPE_ATTACHED_GAP_PX, y: rowStart.y } },
+    ],
+    edges: [
+      { sourceIndex: 0, sourcePortId: 'scope', targetIndex: 1, targetPortId: 'scope' },
+    ],
+  }
+}
+
+/** Drop a scope-hungry node with its Scope attached. Row starts at `rowStart`. */
+export function addScopeAttached(workflowId: string, type: string, rowStart: { x: number; y: number }): string[] {
+  const workflow = useWorkflowStore.getState().getWorkflow(workflowId)
+  if (!workflow) return []
+  const plan = planScopeAttachedDrop(type, workflow.nodes.some((node) => node.type === 'scope'), rowStart)
+  return applyPlan(workflowId, plan)
+}
+
 /** Row start below existing content so quick-adds never cover the canvas. */
 export function nextFreeRowStart(positions: Array<{ x: number; y: number }>): { x: number; y: number } {
   if (positions.length === 0) return { x: 80, y: 120 }
@@ -115,7 +156,8 @@ export function addQcPipeline(
 
 /**
  * Palette quick-add (double-click): QC-gated nodes land with their pipeline,
- * every other node lands alone at the next free row. Null workflow = no-op.
+ * scope-hungry compute nodes land with Scope attached, every other node
+ * lands alone at the next free row. Null workflow = no-op.
  */
 export function quickAddNodeFromPalette(workflowId: string | null, type: string): string[] {
   if (!workflowId) return []
@@ -124,6 +166,9 @@ export function quickAddNodeFromPalette(workflowId: string | null, type: string)
   if (!workflow) return []
   if (isQcPipelineTarget(type)) {
     return addQcPipeline(workflowId, type, nextFreeRowStart(workflow.nodes.map((node) => node.position)))
+  }
+  if (wantsAttachedScope(type)) {
+    return addScopeAttached(workflowId, type, nextFreeRowStart(workflow.nodes.map((node) => node.position)))
   }
   return [store.addNode(workflowId, type, nextFreeRowStart(workflow.nodes.map((node) => node.position)))]
 }

@@ -24,6 +24,7 @@ def run_migration(conn: duckdb.DuckDBPyConnection) -> None:
             raise
     _backfill_vault_project_ids(conn)
     _drop_legacy_curve_data_not_null(conn)
+    _backfill_neutron_reversed_scale(conn)
 
 
 def _backfill_vault_project_ids(conn: duckdb.DuckDBPyConnection) -> None:
@@ -78,3 +79,26 @@ def _drop_legacy_curve_data_not_null(conn: duckdb.DuckDBPyConnection) -> None:
             conn.execute(f'ALTER TABLE curve_data ALTER "{column}" DROP NOT NULL')
         except Exception as e:
             logger.warning("Migration failed to drop NOT NULL on curve_data.%s: %s", column, e)
+
+
+def _backfill_neutron_reversed_scale(conn: duckdb.DuckDBPyConnection) -> None:
+    """Heal pre-D-196 neutron display defaults to the reversed convention.
+
+    The seed used to store the forward scale (-0.15 to 0.45, not reversed);
+    D-120 locks NPHI at 0.45 to -0.15 reversed. Only rows still carrying the
+    exact forward seed values are rewritten, so operator-customized scales
+    are never clobbered. Idempotent: re-running on a healed database is a
+    no-op. New databases already seed the reversed row.
+    """
+    try:
+        conn.execute(
+            """
+            UPDATE curve_display_defaults
+            SET scale_min = 0.45, scale_max = -0.15, scale_reversed = TRUE
+            WHERE quantity_type = 'neutron_porosity'
+            AND scale_min = -0.15 AND scale_max = 0.45
+            AND scale_reversed = FALSE
+            """
+        )
+    except Exception as e:
+        logger.warning("Migration could not backfill neutron reversed scale: %s", e)

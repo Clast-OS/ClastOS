@@ -4,6 +4,7 @@ import type { OracleUniverse, ScopeRequirement } from '../contracts/scopeV1';
 import { readCachedUniverse } from './scopeOracleCache';
 import { requirementKey, resolvedRequirements } from './scopeOracleRequirements';
 import { mergeUniverses } from './scopeUniverseMerge';
+import { writeScopeOracleUniverse } from './useScopeOracleEffects';
 
 interface Params {
   activeProjectId: string | null | undefined;
@@ -21,7 +22,9 @@ export function useScopeOracleUniverseSync({ activeProjectId, requirement, requi
     try {
       const universes = await Promise.all(active.map(async (item) => {
         const response = await fetchBackend('/workflow/scope/oracle', { method: 'POST', body: JSON.stringify({ project_id: activeProjectId, requirement: { axis: item.axis, value: item.value } }) });
-        return (await response.json()) as OracleUniverse;
+        const universe = (await response.json()) as OracleUniverse;
+        writeScopeOracleUniverse(activeProjectId, item, universe);
+        return universe;
       }));
       setUniverse(mergeUniverses(universes));
     } catch (error) {

@@ -1,5 +1,5 @@
 import type { OracleUniverse, ScopeRequirement, ScopeSelection } from '../contracts/scopeV1';
-import { matchingRequirement, matchingRequirementIndex } from './scopeOracleRequirements';
+import { matchingRequirementIndex } from './scopeOracleRequirements';
 
 export function resolveScopeRows(
   universe: OracleUniverse,
@@ -24,6 +24,7 @@ export function resolveScopeRows(
       if (!selection.well_ids.includes(item.well_id)) continue;
       if (selection.dataset_name_filter.length > 0 && !selection.dataset_name_filter.includes(item.dataset_name)) continue;
       const well = universe.wells.find((entry) => entry.well_id === item.well_id);
+      const requirementIndex = matchingRequirementIndex(group.curve_name, group.measurement, requirements);
       resolved.push({
         well_id: item.well_id,
         well_name: well?.well_name || '',
@@ -35,8 +36,8 @@ export function resolveScopeRows(
         measurement: group.measurement,
         point_count: item.point_count,
         depth_range_md: [item.depth_min_md, item.depth_max_md] as [number, number],
-        requirement: matchingRequirement(group.curve_name, group.measurement, requirements),
-        requirement_index: matchingRequirementIndex(group.curve_name, group.measurement, requirements),
+        requirement: requirementIndex >= 0 ? requirements[requirementIndex] : undefined,
+        requirement_index: requirementIndex >= 0 ? requirementIndex : undefined,
         zones: (selectedZones[item.well_id] || []).map((zone) => ({
           zone_id: zone.zone_id, zone_name: zone.zone_name, top_md: zone.top_md, base_md: zone.base_md,
         })),

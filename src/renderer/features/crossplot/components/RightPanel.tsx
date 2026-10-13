@@ -9,7 +9,7 @@ import { DisplayPanel } from './panels/DisplayPanel';
 
 export default function RightPanel() {
   return (
-    <div className="w-[280px] lg:w-[320px] bg-[#13161E] border-l border-slate-800 flex flex-col overflow-y-auto shrink-0 z-10">
+    <div className="w-full bg-[#13161E] flex flex-col overflow-y-auto shrink-0 z-10">
       <FiltersPanel />
       <TrendlinesPanel />
       <DisplayPanel />

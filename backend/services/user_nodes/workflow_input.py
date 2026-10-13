@@ -1,4 +1,5 @@
 from __future__ import annotations
+import math
 import numpy as np
 from services.workflow_vshale_endpoints import row_key, stats
 from .record import UserNodeRecord
@@ -14,6 +15,10 @@ def build_workflow_request(conn, node: UserNodeRecord, scope: dict | None, confi
         "timeout_seconds": float(config.get("timeout_seconds") or 10.0),
     }
 def _params(node: UserNodeRecord, config: dict, inputs: dict, rows: list[dict]) -> dict:
+    params = _resolve_params(node, config, inputs, rows)
+    _raise_on_divergent_zone_overrides(node, config, inputs, rows, params)
+    return params
+def _resolve_params(node: UserNodeRecord, config: dict, inputs: dict, rows: list[dict]) -> dict:
     params = {item.id.strip(): item.default for item in node.params}
     overrides = config.get("params") if isinstance(config.get("params"), dict) else {}
     params = {**params, **{str(k).strip(): v for k, v in overrides.items()}}
@@ -44,6 +49,49 @@ def _row(rows: list[dict], curve):
 def _row_override(params: dict, row) -> dict:
     patch = params.get("endpoint_overrides", {}).get(row_key(row), {}) if row and isinstance(params.get("endpoint_overrides"), dict) else {}
     return {str(k).strip(): v for k, v in patch.items()} if isinstance(patch, dict) else {}
+def _raise_on_divergent_zone_overrides(node: UserNodeRecord, config: dict, inputs: dict, rows: list[dict], params: dict) -> None:
+    """Fail loud when per-zone overrides cannot all apply.
+
+    A user-node run invokes the script once with one params dict, so
+    diverging per-zone endpoint overrides (one zone resolving a param
+    to a different number than the well-level run uses) would otherwise
+    be silently dropped. Zones that resolve identically stay silent.
+    """
+    raw = params.get("endpoint_overrides")
+    overrides = raw if isinstance(raw, dict) else {}
+    if not overrides:
+        return
+    primary = next((row for item in node.params if (row := _row(rows, _curve(inputs, item.scope)))), _row(rows, _curve(inputs, None)))
+    if not primary:
+        return
+    zones = primary.get("zones") or primary.get("intervals") or []
+    if len(zones) < 2:
+        return
+    well_id = str(primary.get("well_id") or "")
+    names = {str(z.get("zone_id") or ""): str(z.get("zone_name") or z.get("zone_id") or "?") for z in zones if isinstance(z, dict)}
+    keys = {f"{well_id}:{zone_id}" for zone_id in names if zone_id}
+    if not any(key in overrides for key in keys):
+        return
+    for zone_id, zone_name in names.items():
+        if not zone_id or f"{well_id}:{zone_id}" not in overrides:
+            continue
+        zone = next((z for z in zones if isinstance(z, dict) and str(z.get("zone_id") or "") == zone_id), None)
+        zone_rows = [{**row, "zones": [zone]} if row is primary and zone is not None else row for row in rows]
+        candidate = _resolve_params(node, config, inputs, zone_rows)
+        for key, value in candidate.items():
+            if key == "endpoint_overrides" or key not in params:
+                continue
+            if not _same_value(value, params[key]):
+                raise ValueError(
+                    f"User node {node.name!r} cannot honor per-zone endpoint overrides in one run: "
+                    f"well {str(primary.get('well_name') or well_id)!r} zone {zone_name!r} resolves "
+                    f"`{key}` to {value!r} but the run uses {params[key]!r}. "
+                    "Select a single zone in Scope or clear the zone overrides."
+                )
+def _same_value(left, right) -> bool:
+    if isinstance(left, float) and isinstance(right, float) and (math.isnan(left) or math.isnan(right)):
+        return math.isnan(left) and math.isnan(right)
+    return left == right
 def _resolve_param(source, manual, current, fallback):
     selected = str(source or ("manual" if isinstance(fallback, (int, float)) else "p5"))
     if selected == "manual":

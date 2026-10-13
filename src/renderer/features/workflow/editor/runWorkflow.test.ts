@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { runWorkflow } from './runWorkflow'
 import { useCrossplotStore } from '../../crossplot/crossplotStore'
 import { useProjectStore } from '../../../shared/stores/projectStore'
@@ -197,6 +197,45 @@ describe('runWorkflow', () => {
       expect(body).toContain('"type":"ml_predict"')
       expect(body).toContain('"sourcePortId":"model"')
       expect(body).toContain('"targetMeasurement":"DT"')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('sends PHIT and physics-prior nodes to the backend runner and refreshes the browser on persisted curves', async () => {
+    useWorkflowStore.setState({ workflows: [], activeWorkflowId: null })
+    const refreshProjectBrowser = vi.fn(async () => {})
+    useProjectStore.setState({ wells: [], refreshProjectBrowser })
+    Object.defineProperty(globalThis, 'window', {
+      value: { electronAPI: { getBackendPort: async () => 56706 } },
+      configurable: true,
+    })
+    const state = useWorkflowStore.getState()
+    const workflowId = state.createWorkflow('Workflow')
+    const scopeId = state.addNode(workflowId, 'scope', { x: 0, y: 0 })
+    const phitId = state.addNode(workflowId, 'phit', { x: 1, y: 0 })
+    const priorId = state.addNode(workflowId, 'physics_prior', { x: 2, y: 0 })
+    state.addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: phitId, targetPortId: 'scope' })
+    state.addEdge(workflowId, { sourceNodeId: scopeId, sourcePortId: 'scope', targetNodeId: priorId, targetPortId: 'scope' })
+    let body = ''
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/workflow/run')) body = String(init?.body ?? '')
+      return new Response(JSON.stringify({
+        status: 'done',
+        nodes: [
+          { node_id: scopeId, status: 'done', outputs: {} },
+          { node_id: phitId, status: 'done', outputs: { result: { curve_id: 'phit1', curve_name: 'PHIT_DN', well_id: 'w1', dataset_id: 'd1' } } },
+          { node_id: priorId, status: 'done', outputs: {} },
+        ],
+      }), { status: 200 })
+    }) as typeof fetch
+    try {
+      await runWorkflow(workflowId)
+      expect(body).toContain('"type":"phit"')
+      expect(body).toContain('"type":"physics_prior"')
+      expect(refreshProjectBrowser).toHaveBeenCalled()
+      expect(state.getNode(workflowId, phitId)?.status).toBe('done')
     } finally {
       globalThis.fetch = originalFetch
     }

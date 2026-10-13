@@ -34,7 +34,7 @@ export function ScopeOraclePanel({ workflowId, nodeId, config }: Props) {
   const { visibleCurveGroups, visibleDatasetGroups, visibleWells, readiness } = useScopeOracleSelectors(effectiveUniverse, state.selection, state.requirement, state.requirements, isConnected);
   const activeRequirementKey = useScopeOracleUniverseSync({ activeProjectId, requirement: state.requirement, requirements: state.requirements, setUniverse: state.setUniverse });
   const pendingOutputs = useMemo(() => buildScopeOracleOutputs(effectiveUniverse, state.selection, state.requirement, state.requirements, readiness, wholeDatabase), [readiness, wholeDatabase, state.requirement, state.requirements, state.selection, effectiveUniverse]);
-  const { isPassing, onPass } = useScopeOracleOutputsSync({ activeRequirementKey, handleSelectionChange: state.handleSelectionChange, nodeId, pendingOutputs, selection: state.selection, universe: effectiveUniverse, workflowId });
+  const { isPassing, onPass } = useScopeOracleOutputsSync({ activeProjectId, activeRequirementKey, handleSelectionChange: state.handleSelectionChange, nodeId, pendingOutputs, requirement: state.requirement, requirements: state.requirements, selection: state.selection, universe: effectiveUniverse, workflowId });
   const wellNamesMap = useMemo(() => Object.fromEntries(((effectiveUniverse)?.wells || []).map((item) => [item.well_id, item.well_name])), [effectiveUniverse]);
   const handleAddRequirement = useCallback((item: ScopeRequirement) => {
     // Manual Scope requirements (manual_override) are how agnostic downstream

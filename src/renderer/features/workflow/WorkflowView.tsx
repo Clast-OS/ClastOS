@@ -20,7 +20,7 @@ import type { TabNode } from 'flexlayout-react'
 import { usePlotInstance } from '../../hooks/usePlotInstance'
 import type { PlotComponentProps } from '../../features/types'
 import { useWorkflowStore } from './store'
-import { addQcPipeline, isQcPipelineTarget } from './editor/pipelineTemplates'
+import { addQcPipeline, addScopeAttached, isQcPipelineTarget, wantsAttachedScope } from './editor/pipelineTemplates'
 import { validateConnection } from './editor/connectionValidator'
 import { WorkflowNodeCard } from './editor/components/WorkflowNodeCard'
 import { WorkflowToolbar } from './editor/components/WorkflowToolbar'
@@ -190,8 +190,13 @@ export default function WorkflowView(props: WorkflowViewProps) {
     const dropPoint = { x: event.clientX - bounds.left - 100, y: event.clientY - bounds.top - 40 }
     // QC-gated nodes cannot run without their upstream: they land with
     // Scope + QC Audit attached (or alone when a Scope already exists).
+    // Other scope-hungry compute nodes land with Scope attached the same way.
     if (isQcPipelineTarget(plotType)) {
       addQcPipeline(workflowId, plotType, dropPoint)
+      return
+    }
+    if (wantsAttachedScope(plotType)) {
+      addScopeAttached(workflowId, plotType, dropPoint)
       return
     }
     addNode(workflowId, plotType, dropPoint)

@@ -19,6 +19,24 @@ def row_config(config: dict[str, Any], primary: dict[str, Any]) -> dict[str, Any
     return normalize_vshale_config({**config, **patch})
 
 
+def zone_config(config: dict[str, Any], well_id: str, zone_id: str) -> dict[str, Any]:
+    """Effective config for one zone: global, then the well:full patch,
+    then the well:zone patch. Zones without an explicit patch resolve
+    exactly like the well level, so untouched zones never shift."""
+    merged = dict(config)
+    overrides = config.get("endpoint_overrides") or {}
+    for key in (f"{well_id}:full", f"{well_id}:{zone_id}"):
+        patch = overrides.get(key)
+        if isinstance(patch, dict):
+            merged.update(patch)
+    return normalize_vshale_config(merged)
+
+
+def zone_override(config: dict[str, Any], well_id: str, zone_id: str) -> dict[str, Any]:
+    patch = (config.get("endpoint_overrides") or {}).get(f"{well_id}:{zone_id}")
+    return patch if isinstance(patch, dict) and patch else {}
+
+
 def stats(values: np.ndarray) -> dict[str, float] | None:
     valid = np.asarray(values[np.isfinite(values)], dtype=float)
     if valid.size == 0:
