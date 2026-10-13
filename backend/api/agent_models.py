@@ -25,6 +25,8 @@ class AgentProfileBody(BaseModel):
     local_mmproj_path: str = ""
     local_ctx_size: Optional[int] = None
     local_ngl: Optional[int] = None
+    embedding_base_url: str = ""
+    embedding_model: str = ""
 
 
 class AgentProfilePatch(BaseModel):
@@ -45,6 +47,8 @@ class AgentProfilePatch(BaseModel):
     local_mmproj_path: Optional[str] = None
     local_ctx_size: Optional[int] = None
     local_ngl: Optional[int] = None
+    embedding_base_url: Optional[str] = None
+    embedding_model: Optional[str] = None
 
 
 class AgentConnectBody(BaseModel):

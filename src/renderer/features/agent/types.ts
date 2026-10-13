@@ -17,6 +17,8 @@ export interface AgentProfile {
   local_mmproj_path?: string
   local_ctx_size?: number | null
   local_ngl?: number | null
+  embedding_base_url?: string
+  embedding_model?: string
 }
 
 export interface LocalServerStatus {

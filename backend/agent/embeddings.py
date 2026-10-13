@@ -29,7 +29,7 @@ def init_table(conn) -> None:
 def get_embedding(text: str, profile: dict) -> list[float] | None:
     if not text.strip():
         return None
-    url = (profile.get("base_url") or "").rstrip("/") + "/embeddings"
+    url = (profile.get("embedding_base_url") or profile.get("base_url") or "").rstrip("/") + "/embeddings"
     api_key = profile.get("api_key") or ""
     model = profile.get("embedding_model") or "text-embedding-3-small"
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}

@@ -79,13 +79,15 @@ export function ProviderProfileForm({ onCancel, onSave, profile, providers }: Pr
   const [ctxSize, setCtxSize] = useState(profile?.local_ctx_size != null ? String(profile.local_ctx_size) : '')
   const [ngl, setNgl] = useState(profile?.local_ngl != null && profile.local_ngl >= 0 ? String(profile.local_ngl) : '')
   const [extraArgs, setExtraArgs] = useState(profile?.local_extra_args || '')
+  const [embeddingBaseUrl, setEmbeddingBaseUrl] = useState(profile?.embedding_base_url || '')
+  const [embeddingModel, setEmbeddingModel] = useState(profile?.embedding_model || '')
   const [serverStatus, setServerStatus] = useState<LocalServerStatus | null>(null)
   const [models, setModels] = useState<AgentModel[]>([])
   const [loading, setLoading] = useState(false)
   const [status, setStatus] = useState('')
   const meta = providers.find((item) => item.kind === provider)
   const isLlama = provider === 'llama_cpp'
-  useEffect(() => { setName(profile?.name || ''); setProvider(profile?.provider_kind || 'openrouter'); setBaseUrl(profile?.base_url || ''); setModel(profile?.model || ''); setMaxTokens(profile?.max_tokens != null ? String(profile.max_tokens) : ''); setApiKey(''); setAutoStart(profile?.auto_start || false); setServerBinary(profile?.local_server_binary || ''); setGgufPath(profile?.local_gguf_path || ''); setMmprojPath(profile?.local_mmproj_path || ''); setCtxSize(profile?.local_ctx_size != null ? String(profile.local_ctx_size) : ''); setNgl(profile?.local_ngl != null && profile.local_ngl >= 0 ? String(profile.local_ngl) : ''); setExtraArgs(profile?.local_extra_args || ''); setModels([]); setStatus(''); setServerStatus(null) }, [profile])
+  useEffect(() => { setName(profile?.name || ''); setProvider(profile?.provider_kind || 'openrouter'); setBaseUrl(profile?.base_url || ''); setModel(profile?.model || ''); setMaxTokens(profile?.max_tokens != null ? String(profile.max_tokens) : ''); setApiKey(''); setAutoStart(profile?.auto_start || false); setServerBinary(profile?.local_server_binary || ''); setGgufPath(profile?.local_gguf_path || ''); setMmprojPath(profile?.local_mmproj_path || ''); setCtxSize(profile?.local_ctx_size != null ? String(profile.local_ctx_size) : ''); setNgl(profile?.local_ngl != null && profile.local_ngl >= 0 ? String(profile.local_ngl) : ''); setExtraArgs(profile?.local_extra_args || ''); setEmbeddingBaseUrl(profile?.embedding_base_url || ''); setEmbeddingModel(profile?.embedding_model || ''); setModels([]); setStatus(''); setServerStatus(null) }, [profile])
   useEffect(() => {
     if (!profile?.id || profile.provider_kind !== 'llama_cpp') return
     void getLocalServerStatus(profile.id).then(setServerStatus).catch(() => setServerStatus(null))
@@ -103,6 +105,9 @@ export function ProviderProfileForm({ onCancel, onSave, profile, providers }: Pr
     stability: meta?.stability || 'Experimental', auth_mode: 'api_key',
     // Blank/0 sends 0: backend treats it as "use the provider default".
     max_tokens: Number.parseInt(maxTokens, 10) > 0 ? Number.parseInt(maxTokens, 10) : 0,
+    // Blank embedding URL falls back to the chat base_url (backend/agent/embeddings.py).
+    embedding_base_url: embeddingBaseUrl,
+    embedding_model: embeddingModel,
     ...(provider === 'llama_cpp'
       ? {
         auto_start: autoStart,
@@ -211,6 +216,8 @@ export function ProviderProfileForm({ onCancel, onSave, profile, providers }: Pr
       ) : null}
       <input value={maxTokens} onChange={(event) => setMaxTokens(event.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" placeholder="Max output tokens (blank = provider default)" className="w-full rounded-[6px] border border-borderColor bg-base px-3 py-2 text-sm text-white outline-none" />
       <input value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={apiKeyPlaceholder} className="w-full rounded-[6px] border border-borderColor bg-base px-3 py-2 text-sm text-white outline-none" />
+      <input value={embeddingBaseUrl} onChange={(event) => setEmbeddingBaseUrl(event.target.value)} placeholder="Embedding base URL (blank = use Base URL above)" className="w-full rounded-[6px] border border-borderColor bg-base px-3 py-2 text-sm text-white outline-none" />
+      <input value={embeddingModel} onChange={(event) => setEmbeddingModel(event.target.value)} placeholder="Embedding model (e.g. embeddinggemma-2)" className="w-full rounded-[6px] border border-borderColor bg-base px-3 py-2 text-sm text-white outline-none" />
       <div className="text-[11px] text-text-muted">{authHint}</div>
       {status ? <div className="text-xs text-text-secondary">{status}</div> : null}
       <div className="flex justify-end gap-2">

@@ -74,3 +74,54 @@ def test_empty_project_returns_empty():
     with patch("agent.embeddings.get_embedding", _mock_embedding):
         results = recall(conn, "anything", str(uuid.uuid4()), {}, limit=5)
     assert results == []
+
+
+def test_get_embedding_prefers_embedding_base_url():
+    from agent import http_json
+    from agent.embeddings import get_embedding
+
+    calls = []
+
+    def fake_request(method, url, body, headers, retries=1):
+        calls.append({"method": method, "url": url, "body": body})
+        return {"data": [{"embedding": [0.1, 0.2]}]}
+
+    profile = {
+        "base_url": "http://127.0.0.1:8080/v1",
+        "embedding_base_url": "http://127.0.0.1:8082/v1/",
+        "embedding_model": "embeddinggemma-2",
+    }
+    with patch.object(http_json, "request_json", fake_request):
+        result = get_embedding("hello", profile)
+
+    assert result == [0.1, 0.2]
+    assert calls[0]["url"] == "http://127.0.0.1:8082/v1/embeddings"
+    assert calls[0]["body"] == {"input": "hello", "model": "embeddinggemma-2"}
+
+
+def test_get_embedding_falls_back_to_base_url():
+    from agent import http_json
+    from agent.embeddings import get_embedding
+
+    calls = []
+
+    def fake_request(method, url, body, headers, retries=1):
+        calls.append({"url": url, "body": body})
+        return {"data": [{"embedding": [0.3]}]}
+
+    profile = {"base_url": "https://api.openai.com/v1", "embedding_base_url": "", "embedding_model": ""}
+    with patch.object(http_json, "request_json", fake_request):
+        result = get_embedding("hi", profile)
+
+    assert result == [0.3]
+    assert calls[0]["url"] == "https://api.openai.com/v1/embeddings"
+    assert calls[0]["body"]["model"] == "text-embedding-3-small"
+
+
+def test_get_embedding_blank_text_skips_http():
+    from agent import http_json
+    from agent.embeddings import get_embedding
+
+    with patch.object(http_json, "request_json") as request_mock:
+        assert get_embedding("   ", {"base_url": "http://x/v1"}) is None
+    request_mock.assert_not_called()
