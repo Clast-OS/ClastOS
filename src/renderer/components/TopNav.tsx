@@ -31,9 +31,10 @@ export default function TopNav() {
       </button>
       <button
         type="button"
+        onClick={() => openFromMenu('depth_align')}
         className="text-[13px] font-medium text-text-secondary transition-colors hover:text-text-primary"
       >
-        Dashboard
+        Depth Alignment
       </button>
     </div>
   )

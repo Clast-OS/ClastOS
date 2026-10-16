@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — do not edit by hand. Run:
      node scripts/generate-test-index.mjs -->
 
-**371 test files, ~1471 test cases across 22 areas.**
+**386 test files, ~1605 test cases across 23 areas.**
 
 Test counts are regex-derived and approximate; treat them as a size hint,
 not a coverage claim.
@@ -21,21 +21,22 @@ npm run test:full          # both stacks
 
 | Area | Files | Cases |
 | --- | --- | --- |
-| `backend/tests` | 172 | 843 |
-| `features/workflow` | 57 | 218 |
+| `backend/tests` | 175 | 870 |
+| `features/workflow` | 58 | 226 |
+| `features/canvas-engine` | 17 | 80 |
 | `features/agent` | 28 | 72 |
-| `features/canvas-1.0` | 8 | 57 |
-| `features/canvas-engine` | 13 | 47 |
-| `features/crossplot` | 19 | 37 |
+| `features/canvas-1.0` | 8 | 58 |
+| `features/depth-align` | 4 | 54 |
+| `features/crossplot` | 20 | 41 |
 | `features/user-nodes` | 13 | 36 |
 | `renderer/stores` | 8 | 36 |
+| `renderer/views` | 8 | 22 |
 | `features/canvas` | 11 | 20 |
-| `renderer/views` | 8 | 19 |
 | `features/inventory-intent` | 2 | 17 |
 | `features/project-browser` | 9 | 15 |
 | `features/histogram` | 6 | 14 |
+| `renderer/components` | 6 | 11 |
 | `main` | 2 | 8 |
-| `renderer/components` | 4 | 7 |
 | `renderer/shared` | 2 | 7 |
 | `features/data-coverage` | 2 | 6 |
 | `renderer/lib` | 2 | 5 |
@@ -80,7 +81,7 @@ npm run test:full          # both stacks
 - `backend/tests/test_crossplot_data_multi_well.py` — 9
 - `backend/tests/test_crossplot_data_single_well.py` — 4
 - `backend/tests/test_crossplot_dataset_scope.py` — 2
-- `backend/tests/test_crossplot_filters.py` — 7
+- `backend/tests/test_crossplot_filters.py` — 8
 - `backend/tests/test_crossplot_trendlines_classical.py` — 4
 - `backend/tests/test_crossplot_trendlines_ml.py` — 5
 - `backend/tests/test_crossplot_zone_interval.py` — 2
@@ -95,16 +96,19 @@ npm run test:full          # both stacks
 - `backend/tests/test_db_orchestrator_loop_reuse.py` — 1
 - `backend/tests/test_db_orchestrator.py` — 3
 - `backend/tests/test_deep_regressor.py` — 5
+- `backend/tests/test_depth_align_api.py` — 6
+- `backend/tests/test_depth_align_warp.py` — 11
 - `backend/tests/test_depth_shift_constant.py` — 1
 - `backend/tests/test_depth_units.py` — 7
 - `backend/tests/test_digital_log_inventory.py` — 19
 - `backend/tests/test_display_defaults_auto_layout.py` — 3
 - `backend/tests/test_display_defaults_gamma_density.py` — 4
 - `backend/tests/test_display_defaults_resistivity_sonic.py` — 6
+- `backend/tests/test_display_defaults_reversed_scale.py` — 6
 - `backend/tests/test_dlis_inventory.py` — 8
 - `backend/tests/test_dlis_load.py` — 9
 - `backend/tests/test_dlis_parser.py` — 9
-- `backend/tests/test_embeddings.py` — 4
+- `backend/tests/test_embeddings.py` — 7
 - `backend/tests/test_histogram_api.py` — 2
 - `backend/tests/test_histogram_data.py` — 9
 - `backend/tests/test_http_json.py` — 4
@@ -274,10 +278,31 @@ npm run test:full          # both stacks
 - `src/renderer/features/workflow/editor/runWorkflowPersistRefresh.test.ts` — 1
 - `src/renderer/features/workflow/editor/runWorkflowUserNode.test.ts` — 1
 - `src/renderer/features/workflow/editor/workflowCrossplot.test.ts` — 22
+- `src/renderer/features/workflow/editor/workflowDepthAlign.test.ts` — 8
 - `src/renderer/features/workflow/editor/workflowLibrary.test.ts` — 2
 - `src/renderer/features/workflow/panels/WorkflowProperties.qcThreshold.test.tsx` — 3
 - `src/renderer/features/workflow/panels/WorkflowProperties.test.tsx` — 5
 - `src/renderer/features/workflow/panels/WorkflowRunSummary.test.tsx` — 3
+
+## features/canvas-engine
+
+- `src/renderer/features/canvas-engine/__tests__/publicApi.test.ts` — 8
+- `src/renderer/features/canvas-engine/calculateDistribution.test.ts` — 3
+- `src/renderer/features/canvas-engine/canvasHandleWheel.test.ts` — 5
+- `src/renderer/features/canvas-engine/canvasResizeObserver.test.ts` — 1
+- `src/renderer/features/canvas-engine/crossplotEngineRenderCore.test.ts` — 4
+- `src/renderer/features/canvas-engine/crossplotFilterUtils.test.ts` — 10
+- `src/renderer/features/canvas-engine/crossplotUserNodeEndpointOverlay.test.ts` — 1
+- `src/renderer/features/canvas-engine/CrossplotViewport.test.ts` — 2
+- `src/renderer/features/canvas-engine/curveTrackUtils/gapThreshold.test.ts` — 6
+- `src/renderer/features/canvas-engine/curveTrackUtils/resolvePixiColor.test.ts` — 3
+- `src/renderer/features/canvas-engine/drawHistograms.test.ts` — 9
+- `src/renderer/features/canvas-engine/drawMineralLines.test.ts` — 2
+- `src/renderer/features/canvas-engine/FormationTopsRenderer.test.ts` — 2
+- `src/renderer/features/canvas-engine/scaleMath.test.ts` — 10
+- `src/renderer/features/canvas-engine/viewportUtils/findNearestDepth.test.ts` — 6
+- `src/renderer/features/canvas-engine/wellTrackLayout.test.ts` — 6
+- `src/renderer/features/canvas-engine/ZoneCreationSection.test.tsx` — 2
 
 ## features/agent
 
@@ -318,24 +343,15 @@ npm run test:full          # both stacks
 - `src/renderer/features/canvas-1.0/render/fillSegments.test.ts` — 13
 - `src/renderer/features/canvas-1.0/render/pixiWellLayout.test.ts` — 3
 - `src/renderer/features/canvas-1.0/render/presets.test.ts` — 3
-- `src/renderer/features/canvas-1.0/render/scales.test.ts` — 19
+- `src/renderer/features/canvas-1.0/render/scales.test.ts` — 20
 - `src/renderer/features/canvas-1.0/store/loadDocumentCurveData.test.ts` — 5
 
-## features/canvas-engine
+## features/depth-align
 
-- `src/renderer/features/canvas-engine/__tests__/publicApi.test.ts` — 8
-- `src/renderer/features/canvas-engine/canvasHandleWheel.test.ts` — 5
-- `src/renderer/features/canvas-engine/canvasResizeObserver.test.ts` — 1
-- `src/renderer/features/canvas-engine/crossplotUserNodeEndpointOverlay.test.ts` — 1
-- `src/renderer/features/canvas-engine/CrossplotViewport.test.ts` — 2
-- `src/renderer/features/canvas-engine/curveTrackUtils/gapThreshold.test.ts` — 6
-- `src/renderer/features/canvas-engine/curveTrackUtils/resolvePixiColor.test.ts` — 3
-- `src/renderer/features/canvas-engine/drawHistograms.test.ts` — 3
-- `src/renderer/features/canvas-engine/drawMineralLines.test.ts` — 2
-- `src/renderer/features/canvas-engine/FormationTopsRenderer.test.ts` — 2
-- `src/renderer/features/canvas-engine/viewportUtils/findNearestDepth.test.ts` — 6
-- `src/renderer/features/canvas-engine/wellTrackLayout.test.ts` — 6
-- `src/renderer/features/canvas-engine/ZoneCreationSection.test.tsx` — 2
+- `src/renderer/features/depth-align/alignGeometry.test.ts` — 21
+- `src/renderer/features/depth-align/DepthAlignPlot.test.tsx` — 10
+- `src/renderer/features/depth-align/useElementSize.test.tsx` — 4
+- `src/renderer/features/depth-align/warp.test.ts` — 19
 
 ## features/crossplot
 
@@ -350,12 +366,13 @@ npm run test:full          # both stacks
 - `src/renderer/features/crossplot/components/panels/ReferenceLinesPanel.test.tsx` — 1
 - `src/renderer/features/crossplot/components/panels/WellPicker.test.tsx` — 1
 - `src/renderer/features/crossplot/components/plotCanvasState.test.ts` — 2
+- `src/renderer/features/crossplot/components/RightPanel.test.tsx` — 2
 - `src/renderer/features/crossplot/components/usePlotEngine.test.ts` — 1
 - `src/renderer/features/crossplot/crossplotStore.datasetSlice.test.ts` — 2
 - `src/renderer/features/crossplot/crossplotStore.fetchSlice.test.ts` — 2
 - `src/renderer/features/crossplot/crossplotStore.fetchUrls.test.ts` — 2
 - `src/renderer/features/crossplot/datasetPalette.test.ts` — 4
-- `src/renderer/features/crossplot/pickettLines.test.ts` — 4
+- `src/renderer/features/crossplot/pickettLines.test.ts` — 6
 - `src/renderer/features/crossplot/resolveCrossplotWellColor.test.ts` — 2
 - `src/renderer/features/crossplot/selectedCrossplotIds.test.ts` — 2
 
@@ -386,6 +403,17 @@ npm run test:full          # both stacks
 - `src/renderer/stores/wellCanvasTabSelection.test.ts` — 6
 - `src/renderer/stores/workflowStore.test.ts` — 11
 
+## renderer/views
+
+- `src/renderer/views/AnalysisView.test.tsx` — 9
+- `src/renderer/views/CanvasContextMenu.test.tsx` — 1
+- `src/renderer/views/CanvasViewport.test.tsx` — 1
+- `src/renderer/views/useCanvasZones.test.tsx` — 4
+- `src/renderer/views/useVisibleZoneFinalizer.test.tsx` — 2
+- `src/renderer/views/useWellCanvasTabSelection.test.tsx` — 3
+- `src/renderer/views/WellCanvasView.test.tsx` — 1
+- `src/renderer/views/WorkflowView.test.tsx` — 1
+
 ## features/canvas
 
 - `src/renderer/features/canvas/hooks/dropCurveHandler.test.ts` — 1
@@ -399,17 +427,6 @@ npm run test:full          # both stacks
 - `src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts` — 1
 - `src/renderer/features/canvas/hooks/useCanvasKeyboardShortcuts.test.ts` — 2
 - `src/renderer/features/canvas/zones/ProposalZonesOverlay.test.tsx` — 3
-
-## renderer/views
-
-- `src/renderer/views/AnalysisView.test.tsx` — 6
-- `src/renderer/views/CanvasContextMenu.test.tsx` — 1
-- `src/renderer/views/CanvasViewport.test.tsx` — 1
-- `src/renderer/views/useCanvasZones.test.tsx` — 4
-- `src/renderer/views/useVisibleZoneFinalizer.test.tsx` — 2
-- `src/renderer/views/useWellCanvasTabSelection.test.tsx` — 3
-- `src/renderer/views/WellCanvasView.test.tsx` — 1
-- `src/renderer/views/WorkflowView.test.tsx` — 1
 
 ## features/inventory-intent
 
@@ -437,17 +454,19 @@ npm run test:full          # both stacks
 - `src/renderer/features/histogram/HistogramView.test.tsx` — 3
 - `src/renderer/features/histogram/plotRegistration.test.ts` — 1
 
-## main
-
-- `src/main/backendManager.test.ts` — 3
-- `src/main/backendPort.test.ts` — 5
-
 ## renderer/components
 
 - `src/renderer/components/ActivePlotProperties.test.tsx` — 2
 - `src/renderer/components/activeWorkspaceTab.test.ts` — 1
 - `src/renderer/components/ProjectBrowserDock.test.tsx` — 2
+- `src/renderer/components/TopNav.test.tsx` — 1
+- `src/renderer/components/useDockingLayoutModel.test.ts` — 3
 - `src/renderer/components/useDockingLayoutSave.test.ts` — 2
+
+## main
+
+- `src/main/backendManager.test.ts` — 3
+- `src/main/backendPort.test.ts` — 5
 
 ## renderer/shared
 

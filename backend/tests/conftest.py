@@ -19,6 +19,7 @@ from tests.fixtures.core import api_client
 from tests.fixtures.canvas import canvas_client, canvas_db_transaction, seeded_canvas_project
 from tests.fixtures.crossplot import crossplot_client, seeded_crossplot_project
 from tests.fixtures.curves import curves_client, seeded_curves_project
+from tests.fixtures.depth_align import depth_align_client, depth_align_project, depth_align_template
 from tests.fixtures.parser_display import display_defaults_conn, las_parser_db
 from tests.workflow_fixtures import workflow_client, workflow_template_project
 from tests.fixtures.zones import zones_client, zones_project, zones_template_project
@@ -32,7 +33,8 @@ def clear_agent_runtime():
 
 __all__ = [
     "api_client", "canvas_client", "canvas_db_transaction", "crossplot_client",
-    "curves_client", "display_defaults_conn", "las_parser_db",
+    "curves_client", "depth_align_client", "depth_align_project", "depth_align_template",
+    "display_defaults_conn", "las_parser_db",
     "seeded_canvas_project", "seeded_crossplot_project", "seeded_curves_project",
     "workflow_client", "workflow_template_project",
     "zones_client", "zones_project", "zones_template_project", "clear_agent_runtime",

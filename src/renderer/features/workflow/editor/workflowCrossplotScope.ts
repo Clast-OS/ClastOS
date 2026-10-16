@@ -108,7 +108,7 @@ export function connectedAxis(workflow: Workflow, nodeId: string, port: AxisPort
     .find((axis): axis is Axis => Boolean(axis)) ?? null
 }
 
-export function connectedRowsForPort(workflow: Workflow, nodeId: string, targetPortId: AxisPort) {
+export function connectedRowsForPort(workflow: Workflow, nodeId: string, targetPortId: string) {
   return workflow.edges
     .filter((edge) => edge.targetNodeId === nodeId && edge.targetPortId === targetPortId)
     .flatMap((edge) => {

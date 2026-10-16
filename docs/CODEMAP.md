@@ -43,6 +43,7 @@ referenced file has moved.
 - [Recovery Additions (2026-04-14)](#recovery-additions-2026-04-14)
 - [Shared Components (src/renderer/components/)](#shared-components-srcrenderercomponents)
 - [Petrophysics Equations (backend/petrophysics/equations/vshale/)](#petrophysics-equations-backendpetrophysicsequationsvshale)
+- [Depth Alignment (manual tie-point)](#depth-alignment-manual-tie-point)
 - [Backend Services (backend/services/)](#backend-services-backendservices)
 - [Electron Main Process (src/main/)](#electron-main-process-srcmain)
 - [Backend App/Test Harness](#backend-apptest-harness)
@@ -505,7 +506,8 @@ the feature; there are no loose top-level modules.
 | `panels/` | 10 | Node property panels (Vshale, Scope, crossplot, user-node routing) |
 
 ### Key Modules
-- **editor/runWorkflow.ts** — sends backend-runnable workflow specs (including `user_node:{id}`, `vshale`, `phit`, `physics_prior`, `ml_pca`, `ml_cluster_analysis`) to `/workflow/run`, then triggers persisted-curve project/canvas refresh via `workflowPersistRefresh.ts` and launches renderer-side Crossplot view nodes after their scoped parents complete
+- **editor/runWorkflow.ts** — sends backend-runnable workflow specs (including `user_node:{id}`, `vshale`, `phit`, `physics_prior`, `ml_pca`, `ml_cluster_analysis`) to `/workflow/run`, then triggers persisted-curve project/canvas refresh via `workflowPersistRefresh.ts` and launches renderer-side Crossplot and Depth Alignment view nodes after their scoped parents complete
+- **editor/workflowDepthAlign.ts** — Depth Alignment view-node launcher: resolves the reference/target curves from connected curve inputs or the node's scope-style picks, opens/updates the `depth_align` workspace document (anchors survive same-pair relaunches), and reports plain-language node errors for missing/mismatched picks
 - **editor/workflowRunnerClient.ts** — HTTP client for the workflow runner
 - **editor/workflowSpecAdapter.ts** — React Flow graph to `WorkflowSpec` adapter
 - **editor/runUserNodeFromScope.ts** — user-node execution from a connected Scope node
@@ -551,6 +553,7 @@ the feature; there are no loose top-level modules.
 - **nodes/scope.ts** — Scope Oracle node with `Wells` and `Scope (v1)` outputs
 - **nodes/crossplot.ts** — Plot-category Crossplot launcher node with explicit X/Y curve inputs; seeds the existing Crossplot workspace from connected axes, its own outputs, or inherited parent scope
 - **nodes/pickett.ts** — Plot-category Pickett Plot launcher node duplicated from Crossplot with R_t/porosity inputs, log-log defaults, auto-scaled porosity limits, and Archie water-saturation line defaults
+- **nodes/depthAlign.ts** — Plot-category Depth Alignment (`plot_depth_align`) view node with optional reference/target curve inputs; its bespoke properties/launcher replace the generic auto-adapted palette node (listed in `BESPOKE_PLOT_NODE_TYPES`)
 - **nodes/userNode.ts** — generic renderer registration for user-node draft cards keyed by `user_node:{id}`, seeding labels and customization flags from the saved contract when available
 - **nodes/userNodeLabel.ts** — shared workflow label resolver that upgrades legacy `User Node <id>` labels to the saved contract name while preserving real custom workflow labels
 - **nodes/userNode.test.ts** — coverage for stable user-node workflow registration/config defaults
@@ -571,6 +574,7 @@ the feature; there are no loose top-level modules.
 - **components/scopePickerSummary.ts** — closed-state summary text helper for reconstructed Scope pickers
 - **components/ScopeOraclePanel.tsx** — Scope Oracle selection UI; now auto-syncs emitted outputs, hydrates from cached universes during refresh, and labels readiness for one target or multiple downstream nodes when a shared Scope fans out
 - **components/CrossplotScopePanel.tsx** — Workflow Crossplot/Pickett properties that mirror the Crossplot left panel with Datasets, Axes Configuration, Reference Lines, and Pickett Archie-line controls backed by inherited workflow scope and node config
+- **components/DepthAlignScopePanel.tsx** — Depth Alignment workflow properties: inherited scope summary, scope-oracle-style Wells/Datasets EntityPanels, Reference/Target curve pickers (with connected-input labels), node error surfacing, and an Open Depth Alignment button that runs the node through `runWorkflow`
 - **features/crossplot/components/panels/PickettLinesPanel.tsx** — Live Pickett plot panel for toggling saturation lines and editing Rw/a/m/n on the active chart
 - **components/ReadinessCard.tsx** — Scope readiness/action card with target-aware copy for one downstream consumer or shared fan-out
 - **components/ReadinessCard.test.tsx** — jsdom/server-render coverage for downstream target labels in Scope readiness copy
@@ -639,6 +643,7 @@ the feature; there are no loose top-level modules.
 - **Data Coverage pane** — src/renderer/features/data-coverage/plotRegistration.ts:1; per-well vertical SVG coverage view with curve depth bars, valid-sample opacity, formation-top intervals, and reported log range; opened from the Project Browser Coverage node
 - **DataCoveragePlot.tsx** — fetches `/project/coverage` plus formation tops, bounds the max-to-min depth axis to all active well datasets, and renders the reference-style depth strip, stratigraphy column, curve tracks, dotted log coverage, and validity legend
 - **DataCoverageProperties.tsx** — per-well coverage pane properties summary
+- **Depth Alignment pane** — src/renderer/features/depth-align/plotRegistration.ts (`depth_align`, Analysis group); manual tie-point alignment with reference/target pickers (or curve drops from the project browser), live warped overlay, and save through `POST /depth-align/save`; see "Depth Alignment (manual tie-point)" below
 - **Properties router** — src/renderer/properties/PropertiesRouter.tsx:27 routes `workflow_node` context
 - **Canvas properties panel** — src/renderer/properties/panels/CanvasPropertiesPanel.tsx:8 resolves curve/track selection up front and computes fill handlers before any fallback render so the panel never changes hook count when selection context disappears
 - **Workflow delete sync** — `WorkflowView.tsx` removes deleted React Flow nodes from store in `onNodesDelete`
@@ -790,6 +795,26 @@ the feature; there are no loose top-level modules.
 - **steiber.py** — Steiber equation
 - Each method file exports `compute(igr: np.ndarray) -> np.ndarray`
 
+## Depth Alignment (manual tie-point)
+
+Manual depth alignment ships as the `depth_align` Analysis plot: pick a reference
+and a target curve from the same well (toolbar pickers or by dragging curves in
+from the project browser), add tie points (click reference track, then target
+track), drag/delete handles, watch the live warped overlay, and save
+the aligned target as a new curve. The same view is the intended "Modify"
+surface for the future Depth Shift (DTW) workflow node, so anchors/warp
+semantics are shared.
+
+- **Tie-point warp (authoritative)** — backend/petrophysics/depth_align/warp.py; piecewise-linear map between tie points, constant shift outside them, bracketed interpolation on the real depth axis (non-uniform sampling safe), null samples fall back to the non-null neighbour; `prepare_anchors` rejects folded/duplicate/non-finite tie points
+- **Preview twin** — src/renderer/features/depth-align/warp.ts; renderer needs 60fps preview, backend owns the saved full-resolution result; numeric test vectors are mirrored 1:1 in backend/tests/test_depth_align_warp.py and src/renderer/features/depth-align/warp.test.ts — change both together
+- **Save service** — backend/services/depth_align.py; loads full-resolution curves, warps onto the reference depth grid, writes through `services/workflow_curve_output` (lineage → target curve, default dataset "Aligned Logs", default name `{TARGET}_ALIGNED`, overwrite keeps the version chain), audit action `depth_align`
+- **API route** — backend/api/depth_align.py (`POST /depth-align/save`, router registered in backend/api/registry.py); plain-English 400/404 validation errors
+- **Plot registration** — src/renderer/features/depth-align/plotRegistration.ts; registered in src/renderer/features/index.ts (`depth_align`, menuGroup Analysis); the app top nav (src/renderer/components/TopNav.tsx) opens a fresh empty alignment session next to User Nodes, replacing the former Dashboard placeholder
+- **Workflow node** — src/renderer/features/workflow/editor/nodes/depthAlign.ts (`plot_depth_align`, Plot category, optional reference/target curve inputs); properties use the scope-oracle structure (inherited scope summary + Wells/Datasets EntityPanels + reference/target curve pickers) in components/DepthAlignScopePanel.tsx, and launching runs the node through editor/runWorkflow.ts → editor/workflowDepthAlign.ts, which resolves the pair (connected inputs win, then node picks by id/name), opens/updates the `depth_align` workspace document, keeps anchors when the pair is unchanged, and surfaces plain-language node errors; `depth_align` is listed in `BESPOKE_PLOT_NODE_TYPES` so the palette never shows the generic auto-adapted node
+- **View** — src/renderer/features/depth-align/DepthAlignPlot.tsx (toolbar, tools, save flow, explorer drag-and-drop), DepthAlignCanvas.tsx (SVG tracks + pointer gestures, `dropSlotForX` column hit test), DepthAlignProperties.tsx (tie-point list, save destination), alignGeometry.ts (viewport/hit math, unit tested)
+- **Explorer drag-and-drop** — curves dragged from the project browser (`CURVE_DRAG_MIME` from src/renderer/shared/types/drag.ts) drop onto the REFERENCE / TARGET tracks (column under the pointer wins, otherwise the first empty slot); the dropped curve's well always wins, so a counterpart curve from another well is cleared with an explanatory message — both curves must belong to one well
+- **Tests** — backend/tests/test_depth_align_api.py + backend/tests/fixtures/depth_align.py; src/renderer/features/depth-align/DepthAlignPlot.test.tsx (tie points, save flow, explorer drag-and-drop slot routing/highlighting/same-well clearing); src/renderer/features/workflow/editor/workflowDepthAlign.test.ts (launch resolution, anchor preservation, panel launch); src/renderer/components/TopNav.test.tsx (top-nav button opens the empty plot)
+
 ## Backend Services (backend/services/)
 - **db_orchestrator.py** — async singleton queue for serialized DB tasks; now recreates its queue/worker per event loop so repeated FastAPI `TestClient` startup/shutdown cycles do not fail teardown with cross-loop `asyncio.Queue` binding errors
 - **curve_metadata.py** — well/dataset/curve metadata queries
@@ -807,7 +832,8 @@ the feature; there are no loose top-level modules.
   - `specs.py` — Vshale workflow-spec builder for operator-driven single-well runs
   - `runner.py` — executes one operator-built Vshale spec and converts the workflow record into a per-well operator result
   - `service.py` — public `calculate_vshale(...)` entrypoint that batches wells and aggregates final status
-- **workflow_curve_output/** — M1 workflow curve persistence into datasets/curves/curve_data; overwrite conflict handling now deactivates all active same-well/same-name duplicates before inserting the new active curve
+- **workflow_curve_output/** — M1 workflow curve persistence into datasets/curves/curve_data; overwrite conflict handling now deactivates all active same-well/same-name duplicates before inserting the new active curve; `output_config` can override `curve_type` / `processing_note`
+- **depth_align.py** — manual depth alignment save: loads full-resolution reference/target curves, warps the target onto the reference grid via petrophysics/depth_align, and writes through workflow_curve_output with lineage to the target curve (default dataset "Aligned Logs", default name `{TARGET}_ALIGNED`, overwrite keeps the version chain); audits action `depth_align`
 - **dataset_naming.py** — shared dataset-name allocator; suffixes are now based only on project-browser-visible sibling datasets so soft-deleted or empty active `Vsh_Results` rows do not force `_2` / `_3`
 - **commit_helpers.py** — shared curve bulk-insert and project/user context helpers
 - **tests/test_dataset_naming.py** — regression coverage for visible-only dataset suffix allocation

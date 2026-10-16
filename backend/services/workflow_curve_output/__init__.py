@@ -21,17 +21,21 @@ def save_curve_output(conn, curve: dict, config: dict, output_config: dict) -> d
     curve_id = str(uuid.uuid4())
     values = np.asarray(curve["value"], dtype=float)
     flags = np.where(np.isfinite(values), 0, 3).astype(int)
+    # Callers may override the default provenance; keep the historic defaults
+    # so existing workflow outputs are byte-identical.
+    curve_type = str(output_config.get("curve_type") or "workflow")
+    processing_note = str(output_config.get("processing_note") or f"Workflow output for {project_id}")
     conn.execute(
         "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_name_original, "
         "curve_type, unit_original, unit, measurement, depth_from, depth_to, point_count, min_value, max_value, "
         "mean_value, version_number, loaded_by, parent_curve_id, processing_note) "
-        "VALUES (?, ?, ?, ?, ?, 'workflow', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
-            curve_id, dataset_id, curve["well_id"], curve_name, curve_name, curve["unit"], curve["unit"],
+            curve_id, dataset_id, curve["well_id"], curve_name, curve_name, curve_type, curve["unit"], curve["unit"],
             str(curve.get("measurement") or "") or None,
             float(curve["depth"][0]), float(curve["depth"][-1]), int(np.isfinite(values).sum()),
             float(np.nanmin(values)), float(np.nanmax(values)), float(np.nanmean(values)), version_number,
-            user_id, parent_curve_id or curve.get("source_curve_id"), f"Workflow output for {project_id}",
+            user_id, parent_curve_id or curve.get("source_curve_id"), processing_note,
         ],
     )
     bulk_insert_curve_data(conn, curve_id, np.asarray(curve["depth"], dtype=float), values, flags, curve["unit"])

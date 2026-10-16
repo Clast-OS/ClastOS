@@ -7,6 +7,7 @@ import { getDefaultNodeConfig } from './nodes'
 import { isUserNodeType } from './nodes/userNode'
 import { refreshProjectBrowserAfterWorkflowRun } from './workflowPersistRefresh'
 import { isWorkflowCrossplotViewType, launchWorkflowCrossplotNodes } from './workflowCrossplot'
+import { isWorkflowDepthAlignViewType, launchWorkflowDepthAlignNodes } from './workflowDepthAlign'
 
 interface WorkflowRunNodeRecord { node_id: string; status: 'idle' | 'done' | 'error'; outputs: Record<string, unknown>; error?: { message?: string } | null }
 interface WorkflowRunRecord { nodes: WorkflowRunNodeRecord[] }
@@ -44,23 +45,23 @@ const toSpec = (workflowId: string, includeIds?: Set<string>) => {
 export async function runWorkflow(workflowId: string, nodeId?: string) {
   const store = useWorkflowStore.getState()
   const workflow = store.getWorkflow(workflowId)
-  const targetIsCrossplot = Boolean(nodeId && workflow?.nodes.some((node) => node.id === nodeId && isWorkflowCrossplotViewType(node.type)))
-  const crossplotUpstream = targetIsCrossplot && nodeId && workflow
+  const targetIsViewLaunch = Boolean(nodeId && workflow?.nodes.some((node) => node.id === nodeId && isViewLauncherType(node.type)))
+  const viewLaunchUpstream = targetIsViewLaunch && nodeId && workflow
     ? store.getTopologicalOrder(workflowId).filter((node) => isBackendRunnableType(node.type) && isUpstreamOfWorkflowNode(workflow, node.id, nodeId))
     : []
-  if (targetIsCrossplot && crossplotUpstream.length === 0) {
-    launchWorkflowCrossplotNodes(workflowId, nodeId)
+  if (targetIsViewLaunch && viewLaunchUpstream.length === 0) {
+    launchWorkflowViewNodes(workflowId, nodeId)
     return null
   }
-  const spec = toSpec(workflowId, targetIsCrossplot ? new Set(crossplotUpstream.map((node) => node.id)) : undefined)
+  const spec = toSpec(workflowId, targetIsViewLaunch ? new Set(viewLaunchUpstream.map((node) => node.id)) : undefined)
   if (!spec) return null
   if (spec.nodes.length === 0) {
-    launchWorkflowCrossplotNodes(workflowId, nodeId)
+    launchWorkflowViewNodes(workflowId, nodeId)
     return null
   }
   const runnableIds = new Set(spec.nodes.map((node) => node.id))
   const ordered = store.getTopologicalOrder(workflowId).filter((node) => runnableIds.has(node.id))
-  const backendNodeId = targetIsCrossplot ? undefined : nodeId
+  const backendNodeId = targetIsViewLaunch ? undefined : nodeId
   const nodesToUpdate = backendNodeId ? ordered.filter((n) => {
     const isUpstream = (target: string): boolean => target === backendNodeId || spec.edges.some((e) => e.targetNodeId === target && isUpstream(e.sourceNodeId))
     return isUpstream(n.id)
@@ -82,13 +83,20 @@ export async function runWorkflow(workflowId: string, nodeId?: string) {
       }
     })
     if (!refreshProjectBrowserAfterWorkflowRun(record.nodes)) await useProjectStore.getState().refreshProjectBrowser()
-    launchWorkflowCrossplotNodes(workflowId, nodeId)
+    launchWorkflowViewNodes(workflowId, nodeId)
     return record
   } catch (error) {
     const message = error instanceof BackendRequestError || error instanceof Error ? error.message : 'Workflow run failed'
     nodesToUpdate.forEach((node) => store.updateNodeStatus(workflowId, node.id, 'error', message))
     throw error
   }
+}
+
+const isViewLauncherType = (type: string) => isWorkflowCrossplotViewType(type) || isWorkflowDepthAlignViewType(type)
+
+function launchWorkflowViewNodes(workflowId: string, nodeId?: string) {
+  launchWorkflowCrossplotNodes(workflowId, nodeId)
+  launchWorkflowDepthAlignNodes(workflowId, nodeId)
 }
 
 function isUpstreamOfWorkflowNode(workflow: { edges: Array<{ sourceNodeId: string; targetNodeId: string }> }, candidateId: string, targetId: string, visited = new Set<string>()): boolean {

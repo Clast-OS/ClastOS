@@ -7,6 +7,7 @@ import { WorkflowPropertiesTabs } from './WorkflowPropertiesTabs'
 import { WorkflowRunSummary } from './WorkflowRunSummary'
 import { WorkflowScopePreview } from './WorkflowScopePreview'
 import { CrossplotScopePanel } from '../editor/components/CrossplotScopePanel'
+import { DepthAlignScopePanel } from '../editor/components/DepthAlignScopePanel'
 import { ScopeOraclePanel } from '../editor/components/ScopeOraclePanel'
 import { QcAuditPropertiesPanel } from '../editor/components/QcAuditPropertiesPanel'
 import { QcSummaryTable, qcSummaryRows } from '../editor/components/QcSummaryTable'
@@ -16,6 +17,7 @@ import { UserNodeWorkflowProperties } from '../editor/components/UserNodeWorkflo
 import { PhitPropertiesPanel } from '../editor/components/PhitPropertiesPanel'
 import { VshalePropertiesPanel } from '../editor/components/VshalePropertiesPanel'
 import { isWorkflowCrossplotViewType } from '../editor/workflowCrossplot'
+import { isWorkflowDepthAlignViewType } from '../editor/workflowDepthAlign'
 import { isUserNodeType } from '../editor/nodes/userNode'
 import type { Well } from '../../project-browser/types'
 import type { WorkflowBindingMatch } from '../editor/resolveAutoBindings'
@@ -46,6 +48,7 @@ export function WorkflowNodeProperties(props: Props) {
   const isTrainRegressorNode = props.registration.type === 'ml_train_regressor'
   const isPredictRegressorNode = props.registration.type === 'ml_predict'
   const isCrossplotNode = isWorkflowCrossplotViewType(props.registration.type)
+  const isDepthAlignNode = isWorkflowDepthAlignViewType(props.registration.type)
   const isUserNode = isUserNodeType(props.registration.type)
   const showsOutputConfig = props.registration.customization.outputNaming
   const showTabs = showsOutputConfig && props.registration.configFields.length > 0
@@ -79,7 +82,7 @@ export function WorkflowNodeProperties(props: Props) {
 
   return (
     <div className="space-y-4 p-4 overflow-y-auto h-full">
-      {props.registration.type !== 'scope' && !isCrossplotNode && (
+      {props.registration.type !== 'scope' && !isCrossplotNode && !isDepthAlignNode && (
         <>
           <div><p className="mb-1 text-xs uppercase tracking-widest text-slate-500">{props.registration.displayName}</p><p className="text-xs text-slate-600">{props.registration.description}</p><p className="mt-2 text-[11px] text-slate-500">{props.registration.category} / {props.registration.kind}</p></div>
           <div className="space-y-2"><p className="text-xs uppercase tracking-widest text-slate-500">Customization</p><p className="text-xs text-slate-300">Config {props.registration.customization.config ? 'on' : 'off'} | Input binding {props.registration.customization.inputBinding ? 'on' : 'off'} | Output naming {props.registration.customization.outputNaming ? 'on' : 'off'}</p></div>
@@ -89,6 +92,7 @@ export function WorkflowNodeProperties(props: Props) {
       {props.registration.type === 'scope_well' && <WorkflowScopePreview activeWellId={props.activeWellId} computeConfig={props.consumerConfig} config={props.node.config} output={props.node.outputs.scope} wells={props.wells} />}
       {props.registration.type === 'scope' && <ScopeOraclePanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />}
       {isCrossplotNode && <CrossplotScopePanel workflowId={props.workflowId} nodeId={props.nodeId} />}
+      {isDepthAlignNode && <DepthAlignScopePanel workflowId={props.workflowId} nodeId={props.nodeId} />}
       {isUserNode && <UserNodeWorkflowProperties workflowId={props.workflowId} nodeId={props.nodeId} type={props.registration.type} config={props.node.config} outputConfig={props.node.outputConfig} wells={props.wells} onChangeOutput={props.onChangeOutput} />}
       {isVshaleNode && (
         <>
@@ -127,7 +131,7 @@ export function WorkflowNodeProperties(props: Props) {
       {isPredictRegressorNode && (
         <PredictRegressorPropertiesPanel workflowId={props.workflowId} nodeId={props.nodeId} config={props.node.config} />
       )}
-      {!isVshaleNode && !isPhitNode && !isUserNode && !isCrossplotNode && !isQcAuditNode && (showTabs ? <><WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} />{activeTab === 'config' ? config : save}</> : <>{showsOutputConfig && save}{config}</>)}
+      {!isVshaleNode && !isPhitNode && !isUserNode && !isCrossplotNode && !isDepthAlignNode && !isQcAuditNode && (showTabs ? <><WorkflowPropertiesTabs activeTab={activeTab} onChange={setActiveTab} />{activeTab === 'config' ? config : save}</> : <>{showsOutputConfig && save}{config}</>)}
       {!isQcAuditNode && typeof props.node.outputs?.summary !== 'undefined' && (
         <WorkflowRunSummary summary={props.node.outputs.summary} />
       )}
