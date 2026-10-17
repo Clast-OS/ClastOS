@@ -53,6 +53,30 @@ def test_hard_delete_dataset_handles_same_dataset_lineage_chain():
         get_db.close()
 
 
+def test_hard_delete_dataset_skips_already_deleted_curves():
+    """A dataset whose curve was deleted first must still delete.
+
+    Regression: dataset_curve_delete_order used to include inactive curves,
+    so hard_delete_curve raised FileNotFoundError on the already-deleted one
+    and the dataset stayed active forever (404 "Dataset not found").
+    """
+    conn, dataset_id, _, _ = _seed_graph()
+    try:
+        well_id = conn.execute("SELECT well_id FROM datasets WHERE dataset_id = ?", [dataset_id]).fetchone()[0]
+        user_id = conn.execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
+        gone_id = str(uuid.uuid4())
+        conn.execute(
+            "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_type, unit, depth_from, depth_to, point_count, loaded_by) VALUES (?, ?, ?, 'GONE', 'raw', 'gAPI', 0, 100, 1, ?)",
+            [gone_id, dataset_id, well_id, user_id],
+        )
+        hard_delete_curve(conn, gone_id)
+        assert hard_delete_dataset(conn, dataset_id) == 'd1'
+        assert conn.execute("SELECT is_active FROM datasets WHERE dataset_id = ?", [dataset_id]).fetchone() == (False,)
+        assert conn.execute("SELECT COUNT(*) FROM curves WHERE dataset_id = ? AND is_active = TRUE", [dataset_id]).fetchone() == (0,)
+    finally:
+        get_db.close()
+
+
 def test_hard_delete_curve_clears_parent_links():
     conn, _, parent_id, child_id = _seed_graph()
     try:

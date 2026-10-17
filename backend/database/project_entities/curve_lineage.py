@@ -21,9 +21,9 @@ def descendant_curve_ids(conn: duckdb.DuckDBPyConnection, curve_id: str) -> list
 
 
 def dataset_curve_delete_order(conn: duckdb.DuckDBPyConnection, dataset_id: str) -> list[str]:
-    """Return dataset curves in leaf-to-root delete order."""
+    """Return active dataset curves in leaf-to-root delete order."""
     rows = conn.execute(
-        "SELECT curve_id, parent_curve_id FROM curves WHERE dataset_id = ?",
+        "SELECT curve_id, parent_curve_id FROM curves WHERE dataset_id = ? AND is_active = TRUE",
         [dataset_id],
     ).fetchall()
     parents = {curve_id: parent_id for curve_id, parent_id in rows}

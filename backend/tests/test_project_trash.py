@@ -10,6 +10,7 @@ from database.project_entities import (
     restore_trash_item,
     soft_delete_well,
 )
+from database.tables import create_vault_files_table
 from tests.test_project_entity_deletes import _seed_graph
 
 
@@ -148,5 +149,59 @@ def test_curve_delete_moves_curve_to_trash_and_restores_parent():
         restore_trash_item(conn, "curve", parent_id)
         row = conn.execute("SELECT is_active FROM curves WHERE curve_id = ?", [parent_id]).fetchone()
         assert row == (True,)
+    finally:
+        get_db.close()
+
+
+def test_empty_trash_survives_legacy_vault_files_without_project_fk():
+    """Purge must survive the legacy vault_files shape.
+
+    Legacy project files carry vault_files.project_id without its foreign
+    key (the column arrived via ALTER). Table initialization has to skip
+    CREATE when the table exists: DuckDB 1.4.4 binds the DDL's declared FKs
+    even under CREATE TABLE IF NOT EXISTS, and the phantom project_id FK
+    made purge_trash's final DELETE FROM wells die with an internal
+    optional-pointer assertion, wedging the connection (Empty Trash 500).
+    """
+    conn, _, _, _ = _seed_graph()
+    try:
+        user_id = conn.execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
+        well_id = conn.execute("SELECT well_id FROM wells LIMIT 1").fetchone()[0]
+        # Rebuild vault_files in its legacy shape: project_id, no FK on it.
+        conn.execute("DROP TABLE vault_files")
+        conn.execute("""
+            CREATE TABLE vault_files (
+                file_id TEXT PRIMARY KEY,
+                well_id TEXT REFERENCES wells(well_id),
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                file_size_bytes INTEGER NOT NULL,
+                checksum_sha256 TEXT NOT NULL,
+                date_loaded TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                loaded_by TEXT NOT NULL REFERENCES users(user_id),
+                source_system TEXT,
+                is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+                last_verified TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                notes TEXT,
+                project_id TEXT
+            )
+        """)
+        conn.execute(
+            "INSERT INTO vault_files (file_id, file_name, file_path, file_type,"
+            " file_size_bytes, checksum_sha256, loaded_by, well_id)"
+            " VALUES (?, 'gone.las', 'vault/gone.las', 'las', 10, 'def', ?, ?)",
+            [str(uuid.uuid4()), user_id, well_id],
+        )
+        # A project open re-runs table creation: it must not rebind the FK.
+        create_vault_files_table(conn)
+        soft_delete_well(conn, well_id)
+
+        purged = purge_trash(conn)
+
+        assert purged["wells"] == 1
+        assert conn.execute("SELECT COUNT(*) FROM wells").fetchone()[0] == 0
+        vault = conn.execute("SELECT well_id FROM vault_files WHERE file_name = 'gone.las'").fetchone()
+        assert vault == (None,)
     finally:
         get_db.close()
