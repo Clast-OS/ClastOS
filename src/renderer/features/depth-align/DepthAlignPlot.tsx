@@ -9,18 +9,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { ArrowRight, Check, Hand, Maximize2, MousePointer2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { fetchBackendJson } from '../../lib/backendClient'
+import { SaveShiftTableDialog } from './SaveShiftTableDialog'
 import { usePlotInstance } from '../../hooks/usePlotInstance'
 import { useProjectStore } from '../../shared/stores/projectStore'
+import { usePropertiesStore } from '../../stores/propertiesStore'
 import { CURVE_DRAG_MIME, type CurveDragPayload } from '../../shared/types/drag'
 import { CurveSearchSelect } from '../crossplot/components/CurveSearchSelect'
 import type { ResolveCurveMatch } from '../crossplot/components/CurveSearchSelect.types'
 import type { PlotComponentProps } from '../types'
 import DepthAlignCanvas, { LAYOUT_WIDTH, dropSlotForX, type AlignTool, type PendingClick, type TrackSide } from './DepthAlignCanvas'
 import { fetchCurveSeries } from './curveApi'
-import { runDepthAlignAssist } from './assistApi'
-import { createAnchorId, deriveAnchorTrendDelta, fitViewport, insertAnchorSorted, sumAbsShift, type DepthViewport } from './alignGeometry'
+import { runDepthAlignReview } from './reviewApi'
+import { createAnchorId, deriveAnchorTrendDelta, ensureUniqueAnchorIds, fitViewport, insertAnchorSorted, sumAbsShift, type DepthViewport } from './alignGeometry'
 import { useElementSize } from './useElementSize'
-import { warpTargetToReference } from './warp'
+import { warpTargetToReference, extendWarpedDepths } from './warp'
 import { runAutoDTW } from './dtwBridge'
 import type { CurveSeries, DepthAlignAnchor, DepthAlignConfig, DepthAlignCurveRef, DepthAlignSaveResponse } from './types'
 import { DEFAULT_DTW_SETTINGS, DEFAULT_PREVIEW_POINTS } from './types'
@@ -49,9 +51,11 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
   const [dropSlot, setDropSlot] = useState<'reference' | 'target' | null>(null)
   const [dropMessage, setDropMessage] = useState<string | null>(null)
   const [dtwBusy, setDtwBusy] = useState(false)
-  const [assistBusy, setAssistBusy] = useState(false)
+  const [reviewBusy, setReviewBusy] = useState(false)
+  const [reviewUndoAnchors, setReviewUndoAnchors] = useState<DepthAlignAnchor[] | null>(null)
+  const [saveShiftOpen, setSaveShiftOpen] = useState(false)
 
-  const configAnchors = useMemo(() => activeConfig.anchors ?? [], [activeConfig])
+  const configAnchors = useMemo(() => ensureUniqueAnchorIds(activeConfig.anchors ?? []), [activeConfig])
   const [anchors, setAnchors] = useState<DepthAlignAnchor[]>(configAnchors)
   const anchorsRef = useRef(anchors)
   anchorsRef.current = anchors
@@ -92,6 +96,33 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
     return () => { cancelled = true }
   }, [targetCurveId])
 
+  // Depth grid the warped preview is sampled on: the reference grid extended
+  // to the mapped target extent, so a shift that pushes target data past the
+  // reference range extends the preview instead of cutting the curve.
+  const warpedDepths = useMemo(() => {
+    if (!referenceSeries || !targetSeries || anchors.length === 0) return referenceSeries?.depth ?? []
+    try {
+      return extendWarpedDepths(referenceSeries.depth, targetSeries.depth, anchors.map((anchor) => ({ refDepth: anchor.refDepth, tgtDepth: anchor.tgtDepth })))
+    } catch {
+      return referenceSeries.depth
+    }
+  }, [referenceSeries, targetSeries, anchors])
+
+  // Depth bounds for Fit / the opening view: both curves plus the warped
+  // grid (which can reach past the reference range after a shift).
+  const fitBounds = useMemo(() => {
+    const froms: number[] = []
+    const tos: number[] = []
+    if (referenceSeries) { froms.push(referenceSeries.depth_from); tos.push(referenceSeries.depth_to) }
+    if (targetSeries) { froms.push(targetSeries.depth_from); tos.push(targetSeries.depth_to) }
+    if (warpedDepths.length > 0) {
+      froms.push(warpedDepths[0])
+      tos.push(warpedDepths[warpedDepths.length - 1])
+    }
+    if (froms.length === 0) return null
+    return { from: Math.min(...froms), to: Math.max(...tos) }
+  }, [referenceSeries, targetSeries, warpedDepths])
+
   // Fit the depth viewport whenever the loaded curve pair changes.
   const fittedFor = useRef('')
   useEffect(() => {
@@ -99,24 +130,24 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
     const key = `${referenceSeries?.curve_id ?? ''}|${targetSeries?.curve_id ?? ''}`
     if (fittedFor.current === key) return
     fittedFor.current = key
-    const ranges = [referenceSeries, targetSeries].filter((series): series is CurveSeries => series !== null)
-    const from = Math.min(...ranges.map((series) => series.depth_from))
-    const to = Math.max(...ranges.map((series) => series.depth_to))
-    // Classic well-log 1:200 opening view (≈200 depth units per inch at
+    if (!fitBounds) return
+    const { from, to } = fitBounds
+    // Classic well-log 1:50 opening view (≈50 depth units per inch at
     // ~60 px/inch), centred on the data instead of auto-fitting the whole
-    // interval — preserves spatial reading habits while still scrollable.
+    // interval — less squeezed, preserves spatial reading habits while still
+    // scrollable.
     const availableHeight = Math.max(canvasHeight - 48, 1)
-    const scaleSpan = availableHeight * (200 / 60)
+    const scaleSpan = availableHeight * (50 / 60)
     setViewport({ top: (from + to) / 2 - scaleSpan / 2, base: (from + to) / 2 + scaleSpan / 2 })
     setSelectedAnchorId(null)
     setPending(null)
-  }, [referenceSeries, targetSeries])
+  }, [referenceSeries, targetSeries, fitBounds])
 
   const warped = useMemo(() => {
     if (!referenceSeries || !targetSeries || anchors.length === 0) return []
     try {
       return warpTargetToReference(
-        referenceSeries.depth,
+        warpedDepths,
         targetSeries.depth,
         targetSeries.value,
         anchors.map((anchor) => ({ refDepth: anchor.refDepth, tgtDepth: anchor.tgtDepth })),
@@ -124,7 +155,7 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
     } catch {
       return []
     }
-  }, [referenceSeries, targetSeries, anchors])
+  }, [warpedDepths, referenceSeries, targetSeries, anchors])
 
   const commitAnchors = useCallback((next: DepthAlignAnchor[]) => {
     setAnchors(next)
@@ -310,7 +341,7 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
         status: 'saved',
         message: `Saved ${response.curve.curve_name} → ${response.curve.dataset_name} · ${response.summary.tie_points} tie point(s) · mean |shift| ${response.summary.mean_abs_shift.toFixed(3)}`,
       })
-      void useProjectStore.getState().refreshProjectBrowser()
+      try { await useProjectStore.getState().refreshProjectBrowser(); } catch (e) { console.warn('refresh failed', e); }
     } catch (error) {
       setSaveState({ status: 'error', message: errorMessage(error) })
     }
@@ -337,6 +368,7 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
       className="flex h-full min-h-0 flex-col bg-base text-text-primary outline-none"
       tabIndex={0}
       onKeyDown={handleKeyDown}
+      onClick={() => usePropertiesStore.getState().clearContext()}
     >
       <div className="flex flex-wrap items-center gap-2 border-b border-borderColor px-3 py-2">
         <span className="text-[13px] font-medium">Depth Alignment</span>
@@ -415,68 +447,58 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
          </button>
         <button
           type="button"
-          disabled={!referenceSeries || !targetSeries || anchors.length === 0 || assistBusy || dtwBusy}
-          title={anchors.length === 0 ? 'Drop or run AUTO-DTW to create the first anchor, then assist.' : 'Refine/add anchors with the local model (proximity-guarded).'}
-          onClick={() => {
-            if (!reference || !target || !referenceSeries || !targetSeries) return
-            setAssistBusy(true)
-            window.setTimeout(async () => {
-              try {
-                const result = await runDepthAlignAssist({
-                  reference_curve_id: reference.curveId,
-                  target_curve_id: target.curveId,
-                  anchors: anchors.map((a) => ({ ref_depth: a.refDepth, tgt_depth: a.tgtDepth, id: a.id })),
-                })
-                commitAnchors(result.anchors.map((a) => ({ id: a.id ?? createAnchorId(), refDepth: a.refDepth, tgtDepth: a.tgtDepth })))
-                const scoreNote = typeof result.score_after === 'number'
-                  ? ` · alignment score ${(result.score_after).toFixed(3)}${typeof result.score_before === 'number' ? ` (was ${result.score_before.toFixed(3)})` : ''}`
-                  : ''
-                setSaveState({ status: 'idle', message: `${result.summary}${scoreNote}${result.skipped.length ? ` (${result.skipped.length} skipped)` : ''}` })
-              } catch (error) {
-                setSaveState({ status: 'error', message: errorMessage(error) })
-              } finally {
-                setAssistBusy(false)
-              }
-            }, 0)
-          }}
+          disabled={!referenceSeries || !targetSeries || anchors.length === 0}
+          title="Save the current anchors as a reusable depth shift table."
+          onClick={() => setSaveShiftOpen(true)}
           className="flex items-center gap-1 rounded-[6px] border px-2 py-1 text-[11px] border-borderColor text-text-secondary hover:text-text-primary disabled:opacity-50"
         >
-          {assistBusy ? 'Assisting…' : 'Assist anchors'}
+          Save shift table
         </button>
         <button
           type="button"
-          disabled={!referenceSeries || !targetSeries || anchors.length === 0 || assistBusy || dtwBusy || !viewport}
-          title={anchors.length === 0 ? 'Drop or run AUTO-DTW to create the first anchor, then assist.' : 'Render the visible interval to an image and let the vision model second-guess the anchors into the same guarded merge.'}
+          disabled={!referenceSeries || !targetSeries || anchors.length === 0 || reviewBusy || dtwBusy}
+          title="Run the numeric (+optional VLM) anchor review and show suggestions as ghost anchors."
           onClick={() => {
-            if (!reference || !target || !referenceSeries || !targetSeries || !viewport) return
-            setAssistBusy(true)
+            if (!reference || !target || !referenceSeries || !targetSeries) return
+            setReviewBusy(true)
             window.setTimeout(async () => {
               try {
-                const result = await runDepthAlignAssist({
+                const result = await runDepthAlignReview({
                   reference_curve_id: reference.curveId,
                   target_curve_id: target.curveId,
-                  anchors: anchors.map((a) => ({ ref_depth: a.refDepth, tgt_depth: a.tgtDepth, id: a.id })),
-                  vision: true,
-                  // The backend renders one ≤25-unit chunk image per call at
-                  // the 1:100 scale and caps a call at 8 chunks: anchor bands
-                  // are kept first, the rest is sampled — never widened.
-                  interval: { from: viewport.top, to: viewport.base },
+                  anchors: anchors.map((a) => ({ ref_depth: a.refDepth, tgt_depth: a.tgtDepth })),
+                  vlm_enabled: false,
                 })
-                commitAnchors(result.anchors.map((a) => ({ id: a.id ?? createAnchorId(), refDepth: a.refDepth, tgtDepth: a.tgtDepth })))
-                const scoreNote = typeof result.score_after === 'number'
-                  ? ` · alignment score ${(result.score_after).toFixed(3)}${typeof result.score_before === 'number' ? ` (was ${result.score_before.toFixed(3)})` : ''}`
-                  : ''
-                setSaveState({ status: 'idle', message: `${result.summary}${scoreNote}${result.skipped.length ? ` (${result.skipped.length} skipped)` : ''}` })
+                // snapshot for undo
+                setReviewUndoAnchors([...anchors])
+                // auto-apply all suggestions
+                let next = [...anchors]
+                for (const sg of result.suggestions) {
+                  if (sg.action === 'move' && sg.anchor_id) {
+                    next = next.map((a) => a.id === sg.anchor_id ? { ...a, refDepth: sg.depth_ref, tgtDepth: sg.depth_target } : a)
+                  } else if (sg.action === 'add') {
+                    // Suggestion ids come from the backend and must not collide
+                    // with an existing anchor: React keys, drag, and delete all
+                    // match on id.
+                    const usedIds = new Set(next.map((a) => a.id))
+                    const id = sg.anchor_id && !usedIds.has(sg.anchor_id) ? sg.anchor_id : createAnchorId()
+                    next = [...next, { id, refDepth: sg.depth_ref, tgtDepth: sg.depth_target }]
+                  } else if (sg.action === 'remove' && sg.anchor_id) {
+                    next = next.filter((a) => a.id !== sg.anchor_id)
+                  }
+                }
+                commitAnchors(next)
+                setSaveState({ status: 'idle', message: `Review applied ${result.suggestions.length} suggestion(s). Undo available.` })
               } catch (error) {
                 setSaveState({ status: 'error', message: errorMessage(error) })
               } finally {
-                setAssistBusy(false)
+                setReviewBusy(false)
               }
             }, 0)
           }}
           className="flex items-center gap-1 rounded-[6px] border px-2 py-1 text-[11px] border-borderColor text-text-secondary hover:text-text-primary disabled:opacity-50"
         >
-          <Sparkles size={12} />{assistBusy ? 'Assisting…' : 'Visual assist'}
+          {reviewBusy ? 'Reviewing…' : 'Review anchors'}
         </button>
         {toolButton('pan', 'Pan', Hand)}
         <span className="mx-1 h-4 w-px bg-borderColor" />
@@ -484,12 +506,8 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
           type="button"
           disabled={!viewport && !referenceSeries && !targetSeries}
           onClick={() => {
-            const ranges = [referenceSeries, targetSeries].filter((series): series is CurveSeries => series !== null)
-            if (ranges.length === 0) return
-            setViewport(fitViewport(
-              Math.min(...ranges.map((series) => series.depth_from)),
-              Math.max(...ranges.map((series) => series.depth_to)),
-            ))
+            if (!fitBounds) return
+            setViewport(fitViewport(fitBounds.from, fitBounds.to))
           }}
           className="flex items-center gap-1 rounded-[6px] border border-borderColor px-2 py-1 text-[11px] text-text-secondary hover:text-text-primary disabled:opacity-40"
         >
@@ -549,6 +567,7 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
             referenceSeries={referenceSeries}
             targetSeries={targetSeries}
             warpedValues={warped}
+            warpedDepths={warpedDepths}
             anchors={anchors}
             viewport={viewport}
             tool={tool}
@@ -564,6 +583,38 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
           />
         )}
       </div>
+      <SaveShiftTableDialog open={saveShiftOpen} defaultName={`SHIFT_TABLE_${target?.curveName ?? "TARGET"}_to_${reference?.curveName ?? "REFERENCE"}`} onClose={() => setSaveShiftOpen(false)} onSave={(name) => {
+        setSaveShiftOpen(false)
+        if (!reference) return
+        window.setTimeout(async () => {
+          try {
+            await fetchBackendJson('/depth-shift/tables', {
+              method: 'POST',
+              body: JSON.stringify({
+                well_id: reference.wellId,
+                name,
+                anchors: anchors.map((a) => ({ ref_depth: a.refDepth, tgt_depth: a.tgtDepth })),
+              }),
+            })
+            setSaveState({ status: 'idle', message: `Saved shift table "${name}".` })
+            try { await useProjectStore.getState().refreshProjectBrowser(); } catch (e) { console.warn('refresh failed', e); }
+          } catch (error) {
+            setSaveState({ status: 'error', message: errorMessage(error) })
+          }
+        }, 0)
+      }} />
+      {reviewUndoAnchors && (
+        <div className="mt-2 flex items-center gap-2 rounded-[6px] border border-borderColor bg-bg-secondary p-2 text-[11px]">
+          <span>Review applied. Anchors updated.</span>
+          <button type="button" className="rounded border px-2 py-1" onClick={() => {
+            if (reviewUndoAnchors) {
+              commitAnchors(reviewUndoAnchors)
+              setReviewUndoAnchors(null)
+              setSaveState({ status: 'idle', message: 'Review undone.' })
+            }
+          }}>Undo review</button>
+        </div>
+      )}
     </div>
   )
 }

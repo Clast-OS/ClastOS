@@ -5,6 +5,7 @@ import {
   deriveAnchorTrendDelta,
   curvePath,
   depthToY,
+  ensureUniqueAnchorIds,
   fitViewport,
   insertAnchorSorted,
   niceRange,
@@ -148,5 +149,36 @@ describe('deriveAnchorTrendDelta', () => {
 
   it('returns 0 when there are no anchors', () => {
     expect(deriveAnchorTrendDelta([], 1000, 'refDepth')).toBe(0)
+  })
+})
+describe('ensureUniqueAnchorIds', () => {
+  it('re-ids duplicate anchors so React keys stay unique', () => {
+    const anchors = [
+      { id: 'auto-1', refDepth: 1000, tgtDepth: 1001 },
+      { id: 'auto-1', refDepth: 1010, tgtDepth: 1012 },
+      { id: 'a2', refDepth: 1020, tgtDepth: 1021 },
+    ]
+    const next = ensureUniqueAnchorIds(anchors)
+    expect(next).toHaveLength(3)
+    expect(new Set(next.map((anchor) => anchor.id)).size).toBe(3)
+    // Depths and order are untouched; the first occurrence keeps its id.
+    expect(next.map((anchor) => anchor.refDepth)).toEqual([1000, 1010, 1020])
+    expect(next[0].id).toBe('auto-1')
+    expect(next[2].id).toBe('a2')
+  })
+
+  it('returns the same array when every id is unique', () => {
+    const anchors = [{ id: 'a1', refDepth: 1000, tgtDepth: 1001 }]
+    expect(ensureUniqueAnchorIds(anchors)).toBe(anchors)
+  })
+
+  it('treats missing ids as duplicates', () => {
+    const anchors = [
+      { id: '', refDepth: 1000, tgtDepth: 1001 },
+      { id: '', refDepth: 1010, tgtDepth: 1012 },
+    ]
+    const next = ensureUniqueAnchorIds(anchors)
+    expect(next.every((anchor) => anchor.id !== '')).toBe(true)
+    expect(new Set(next.map((anchor) => anchor.id)).size).toBe(2)
   })
 })

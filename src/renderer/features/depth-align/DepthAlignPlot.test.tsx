@@ -97,6 +97,25 @@ it('renders reference, target, and warped overlay tracks with tie points', async
   await act(async () => root.unmount())
 })
 
+it('extends the warped preview past the reference range when a tie point shifts the target deeper', async () => {
+  mockFetch()
+  const { host, root } = await renderPlot({
+    ...baseConfig,
+    anchors: [{ id: 'a1', refDepth: 1000, tgtDepth: 1020 }],
+  })
+
+  const firstY = (d: string): number => Number(d.match(/^M[\d.-]+ ([\d.-]+)/)?.[1])
+  const refPath = host.querySelector('[data-testid="depth-align-ref-curve"]')?.getAttribute('d') ?? ''
+  const overlayPath = host.querySelector('[data-testid="depth-align-overlay-curve"]')?.getAttribute('d') ?? ''
+  // A +20 shift drags the target's top to ref 980, above the reference top:
+  // the preview curve must start above the reference curve instead of being
+  // cut off at 1000.
+  expect(overlayPath).not.toBe('')
+  expect(firstY(overlayPath)).toBeLessThan(firstY(refPath))
+
+  await act(async () => root.unmount())
+})
+
 it('adds a tie point from a reference click followed by a target click', async () => {
   mockFetch()
   const { host, root, onConfigChange } = await renderPlot({ ...baseConfig })
@@ -119,7 +138,7 @@ it('adds a tie point from a reference click followed by a target click', async (
   const lastConfig = lastCall?.[0] as { anchors: Array<{ refDepth: number; tgtDepth: number }> }
   expect(lastConfig.anchors).toHaveLength(1)
   expect(lastConfig.anchors[0].refDepth).toBeCloseTo(1050, 0)
-  expect(lastConfig.anchors[0].tgtDepth).toBeCloseTo(1023, 0)
+  expect(lastConfig.anchors[0].tgtDepth).toBeCloseTo(1043, 0)
   expect(host.textContent).toContain('1 tie point')
 
   await act(async () => root.unmount())
@@ -334,6 +353,69 @@ it('ignores drops outside the tracks when both curves are set', async () => {
 
   expect(onConfigChange).not.toHaveBeenCalled()
   expect(host.textContent).toContain('choose which curve to replace')
+
+  await act(async () => root.unmount())
+})
+
+it('applies review suggestions with unique anchor ids even when the backend repeats one', async () => {
+  mockFetch((path) => {
+    if (path === '/depth-align/review') {
+      return {
+        suggestions: [
+          { action: 'add', anchor_id: 'auto-1', depth_ref: 1010, depth_target: 1012, score_before: 0, score_after: 1, confidence: 0.9, rationale: 'poor match', source: 'numeric' },
+          // Same id twice: the second add must get a fresh id (React keys,
+          // selection, and drag all match anchors by id).
+          { action: 'add', anchor_id: 'auto-1', depth_ref: 1020, depth_target: 1018, score_before: 0, score_after: 0.8, confidence: 0.8, rationale: 'poor match', source: 'numeric' },
+        ],
+      }
+    }
+    return undefined
+  })
+  const { host, root, onConfigChange } = await renderPlot({
+    ...baseConfig,
+    anchors: [{ id: 'a1', refDepth: 1050, tgtDepth: 1048 }],
+  })
+
+  await act(async () => {
+    click(findButton(host, 'Review anchors'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+
+  const lastConfig = onConfigChange.mock.calls[onConfigChange.mock.calls.length - 1]?.[0] as {
+    anchors: Array<{ id: string; refDepth: number; tgtDepth: number }>
+  }
+  expect(lastConfig.anchors).toHaveLength(3)
+  const ids = lastConfig.anchors.map((anchor) => anchor.id)
+  expect(new Set(ids).size).toBe(3)
+  // The first add keeps the suggested id; the repeated one got a fresh id.
+  expect(ids).toContain('a1')
+  expect(ids.filter((id) => id === 'auto-1')).toHaveLength(1)
+  expect(host.textContent).toContain('Review applied. Anchors updated.')
+
+  const refHandleIds = Array.from(host.querySelectorAll('[data-testid^="depth-align-handle-ref-"]'))
+    .map((node) => node.getAttribute('data-testid'))
+  expect(new Set(refHandleIds).size).toBe(3)
+
+  await act(async () => root.unmount())
+})
+
+it('renders unique handles when the saved config contains duplicate anchor ids', async () => {
+  mockFetch()
+  const { host, root } = await renderPlot({
+    ...baseConfig,
+    anchors: [
+      { id: 'auto-3', refDepth: 1010, tgtDepth: 1012 },
+      { id: 'auto-3', refDepth: 1020, tgtDepth: 1018 },
+    ],
+  })
+
+  expect(host.textContent).toContain('2 tie points')
+  const refHandleIds = Array.from(host.querySelectorAll('[data-testid^="depth-align-handle-ref-"]'))
+    .map((node) => node.getAttribute('data-testid'))
+  expect(refHandleIds).toHaveLength(2)
+  expect(new Set(refHandleIds).size).toBe(2)
 
   await act(async () => root.unmount())
 })

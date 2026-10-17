@@ -6,7 +6,7 @@
  * be invisible until a user measures the saved curve.
  */
 import { describe, expect, it } from 'vitest'
-import { mapRefToTargetDepth, mapTargetToRefDepth, prepareTiePoints, warpTargetToReference } from './warp'
+import { extendWarpedDepths, mapRefToTargetDepth, mapTargetToRefDepth, prepareTiePoints, warpTargetToReference } from './warp'
 
 describe('warpTargetToReference', () => {
   it('applies a constant shift for a single tie point', () => {
@@ -125,6 +125,61 @@ describe('mapTargetToRefDepth', () => {
   it('preserves the outer shifts', () => {
     expect(mapTargetToRefDepth(1000, prepared())).toBe(990)
     expect(mapTargetToRefDepth(1036, prepared())).toBe(1030)
+  })
+})
+
+describe('extendWarpedDepths', () => {
+  it('extends above the reference grid when the shift moves the target deeper', () => {
+    // Target sits 5 deeper: its top (1000) maps back to ref 995.
+    const grid = extendWarpedDepths(
+      [1000, 1001, 1002, 1003, 1004, 1005],
+      [1000, 1001, 1002, 1003, 1004, 1005],
+      [{ refDepth: 1000, tgtDepth: 1005 }],
+    )
+    expect(grid).toEqual([995, 996, 997, 998, 999, 1000, 1001, 1002, 1003, 1004, 1005])
+  })
+
+  it('extends below the reference grid when the shift moves the target shallower', () => {
+    const grid = extendWarpedDepths(
+      [1000, 1001, 1002, 1003, 1004, 1005],
+      [1000, 1001, 1002, 1003, 1004, 1005],
+      [{ refDepth: 1000, tgtDepth: 995 }],
+    )
+    expect(grid).toEqual([1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010])
+  })
+
+  it('keeps the reference grid when the mapped target stays inside it', () => {
+    const refDepths = [1000, 1001, 1002, 1003, 1004, 1005]
+    const grid = extendWarpedDepths(
+      refDepths,
+      [1002, 1003, 1004],
+      [{ refDepth: 1000, tgtDepth: 1002 }],
+    )
+    expect(grid).toEqual(refDepths)
+  })
+
+  it('samples the extension at the reference grid step up to the mapped extent', () => {
+    // The target's bottom sample (1010) maps back to ref 1012.5 through the
+    // held outer shift, so the grid is subdivided at 1-unit spacing.
+    const grid = extendWarpedDepths(
+      [1000, 1001, 1002, 1003, 1004, 1005],
+      [1000, 1002.5, 1010],
+      [{ refDepth: 1000, tgtDepth: 1000 }, { refDepth: 1005, tgtDepth: 1002.5 }],
+    )
+    expect(grid[0]).toBe(1000)
+    expect(grid[grid.length - 1]).toBe(1012.5)
+    expect(grid).toHaveLength(14)
+  })
+
+  it('caps the synthesized extension samples', () => {
+    const grid = extendWarpedDepths(
+      [0, 1, 2],
+      [0, 1],
+      [{ refDepth: 0, tgtDepth: 100000 }],
+    )
+    expect(grid[0]).toBe(-100000)
+    expect(grid[grid.length - 1]).toBe(2)
+    expect(grid).toHaveLength(515)
   })
 })
 

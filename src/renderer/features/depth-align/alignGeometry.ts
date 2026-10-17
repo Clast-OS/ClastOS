@@ -152,3 +152,25 @@ export function createAnchorId(): string {
   anchorCounter += 1
   return `anchor-${Date.now().toString(36)}-${anchorCounter}`
 }
+
+/**
+ * Re-id duplicate anchor ids (e.g. persisted review suggestions minted with
+ * colliding `auto-<n>` ids) so React keys, selection, and drag state keep a
+ * one-to-one relationship with the rendered handles. Returns the input array
+ * when every id is already unique.
+ */
+export function ensureUniqueAnchorIds(anchors: DepthAlignAnchor[]): DepthAlignAnchor[] {
+  const seen = new Set<string>()
+  let changed = false
+  const next = anchors.map((anchor) => {
+    if (anchor.id && !seen.has(anchor.id)) {
+      seen.add(anchor.id)
+      return anchor
+    }
+    changed = true
+    const id = createAnchorId()
+    seen.add(id)
+    return { ...anchor, id }
+  })
+  return changed ? next : anchors
+}

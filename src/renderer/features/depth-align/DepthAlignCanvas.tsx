@@ -46,6 +46,9 @@ interface CanvasProps {
   referenceSeries: CurveSeries | null
   targetSeries: CurveSeries | null
   warpedValues: Array<number | null>
+  /** Depth grid the warped preview is sampled on (may extend past the
+   * reference range when a shift pushes data beyond it). */
+  warpedDepths: number[]
   anchors: DepthAlignAnchor[]
   viewport: DepthViewport
   tool: AlignTool
@@ -82,7 +85,7 @@ export function dropSlotForX(x: number, hasReference: boolean, hasTarget: boolea
 
 export default function DepthAlignCanvas(props: CanvasProps) {
   const {
-    width, height, referenceSeries, targetSeries, warpedValues, anchors, viewport, tool,
+    width, height, referenceSeries, targetSeries, warpedValues, warpedDepths, anchors, viewport, tool,
     selectedAnchorId, pending, dropTarget, onViewportChange, onTrackClick, onAnchorMove, onAnchorMoveEnd,
     onAnchorSelect, onAnchorDelete,
   } = props
@@ -117,8 +120,8 @@ export default function DepthAlignCanvas(props: CanvasProps) {
     ? curvePath(targetSeries.depth, targetSeries.value, viewport, PLOT_TOP, plotHeight, xFor(overlayX0, OVERLAY_WIDTH, overlayRange))
     : '', [targetSeries, viewport, plotHeight, overlayRange])
   const overlayWarpedPath = useMemo(() => (targetSeries && warpedValues.length > 0)
-    ? curvePath(referenceSeries?.depth ?? targetSeries.depth, warpedValues, viewport, PLOT_TOP, plotHeight, xFor(overlayX0, OVERLAY_WIDTH, overlayRange))
-    : '', [referenceSeries, targetSeries, warpedValues, viewport, overlayRange])
+    ? curvePath(warpedDepths.length > 0 ? warpedDepths : (referenceSeries?.depth ?? targetSeries.depth), warpedValues, viewport, PLOT_TOP, plotHeight, xFor(overlayX0, OVERLAY_WIDTH, overlayRange))
+    : '', [referenceSeries, targetSeries, warpedDepths, warpedValues, viewport, overlayRange])
 
 
   const eventDepth = (clientY: number): number => {
