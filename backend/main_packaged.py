@@ -3,6 +3,8 @@
 Accepts --host and --port CLI args so Electron can pass the dynamic port.
 """
 import sys
+
+import thread_guard  # noqa: F401  (must precede uvicorn/numerical imports)
 import uvicorn
 
 
@@ -19,5 +21,6 @@ def _parse_args() -> tuple[str, int]:
 
 
 if __name__ == "__main__":
+    thread_guard.apply_runtime_limits()
     host, port = _parse_args()
     uvicorn.run("main:app", host=host, port=port, log_level="info")

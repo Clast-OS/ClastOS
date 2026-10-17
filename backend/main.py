@@ -2,15 +2,7 @@ import logging
 import asyncio
 import os
 
-# Serialize OpenMP before any numerical library initializes its thread pool.
-# XGBoost/CatBoost/LightGBM each bundle their own libomp, and torch brings
-# another: mixing them in one process (e.g. Benchmark fitting xgboost then a
-# torch model) deadlocks inside the autograd engine. There is no middle
-# ground: the hang reproduces at OMP_NUM_THREADS=4, only 1 is safe.
-# This costs nothing at log-data sizes — measured on 50k x 6:
-# HistGradientBoosting 1.5-1.9s -> 0.3s (oversubscription was hurting it),
-# ExtraTrees (joblib processes) unchanged at ~2s. Do not "optimize" this away.
-os.environ.setdefault("OMP_NUM_THREADS", "1")
+import thread_guard  # noqa: F401  (pins OMP/OpenBLAS/MKL/VECLIB/NumExpr to 1)
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -27,6 +19,7 @@ from api.registry import ROUTERS
 def _background_tasks_enabled() -> bool:
     return os.getenv("CLASTOS_DISABLE_BACKGROUND_TASKS") != "1"
 def startup_event() -> None:
+    thread_guard.apply_runtime_limits()
     get_db.initialize(':memory:')
     app.state.agent_context = agent_context_service
     agent_context_service.reset()

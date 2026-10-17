@@ -184,6 +184,18 @@ def _seed_everything(seed: int) -> None:
     random.seed(int(seed))
     np.random.seed(int(seed))
     torch.manual_seed(int(seed))
+    # Keep booster->torch in-process sequences deadlock-free: torch brings
+    # its own OpenMP runtime alongside the booster-bundled ones (see
+    # backend/thread_guard.py). Single-thread CPU training is plenty at
+    # log-data sizes and matches the server/test entrypoints.
+    try:
+        torch.set_num_threads(1)
+    except RuntimeError:
+        pass
+    try:
+        torch.set_num_interop_threads(1)
+    except RuntimeError:
+        pass
     torch.use_deterministic_algorithms(True, warn_only=True)
 
 

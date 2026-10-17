@@ -1,11 +1,9 @@
 """Shared fixtures for test suite."""
 import os
+import sys
 
-# Must precede every numerical import: XGBoost/CatBoost/torch each bundle
-# their own OpenMP runtime, and mixing them in one process deadlocks (see
-# backend/main.py). OpenMP reads this lazily at the first parallel region,
-# so setting it here covers every test worker before any fit runs.
-os.environ.setdefault("OMP_NUM_THREADS", "1")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import thread_guard  # noqa: F401,E402  (must precede every numerical import)
 
 import pytest
 
