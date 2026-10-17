@@ -17,6 +17,7 @@ import type { ResolveCurveMatch } from '../crossplot/components/CurveSearchSelec
 import type { PlotComponentProps } from '../types'
 import DepthAlignCanvas, { LAYOUT_WIDTH, dropSlotForX, type AlignTool, type PendingClick, type TrackSide } from './DepthAlignCanvas'
 import { fetchCurveSeries } from './curveApi'
+import { runDepthAlignAssist } from './assistApi'
 import { createAnchorId, deriveAnchorTrendDelta, fitViewport, insertAnchorSorted, sumAbsShift, type DepthViewport } from './alignGeometry'
 import { useElementSize } from './useElementSize'
 import { warpTargetToReference } from './warp'
@@ -48,6 +49,7 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
   const [dropSlot, setDropSlot] = useState<'reference' | 'target' | null>(null)
   const [dropMessage, setDropMessage] = useState<string | null>(null)
   const [dtwBusy, setDtwBusy] = useState(false)
+  const [assistBusy, setAssistBusy] = useState(false)
 
   const configAnchors = useMemo(() => activeConfig.anchors ?? [], [activeConfig])
   const [anchors, setAnchors] = useState<DepthAlignAnchor[]>(configAnchors)
@@ -411,6 +413,71 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
          >
            <Sparkles size={12} />{dtwBusy ? 'Running DTW...' : 'AUTO-DTW'}
          </button>
+        <button
+          type="button"
+          disabled={!referenceSeries || !targetSeries || anchors.length === 0 || assistBusy || dtwBusy}
+          title={anchors.length === 0 ? 'Drop or run AUTO-DTW to create the first anchor, then assist.' : 'Refine/add anchors with the local model (proximity-guarded).'}
+          onClick={() => {
+            if (!reference || !target || !referenceSeries || !targetSeries) return
+            setAssistBusy(true)
+            window.setTimeout(async () => {
+              try {
+                const result = await runDepthAlignAssist({
+                  reference_curve_id: reference.curveId,
+                  target_curve_id: target.curveId,
+                  anchors: anchors.map((a) => ({ ref_depth: a.refDepth, tgt_depth: a.tgtDepth, id: a.id })),
+                })
+                commitAnchors(result.anchors.map((a) => ({ id: a.id ?? createAnchorId(), refDepth: a.refDepth, tgtDepth: a.tgtDepth })))
+                const scoreNote = typeof result.score_after === 'number'
+                  ? ` · alignment score ${(result.score_after).toFixed(3)}${typeof result.score_before === 'number' ? ` (was ${result.score_before.toFixed(3)})` : ''}`
+                  : ''
+                setSaveState({ status: 'idle', message: `${result.summary}${scoreNote}${result.skipped.length ? ` (${result.skipped.length} skipped)` : ''}` })
+              } catch (error) {
+                setSaveState({ status: 'error', message: errorMessage(error) })
+              } finally {
+                setAssistBusy(false)
+              }
+            }, 0)
+          }}
+          className="flex items-center gap-1 rounded-[6px] border px-2 py-1 text-[11px] border-borderColor text-text-secondary hover:text-text-primary disabled:opacity-50"
+        >
+          {assistBusy ? 'Assisting…' : 'Assist anchors'}
+        </button>
+        <button
+          type="button"
+          disabled={!referenceSeries || !targetSeries || anchors.length === 0 || assistBusy || dtwBusy || !viewport}
+          title={anchors.length === 0 ? 'Drop or run AUTO-DTW to create the first anchor, then assist.' : 'Render the visible interval to an image and let the vision model second-guess the anchors into the same guarded merge.'}
+          onClick={() => {
+            if (!reference || !target || !referenceSeries || !targetSeries || !viewport) return
+            setAssistBusy(true)
+            window.setTimeout(async () => {
+              try {
+                const result = await runDepthAlignAssist({
+                  reference_curve_id: reference.curveId,
+                  target_curve_id: target.curveId,
+                  anchors: anchors.map((a) => ({ ref_depth: a.refDepth, tgt_depth: a.tgtDepth, id: a.id })),
+                  vision: true,
+                  // The backend renders one ≤25-unit chunk image per call at
+                  // the 1:100 scale and caps a call at 8 chunks: anchor bands
+                  // are kept first, the rest is sampled — never widened.
+                  interval: { from: viewport.top, to: viewport.base },
+                })
+                commitAnchors(result.anchors.map((a) => ({ id: a.id ?? createAnchorId(), refDepth: a.refDepth, tgtDepth: a.tgtDepth })))
+                const scoreNote = typeof result.score_after === 'number'
+                  ? ` · alignment score ${(result.score_after).toFixed(3)}${typeof result.score_before === 'number' ? ` (was ${result.score_before.toFixed(3)})` : ''}`
+                  : ''
+                setSaveState({ status: 'idle', message: `${result.summary}${scoreNote}${result.skipped.length ? ` (${result.skipped.length} skipped)` : ''}` })
+              } catch (error) {
+                setSaveState({ status: 'error', message: errorMessage(error) })
+              } finally {
+                setAssistBusy(false)
+              }
+            }, 0)
+          }}
+          className="flex items-center gap-1 rounded-[6px] border px-2 py-1 text-[11px] border-borderColor text-text-secondary hover:text-text-primary disabled:opacity-50"
+        >
+          <Sparkles size={12} />{assistBusy ? 'Assisting…' : 'Visual assist'}
+        </button>
         {toolButton('pan', 'Pan', Hand)}
         <span className="mx-1 h-4 w-px bg-borderColor" />
         <button

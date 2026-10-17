@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — do not edit by hand. Run:
      node scripts/generate-test-index.mjs -->
 
-**386 test files, ~1605 test cases across 23 areas.**
+**388 test files, ~1643 test cases across 23 areas.**
 
 Test counts are regex-derived and approximate; treat them as a size hint,
 not a coverage claim.
@@ -21,7 +21,7 @@ npm run test:full          # both stacks
 
 | Area | Files | Cases |
 | --- | --- | --- |
-| `backend/tests` | 175 | 870 |
+| `backend/tests` | 177 | 908 |
 | `features/workflow` | 58 | 226 |
 | `features/canvas-engine` | 17 | 80 |
 | `features/agent` | 28 | 72 |
@@ -97,6 +97,8 @@ npm run test:full          # both stacks
 - `backend/tests/test_db_orchestrator.py` — 3
 - `backend/tests/test_deep_regressor.py` — 5
 - `backend/tests/test_depth_align_api.py` — 6
+- `backend/tests/test_depth_align_assist_live.py` — 2
+- `backend/tests/test_depth_align_assist.py` — 34
 - `backend/tests/test_depth_align_warp.py` — 11
 - `backend/tests/test_depth_shift_constant.py` — 1
 - `backend/tests/test_depth_units.py` — 7
@@ -147,7 +149,7 @@ npm run test:full          # both stacks
 - `backend/tests/test_ontology_api.py` — 2
 - `backend/tests/test_ontology_service.py` — 12
 - `backend/tests/test_ontology_views.py` — 3
-- `backend/tests/test_openmp_guard.py` — 1
+- `backend/tests/test_openmp_guard.py` — 3
 - `backend/tests/test_osdu_reference_data.py` — 2
 - `backend/tests/test_petrophysics_operator_failures.py` — 2
 - `backend/tests/test_petrophysics_operator_success.py` — 3

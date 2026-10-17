@@ -60,3 +60,14 @@ def upsert_profile(payload: dict[str, Any], profile_id: Optional[str] = None) ->
 
 def delete_profile(profile_id: str) -> None:
     _write([row for row in _read() if row["id"] != profile_id])
+
+
+def get_default_profile() -> dict[str, Any] | None:
+    """Return the raw (secret-bearing) default profile, or None if none configured."""
+    items = _read()
+    for item in items:
+        if item.get("is_default"):
+            return dict(item)
+    if items:
+        return dict(items[0])
+    return None
