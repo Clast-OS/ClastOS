@@ -62,12 +62,13 @@ def test_view_shape_contract(conn: duckdb.DuckDBPyConnection) -> None:
     well = next(w for w in inventory_wells(conn, "p1") if w["well_id"] == "w1")
     assert set(well) == {
         "well_id", "well_name", "curve_count", "depth_from", "depth_to",
-        "unit_system", "date_loaded", "datasets",
+        "unit_system", "date_loaded", "datasets", "shift_tables",
     }
     assert well["curve_count"] == 1
     assert well["depth_from"] == 100.0
     assert well["depth_to"] == 200.5
     assert well["unit_system"] == "M"
+    assert well["shift_tables"] == []
     dataset = next(ds for ds in well["datasets"] if ds["id"] == "d1")
     assert set(dataset) == {"id", "name", "dataset_type", "curves"}
     curve = dataset["curves"][0]

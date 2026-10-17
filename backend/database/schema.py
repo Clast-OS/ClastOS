@@ -21,6 +21,7 @@ from database.tables import (
     create_zone_tables,
 )
 from database.tables.proposals import create_proposal_tables
+from database.tables.depth_shift_tables import create_depth_shift_tables
 from database.seed_pwls import seed_internal_vocabulary, seed_pwls_catalog, seed_reviewed_aliases
 
 
@@ -77,6 +78,7 @@ def init_schema(
     create_catalog_tables(conn)
     create_import_wizard_tables(conn)
     create_inventory_tables(conn)
+    create_depth_shift_tables(conn)
 
     # Zone System
     create_zone_tables(conn)

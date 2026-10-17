@@ -7,7 +7,7 @@ listed directly after their canonical router and can be dropped once all
 clients migrate.
 """
 from api import (
-    agent, agent_commands, agent_context, auth, canvases, crossplot, curves, depth_align,
+    agent, agent_commands, agent_context, auth, canvases, crossplot, curves, depth_align, depth_shift,
     events, formation_tops_compat, import_commit as import_commit_api,
     histogram,
     intent_routes, inventory as inventory_api, loading, ontology as ontology_api,
@@ -46,5 +46,6 @@ ROUTERS = [
     zones_datasets.router,
     zones_edit.router,
     depth_align.router,
+    depth_shift.router,
     events.router,
 ]

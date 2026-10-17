@@ -47,6 +47,7 @@ def inventory_wells(
                 if wr[5] is not None
                 else None,
                 "datasets": datasets,
+                "shift_tables": _shift_tables(conn, well_id),
             }
         )
     return wells
@@ -119,3 +120,14 @@ def _zonations(
             }
         )
     return zonations
+
+
+def _shift_tables(conn, well_id: str) -> list[dict]:
+    try:
+        rows = conn.execute(
+            "SELECT table_id, table_name FROM depth_shift_tables WHERE well_id = ? AND is_active = TRUE ORDER BY table_name",
+            [well_id],
+        ).fetchall()
+    except Exception:
+        return []
+    return [{"id": r[0], "name": r[1]} for r in rows]
