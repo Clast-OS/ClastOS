@@ -1,5 +1,5 @@
 import React from 'react';
-import { Eye, Trash2, Upload, Pencil } from 'lucide-react';
+import { Eye, Trash2, Upload, Pencil, ArrowRightLeft } from 'lucide-react';
 import type { ContextMenuState, DeleteConfirm } from '../types';
 import type { Well, Dataset, Curve, ZoneNode, SavedWorkflow } from '../types';
 import { useImportWizardStore } from '../../import-wizard';
@@ -13,9 +13,10 @@ interface Props {
     onSetDeleteConfirm: (confirm: DeleteConfirm) => void;
     onClose: () => void;
     onRename?: (id: string, type: string, currentName: string) => void;
+    onApplyDepthShift?: (type: 'dataset' | 'curve', id: string, name: string) => void;
 }
 
-const ProjectContextMenu: React.FC<Props> = ({ contextMenu, onOpenWell, onSetDeleteConfirm, onClose, onRename }) => {
+const ProjectContextMenu: React.FC<Props> = ({ contextMenu, onOpenWell, onSetDeleteConfirm, onClose, onRename, onApplyDepthShift }) => {
     const openImportWizard = useImportWizardStore((s) => s.open);
     const setSelectedWell = useImportWizardStore((s) => s.setSelectedWell);
 
@@ -41,10 +42,12 @@ const ProjectContextMenu: React.FC<Props> = ({ contextMenu, onOpenWell, onSetDel
     } else if (type === 'dataset') {
         const datasetNode = node as Dataset;
         items.push({ icon: <Pencil size={14} />, title: 'Rename (F2)', action: () => { onClose(); onRename?.(datasetNode.id, 'dataset', datasetNode.name); } });
+        items.push({ icon: <ArrowRightLeft size={14} />, title: 'Apply depth shift', action: () => { onClose(); onApplyDepthShift?.('dataset', datasetNode.id, datasetNode.name); } });
         items.push({ icon: <Trash2 size={14} />, title: 'Remove Dataset', danger: true, action: () => close({ type: 'dataset', name: datasetNode.name, id: datasetNode.id, nodeId }) });
     } else if (type === 'curve') {
         const curveNode = node as Curve;
         items.push({ icon: <Pencil size={14} />, title: 'Rename (F2)', action: () => { onClose(); onRename?.(curveNode.curve_id, 'curve', curveNode.name); } });
+        items.push({ icon: <ArrowRightLeft size={14} />, title: 'Apply depth shift', action: () => { onClose(); onApplyDepthShift?.('curve', curveNode.curve_id, curveNode.name); } });
         items.push({ icon: <Trash2 size={14} />, title: 'Remove Curve', danger: true, action: () => close({ type: 'curve', name: curveNode.name, id: curveNode.curve_id, nodeId }) });
     } else if (type === 'top') {
         const topNode = node as unknown as TopNode;
@@ -68,6 +71,9 @@ const ProjectContextMenu: React.FC<Props> = ({ contextMenu, onOpenWell, onSetDel
                 baseMd: zoneNode.base_md,
             }),
         });
+    } else if (type === 'shifttable') {
+        const stNode = node as { name: string; id: string };
+        items.push({ icon: <Trash2 size={14} />, title: 'Delete shift table', danger: true, action: () => close({ type: 'shifttable' as any, name: stNode.name, id: stNode.id, nodeId }) });
     } else if (type === 'workflow') {
         const workflowNode = node as SavedWorkflow;
         items.push({

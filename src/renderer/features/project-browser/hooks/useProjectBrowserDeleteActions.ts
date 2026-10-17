@@ -30,6 +30,7 @@ export function useProjectBrowserDeleteActions(setDeleteConfirm: (v: DeleteConfi
                 }
             }
             else if (confirm.type === 'curve') url = `http://127.0.0.1:${port}/projects/curves/${confirm.id}`;
+            else if (confirm.type === 'shifttable') url = `http://127.0.0.1:${port}/depth-shift/tables/${confirm.id}`;
             else if (confirm.type === 'canvas') url = `http://127.0.0.1:${port}/canvases/${confirm.id}`;
             else if (confirm.type === 'workflow') url = `http://127.0.0.1:${port}/workflow/instances/${confirm.id}`;
             else if (confirm.type === 'top' && confirm.depth !== undefined) url = `http://127.0.0.1:${port}/text-curve-data/${confirm.id}/${confirm.depth}`;
@@ -48,7 +49,7 @@ export function useProjectBrowserDeleteActions(setDeleteConfirm: (v: DeleteConfi
                 body,
                 headers: body ? { 'Content-Type': 'application/json' } : undefined,
             });
-            if (res.ok) { setDeleteConfirm(null); setSelectedNode(null); refreshProjectBrowser(); }
+            if (res.ok || res.status === 404) { setDeleteConfirm(null); setSelectedNode(null); refreshProjectBrowser(); if (res.status === 404) console.warn('[DELETE] already gone, refreshed browser'); }
             else {
                 const errText = await res.text();
                 console.error('[DELETE] error:', res.status, errText);

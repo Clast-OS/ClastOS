@@ -1,8 +1,9 @@
 // INVARIANT: Must be a module-level component (not defined inside another component).
 // Inner function components break native drag—see CurveNode.tsx for details.
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Droplet, PanelTopOpen } from 'lucide-react';
 import type { Curve, Dataset, Well } from '../types';
+import { fetchBackendJson } from '../../../lib/backendClient';
 import type { AppView } from '../../../shared/stores/appStore';
 import DatasetNode from './DatasetNode';
 import CanvasFolder from './CanvasFolder';
@@ -31,7 +32,7 @@ interface Props {
     onWellDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well) => void;
     onWellInspect: (well: Well, nodeId: string) => void;
     onOpenWell: (wellId: string, wellName: string) => void;
-    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone', node: Well | Dataset | ContextMenuNode | CanvasItem | { name: string; id: string; datasetId: string; top_md: number | null; base_md: number | null }, nodeId: string) => void;
+    onContextMenu: (e: React.MouseEvent, type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone' | 'shifttable', node: Well | Dataset | ContextMenuNode | CanvasItem | { name: string; id: string; datasetId: string; top_md: number | null; base_md: number | null }, nodeId: string) => void;
     onDatasetDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well, dataset: Dataset) => void;
     onDatasetInspect: (dataset: Dataset, well: Well, nodeId: string) => void;
     onCurveDragStart: (e: React.DragEvent<HTMLDivElement>, well: Well, curve: Curve) => void;
@@ -49,6 +50,21 @@ interface Props {
 const WellNode: React.FC<Props> = ({ well, canvases, selectedNode, expandedNodes, formationTops, projectUnit, onToggleNode, onToggleNodeById, onNodeClick, onWellDragStart, onWellInspect, onOpenWell, onContextMenu, onDatasetDragStart, onDatasetInspect, onCurveDragStart, onCurveInspect, onCanvasDragStart, onSelectNode, fetchFormationTops, onSetActiveWell, onSetActiveCanvas, onOpenCanvas, onSetCurrentView, onOpenCoverage }) => {
     const id = `well-${well.well_id}`;
     const isExpanded = expandedNodes[id];
+    const [shiftTables, setShiftTables] = useState<{ id: string; name: string }[]>(well.shiftTables ?? []);
+    useEffect(() => { setShiftTables(well.shiftTables ?? []); }, [well.shiftTables]);
+    useEffect(() => {
+        if (!isExpanded) return;
+        let cancelled = false;
+        const load = () => {
+            fetchBackendJson<{ tables: { table_id: string; table_name: string }[] }>(`/depth-shift/tables?well_id=${well.well_id}`)
+                .then((r) => { if (!cancelled) setShiftTables(r.tables.map((t) => ({ id: t.table_id, name: t.table_name }))); })
+                .catch(() => {});
+        };
+        load();
+        const onRefresh = () => load();
+        window.addEventListener('clastos:project-browser-refreshed', onRefresh);
+        return () => { cancelled = true; window.removeEventListener('clastos:project-browser-refreshed', onRefresh); };
+    }, [isExpanded, well.well_id]);
     const isSelected = selectedNode === id;
     return (
         <div>
@@ -63,6 +79,20 @@ const WellNode: React.FC<Props> = ({ well, canvases, selectedNode, expandedNodes
             {isExpanded && well.datasets.map((dataset) => (
                 <DatasetNode key={dataset.id} dataset={dataset} well={well} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onDragStart={onDatasetDragStart} onInspect={onDatasetInspect} onContextMenu={onContextMenu} onToggleNode={onToggleNode} onCurveDragStart={onCurveDragStart} onCurveInspect={onCurveInspect} onSelectNode={onSelectNode} fetchFormationTops={fetchFormationTops} />
             ))}
+            {isExpanded && shiftTables.length > 0 && (
+                <div style={{ paddingLeft: '12px' }}>
+                    <div className="text-[10px] text-text-disabled px-2 py-1">Shift Tables</div>
+                    {shiftTables.map((st) => {
+                        const sid = `shifttable-${st.id}`;
+                        const isSel = selectedNode === sid;
+                        return (
+                            <div key={st.id} onClick={() => onNodeClick(sid)} onContextMenu={(e) => onContextMenu(e, 'shifttable', { name: st.name, id: st.id, datasetId: '', top_md: null, base_md: null } as any, sid)} className={`flex items-center h-[24px] cursor-pointer select-none transition-colors ${isSel ? 'bg-elevated' : 'hover:bg-surface'}`} style={{ paddingLeft: '8px' }}>
+                                <span className="text-[11px] text-text-primary truncate">{st.name}</span>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
             {isExpanded && <CoverageNode wellId={well.well_id} wellName={well.well_name} selectedNode={selectedNode} expandedNodes={expandedNodes} onToggleNode={onToggleNode} onOpenCoverage={onOpenCoverage} />}
         </div>
     );

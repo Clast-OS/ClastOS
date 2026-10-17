@@ -32,6 +32,7 @@ export interface Well {
     well_id: string;
     well_name: string;
     datasets: Dataset[];
+    shiftTables?: { id: string; name: string }[];
     field?: string | null;
     operator?: string | null;
     basin?: string | null;
@@ -47,13 +48,13 @@ export interface SavedWorkflow {
 export interface ContextMenuState {
     x: number;
     y: number;
-    type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone' | 'workflow';
+    type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone' | 'workflow' | 'shifttable';
     node: Curve | Dataset | Well | ZoneNode | SavedWorkflow | { name: string; curveId: string; depth: number } | { name: string; canvasId: string };
     nodeId: string;
 }
 
 export interface DeleteConfirm {
-    type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone' | 'workflow';
+    type: 'well' | 'dataset' | 'curve' | 'canvas' | 'top' | 'zone' | 'workflow' | 'shifttable';
     name: string;
     id: string;
     nodeId: string;

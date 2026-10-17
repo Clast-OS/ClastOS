@@ -13,6 +13,7 @@ import WellNode from './components/WellNode';
 import SavedWorkflowSection from './components/SavedWorkflowSection';
 import SavedModelsSection from './components/SavedModelsSection';
 import ProjectContextMenu from './components/ProjectContextMenu';
+import { ApplyShiftDialog } from './components/ApplyShiftDialog';
 import DeleteConfirmBox from './components/DeleteConfirmBox';
 import TrashSection from './components/TrashSection';
 import { useProjectBrowserEffects } from './hooks/useProjectBrowserEffects';
@@ -29,6 +30,7 @@ const ProjectBrowser: React.FC = () => {
     const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
     const [selectedNode, setSelectedNode] = useState<string | null>(null);
     const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+    const [applyShiftTarget, setApplyShiftTarget] = useState<{ type: 'dataset' | 'curve'; id: string; name: string } | null>(null);
     const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirm | null>(null);
     const [formationTops, setFormationTops] = useState<Record<string, { depth: number; value: string }[]>>({});
     const [renaming, setRenaming] = useState<{ id: string; type: string; currentName: string } | null>(null);
@@ -185,7 +187,9 @@ const ProjectBrowser: React.FC = () => {
             </div>
             <TrashSection activeProjectId={activeProject?.project_id} refreshToken={trashRefreshKey} onRestored={refreshProjectBrowser} />
             <DeleteConfirmBox deleteConfirm={deleteConfirm} projectUnit={projectUnit} onConfirm={(c) => void handleConfirmDelete(c)} onCancel={() => setDeleteConfirm(null)} />
-            <ProjectContextMenu contextMenu={contextMenu} onOpenWell={handleOpenWell} onSetDeleteConfirm={setDeleteConfirm} onClose={() => setContextMenu(null)} onRename={(id, type, name) => { setRenaming({ id, type, currentName: name }); setNewName(name); }} />
+            <ProjectContextMenu contextMenu={contextMenu} onOpenWell={handleOpenWell} onSetDeleteConfirm={setDeleteConfirm} onClose={() => setContextMenu(null)} onRename={(id, type, name) => { setRenaming({ id, type, currentName: name }); setNewName(name); }}
+            onApplyDepthShift={(type, id, name) => setApplyShiftTarget({ type, id, name })} />
+            <ApplyShiftDialog open={!!applyShiftTarget} targetType={applyShiftTarget?.type ?? 'dataset'} targetId={applyShiftTarget?.id ?? ''} targetName={applyShiftTarget?.name ?? ''} onClose={() => setApplyShiftTarget(null)} />
         </div>
     );
 };
