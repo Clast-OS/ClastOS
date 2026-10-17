@@ -7,6 +7,7 @@ import { useCanvas1Zones } from '../hooks/useCanvas1Zones';
 import { useCanvas1HostSync } from '../hooks/useCanvas1HostSync';
 import { useCanvas1Drops } from '../hooks/useCanvas1Drops';
 import { useCanvas1Active, useCanvas1Status, useCanvas1Store } from '../store/canvas1Store';
+import { usePropertiesStore } from '../../../stores/propertiesStore';
 import { parseCanvas1Config } from '../types';
 import Canvas1ContextMenu from './Canvas1ContextMenu';
 import Canvas1JumpDialog from './Canvas1JumpDialog';
@@ -141,7 +142,7 @@ export default function Canvas1View({ config, onConfigChange }: PlotComponentPro
 
   if (!document) {
     return (
-      <div className="flex h-full w-full flex-col overflow-hidden bg-base">
+      <div className="flex h-full w-full flex-col overflow-hidden bg-base" onClick={() => usePropertiesStore.getState().clearContext()}>
         <Canvas1Toolbar onSelectCanvas={handleSelectCanvas} />
         <div
           className="relative flex flex-1 items-center justify-center overflow-hidden outline-none"

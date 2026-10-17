@@ -2,6 +2,7 @@ import type { CanvasDocument, CurveData } from '../../../canvas-engine/models';
 import type { MutableRefObject } from 'react';
 import { usePrimaryWell } from './usePrimaryWell';
 import { usePlottedDepthRange } from './usePlottedDepthRange';
+import { useFullDepthRange } from './useFullDepthRange';
 import { useViewportClamp } from './useViewportClamp';
 
 interface UseCanvasViewportParams {
@@ -20,10 +21,13 @@ export function useCanvasViewport({
 }: UseCanvasViewportParams) {
     const { primaryWellId, primaryWellName } = usePrimaryWell({ activeCanvas, activeWellId });
     const plottedDepthRange = usePlottedDepthRange({ activeCanvas, curveDataMapRef, curveDataVersion });
-    const activeDepthRange = plottedDepthRange
+    const fullDepthRange = useFullDepthRange({
+        activeCanvas, curveDataVersion, plottedDepthRange, wellDepthRangeByWellRef,
+    });
+    const activeDepthRange = fullDepthRange
         ?? (primaryWellId ? wellDepthRangeByWellRef.current[primaryWellId] ?? null : null);
     const { updatePrimaryViewport } = useViewportClamp({
-        activeCanvas, activeCanvasId, plottedDepthRange, updatePanelViewport,
+        activeCanvas, activeCanvasId, fullDepthRange, updatePanelViewport,
     });
 
     return { primaryWellId, primaryWellName, plottedDepthRange, activeDepthRange, updatePrimaryViewport };

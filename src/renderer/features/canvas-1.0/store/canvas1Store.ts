@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { deleteCanvasRecord, fetchWellAutoLayout, fetchWellDepthRange, listCanvases } from '../api';
 import { loadDocumentCurveData } from './loadDocumentCurveData';
+import { resolveFitViewport } from './viewportFit';
 import {
   cancelSaveTimer,
   clearAllSaveTimers,
@@ -202,10 +203,14 @@ export const useCanvas1Store = create<Canvas1State>((set, get) => ({
       // curves are reported as missing without a blind /curve-data 404.
       const { curveData: entries, missingCurveIds: missing } = await loadDocumentCurveData(doc);
       const master = doc.masterViewport ?? INITIAL_VIEWPORT;
+      // Render the full depth range of the shallowest-to-deepest dataset under
+      // the well. Only override the saved viewport when it does not cover the
+      // data, so Fit is never required and wider user viewports survive.
+      const fitted = await resolveFitViewport(doc, entries.values(), master);
       set({
         curveData: new Map(entries),
         missingCurveIds: missing,
-        viewport: { depthFrom: master.depthFrom, depthTo: master.depthTo },
+        viewport: fitted ?? { depthFrom: master.depthFrom, depthTo: master.depthTo },
         status: 'idle',
       });
     } catch (err) {
@@ -252,10 +257,15 @@ export const useCanvas1Store = create<Canvas1State>((set, get) => ({
     set({ status: 'loading', error: null });
     try {
       const { curveData, missingCurveIds } = await loadDocumentCurveData(doc);
+      const merged = new Map([...get().curveData, ...curveData]);
+      // New data (e.g. a shifted curve) can extend beyond the current viewport:
+      // expand to the full range of the datasets under the well, never shrink.
+      const fitted = await resolveFitViewport(doc, merged.values(), get().viewport);
       set((s) => ({
-        curveData: new Map([...s.curveData, ...curveData]),
+        curveData: merged,
         missingCurveIds,
         status: 'idle',
+        viewport: fitted ?? s.viewport,
       }));
     } catch (err) {
       set({
