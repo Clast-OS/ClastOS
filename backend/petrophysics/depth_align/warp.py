@@ -8,6 +8,12 @@ values are resampled onto the reference depth grid with bracketed linear
 interpolation; a null sample falls back to its non-null neighbour, and depths
 outside the target range stay null.
 
+``extend_warp_grid`` widens the reference grid to the mapped target extent
+before resampling, so a shift that pushes target data past either end of the
+reference range extends the saved curve instead of cutting the data off. It
+mirrors ``extendWarpedDepths`` in
+``src/renderer/features/depth-align/warp.ts`` 1:1.
+
 ClastOS fixes over the prototype:
 - the prototype assumed a uniform sample rate (``depthStep`` arithmetic); here
   every lookup uses the real depth arrays, so non-uniform sampling and gaps
@@ -77,6 +83,78 @@ def _map_depths(ref_depths: np.ndarray, prepared: np.ndarray) -> np.ndarray:
         t = (mid - refs[i]) / span
         out[middle] = tgts[i] + t * (tgts[i + 1] - tgts[i])
     return out
+
+
+def map_target_to_ref_depth(tgt_depth: float, prepared: np.ndarray) -> float:
+    """Inverse of :func:`map_ref_to_target_depth` (target depth → reference depth).
+
+    ``prepared`` must come from :func:`prepare_anchors` (sorted, validated).
+    """
+    refs, tgts = prepared[:, 0], prepared[:, 1]
+    if tgt_depth <= tgts[0]:
+        return float(tgt_depth + (refs[0] - tgts[0]))
+    if tgt_depth >= tgts[-1]:
+        return float(tgt_depth + (refs[-1] - tgts[-1]))
+    i = int(np.searchsorted(tgts, tgt_depth, side="right")) - 1
+    span = tgts[i + 1] - tgts[i]
+    t = (tgt_depth - tgts[i]) / span
+    return float(refs[i] + t * (refs[i + 1] - refs[i]))
+
+
+# Per-side cap on synthesized extension samples: a pathological shift must not
+# explode the stored curve. Mirrored by the renderer preview twin.
+MAX_EXTENSION_SAMPLES = 512
+
+
+def _median_depth_step(depths: np.ndarray) -> float | None:
+    """Median spacing of an ascending depth grid; None when no usable step exists."""
+    diffs = np.diff(np.asarray(depths, dtype=float))
+    diffs = diffs[np.isfinite(diffs) & (diffs > 0)]
+    if diffs.size == 0:
+        return None
+    return float(np.median(diffs))
+
+
+def _uniform_samples(start: float, stop: float, step: float) -> np.ndarray:
+    """Ascending samples from ``start`` to ``stop`` inclusive, spacing ≤ step, capped."""
+    span = stop - start
+    count = int(min(max(np.ceil(span / step), 1), MAX_EXTENSION_SAMPLES))
+    return np.linspace(start, stop, count + 1)
+
+
+def extend_warp_grid(
+    ref_depths: Sequence[float],
+    tgt_depths: Sequence[float],
+    anchors: Iterable[Sequence[float]],
+) -> np.ndarray:
+    """Extend an ascending reference depth grid so a warped target is covered in full.
+
+    The warp resamples the target onto the reference grid, so when the tie
+    points shift target data past the reference range the resampled curve
+    would be cut off at the top or the bottom; this adds samples from the
+    reference ends out to the mapped target extent (target top/bottom mapped
+    back to reference depths). Returns the input grid when nothing extends.
+    """
+    prepared = prepare_anchors(anchors)
+    ref = np.asarray(ref_depths, dtype=float)
+    tgt = np.asarray(tgt_depths, dtype=float)
+    if ref.size < 2 or tgt.size < 2:
+        return ref
+    ref_top, ref_bottom = float(ref[0]), float(ref[-1])
+    mapped_top = map_target_to_ref_depth(float(tgt[0]), prepared)
+    mapped_bottom = map_target_to_ref_depth(float(tgt[-1]), prepared)
+    step = _median_depth_step(ref)
+    if step is None:
+        return ref
+    pieces = []
+    if ref_top - mapped_top > step * 1e-9:
+        pieces.append(_uniform_samples(mapped_top, ref_top, step)[:-1])
+    pieces.append(ref)
+    if mapped_bottom - ref_bottom > step * 1e-9:
+        pieces.append(_uniform_samples(ref_bottom, mapped_bottom, step)[1:])
+    if len(pieces) == 1:
+        return ref
+    return np.concatenate(pieces)
 
 
 def warp_to_reference(

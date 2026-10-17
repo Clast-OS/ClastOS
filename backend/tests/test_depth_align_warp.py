@@ -9,7 +9,9 @@ import numpy as np
 import pytest
 
 from petrophysics.depth_align import (
+    extend_warp_grid,
     map_ref_to_target_depth,
+    map_target_to_ref_depth,
     prepare_anchors,
     warp_to_reference,
 )
@@ -96,6 +98,74 @@ def test_single_sample_target_cannot_be_resampled():
         anchors=[(1000.0, 1000.0)],
     )
     assert np.all(np.isnan(warped))
+
+
+def test_extend_warp_grid_extends_above_when_the_shift_moves_the_target_deeper():
+    # Target sits 5 deeper: its top (1000) maps back to ref 995.
+    grid = extend_warp_grid(
+        ref_depths=[1000.0, 1001.0, 1002.0, 1003.0, 1004.0, 1005.0],
+        tgt_depths=[1000.0, 1001.0, 1002.0, 1003.0, 1004.0, 1005.0],
+        anchors=[(1000.0, 1005.0)],
+    )
+    np.testing.assert_allclose(
+        grid,
+        [995.0, 996.0, 997.0, 998.0, 999.0, 1000.0, 1001.0, 1002.0, 1003.0, 1004.0, 1005.0],
+    )
+
+
+def test_extend_warp_grid_extends_below_when_the_shift_moves_the_target_shallower():
+    grid = extend_warp_grid(
+        ref_depths=[1000.0, 1001.0, 1002.0, 1003.0, 1004.0, 1005.0],
+        tgt_depths=[1000.0, 1001.0, 1002.0, 1003.0, 1004.0, 1005.0],
+        anchors=[(1000.0, 995.0)],
+    )
+    np.testing.assert_allclose(
+        grid,
+        [1000.0, 1001.0, 1002.0, 1003.0, 1004.0, 1005.0, 1006.0, 1007.0, 1008.0, 1009.0, 1010.0],
+    )
+
+
+def test_extend_warp_grid_keeps_the_reference_grid_when_the_mapped_target_stays_inside():
+    ref = [1000.0, 1001.0, 1002.0, 1003.0, 1004.0, 1005.0]
+    grid = extend_warp_grid(
+        ref_depths=ref,
+        tgt_depths=[1002.0, 1003.0, 1004.0],
+        anchors=[(1000.0, 1002.0)],
+    )
+    np.testing.assert_allclose(grid, ref)
+
+
+def test_extend_warp_grid_samples_the_extension_at_the_reference_step():
+    # The target's bottom sample (1010) maps back to ref 1012.5 through the
+    # held outer shift, so the grid is subdivided at 1-unit spacing.
+    grid = extend_warp_grid(
+        ref_depths=[1000.0, 1001.0, 1002.0, 1003.0, 1004.0, 1005.0],
+        tgt_depths=[1000.0, 1002.5, 1010.0],
+        anchors=[(1000.0, 1000.0), (1005.0, 1002.5)],
+    )
+    assert grid[0] == 1000.0
+    assert grid[-1] == 1012.5
+    assert grid.size == 14
+
+
+def test_extend_warp_grid_caps_the_synthesized_samples():
+    grid = extend_warp_grid(
+        ref_depths=[0.0, 1.0, 2.0],
+        tgt_depths=[0.0, 1.0],
+        anchors=[(0.0, 100000.0)],
+    )
+    assert grid[0] == -100000.0
+    assert grid[-1] == 2.0
+    assert grid.size == 515
+
+
+def test_map_target_to_ref_depth_inverts_exact_and_extrapolated_depths():
+    prepared = prepare_anchors([(1000.0, 1010.0), (1020.0, 1026.0)])
+    assert map_target_to_ref_depth(1010.0, prepared) == 1000.0
+    assert map_target_to_ref_depth(1026.0, prepared) == 1020.0
+    assert map_target_to_ref_depth(1018.0, prepared) == 1010.0
+    assert map_target_to_ref_depth(1000.0, prepared) == 990.0
+    assert map_target_to_ref_depth(1036.0, prepared) == 1030.0
 
 
 def test_map_ref_to_target_depth_handles_exact_and_extrapolated_depths():

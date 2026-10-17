@@ -2,22 +2,12 @@
 
 Pure scientific computation: no FastAPI, no database, no project IO.
 """
-from .assist import (
-    alignment_score,
-    anchor_set_monotonic,
-    downsample_series,
-    merge_anchor_ops,
-    nearest_anchor_sample_distance,
-)
-from .warp import map_ref_to_target_depth, prepare_anchors, warp_to_reference
+from .warp import extend_warp_grid, map_ref_to_target_depth, map_target_to_ref_depth, prepare_anchors, warp_to_reference
 
 __all__ = [
-    "alignment_score",
-    "anchor_set_monotonic",
-    "downsample_series",
+    "extend_warp_grid",
     "map_ref_to_target_depth",
-    "merge_anchor_ops",
-    "nearest_anchor_sample_distance",
+    "map_target_to_ref_depth",
     "prepare_anchors",
     "warp_to_reference",
 ]

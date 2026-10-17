@@ -1,4 +1,4 @@
-"""Depth alignment routes — manual tie-point alignment save + assist."""
+"""Depth alignment routes — manual tie-point alignment save + anchor review."""
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
@@ -6,15 +6,7 @@ from pydantic import BaseModel, Field
 
 from api.errors import server_error
 from database.connection import get_db
-from services.depth_align import save_depth_alignment
-from services.depth_align_assist import (
-    GUARD_SAMPLES_DEFAULT,
-    MAX_CHUNKS_DEFAULT,
-    MAX_POINTS_DEFAULT,
-    VISION_CHUNK_UNITS_DEFAULT,
-    VISION_MAX_POINTS_DEFAULT,
-    suggest_anchors,
-)
+from services.depth_align import load_curve_series, save_depth_alignment
 
 router = APIRouter(prefix="/depth-align", tags=["depth-align"])
 
@@ -56,52 +48,59 @@ def save_alignment(body: SaveAlignmentBody) -> dict:
         raise server_error(exc) from exc
 
 
-class AssistIntervalBody(BaseModel):
-    from_: float = Field(alias="from")
-    to: float
-
-    model_config = {"populate_by_name": True}
-
-
-class AssistAlignmentBody(BaseModel):
+class ReviewAlignmentBody(BaseModel):
     reference_curve_id: str
     target_curve_id: str
     anchors: list[TiePointBody] = Field(default_factory=list)
-    profile_id: Optional[str] = None
-    guard_samples: Optional[int] = Field(default=None, ge=1, le=10000)
-    max_points: Optional[int] = Field(default=None, ge=20, le=2000)
-    vision: Optional[bool] = False
-    interval: Optional[AssistIntervalBody] = None
-    chunk_units: Optional[float] = Field(default=None, gt=0, le=1000)
-    max_chunks: Optional[int] = Field(default=None, ge=1, le=200)
-    vision_max_points: Optional[int] = Field(default=None, ge=20, le=2000)
-    max_tokens: Optional[int] = Field(default=None, ge=128, le=16384)
+    vlm_enabled: bool = False
+    window_size: Optional[float] = None
+    max_iterations: Optional[int] = None
 
 
-@router.post("/assist")
-async def assist_alignment(body: AssistAlignmentBody) -> dict:
+@router.post("/review")
+def review_alignment(body: ReviewAlignmentBody) -> dict:
     try:
+        from anchor_review.config import ReviewConfig
+        from anchor_review.pipeline import review as run_review
+
         with get_db.locked_connection() as conn:
-            return await suggest_anchors(
-                conn,
-                str(body.reference_curve_id),
-                str(body.target_curve_id),
-                [a.model_dump() for a in body.anchors],
-                profile_id=body.profile_id,
-                guard_samples=body.guard_samples or GUARD_SAMPLES_DEFAULT,
-                max_points=body.max_points or MAX_POINTS_DEFAULT,
-                vision=bool(body.vision),
-                interval=body.interval.model_dump(by_alias=True) if body.interval else None,
-                chunk_units=body.chunk_units or VISION_CHUNK_UNITS_DEFAULT,
-                max_chunks=body.max_chunks or MAX_CHUNKS_DEFAULT,
-                vision_max_points=body.vision_max_points or VISION_MAX_POINTS_DEFAULT,
-                max_tokens=body.max_tokens,
+            ref = load_curve_series(conn, str(body.reference_curve_id))
+            tgt = load_curve_series(conn, str(body.target_curve_id))
+            anchors = [a.model_dump() for a in body.anchors]
+            norm_anchors = [{"id": f"a{i}", "refDepth": a["ref_depth"],
+                             "tgtDepth": a["tgt_depth"]} for i, a in enumerate(anchors)]
+            cfg_kwargs = {}
+            if body.vlm_enabled:
+                cfg_kwargs["vlm_enabled"] = True
+            if body.window_size is not None:
+                cfg_kwargs["window_size"] = body.window_size
+            if body.max_iterations is not None:
+                cfg_kwargs["max_iterations"] = body.max_iterations
+            cfg = ReviewConfig(**cfg_kwargs)
+            suggestions = run_review(
+                ref["depths"].tolist(), ref["values"].tolist(),
+                tgt["depths"].tolist(), tgt["values"].tolist(),
+                norm_anchors, cfg,
             )
+            return {
+                "suggestions": [
+                    {
+                        "action": s.action,
+                        "anchor_id": s.anchor_id,
+                        "depth_ref": s.depth_ref,
+                        "depth_target": s.depth_target,
+                        "score_before": s.score_before,
+                        "score_after": s.score_after,
+                        "confidence": s.confidence,
+                        "rationale": s.rationale,
+                        "source": s.source,
+                    }
+                    for s in suggestions
+                ],
+            }
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         raise server_error(exc) from exc

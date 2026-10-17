@@ -72,6 +72,50 @@ def test_save_alignment_marks_samples_outside_target_range_as_nulls(
     assert values[4:] == [None, None]
 
 
+def test_save_alignment_extends_the_saved_grid_to_the_shifted_target_extent(
+    depth_align_client: TestClient, depth_align_project: dict[str, str],
+):
+    # A single +2 shift: the target's top (1000) maps back to reference 998,
+    # so the saved curve extends two units shallower instead of cutting the
+    # target data off at the reference range.
+    response = _save(depth_align_client, depth_align_project, [
+        {"ref_depth": 1000.0, "tgt_depth": 1002.0},
+    ])
+    assert response.status_code == 200
+    body = response.json()
+    assert body["curve"]["depth_from"] == 998.0
+    assert body["curve"]["depth_to"] == 1005.0
+    assert body["summary"]["matched_points"] == 6
+    assert body["summary"]["null_points"] == 2
+
+    data = depth_align_client.get(f"/curve-data/{body['curve']['curve_id']}").json()
+    assert data["depth"] == [998.0, 999.0, 1000.0, 1001.0, 1002.0, 1003.0, 1004.0, 1005.0]
+    assert data["value"][:4] == pytest.approx([20.0, 40.0, 60.0, 60.0])
+    assert data["value"][4:6] == [70.0, 80.0]
+    assert data["value"][6:] == [None, None]
+
+
+def test_save_alignment_extends_the_saved_grid_below_for_a_shallower_target(
+    depth_align_client: TestClient, depth_align_project: dict[str, str],
+):
+    # A single -5 shift: the target displays 1005..1010, so the saved grid
+    # extends five units deeper instead of cutting the data off.
+    response = _save(depth_align_client, depth_align_project, [
+        {"ref_depth": 1000.0, "tgt_depth": 995.0},
+    ])
+    assert response.status_code == 200
+    body = response.json()
+    assert body["curve"]["depth_from"] == 1000.0
+    assert body["curve"]["depth_to"] == 1010.0
+    assert body["summary"]["matched_points"] == 6
+    assert body["summary"]["null_points"] == 5
+
+    data = depth_align_client.get(f"/curve-data/{body['curve']['curve_id']}").json()
+    assert data["depth"] == [1000.0, 1001.0, 1002.0, 1003.0, 1004.0, 1005.0, 1006.0, 1007.0, 1008.0, 1009.0, 1010.0]
+    assert data["value"][:5] == [None, None, None, None, None]
+    assert data["value"][5:] == pytest.approx([20.0, 40.0, 60.0, 60.0, 70.0, 80.0])
+
+
 def test_resaving_the_same_alignment_overwrites_and_bumps_the_version(
     depth_align_client: TestClient, depth_align_project: dict[str, str],
 ):
