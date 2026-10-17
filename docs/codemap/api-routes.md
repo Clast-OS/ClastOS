@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — do not edit by hand. Regenerate with:
      cd backend && python3 backend/scripts/generate_api_routes.py -->
 
-Generated from `backend/api/registry.py` (`ROUTERS`). **148 routes across 6 modules.**
+Generated from `backend/api/registry.py` (`ROUTERS`). **153 routes across 6 modules.**
 
 ## `backend/api/curves_routes`
 
@@ -170,8 +170,13 @@ Generated from `backend/api/registry.py` (`ROUTERS`). **148 routes across 6 modu
 | `POST` | `/zones/datasets/{dataset_id}/edit` | `backend/api/zones_edit.py:11` |
 | `POST` | `/zones/datasets/{dataset_id}/undo` | `backend/api/zones_edit.py:29` |
 | `GET` | `/zones/datasets/{dataset_id}/journal` | `backend/api/zones_edit.py:44` |
-| `POST` | `/depth-align/save` | `backend/api/depth_align.py:40` |
-| `POST` | `/depth-align/assist` | `backend/api/depth_align.py:81` |
+| `POST` | `/depth-align/save` | `backend/api/depth_align.py:32` |
+| `POST` | `/depth-align/review` | `backend/api/depth_align.py:60` |
+| `POST` | `/depth-shift/tables` | `backend/api/depth_shift.py:36` |
+| `GET` | `/depth-shift/tables` | `backend/api/depth_shift.py:47` |
+| `GET` | `/depth-shift/tables/{table_id}` | `backend/api/depth_shift.py:56` |
+| `DELETE` | `/depth-shift/tables/{table_id}` | `backend/api/depth_shift.py:67` |
+| `POST` | `/depth-shift/apply` | `backend/api/depth_shift.py:77` |
 | `GET` | `/events/drain` | `backend/api/events.py:9` |
 
 ## `backend/api/import_commit`

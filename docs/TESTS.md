@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — do not edit by hand. Run:
      node scripts/generate-test-index.mjs -->
 
-**388 test files, ~1643 test cases across 23 areas.**
+**390 test files, ~1648 test cases across 23 areas.**
 
 Test counts are regex-derived and approximate; treat them as a size hint,
 not a coverage claim.
@@ -21,17 +21,17 @@ npm run test:full          # both stacks
 
 | Area | Files | Cases |
 | --- | --- | --- |
-| `backend/tests` | 177 | 908 |
+| `backend/tests` | 177 | 889 |
 | `features/workflow` | 58 | 226 |
 | `features/canvas-engine` | 17 | 80 |
 | `features/agent` | 28 | 72 |
-| `features/canvas-1.0` | 8 | 58 |
-| `features/depth-align` | 4 | 54 |
+| `features/depth-align` | 4 | 65 |
+| `features/canvas-1.0` | 9 | 64 |
 | `features/crossplot` | 20 | 41 |
 | `features/user-nodes` | 13 | 36 |
 | `renderer/stores` | 8 | 36 |
+| `features/canvas` | 12 | 27 |
 | `renderer/views` | 8 | 22 |
-| `features/canvas` | 11 | 20 |
 | `features/inventory-intent` | 2 | 17 |
 | `features/project-browser` | 9 | 15 |
 | `features/histogram` | 6 | 14 |
@@ -47,6 +47,8 @@ npm run test:full          # both stacks
 
 ## backend/tests
 
+- `backend/tests/anchor_review/test_pipeline_ids.py` — 2
+- `backend/tests/anchor_review/test_smoke.py` — 5
 - `backend/tests/test_agent_add_curve_scope.py` — 3
 - `backend/tests/test_agent_add_curve_to_canvas.py` — 3
 - `backend/tests/test_agent_analyze_summary.py` — 3
@@ -96,10 +98,8 @@ npm run test:full          # both stacks
 - `backend/tests/test_db_orchestrator_loop_reuse.py` — 1
 - `backend/tests/test_db_orchestrator.py` — 3
 - `backend/tests/test_deep_regressor.py` — 5
-- `backend/tests/test_depth_align_api.py` — 6
-- `backend/tests/test_depth_align_assist_live.py` — 2
-- `backend/tests/test_depth_align_assist.py` — 34
-- `backend/tests/test_depth_align_warp.py` — 11
+- `backend/tests/test_depth_align_api.py` — 8
+- `backend/tests/test_depth_align_warp.py` — 17
 - `backend/tests/test_depth_shift_constant.py` — 1
 - `backend/tests/test_depth_units.py` — 7
 - `backend/tests/test_digital_log_inventory.py` — 19
@@ -158,12 +158,12 @@ npm run test:full          # both stacks
 - `backend/tests/test_prediction_regressor_algorithms.py` — 29
 - `backend/tests/test_proactive.py` — 9
 - `backend/tests/test_project_creation.py` — 3
-- `backend/tests/test_project_entity_deletes.py` — 3
+- `backend/tests/test_project_entity_deletes.py` — 4
 - `backend/tests/test_project_entity_file_delete.py` — 1
 - `backend/tests/test_project_open_failures.py` — 2
 - `backend/tests/test_project_open_legacy_schema.py` — 1
 - `backend/tests/test_project_open_no_pwls_sync.py` — 3
-- `backend/tests/test_project_trash.py` — 4
+- `backend/tests/test_project_trash.py` — 5
 - `backend/tests/test_projects_api.py` — 4
 - `backend/tests/test_proposals.py` — 5
 - `backend/tests/test_readiness_codes_parity.py` — 1
@@ -337,6 +337,13 @@ npm run test:full          # both stacks
 - `src/renderer/features/agent/syncZoneDatasetToCanvas.test.ts` — 1
 - `src/renderer/features/agent/toolUiAction.test.ts` — 2
 
+## features/depth-align
+
+- `src/renderer/features/depth-align/alignGeometry.test.ts` — 24
+- `src/renderer/features/depth-align/DepthAlignPlot.test.tsx` — 13
+- `src/renderer/features/depth-align/useElementSize.test.tsx` — 4
+- `src/renderer/features/depth-align/warp.test.ts` — 24
+
 ## features/canvas-1.0
 
 - `src/renderer/features/canvas-1.0/api.test.ts` — 5
@@ -347,13 +354,7 @@ npm run test:full          # both stacks
 - `src/renderer/features/canvas-1.0/render/presets.test.ts` — 3
 - `src/renderer/features/canvas-1.0/render/scales.test.ts` — 20
 - `src/renderer/features/canvas-1.0/store/loadDocumentCurveData.test.ts` — 5
-
-## features/depth-align
-
-- `src/renderer/features/depth-align/alignGeometry.test.ts` — 21
-- `src/renderer/features/depth-align/DepthAlignPlot.test.tsx` — 10
-- `src/renderer/features/depth-align/useElementSize.test.tsx` — 4
-- `src/renderer/features/depth-align/warp.test.ts` — 19
+- `src/renderer/features/canvas-1.0/store/viewportFit.test.ts` — 6
 
 ## features/crossplot
 
@@ -405,17 +406,6 @@ npm run test:full          # both stacks
 - `src/renderer/stores/wellCanvasTabSelection.test.ts` — 6
 - `src/renderer/stores/workflowStore.test.ts` — 11
 
-## renderer/views
-
-- `src/renderer/views/AnalysisView.test.tsx` — 9
-- `src/renderer/views/CanvasContextMenu.test.tsx` — 1
-- `src/renderer/views/CanvasViewport.test.tsx` — 1
-- `src/renderer/views/useCanvasZones.test.tsx` — 4
-- `src/renderer/views/useVisibleZoneFinalizer.test.tsx` — 2
-- `src/renderer/views/useWellCanvasTabSelection.test.tsx` — 3
-- `src/renderer/views/WellCanvasView.test.tsx` — 1
-- `src/renderer/views/WorkflowView.test.tsx` — 1
-
 ## features/canvas
 
 - `src/renderer/features/canvas/hooks/dropCurveHandler.test.ts` — 1
@@ -428,7 +418,19 @@ npm run test:full          # both stacks
 - `src/renderer/features/canvas/hooks/useCanvasEngine/engineSyncEffects.test.tsx` — 1
 - `src/renderer/features/canvas/hooks/useCanvasKeyboardActions.test.ts` — 1
 - `src/renderer/features/canvas/hooks/useCanvasKeyboardShortcuts.test.ts` — 2
+- `src/renderer/features/canvas/hooks/useCanvasViewport/useViewportClamp.test.tsx` — 7
 - `src/renderer/features/canvas/zones/ProposalZonesOverlay.test.tsx` — 3
+
+## renderer/views
+
+- `src/renderer/views/AnalysisView.test.tsx` — 9
+- `src/renderer/views/CanvasContextMenu.test.tsx` — 1
+- `src/renderer/views/CanvasViewport.test.tsx` — 1
+- `src/renderer/views/useCanvasZones.test.tsx` — 4
+- `src/renderer/views/useVisibleZoneFinalizer.test.tsx` — 2
+- `src/renderer/views/useWellCanvasTabSelection.test.tsx` — 3
+- `src/renderer/views/WellCanvasView.test.tsx` — 1
+- `src/renderer/views/WorkflowView.test.tsx` — 1
 
 ## features/inventory-intent
 
