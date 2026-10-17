@@ -45,6 +45,7 @@ export default function ActivePlotProperties() {
   const PropertiesComponent = registration.propertiesComponent
   return (
     <PropertiesComponent
+      key={activeTab.documentId}
       documentId={activeTab.documentId}
       config={currentConfig}
       onConfigChange={handleConfigChange}

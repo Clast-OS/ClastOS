@@ -7,6 +7,7 @@ import type { ZoneDataset } from '../wellCanvas/types/zoneTypes'
 import { DATASET_PALETTE } from '../crossplot/datasetPalette'
 import type { PlotComponentProps } from '../types'
 import { usePlotInstance } from '../../hooks/usePlotInstance'
+import { usePropertiesStore } from '../../stores/propertiesStore'
 
 interface CoverageFamily {
   family: string
@@ -345,7 +346,7 @@ export default function DataCoveragePlot({ documentId, config, onConfigChange }:
   if (error && Object.keys(panels).length === 0) return <div className="flex h-full items-center justify-center gap-2 text-sm text-[#FCA5A5]"><AlertTriangle size={15} />Coverage is unavailable for this well.</div>
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-base text-white">
+    <div className="flex h-full min-h-0 flex-col bg-base text-white" onClick={() => usePropertiesStore.getState().clearContext()}>
       <div className="flex items-center justify-between border-b border-borderColor px-4 py-3">
         <div>
           <div className="flex items-center gap-2 text-sm font-semibold"><BarChart3 size={15} className="text-accentColor" />Data Coverage</div>
