@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — do not edit by hand. Run:
      node scripts/generate-test-index.mjs -->
 
-**390 test files, ~1648 test cases across 23 areas.**
+**391 test files, ~1650 test cases across 23 areas.**
 
 Test counts are regex-derived and approximate; treat them as a size hint,
 not a coverage claim.
@@ -21,7 +21,7 @@ npm run test:full          # both stacks
 
 | Area | Files | Cases |
 | --- | --- | --- |
-| `backend/tests` | 177 | 889 |
+| `backend/tests` | 178 | 891 |
 | `features/workflow` | 58 | 226 |
 | `features/canvas-engine` | 17 | 80 |
 | `features/agent` | 28 | 72 |
@@ -101,6 +101,7 @@ npm run test:full          # both stacks
 - `backend/tests/test_depth_align_api.py` — 8
 - `backend/tests/test_depth_align_warp.py` — 17
 - `backend/tests/test_depth_shift_constant.py` — 1
+- `backend/tests/test_depth_shift_naming.py` — 2
 - `backend/tests/test_depth_units.py` — 7
 - `backend/tests/test_digital_log_inventory.py` — 19
 - `backend/tests/test_display_defaults_auto_layout.py` — 3
