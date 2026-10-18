@@ -63,14 +63,26 @@ def _preserve_original(conn, curve_id: str, dataset_id: str, name: str) -> None:
     depths = np.asarray(series["depths"], dtype=float)
     values = np.asarray(series["values"], dtype=float)
     flags = np.where(np.isfinite(values), 0, 3).astype(int)
+    # Inherit measurement/properties from the parent curve.
+    _pp = conn.execute(
+        "SELECT measurement, measurement_source, tool_code, family, sample_rate, "
+        "null_value, unit_conversion_applied, unit_conversion_note "
+        "FROM curves WHERE curve_id = ?",
+        [curve_id],
+    ).fetchone()
+    if _pp is None:
+        _pp = (None, None, None, None, None, None, None, None)
+    (_pm, _pms, _pt, _pf, _psr, _pnull, _puca, _pucn) = _pp
+
     project_id, user_id = get_commit_context(conn)
     new_id = str(uuid.uuid4())
     conn.execute(
         "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_name_original, "
         "curve_type, unit_original, unit, depth_from, depth_to, point_count, min_value, max_value, "
         "mean_value, version_number, loaded_by, parent_curve_id, processing_note, "
-        "family, valid_count, total_count) "
-        "VALUES (?, ?, ?, ?, ?, 'workflow', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "family, valid_count, total_count, measurement, measurement_source, tool_code, "
+        "sample_rate, null_value, unit_conversion_applied, unit_conversion_note) "
+        "VALUES (?, ?, ?, ?, ?, 'workflow', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             new_id, dataset_id, series["well_id"] if "well_id" in series else None, orig_name, series["curve_name"],
             series["unit"], series["unit"],
@@ -80,7 +92,8 @@ def _preserve_original(conn, curve_id: str, dataset_id: str, name: str) -> None:
             float(np.nanmax(values)) if np.isfinite(values).any() else 0.0,
             float(np.nanmean(values)) if np.isfinite(values).any() else 0.0,
             1, user_id, curve_id, "Original preserved before depth shift",
-            resolve_family(conn, orig_name), int(np.isfinite(values).sum()), int(values.size),
+            (_pf or resolve_family(conn, orig_name)), int(np.isfinite(values).sum()), int(values.size),
+            _pm, _pms, _pt, _psr, _pnull, bool(_puca) if _puca is not None else False, _pucn,
         ],
     )
     bulk_insert_curve_data(conn, new_id, depths, values, flags, series["unit"])
@@ -193,6 +206,19 @@ def _shift_one_curve(conn, curve_id: str, anchors: List[tuple], new_curve_name: 
     orig_dataset_id, well_id = row[0], row[1]
     if dataset_id is None:
         dataset_id = orig_dataset_id
+    # Inherit measurement/properties from the parent curve so shifted
+    # curves keep their display defaults, colors, and crossplot identity.
+    _parent_props = conn.execute(
+        "SELECT measurement, measurement_source, tool_code, family, sample_rate, "
+        "null_value, unit_conversion_applied, unit_conversion_note "
+        "FROM curves WHERE curve_id = ?",
+        [curve_id],
+    ).fetchone()
+    if _parent_props is None:
+        _parent_props = (None, None, None, None, None, None, None, None)
+    (_p_meas, _p_meas_src, _p_tool, _p_family, _p_sr, _p_null,
+     _p_uca, _p_ucn) = _parent_props
+
     # create curve
     if new_curve_name:
         curve_name = new_curve_name
@@ -217,14 +243,17 @@ def _shift_one_curve(conn, curve_id: str, anchors: List[tuple], new_curve_name: 
         "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_name_original, "
         "curve_type, unit_original, unit, depth_from, depth_to, point_count, min_value, max_value, "
         "mean_value, version_number, loaded_by, parent_curve_id, processing_note, "
-        "family, valid_count, total_count) "
-        "VALUES (?, ?, ?, ?, ?, 'workflow', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "family, valid_count, total_count, measurement, measurement_source, tool_code, "
+        "sample_rate, null_value, unit_conversion_applied, unit_conversion_note) "
+        "VALUES (?, ?, ?, ?, ?, 'workflow', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             curve_id_new, dataset_id, well_id, curve_name, series["curve_name"], series["unit"], series["unit"],
             float(new_depths[0]), float(new_depths[-1]), int(np.isfinite(vals).sum()),
             float(np.nanmin(vals)), float(np.nanmax(vals)), float(np.nanmean(vals)), 1,
             user_id, curve_id, "Depth shift applied",
-            resolve_family(conn, curve_name), int(np.isfinite(vals).sum()), int(vals.size),
+            (_p_family or resolve_family(conn, curve_name)), int(np.isfinite(vals).sum()), int(vals.size),
+            _p_meas, _p_meas_src, _p_tool,
+            _p_sr, _p_null, bool(_p_uca) if _p_uca is not None else False, _p_ucn,
         ],
     )
     bulk_insert_curve_data(conn, curve_id_new, new_depths, vals, flags, series["unit"])
