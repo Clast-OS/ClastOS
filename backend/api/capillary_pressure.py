@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from typing import Optional
 
 from services.capillary_pressure_service import analyze_capillary_file
-from services.capillary_pressure_commit_service import commit_capillary_file
+from services.capillary_pressure_commit_service import commit_capillary_file, delete_capillary_dataset
 from services.capillary_pressure_upload_service import analyze_upload, commit_upload
 from database.connection import get_db
 from services.service_errors import ActiveProjectRequiredError
@@ -160,6 +160,18 @@ def well_datasets(well_id: str):
                 "samples": samples,
             })
         return {"well_id": well_id, "datasets": datasets}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/datasets/{dataset_id}")
+def delete_dataset(dataset_id: str):
+    """Delete a committed capillary pressure dataset and its derived curves."""
+    try:
+        conn = get_db.get_connection()
+        return delete_capillary_dataset(conn, dataset_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

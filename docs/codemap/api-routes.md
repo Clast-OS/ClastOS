@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — do not edit by hand. Regenerate with:
      cd backend && python3 backend/scripts/generate_api_routes.py -->
 
-Generated from `backend/api/registry.py` (`ROUTERS`). **160 routes across 6 modules.**
+Generated from `backend/api/registry.py` (`ROUTERS`). **161 routes across 6 modules.**
 
 ## `backend/api/curves_routes`
 
@@ -119,7 +119,8 @@ Generated from `backend/api/registry.py` (`ROUTERS`). **160 routes across 6 modu
 | `POST` | `/capillary/commit-upload` | `backend/api/capillary_pressure.py:79` |
 | `GET` | `/capillary/wells/{well_id}/summary` | `backend/api/capillary_pressure.py:87` |
 | `GET` | `/capillary/wells/{well_id}/datasets` | `backend/api/capillary_pressure.py:110` |
-| `GET` | `/capillary/health` | `backend/api/capillary_pressure.py:167` |
+| `DELETE` | `/capillary/datasets/{dataset_id}` | `backend/api/capillary_pressure.py:167` |
+| `GET` | `/capillary/health` | `backend/api/capillary_pressure.py:179` |
 | `GET` | `/canvases` | `backend/api/canvases.py:47` |
 | `GET` | `/canvases/{canvas_id}` | `backend/api/canvases.py:56` |
 | `POST` | `/canvases` | `backend/api/canvases.py:65` |

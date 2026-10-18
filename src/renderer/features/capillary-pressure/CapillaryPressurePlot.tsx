@@ -4,7 +4,7 @@ import { useProjectStore } from '../../shared/stores/projectStore';
 import { useWorkspaceStore } from '../../stores/workspaceStore';
 import { usePlotInstanceStore } from '../../stores/plotInstanceStore';
 import { usePlotInstance } from '../../hooks/usePlotInstance';
-import { commitCapillary, analyzeUpload, commitUpload, fetchWellDatasets, type CpAnalyzeResult, type CpSample } from './api';
+import { commitCapillary, analyzeUpload, commitUpload, fetchWellDatasets, deleteWellDataset, type CpAnalyzeResult, type CpSample } from './api';
 
 interface Props { documentId: string; config: unknown; onConfigChange: (c: unknown) => void; }
 
@@ -36,6 +36,8 @@ const CapillaryPressurePlot: React.FC<Props> = ({ documentId, config, onConfigCh
   const [fileName, setFileName] = useState<string>('');
   const [wellLabel, setWellLabel] = useState<string | null>(null);
   const [datasetCount, setDatasetCount] = useState<number>(0);
+  // committed dataset id per sample index (well mode) — enables per-dataset delete
+  const [datasetIds, setDatasetIds] = useState<string[]>([]);
   const [result, setResult] = useState<CpAnalyzeResult | null>(null);
   const [sampleIdx, setSampleIdx] = useState<number>(0);
   const [loading, setLoading] = useState(false);
@@ -56,6 +58,7 @@ const CapillaryPressurePlot: React.FC<Props> = ({ documentId, config, onConfigCh
     try {
       const res = await fetchWellDatasets(wellId);
       const samples: CpSample[] = [];
+      const datasetIdsForSamples: string[] = [];
       for (const d of res.datasets) {
         for (const s of d.samples) {
           const meta = { ...(s.metadata || {}) } as Record<string, unknown>;
@@ -75,8 +78,10 @@ const CapillaryPressurePlot: React.FC<Props> = ({ documentId, config, onConfigCh
             curve_points: s.points.map((p) => ({ pc: p.pc ?? undefined, sw: p.sw ?? undefined })),
             row_count: s.points.length,
           });
+          datasetIdsForSamples.push(d.dataset_id);
         }
       }
+      setDatasetIds(datasetIdsForSamples);
       setDatasetCount(res.datasets.length);
       setFileName('');
       setResult({
@@ -117,7 +122,7 @@ const CapillaryPressurePlot: React.FC<Props> = ({ documentId, config, onConfigCh
       clearPendingCapillaryUpload();
       setLoading(true); setError(null); setCommitMsg(null);
       setFileName(p.name);
-      setWellLabel(null); setDatasetCount(0);
+      setWellLabel(null); setDatasetCount(0); setDatasetIds([]);
       try {
         const r = await analyzeUpload(p.name, p.contentB64);
         setTempId(r.temp_id);
@@ -139,7 +144,7 @@ const CapillaryPressurePlot: React.FC<Props> = ({ documentId, config, onConfigCh
   const handleFile = async (file: File) => {
     setLoading(true); setError(null); setCommitMsg(null);
     setFileName(file.name);
-    setWellLabel(null); setDatasetCount(0);
+    setWellLabel(null); setDatasetCount(0); setDatasetIds([]);
     try {
       const b64: string = await new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -173,8 +178,12 @@ const CapillaryPressurePlot: React.FC<Props> = ({ documentId, config, onConfigCh
       const c = tempId
         ? await commitUpload(tempId, undefined, undefined, projectId ?? undefined)
         : await commitCapillary({ vault_file_path: result.vault_file_path, project_path: result.project_path });
+      const derivedCurves = [
+        c.porosity_curve_id ? 'PORO_CP' : null,
+        c.permeability_curve_id ? 'PERM_CP' : null,
+      ].filter(Boolean).join('/');
       setCommitMsg(`Committed: ${c.sample_count} samples, ${c.point_count} points (${c.measurement_type})` +
-        ` → well "${c.well_name ?? '—'}"${c.porosity_curve_id ? ' with PORO_CP/PERM_CP curves' : ''}`);
+        ` → well "${c.well_name ?? '—'}"${derivedCurves ? ` with ${derivedCurves} curves` : ''}`);
       // refresh project browser so new well/curves appear
       try { await useProjectStore.getState().refreshProjectBrowser(); } catch { /* ignore */ }
       // Turn this tab into the well's dedicated capillary pressure visualizer
@@ -196,6 +205,22 @@ const CapillaryPressurePlot: React.FC<Props> = ({ documentId, config, onConfigCh
 
   const pr = result?.parser_result;
   const sample: CpSample | undefined = pr?.samples?.[sampleIdx];
+
+  const handleDeleteDataset = async () => {
+    const id = datasetIds[sampleIdx];
+    if (!id) return;
+    if (!window.confirm('Delete this committed capillary pressure dataset and its derived well curves?')) return;
+    setLoading(true); setError(null); setCommitMsg(null);
+    try {
+      await deleteWellDataset(id);
+      await useProjectStore.getState().refreshProjectBrowser();
+      if (cfgWellId) await loadWellData(cfgWellId);
+    } catch (e: any) {
+      setError(String(e?.message ?? e));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // recompute points from mapping (editable)
   const pts = useMemo(() => {
@@ -236,12 +261,27 @@ const CapillaryPressurePlot: React.FC<Props> = ({ documentId, config, onConfigCh
             Well: {wellLabel}{datasetCount > 0 ? ` · ${datasetCount} dataset${datasetCount === 1 ? '' : 's'}` : ''}
           </span>
         )}
+        {cfgWellId && !tempId && datasetIds[sampleIdx] && (
+          <button
+            className="px-2 py-1 bg-elevated border border-borderColor text-error rounded text-xs"
+            onClick={handleDeleteDataset}
+            disabled={loading}
+          >
+            Delete dataset
+          </button>
+        )}
         {result && tempId && (
           <button className="px-3 py-1 bg-green-600 text-white rounded text-sm" onClick={runCommit} disabled={loading}>
             Commit
           </button>
         )}
       </div>
+
+      {cfgWellId && !tempId && datasetCount === 0 && !loading && (
+        <div className="text-sm text-text-muted">
+          No committed capillary pressure data for this well yet — pick a file above to load one.
+        </div>
+      )}
 
       {error && <div className="text-error text-sm">{error}</div>}
       {commitMsg && <div className="text-success text-sm">{commitMsg}</div>}

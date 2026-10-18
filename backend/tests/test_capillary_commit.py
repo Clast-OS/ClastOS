@@ -96,3 +96,65 @@ def test_well_summary_empty_for_unknown_well(db):
     from api.capillary_pressure import well_summary
     summary = well_summary("no-such-well")
     assert summary["datasets"] == []
+
+
+@needs_examples
+def test_no_derived_dataset_when_file_has_no_poro_perm(db):
+    conn, pid = db
+    # HARVEY2 rawdata has sample depths but no porosity/permeability values
+    result = commit_capillary_file(
+        conn, _path("MICP/HARVEY2_PP_rawdata_CoreLab.xlsx"), None, None,
+        "HARVEY2_PP_rawdata_CoreLab.xlsx", pid,
+    )
+    assert result["well_id"] is not None
+    assert result["derived_dataset_id"] is None
+    assert result["porosity_curve_id"] is None
+    assert result["permeability_curve_id"] is None
+    assert conn.execute("SELECT COUNT(*) FROM datasets WHERE dataset_type = 'capillary_derived'").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM curves WHERE curve_name IN ('PORO_CP', 'PERM_CP')").fetchone()[0] == 0
+
+
+@needs_examples
+def test_derived_curves_only_for_measurements_present(db):
+    conn, pid = db
+    # centrifuge example carries porosity but no permeability
+    result = commit_capillary_file(
+        conn, _path("centrifuge/centrifuge_example.csv"), None, None,
+        "centrifuge_example.csv", pid,
+    )
+    assert result["derived_dataset_id"] is not None
+    assert result["porosity_curve_id"] is not None
+    assert result["permeability_curve_id"] is None
+    names = conn.execute(
+        "SELECT curve_name FROM curves WHERE dataset_id = ?", [result["derived_dataset_id"]]
+    ).fetchall()
+    assert names == [("PORO_CP",)]
+    points = conn.execute(
+        "SELECT COUNT(*) FROM curve_data WHERE curve_id = ?", [result["porosity_curve_id"]]
+    ).fetchone()[0]
+    assert points == 1
+
+
+@needs_examples
+def test_delete_dataset_removes_derived_curves(db):
+    conn, pid = db
+    result = commit_capillary_file(
+        conn, _path("porous_plate/porous_plate_example.csv"), None, None,
+        "porous_plate_example.csv", pid,
+    )
+    assert result["derived_dataset_id"] is not None
+
+    from api.capillary_pressure import delete_dataset
+    out = delete_dataset(result["dataset_id"])
+    assert out["deleted"] is True
+
+    assert conn.execute("SELECT COUNT(*) FROM cp_datasets").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM cp_samples").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM cp_points").fetchone()[0] == 0
+    assert conn.execute(
+        "SELECT COUNT(*) FROM datasets WHERE dataset_id = ?", [result["derived_dataset_id"]]
+    ).fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM curves").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM curve_data").fetchone()[0] == 0
+    # the well itself survives
+    assert conn.execute("SELECT COUNT(*) FROM wells").fetchone()[0] == 1

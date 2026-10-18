@@ -142,6 +142,28 @@ it('loads committed data for a well (dedicated visualizer mode)', async () => {
   expect(document.querySelectorAll('svg circle').length).toBe(2);
 });
 
+it('deletes the committed dataset via the well-mode control', async () => {
+  const { fetchBackend } = await import('../../lib/fetchBackend');
+  vi.mocked(fetchBackend).mockImplementation(async () => okResponse(wellDatasetsResult));
+  const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+  render(<CapillaryPressurePlot documentId="cp-5" config={{ wellId: 'w-1', wellName: 'Example Well 1' }} onConfigChange={() => {}} />);
+
+  await waitFor(() => {
+    expect(screen.getByText(/Berea Sandstone Plug C/)).toBeTruthy();
+  }, { timeout: 3000 });
+
+  await act(async () => {
+    fireEvent.click(screen.getByText('Delete dataset'));
+  });
+
+  await waitFor(() => {
+    expect(vi.mocked(fetchBackend)).toHaveBeenCalledWith('/capillary/datasets/d1', { method: 'DELETE' });
+  });
+
+  confirmSpy.mockRestore();
+});
+
 it('loads well data when config arrives via the plot instance store (post-commit transition)', async () => {
   const { fetchBackend } = await import('../../lib/fetchBackend');
   vi.mocked(fetchBackend).mockImplementation(async () => okResponse(wellDatasetsResult));

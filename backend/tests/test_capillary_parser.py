@@ -54,6 +54,34 @@ def test_parse_porous_plate():
     assert "Pc (psi)" in s["raw_columns"]
     assert s["row_count"] == 11
     assert "Porosity (%)" in s["metadata"]
+    # data-row values must never become metadata (this fabricated
+    # porosity/permeability values for files that only have measurement tables)
+    assert "Step" not in s["metadata"]
+    assert "Pc (psi)" not in s["metadata"]
+    assert "Sw (fraction)" not in s["metadata"]
+
+
+def test_xlsx_metadata_comes_from_leading_rows_only(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Sheet1"
+    ws.append(["Well: Meta Well X"])
+    ws.append(["Depth (ft)", 8200])
+    ws.append(["Pc (psi)", "Sw (fraction)"])
+    ws.append([1.0, 0.9])
+    ws.append([10.0, 0.5])
+    path = tmp_path / "synthetic.xlsx"
+    wb.save(path)
+
+    r = parse_capillary_file(str(path))
+    s = r["samples"][0]
+    assert s["metadata"].get("Well") == "Meta Well X"
+    assert s["metadata"].get("Depth (ft)") == "8200"
+    # neither the header row nor data rows leak into metadata
+    assert "Pc (psi)" not in s["metadata"]
+    assert "1" not in s["metadata"]
+    assert s["depth_m"] == pytest.approx(2499.36, abs=0.1)
 
 
 @needs_examples

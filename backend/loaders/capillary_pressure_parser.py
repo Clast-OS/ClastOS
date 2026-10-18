@@ -345,15 +345,27 @@ def _parse_xlsx(full_path, result, preview_only):
         else:
             groups[ws.title] = data_rows
 
+        # metadata living above the table header (Well:, Depth (ft), Sample ID, ...)
+        leading_kv = _extract_leading_kv(rows[:header_idx])
+        leading_sample_name = None
+        for k, v in leading_kv.items():
+            if k.lower() in ("sample id", "sample", "sample name", "sample number", "sample no", "sample no."):
+                leading_sample_name = v
+                break
+
         for key, grows in groups.items():
             name = key if key not in ("", None) else ws.title
+            if name == ws.title and leading_sample_name:
+                name = leading_sample_name
             _pc, _sw = detect_pc_sw_cols(header)
+            md = _extract_metadata(header, grows)
+            md.update(leading_kv)
             sample = {
                 "sample_name": name,
-                "depth_m": _extract_depth(header, grows),
+                "depth_m": _extract_depth(header, grows) or _depth_from_meta(leading_kv),
                 "raw_columns": header,
                 "raw_rows": grows if not preview_only else grows[:50],
-                "metadata": _extract_metadata(header, grows),
+                "metadata": md,
                 "curve_points": _extract_curve_points(header, grows),
                 "pc_col": _pc,
                 "sw_col": _sw,
@@ -687,18 +699,35 @@ def _extract_depth(header, rows) -> Optional[float]:
 
 def _extract_metadata(header, rows) -> Dict[str, Any]:
     meta = {}
-    # key/value style: if only 2 columns and first non-numeric
+    # key/value style: only when the leading column holds text labels
+    # (a 2-column measurement table's rows must not become metadata)
     if len(header) == 2 and header[0] and not _is_number(header[0]):
         for r in rows:
-            if len(r) >= 2 and r[0].strip():
+            if len(r) >= 2 and r[0].strip() and not _is_number(r[0]):
                 meta[r[0].strip()] = r[1].strip()
-        return meta
-    # otherwise capture first row as metadata-ish (best effort)
-    if rows:
-        for j, h in enumerate(header):
-            if h:
-                meta[h] = rows[0][j] if j < len(rows[0]) else ""
     return meta
+
+
+def _extract_leading_kv(rows) -> Dict[str, str]:
+    """Metadata from rows above a table header (Excel sheets).
+
+    Accepts either 'Label: value' inside a single cell or a label cell followed
+    by a numeric cell. Title rows and merged header junk are ignored, and data
+    values never become metadata.
+    """
+    kv: Dict[str, str] = {}
+    for r in rows:
+        cells = [_clean_cell(c) for c in r]
+        cells = [c for c in cells if c]
+        if not cells:
+            continue
+        if len(cells) >= 2 and not _is_number(cells[0]) and _is_number(cells[1]):
+            kv[cells[0].rstrip(":").strip()] = cells[1].strip()
+        elif ":" in cells[0] and not _is_number(cells[0]):
+            key, _, val = cells[0].partition(":")
+            if key.strip() and val.strip():
+                kv[key.strip()] = val.strip()
+    return kv
 
 
 def detect_pc_sw_cols(header) -> tuple:

@@ -29,6 +29,36 @@ def _well_name_from_metadata(parsed: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+def delete_capillary_dataset(conn: duckdb.DuckDBPyConnection, dataset_id: str) -> Dict[str, Any]:
+    """Remove a committed capillary pressure dataset and its derived well curves."""
+    row = conn.execute(
+        "SELECT derived_dataset_id FROM cp_datasets WHERE dataset_id = ?", [dataset_id]
+    ).fetchone()
+    if row is None:
+        raise FileNotFoundError("capillary dataset not found")
+    derived_id = row[0]
+    sample_ids = [
+        r[0] for r in conn.execute(
+            "SELECT sample_id FROM cp_samples WHERE dataset_id = ?", [dataset_id]
+        ).fetchall()
+    ]
+    for sid in sample_ids:
+        conn.execute("DELETE FROM cp_points WHERE sample_id = ?", [sid])
+    conn.execute("DELETE FROM cp_samples WHERE dataset_id = ?", [dataset_id])
+    conn.execute("DELETE FROM cp_datasets WHERE dataset_id = ?", [dataset_id])
+    if derived_id:
+        curve_ids = [
+            r[0] for r in conn.execute(
+                "SELECT curve_id FROM curves WHERE dataset_id = ?", [derived_id]
+            ).fetchall()
+        ]
+        for cid in curve_ids:
+            conn.execute("DELETE FROM curve_data WHERE curve_id = ?", [cid])
+        conn.execute("DELETE FROM curves WHERE dataset_id = ?", [derived_id])
+        conn.execute("DELETE FROM datasets WHERE dataset_id = ?", [derived_id])
+    return {"deleted": True, "dataset_id": dataset_id, "derived_dataset_id": derived_id}
+
+
 def commit_capillary_file(
     conn: duckdb.DuckDBPyConnection,
     vault_file_path: str,
@@ -149,47 +179,48 @@ def commit_capillary_file(
             )
             point_count += 1
 
-    # Derived 1D curves for well canvas (porosity, permeability) when well_id present
+    # Derived 1D curves for well canvas (porosity, permeability) only when the
+    # file actually carries porosity/permeability values for depth-located samples.
+    # (Previously a depth-only file still produced empty PORO_CP/PERM_CP curves.)
     derived_dataset_id = None
     poro_curve_id = None
     perm_curve_id = None
     if well_id:
-        # collect sample depths with porosity/permeability
-        samples_with_depth = []
         cur = conn.execute(
             "SELECT sample_name, depth_m, porosity, permeability_md FROM cp_samples WHERE dataset_id = ?",
             [dataset_id],
         ).fetchall()
-        for row in cur:
-            if row[1] is not None:
-                samples_with_depth.append(row)
-        if samples_with_depth:
+        poro_rows = [r for r in cur if r[1] is not None and r[2] is not None]
+        perm_rows = [r for r in cur if r[1] is not None and r[3] is not None]
+        if poro_rows or perm_rows:
+            depth_rows = [r for r in cur if r[1] is not None]
+            depths = [r[1] for r in depth_rows]
             derived_dataset_id = str(uuid.uuid4())
             name_ds = f"{name} (derived)"
-            depths = [r[1] for r in samples_with_depth]
             conn.execute(
                 "INSERT INTO datasets (dataset_id, well_id, dataset_name, dataset_type, depth_type, depth_from, depth_to, date_loaded, loaded_by, is_active) VALUES (?, ?, ?, 'capillary_derived', 'MD', ?, ?, CURRENT_TIMESTAMP, 'SYSTEM', TRUE)",
                 [derived_dataset_id, well_id, name_ds, min(depths), max(depths)],
             )
-            # porosity curve
-            poro_curve_id = str(uuid.uuid4())
-            conn.execute(
-                "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_type, unit, depth_from, depth_to, point_count, date_loaded, loaded_by, is_active) VALUES (?, ?, ?, 'PORO_CP', 'float', 'v/v', ?, ?, ?, CURRENT_TIMESTAMP, 'SYSTEM', TRUE)",
-                [poro_curve_id, derived_dataset_id, well_id, min(depths), max(depths), len(samples_with_depth)],
-            )
-            perm_curve_id = str(uuid.uuid4())
-            conn.execute(
-                "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_type, unit, depth_from, depth_to, point_count, date_loaded, loaded_by, is_active) VALUES (?, ?, ?, 'PERM_CP', 'float', 'mD', ?, ?, ?, CURRENT_TIMESTAMP, 'SYSTEM', TRUE)",
-                [perm_curve_id, derived_dataset_id, well_id, min(depths), max(depths), len(samples_with_depth)],
-            )
-            for row in samples_with_depth:
-                _name, depth, poro, perm = row
-                if poro is not None:
+            if poro_rows:
+                poro_curve_id = str(uuid.uuid4())
+                poro_depths = [r[1] for r in poro_rows]
+                conn.execute(
+                    "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_type, unit, depth_from, depth_to, point_count, date_loaded, loaded_by, is_active) VALUES (?, ?, ?, 'PORO_CP', 'float', 'v/v', ?, ?, ?, CURRENT_TIMESTAMP, 'SYSTEM', TRUE)",
+                    [poro_curve_id, derived_dataset_id, well_id, min(poro_depths), max(poro_depths), len(poro_rows)],
+                )
+                for _name, depth, poro, _perm in poro_rows:
                     conn.execute(
                         "INSERT INTO curve_data (curve_id, depth, depth_original, value, value_original, unit_original, quality_flag) VALUES (?, ?, ?, ?, ?, 'v/v', 0)",
                         [poro_curve_id, depth, depth, poro, poro],
                     )
-                if perm is not None:
+            if perm_rows:
+                perm_curve_id = str(uuid.uuid4())
+                perm_depths = [r[1] for r in perm_rows]
+                conn.execute(
+                    "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_type, unit, depth_from, depth_to, point_count, date_loaded, loaded_by, is_active) VALUES (?, ?, ?, 'PERM_CP', 'float', 'mD', ?, ?, ?, CURRENT_TIMESTAMP, 'SYSTEM', TRUE)",
+                    [perm_curve_id, derived_dataset_id, well_id, min(perm_depths), max(perm_depths), len(perm_rows)],
+                )
+                for _name, depth, _poro, perm in perm_rows:
                     conn.execute(
                         "INSERT INTO curve_data (curve_id, depth, depth_original, value, value_original, unit_original, quality_flag) VALUES (?, ?, ?, ?, ?, 'mD', 0)",
                         [perm_curve_id, depth, depth, perm, perm],
