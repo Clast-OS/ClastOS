@@ -8,6 +8,7 @@ import type { AppView } from '../../../shared/stores/appStore';
 import DatasetNode from './DatasetNode';
 import CanvasFolder from './CanvasFolder';
 import CoverageNode from './CoverageNode';
+import CapillaryPressureNode from './CapillaryPressureNode';
 
 interface FormationTopNode {
     depth: number;
@@ -42,12 +43,13 @@ interface Props {
     fetchFormationTops: (wellId: string, curveId: string) => void;
     onSetActiveWell: (wellId: string, wellName: string) => void;
     onOpenCoverage: (wellId: string, wellName: string) => void;
+    onOpenCapillary: (wellId: string, wellName: string) => void;
     onSetActiveCanvas: (canvasId: string) => void;
     onOpenCanvas: (canvasId: string, canvasName: string) => void;
     onSetCurrentView: (view: AppView) => void;
 }
 
-const WellNode: React.FC<Props> = ({ well, canvases, selectedNode, expandedNodes, formationTops, projectUnit, onToggleNode, onToggleNodeById, onNodeClick, onWellDragStart, onWellInspect, onOpenWell, onContextMenu, onDatasetDragStart, onDatasetInspect, onCurveDragStart, onCurveInspect, onCanvasDragStart, onSelectNode, fetchFormationTops, onSetActiveWell, onSetActiveCanvas, onOpenCanvas, onSetCurrentView, onOpenCoverage }) => {
+const WellNode: React.FC<Props> = ({ well, canvases, selectedNode, expandedNodes, formationTops, projectUnit, onToggleNode, onToggleNodeById, onNodeClick, onWellDragStart, onWellInspect, onOpenWell, onContextMenu, onDatasetDragStart, onDatasetInspect, onCurveDragStart, onCurveInspect, onCanvasDragStart, onSelectNode, fetchFormationTops, onSetActiveWell, onSetActiveCanvas, onOpenCanvas, onSetCurrentView, onOpenCoverage, onOpenCapillary }) => {
     const id = `well-${well.well_id}`;
     const isExpanded = expandedNodes[id];
     const [shiftTables, setShiftTables] = useState<{ id: string; name: string }[]>(well.shiftTables ?? []);
@@ -94,6 +96,7 @@ const WellNode: React.FC<Props> = ({ well, canvases, selectedNode, expandedNodes
                 </div>
             )}
             {isExpanded && <CoverageNode wellId={well.well_id} wellName={well.well_name} selectedNode={selectedNode} expandedNodes={expandedNodes} onToggleNode={onToggleNode} onOpenCoverage={onOpenCoverage} />}
+            {isExpanded && <CapillaryPressureNode wellId={well.well_id} wellName={well.well_name} selectedNode={selectedNode} expandedNodes={expandedNodes} onToggleNode={onToggleNode} onOpenCapillary={onOpenCapillary} />}
         </div>
     );
 };

@@ -36,11 +36,12 @@ export const createIngestCsvAction = (
     }
     // Smart routing: capillary pressure files go to the Capillary Pressure tool
     if (isCapillaryText(text, parsed.header)) {
-      setPendingCapillaryUpload({ name: fileName ?? 'capillary.csv', contentB64: textToBase64(text) });
+      const nonce = Math.random().toString(36).slice(2);
+      setPendingCapillaryUpload({ name: fileName ?? 'capillary.csv', contentB64: textToBase64(text), nonce });
       set({ opened: false });
       try {
         const { useWorkspaceStore } = await import('../../../stores/workspaceStore');
-        useWorkspaceStore.getState().openPlotInWorkspace('capillary_pressure', {});
+        useWorkspaceStore.getState().openPlotInWorkspace('capillary_pressure', { config: { pendingNonce: nonce } });
       } catch {
         // ignore
       }

@@ -37,3 +37,32 @@ export const analyzeUpload = async (filename: string, contentB64: string, pcCol?
 
 export const commitUpload = async (tempId: string, wellId?: string, name?: string, projectId?: string) =>
   fetchBackend('/capillary/commit-upload', { method: 'POST', body: JSON.stringify({ temp_id: tempId, well_id: wellId, name, project_id: projectId }) }).then(json<any>);
+
+export interface CpWellPoint {
+  index: number;
+  pc: number | null;
+  sw: number | null;
+  raw: unknown[] | null;
+}
+
+export interface CpWellSample {
+  sample_id: string;
+  sample_name: string;
+  depth_m: number | null;
+  porosity: number | null;
+  permeability_md: number | null;
+  metadata: Record<string, unknown>;
+  points: CpWellPoint[];
+}
+
+export interface CpWellDataset {
+  dataset_id: string;
+  name: string;
+  measurement_type: string;
+  created_at?: string | null;
+  source_file?: string | null;
+  samples: CpWellSample[];
+}
+
+export const fetchWellDatasets = async (wellId: string): Promise<{ well_id: string; datasets: CpWellDataset[] }> =>
+  fetchBackend(`/capillary/wells/${encodeURIComponent(wellId)}/datasets`).then(json<{ well_id: string; datasets: CpWellDataset[] }>);

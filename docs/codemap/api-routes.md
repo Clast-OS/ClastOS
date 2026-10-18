@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — do not edit by hand. Regenerate with:
      cd backend && python3 backend/scripts/generate_api_routes.py -->
 
-Generated from `backend/api/registry.py` (`ROUTERS`). **158 routes across 6 modules.**
+Generated from `backend/api/registry.py` (`ROUTERS`). **160 routes across 6 modules.**
 
 ## `backend/api/curves_routes`
 
@@ -113,11 +113,13 @@ Generated from `backend/api/registry.py` (`ROUTERS`). **158 routes across 6 modu
 | `GET` | `/load/debug-lasio` | `backend/api/loading_routes.py:41` |
 | `POST` | `/load/analyze` | `backend/api/loading_routes.py:47` |
 | `POST` | `/load/commit` | `backend/api/loading_commit.py:64` |
-| `POST` | `/capillary/analyze` | `backend/api/capillary_pressure.py:43` |
-| `POST` | `/capillary/commit` | `backend/api/capillary_pressure.py:55` |
-| `POST` | `/capillary/analyze-upload` | `backend/api/capillary_pressure.py:70` |
-| `POST` | `/capillary/commit-upload` | `backend/api/capillary_pressure.py:78` |
-| `GET` | `/capillary/health` | `backend/api/capillary_pressure.py:86` |
+| `POST` | `/capillary/analyze` | `backend/api/capillary_pressure.py:44` |
+| `POST` | `/capillary/commit` | `backend/api/capillary_pressure.py:56` |
+| `POST` | `/capillary/analyze-upload` | `backend/api/capillary_pressure.py:71` |
+| `POST` | `/capillary/commit-upload` | `backend/api/capillary_pressure.py:79` |
+| `GET` | `/capillary/wells/{well_id}/summary` | `backend/api/capillary_pressure.py:87` |
+| `GET` | `/capillary/wells/{well_id}/datasets` | `backend/api/capillary_pressure.py:110` |
+| `GET` | `/capillary/health` | `backend/api/capillary_pressure.py:167` |
 | `GET` | `/canvases` | `backend/api/canvases.py:47` |
 | `GET` | `/canvases/{canvas_id}` | `backend/api/canvases.py:56` |
 | `POST` | `/canvases` | `backend/api/canvases.py:65` |

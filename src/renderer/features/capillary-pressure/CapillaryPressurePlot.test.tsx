@@ -100,3 +100,42 @@ it('auto-maps centrifuge columns and plots points for a dropped file', async () 
   expect(screen.getByText(/3 points/)).toBeTruthy();
   expect(document.querySelectorAll('svg circle').length).toBe(3);
 });
+
+const wellDatasetsResult = {
+  well_id: 'w-1',
+  datasets: [{
+    dataset_id: 'd1',
+    name: 'centrifuge_example.csv',
+    measurement_type: 'CENTRIFUGE',
+    samples: [{
+      sample_id: 's1',
+      sample_name: 'Berea Sandstone Plug C',
+      depth_m: 762.0,
+      porosity: 0.225,
+      permeability_md: null,
+      metadata: { Well: 'Example Well 1', _raw_columns: ['Step', 'Pc (psi)', 'Sw (fraction)'] },
+      points: [
+        { index: 0, pc: 0.9, sw: 0.977, raw: ['1', '0.9', '0.977'] },
+        { index: 1, pc: 3.6, sw: 0.905, raw: ['2', '3.6', '0.905'] },
+      ],
+    }],
+  }],
+};
+
+it('loads committed data for a well (dedicated visualizer mode)', async () => {
+  const { fetchBackend } = await import('../../lib/fetchBackend');
+  vi.mocked(fetchBackend).mockImplementation(async () => okResponse(wellDatasetsResult));
+
+  render(<CapillaryPressurePlot documentId="cp-3" config={{ wellId: 'w-1', wellName: 'Example Well 1' }} onConfigChange={() => {}} />);
+
+  await waitFor(() => {
+    expect(screen.getByText(/Well: Example Well 1/)).toBeTruthy();
+  }, { timeout: 3000 });
+
+  expect(vi.mocked(fetchBackend)).toHaveBeenCalledWith('/capillary/wells/w-1/datasets');
+  expect(screen.getByText(/Berea Sandstone Plug C/)).toBeTruthy();
+  expect(screen.getByText(/1 dataset/)).toBeTruthy();
+  expect((screen.getByLabelText('Pc column') as HTMLSelectElement).value).toBe('1');
+  expect((screen.getByLabelText('Sw column') as HTMLSelectElement).value).toBe('2');
+  expect(document.querySelectorAll('svg circle').length).toBe(2);
+});

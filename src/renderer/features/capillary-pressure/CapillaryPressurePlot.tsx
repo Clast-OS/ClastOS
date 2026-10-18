@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { getPendingCapillaryUpload, clearPendingCapillaryUpload, subscribePendingCapillaryUpload } from './uploadBridge';
 import { useProjectStore } from '../../shared/stores/projectStore';
-import { commitCapillary, analyzeUpload, commitUpload, type CpAnalyzeResult, type CpSample } from './api';
+import { useWorkspaceStore } from '../../stores/workspaceStore';
+import { usePlotInstanceStore } from '../../stores/plotInstanceStore';
+import { commitCapillary, analyzeUpload, commitUpload, fetchWellDatasets, type CpAnalyzeResult, type CpSample } from './api';
 
 interface Props { documentId: string; config: unknown; onConfigChange: (c: unknown) => void; }
 
@@ -16,9 +18,16 @@ function detectMappings(s: CpSample) {
   return { pc, sw, j, height };
 }
 
-const CapillaryPressurePlot: React.FC<Props> = ({ config: _config }) => {
+const CapillaryPressurePlot: React.FC<Props> = ({ documentId, config }) => {
+  const cfg = (config ?? {}) as { wellId?: string; wellName?: string; pendingNonce?: string };
+  const cfgWellId = cfg.wellId;
+  const cfgWellName = cfg.wellName;
+  const cfgPendingNonce = cfg.pendingNonce;
+
   const [tempId, setTempId] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string>('');
+  const [wellLabel, setWellLabel] = useState<string | null>(null);
+  const [datasetCount, setDatasetCount] = useState<number>(0);
   const [result, setResult] = useState<CpAnalyzeResult | null>(null);
   const [sampleIdx, setSampleIdx] = useState<number>(0);
   const [loading, setLoading] = useState(false);
@@ -31,14 +40,76 @@ const CapillaryPressurePlot: React.FC<Props> = ({ config: _config }) => {
   const [heightCol, setHeightCol] = useState<number>(-1);
   const [plotType, setPlotType] = useState<'pcsw' | 'raw' | 'porethroat' | 'jfunction' | 'height'>('pcsw');
 
-  // Consume a file handed off from the import wizard
+  /** Load committed capillary pressure data for a well (dedicated well visualizer mode). */
+  const loadWellData = async (wellId: string) => {
+    setLoading(true); setError(null);
+    setTempId(null);
+    setWellLabel(cfgWellName || wellId);
+    try {
+      const res = await fetchWellDatasets(wellId);
+      const samples: CpSample[] = [];
+      for (const d of res.datasets) {
+        for (const s of d.samples) {
+          const meta = { ...(s.metadata || {}) } as Record<string, unknown>;
+          const rc = Array.isArray(meta._raw_columns) ? (meta._raw_columns as string[]) : null;
+          delete meta._raw_columns;
+          const cols = rc && rc.length ? rc : ['Pc (psi)', 'Sw (fraction)'];
+          const rows = s.points.map((p) => {
+            if (Array.isArray(p.raw) && p.raw.length === cols.length) return (p.raw as unknown[]).map((v) => String(v));
+            return [p.pc != null ? String(p.pc) : '', p.sw != null ? String(p.sw) : ''];
+          });
+          samples.push({
+            sample_name: res.datasets.length > 1 ? `${d.name} · ${s.sample_name}` : s.sample_name,
+            depth_m: s.depth_m,
+            raw_columns: cols,
+            raw_rows: rows,
+            metadata: meta,
+            curve_points: s.points.map((p) => ({ pc: p.pc ?? undefined, sw: p.sw ?? undefined })),
+            row_count: s.points.length,
+          });
+        }
+      }
+      setDatasetCount(res.datasets.length);
+      setFileName('');
+      setResult({
+        vault_file_path: '',
+        project_path: '',
+        parser_result: {
+          file_type: 'database',
+          measurement_type: res.datasets[0]?.measurement_type ?? null,
+          confidence: 1,
+          samples,
+          warnings: [],
+        },
+      });
+      setSampleIdx(0);
+      if (samples[0]) {
+        const m = detectMappings(samples[0]);
+        setPcCol(m.pc); setSwCol(m.sw); setJCol(m.j); setHeightCol(m.height);
+      }
+    } catch (e: any) {
+      setError(String(e?.message ?? e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Consume a file handed off from the drop/wizard routing, or load a well's
+  // committed data when the tab was opened for a well (config.wellId).
   useEffect(() => {
     const consume = async () => {
       const p = getPendingCapillaryUpload();
-      if (!p) return;
+      // Only take a handed-off upload that belongs to this tab (matching nonce),
+      // so an already-open visualizer tab never steals a new drop/import.
+      const ownsPending = p != null && (p.nonce === undefined || p.nonce === cfgPendingNonce);
+      if (!ownsPending) {
+        if (cfgWellId) await loadWellData(cfgWellId);
+        return;
+      }
       clearPendingCapillaryUpload();
       setLoading(true); setError(null); setCommitMsg(null);
       setFileName(p.name);
+      setWellLabel(null); setDatasetCount(0);
       try {
         const r = await analyzeUpload(p.name, p.contentB64);
         setTempId(r.temp_id);
@@ -55,11 +126,12 @@ const CapillaryPressurePlot: React.FC<Props> = ({ config: _config }) => {
     consume();
     const unsub = subscribePendingCapillaryUpload(consume);
     return () => { unsub(); };
-  }, []);
+  }, [cfgWellId, cfgPendingNonce]);
 
   const handleFile = async (file: File) => {
     setLoading(true); setError(null); setCommitMsg(null);
     setFileName(file.name);
+    setWellLabel(null); setDatasetCount(0);
     try {
       const b64: string = await new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -94,9 +166,19 @@ const CapillaryPressurePlot: React.FC<Props> = ({ config: _config }) => {
         ? await commitUpload(tempId, undefined, undefined, projectId ?? undefined)
         : await commitCapillary({ vault_file_path: result.vault_file_path, project_path: result.project_path });
       setCommitMsg(`Committed: ${c.sample_count} samples, ${c.point_count} points (${c.measurement_type})` +
-        (c.porosity_curve_id ? ` — derived curves: ${c.porosity_curve_id}, ${c.permeability_curve_id}` : ' (no well/derived curves)'));
+        ` → well "${c.well_name ?? '—'}"${c.porosity_curve_id ? ' with PORO_CP/PERM_CP curves' : ''}`);
       // refresh project browser so new well/curves appear
       try { await useProjectStore.getState().refreshProjectBrowser(); } catch { /* ignore */ }
+      // Turn this tab into the well's dedicated capillary pressure visualizer
+      if (c.well_id) {
+        const nextConfig = { wellId: c.well_id as string, wellName: (c.well_name ?? '') as string };
+        try {
+          useWorkspaceStore.getState().updatePlotInWorkspace(documentId, { config: nextConfig });
+          const plotInstances = usePlotInstanceStore.getState();
+          plotInstances.initInstance(documentId, 'capillary_pressure', nextConfig);
+          plotInstances.updateInstance(documentId, { config: nextConfig });
+        } catch { /* ignore */ }
+      }
     } catch (e: any) {
       setError(String(e?.message ?? e));
     } finally {
@@ -141,7 +223,12 @@ const CapillaryPressurePlot: React.FC<Props> = ({ config: _config }) => {
           }}
         />
         {fileName && <span className="text-xs text-text-muted">{fileName}</span>}
-        {result && (
+        {wellLabel && (
+          <span className="text-xs text-text-muted">
+            Well: {wellLabel}{datasetCount > 0 ? ` · ${datasetCount} dataset${datasetCount === 1 ? '' : 's'}` : ''}
+          </span>
+        )}
+        {result && tempId && (
           <button className="px-3 py-1 bg-green-600 text-white rounded text-sm" onClick={runCommit} disabled={loading}>
             Commit
           </button>
@@ -197,7 +284,7 @@ const CapillaryPressurePlot: React.FC<Props> = ({ config: _config }) => {
               <div className="text-sm">
                 <div className="font-semibold mb-1">Metadata</div>
                 <div className="grid grid-cols-2 gap-1 text-xs max-h-24 overflow-auto">
-                  {Object.entries(sample.metadata || {}).map(([k, v]) => (
+                  {Object.entries(sample.metadata || {}).filter(([k]) => !k.startsWith('_')).map(([k, v]) => (
                     <div key={k} className="truncate"><span className="text-text-muted">{k}:</span> {String(v)}</div>
                   ))}
                 </div>

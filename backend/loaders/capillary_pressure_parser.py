@@ -655,11 +655,16 @@ def _guess_sample_name(header, rows, full_path=None) -> str:
 
 def _depth_from_meta(meta: dict) -> Optional[float]:
     for k, v in (meta or {}).items():
-        if "depth" in k.lower():
-            try:
-                return float(v)
-            except (ValueError, TypeError):
-                continue
+        kl = k.lower()
+        if "depth" not in kl:
+            continue
+        m = re.search(r"[-+]?\d*\.?\d+", str(v))
+        if not m:
+            continue
+        val = float(m.group())
+        if "(ft)" in kl or "feet" in kl or " ft" in f" {str(v).lower()}":
+            val = val * 0.3048
+        return round(val, 3)
     return None
 
 
@@ -667,12 +672,16 @@ def _extract_depth(header, rows) -> Optional[float]:
     for j, h in enumerate(header):
         hl = h.lower()
         if "depth" in hl:
+            is_ft = "(ft)" in hl or "feet" in hl
             for r in rows:
                 if j < len(r):
                     try:
-                        return float(r[j])
+                        val = float(r[j])
                     except (ValueError, TypeError):
                         continue
+                    if is_ft:
+                        val = val * 0.3048
+                    return round(val, 3)
     return None
 
 

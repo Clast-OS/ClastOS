@@ -141,6 +141,24 @@ const ProjectBrowser: React.FC = () => {
         openPlotInWorkspace('data_coverage', { name: `Coverage · ${wellName}`, config: { wellId, wellName, wellIds: [wellId], wellNames: [wellName] } })
     }, [clearContext, openPlotInWorkspace, propertiesCollapsed, setCurrentView, setRightDockView, toggleProperties, updatePlotInWorkspace])
 
+    const handleOpenCapillary = useCallback((wellId: string, wellName: string) => {
+        clearContext();
+        if (propertiesCollapsed) toggleProperties();
+        setRightDockView('properties');
+        setCurrentView('analysis');
+        const nextConfig = { wellId, wellName };
+        const workspace = useWorkspaceStore.getState();
+        const activeTab = getActiveWorkspaceTab(workspace.workspaces.find((item) => item.id === workspace.activeWorkspaceId)?.layout);
+        if (activeTab?.component === 'capillary_pressure') {
+            updatePlotInWorkspace(activeTab.documentId, { config: nextConfig });
+            const plotInstances = usePlotInstanceStore.getState();
+            plotInstances.initInstance(activeTab.documentId, 'capillary_pressure', nextConfig);
+            plotInstances.updateInstance(activeTab.documentId, { config: nextConfig });
+            return;
+        }
+        openPlotInWorkspace('capillary_pressure', { name: `CP · ${wellName}`, config: nextConfig });
+    }, [clearContext, openPlotInWorkspace, propertiesCollapsed, setCurrentView, setRightDockView, toggleProperties, updatePlotInWorkspace])
+
     const workflowsExpanded = expandedNodes['workflow-folder'] ?? true;
     const savedModelsExpanded = expandedNodes['saved-models-folder'] ?? true;
 
@@ -180,7 +198,7 @@ const ProjectBrowser: React.FC = () => {
                             {workflows.length > 0 && <SavedWorkflowSection workflows={workflows} expanded={workflowsExpanded} selectedNode={selectedNode} onToggle={() => setExpandedNodes((value) => ({ ...value, 'workflow-folder': !workflowsExpanded }))} onOpenWorkflow={(workflow) => void handleOpenWorkflow(workflow)} onWorkflowContextMenu={(event, workflow, nodeId) => handleContextMenu(event, 'workflow', workflow, nodeId)} />}
                             {savedModels.length > 0 && <SavedModelsSection models={savedModels} expanded={savedModelsExpanded} selectedNode={selectedNode} onToggle={() => setExpandedNodes((value) => ({ ...value, 'saved-models-folder': !savedModelsExpanded }))} onOpenModel={handleOpenSavedModel} />}
                             {(wells as Well[]).map((well) => (
-                                <WellNode key={well.well_id} well={well} canvases={canvasesForWell(well.well_id)} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onToggleNode={toggleNode} onToggleNodeById={toggleNodeById} onNodeClick={handleNodeClick} onWellDragStart={handleWellDragStart} onWellInspect={handleWellInspect} onOpenWell={handleOpenWell} onContextMenu={handleContextMenu} onDatasetDragStart={handleDatasetDragStart} onDatasetInspect={handleDatasetInspect} onCurveDragStart={handleCurveDragStart} onCurveInspect={handleCurveInspect} onCanvasDragStart={handleCanvasDragStart} onSelectNode={setSelectedNode} fetchFormationTops={fetchFormationTops} onSetActiveWell={setActiveWell} onSetActiveCanvas={setActiveCanvas} onOpenCanvas={handleOpenCanvas} onSetCurrentView={setCurrentView} onOpenCoverage={handleOpenCoverage} />
+                                <WellNode key={well.well_id} well={well} canvases={canvasesForWell(well.well_id)} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onToggleNode={toggleNode} onToggleNodeById={toggleNodeById} onNodeClick={handleNodeClick} onWellDragStart={handleWellDragStart} onWellInspect={handleWellInspect} onOpenWell={handleOpenWell} onContextMenu={handleContextMenu} onDatasetDragStart={handleDatasetDragStart} onDatasetInspect={handleDatasetInspect} onCurveDragStart={handleCurveDragStart} onCurveInspect={handleCurveInspect} onCanvasDragStart={handleCanvasDragStart} onSelectNode={setSelectedNode} fetchFormationTops={fetchFormationTops} onSetActiveWell={setActiveWell} onSetActiveCanvas={setActiveCanvas} onOpenCanvas={handleOpenCanvas} onSetCurrentView={setCurrentView} onOpenCoverage={handleOpenCoverage} onOpenCapillary={handleOpenCapillary} />
                             ))}
                         </>
                 }

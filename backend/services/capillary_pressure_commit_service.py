@@ -12,6 +12,22 @@ from loaders.capillary_pressure_parser import parse_capillary_file
 from services.loading_service import resolve_project
 from vault.vault import get_file_path
 
+_WELL_NAME_KEYS = ("well", "well name", "well_name", "wellname", "well id", "well_id", "wellbore", "well bore")
+_PLACEHOLDER_NAMES = {"", "none", "n/a", "na", "-", "unknown", "null"}
+
+
+def _well_name_from_metadata(parsed: Dict[str, Any]) -> Optional[str]:
+    """Return a well name embedded in the file metadata, if any."""
+    for s in parsed.get("samples", []):
+        meta = s.get("metadata") or {}
+        for k, v in meta.items():
+            kl = str(k).strip().lower()
+            if kl in _WELL_NAME_KEYS:
+                val = str(v).strip()
+                if val.lower() not in _PLACEHOLDER_NAMES:
+                    return val
+    return None
+
 
 def commit_capillary_file(
     conn: duckdb.DuckDBPyConnection,
@@ -38,14 +54,33 @@ def commit_capillary_file(
         r = conn.execute("SELECT project_id FROM projects LIMIT 1").fetchone()
         project_id = r[0] if r else None
 
-    # create a new well if none provided
+    # create (or reuse) a well if none provided
+    well_created = False
     if well_id is None and project_id is not None:
-        well_id = str(uuid.uuid4())
-        well_name = name_override or (parsed.get("samples", [{}])[0].get("sample_name") if parsed.get("samples") else None) or os.path.splitext(os.path.basename(vault_file_path))[0]
-        conn.execute(
-            "INSERT INTO wells (well_id, project_id, well_name, loaded_by) VALUES (?, ?, ?, ?)",
-            [well_id, project_id, well_name, "SYSTEM"],
+        fallback_name = (
+            name_override
+            or (parsed.get("samples") or [{}])[0].get("sample_name")
+            or os.path.splitext(os.path.basename(vault_file_path))[0]
         )
+        resolved_name = _well_name_from_metadata(parsed) or fallback_name
+        existing = conn.execute(
+            "SELECT well_id FROM wells WHERE project_id = ? AND lower(well_name) = lower(?)",
+            [project_id, resolved_name],
+        ).fetchone()
+        if existing:
+            well_id = existing[0]
+        else:
+            well_id = str(uuid.uuid4())
+            conn.execute(
+                "INSERT INTO wells (well_id, project_id, well_name, loaded_by) VALUES (?, ?, ?, 'SYSTEM')",
+                [well_id, project_id, resolved_name],
+            )
+            well_created = True
+
+    well_name = None
+    if well_id:
+        row = conn.execute("SELECT well_name FROM wells WHERE well_id = ?", [well_id]).fetchone()
+        well_name = row[0] if row else None
 
     dataset_id = str(uuid.uuid4())
     mtype = parsed.get("measurement_type") or "MICP"
@@ -90,9 +125,12 @@ def commit_capillary_file(
                 except (ValueError, TypeError):
                     pass
         depth = s.get("depth_m")
+        meta_out = dict(meta)
+        if s.get("raw_columns"):
+            meta_out["_raw_columns"] = s.get("raw_columns")
         conn.execute(
             "INSERT INTO cp_samples (sample_id, dataset_id, sample_name, depth_m, porosity, permeability_md, pore_volume_cm3, bulk_volume_cm3, metadata_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [sample_id, dataset_id, s.get("sample_name", "sample"), depth, porosity, perm, pv, bv, json.dumps(meta)],
+            [sample_id, dataset_id, s.get("sample_name", "sample"), depth, porosity, perm, pv, bv, json.dumps(meta_out, default=str)],
         )
         sample_count += 1
         for i, row in enumerate(s.get("raw_rows", [])):
@@ -167,6 +205,9 @@ def commit_capillary_file(
         "measurement_type": mtype,
         "sample_count": sample_count,
         "point_count": point_count,
+        "well_id": well_id,
+        "well_name": well_name,
+        "well_created": well_created,
         "derived_dataset_id": derived_dataset_id,
         "porosity_curve_id": poro_curve_id,
         "permeability_curve_id": perm_curve_id,

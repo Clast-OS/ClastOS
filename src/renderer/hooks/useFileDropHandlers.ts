@@ -41,10 +41,11 @@ export function useFileDropHandlers(currentProject: Project | null) {
         if (capFile) {
             const text = await capFile.text();
             if (isCapillaryText(text)) {
-                setPendingCapillaryUpload({ name: capFile.name, contentB64: textToBase64(text) });
+                const nonce = Math.random().toString(36).slice(2);
+                setPendingCapillaryUpload({ name: capFile.name, contentB64: textToBase64(text), nonce });
                 try {
                     const { useWorkspaceStore } = await import('../stores/workspaceStore');
-                    useWorkspaceStore.getState().openPlotInWorkspace('capillary_pressure', {});
+                    useWorkspaceStore.getState().openPlotInWorkspace('capillary_pressure', { config: { pendingNonce: nonce } });
                 } catch {
                     // ignore
                 }
