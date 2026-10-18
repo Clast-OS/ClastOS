@@ -3,6 +3,7 @@ import { getPendingCapillaryUpload, clearPendingCapillaryUpload, subscribePendin
 import { useProjectStore } from '../../shared/stores/projectStore';
 import { useWorkspaceStore } from '../../stores/workspaceStore';
 import { usePlotInstanceStore } from '../../stores/plotInstanceStore';
+import { usePlotInstance } from '../../hooks/usePlotInstance';
 import { commitCapillary, analyzeUpload, commitUpload, fetchWellDatasets, type CpAnalyzeResult, type CpSample } from './api';
 
 interface Props { documentId: string; config: unknown; onConfigChange: (c: unknown) => void; }
@@ -18,11 +19,18 @@ function detectMappings(s: CpSample) {
   return { pc, sw, j, height };
 }
 
-const CapillaryPressurePlot: React.FC<Props> = ({ documentId, config }) => {
-  const cfg = (config ?? {}) as { wellId?: string; wellName?: string; pendingNonce?: string };
-  const cfgWellId = cfg.wellId;
-  const cfgWellName = cfg.wellName;
-  const cfgPendingNonce = cfg.pendingNonce;
+const CapillaryPressurePlot: React.FC<Props> = ({ documentId, config, onConfigChange }) => {
+  // Live config comes from the plot instance store (config updates after commit
+  // or from the project browser arrive via initInstance/updateInstance).
+  const { instance } = usePlotInstance({ documentId, config, onConfigChange }, 'capillary_pressure');
+  const activeConfig = (instance?.config ?? config ?? {}) as {
+    wellId?: string;
+    wellName?: string;
+    pendingNonce?: string;
+  };
+  const cfgWellId = activeConfig.wellId;
+  const cfgWellName = activeConfig.wellName;
+  const cfgPendingNonce = activeConfig.pendingNonce;
 
   const [tempId, setTempId] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string>('');

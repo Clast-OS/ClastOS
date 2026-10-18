@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import CapillaryPressurePlot from './CapillaryPressurePlot';
+import { usePlotInstanceStore } from '../../stores/plotInstanceStore';
 
 vi.mock('../../lib/fetchBackend', () => ({ fetchBackend: vi.fn() }));
 
@@ -15,6 +16,7 @@ vi.mock('./uploadBridge', () => ({
 afterEach(() => {
   vi.clearAllMocks();
   mockPendingUpload = null;
+  usePlotInstanceStore.setState({ hasHydrated: false, instances: {} });
 });
 
 const okResponse = (body: unknown) =>
@@ -137,5 +139,32 @@ it('loads committed data for a well (dedicated visualizer mode)', async () => {
   expect(screen.getByText(/1 dataset/)).toBeTruthy();
   expect((screen.getByLabelText('Pc column') as HTMLSelectElement).value).toBe('1');
   expect((screen.getByLabelText('Sw column') as HTMLSelectElement).value).toBe('2');
+  expect(document.querySelectorAll('svg circle').length).toBe(2);
+});
+
+it('loads well data when config arrives via the plot instance store (post-commit transition)', async () => {
+  const { fetchBackend } = await import('../../lib/fetchBackend');
+  vi.mocked(fetchBackend).mockImplementation(async () => okResponse(wellDatasetsResult));
+
+  usePlotInstanceStore.setState({
+    hasHydrated: true,
+    instances: {
+      'cp-4': { documentId: 'cp-4', type: 'capillary_pressure', config: {}, mountedAt: Date.now() },
+    },
+  });
+
+  render(<CapillaryPressurePlot documentId="cp-4" config={{}} onConfigChange={() => {}} />);
+
+  // initially no well selected
+  expect(screen.queryByText(/Well: Example Well 1/)).toBeNull();
+
+  await act(async () => {
+    usePlotInstanceStore.getState().updateInstance('cp-4', { config: { wellId: 'w-1', wellName: 'Example Well 1' } });
+  });
+
+  await waitFor(() => {
+    expect(screen.getByText(/Well: Example Well 1/)).toBeTruthy();
+  }, { timeout: 3000 });
+  expect(screen.getByText(/Berea Sandstone Plug C/)).toBeTruthy();
   expect(document.querySelectorAll('svg circle').length).toBe(2);
 });
