@@ -72,3 +72,6 @@ htmlcov/
 
 # Local external tool state (project ids, caches)
 .freebuff/
+
+# Capillary pressure temp uploads
+backend/data/

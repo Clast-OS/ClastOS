@@ -45,6 +45,11 @@ from .seed_functions import (
     seed_critical_aliases,
 )
 from .zones import create_zone_tables
+from .capillary_pressure import (
+    create_cp_datasets_table,
+    create_cp_samples_table,
+    create_cp_points_table,
+)
 
 __all__ = [
     # Table creators
@@ -85,4 +90,8 @@ __all__ = [
     "seed_critical_aliases",
     # Zone System
     "create_zone_tables",
+    # Capillary Pressure
+    "create_cp_datasets_table",
+    "create_cp_samples_table",
+    "create_cp_points_table",
 ]

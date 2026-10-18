@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import CapillaryPressurePlot from './CapillaryPressurePlot';
+
+vi.mock('../../lib/fetchBackend', () => ({ fetchBackend: vi.fn() }));
+
+let mockPendingUpload: { name: string; contentB64: string } | null = null;
+vi.mock('./uploadBridge', () => ({
+  getPendingCapillaryUpload: () => mockPendingUpload,
+  clearPendingCapillaryUpload: vi.fn(() => { mockPendingUpload = null; }),
+  subscribePendingCapillaryUpload: () => () => {},
+}));
+
+afterEach(() => {
+  vi.clearAllMocks();
+  mockPendingUpload = null;
+});
+
+const okResponse = (body: unknown) =>
+  new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+const micpResult = {
+  temp_id: 'tmp-1',
+  filename: 'sample.csv',
+  parser_result: {
+    file_type: 'csv',
+    measurement_type: 'MICP',
+    confidence: 0.9,
+    warnings: [],
+    samples: [{
+      sample_name: 'PSSH1',
+      depth_m: 776.0,
+      raw_columns: ['Injection Pressure (psia)', 'Sw'],
+      raw_rows: [['10', '0.8'], ['20', '0.6']],
+      metadata: { 'Sample Depth, m': '776.00' },
+      curve_points: [{ pc_psia: 10, sw_frac: 0.8 }, { pc_psia: 20, sw_frac: 0.6 }],
+      row_count: 2,
+    }],
+  },
+};
+
+const centrifugeResult = {
+  temp_id: 'tmp-2',
+  filename: 'centrifuge_example.csv',
+  parser_result: {
+    file_type: 'csv',
+    measurement_type: 'CENTRIFUGE',
+    confidence: 0.95,
+    warnings: [],
+    samples: [{
+      sample_name: 'C-1',
+      depth_m: 100.0,
+      raw_columns: ['Step', 'Pc (psi)', 'Sw (fraction)', 'Snw (fraction)', 'Pc corrected (psi)'],
+      raw_rows: [
+        ['1', '0.9', '0.977', '0.023', '0.9'],
+        ['2', '3.6', '0.905', '0.095', '3.6'],
+        ['3', '10.2', '0.62', '0.38', '10.2'],
+      ],
+      metadata: { 'Sample ID': 'C-1' },
+      curve_points: [{ pc: 0.9, sw: 0.977 }, { pc: 3.6, sw: 0.905 }, { pc: 10.2, sw: 0.62 }],
+      pc_col: 1,
+      sw_col: 2,
+      row_count: 3,
+    }],
+  },
+};
+
+it('renders analyze result and auto-maps columns from file picker', async () => {
+  const { fetchBackend } = await import('../../lib/fetchBackend');
+  vi.mocked(fetchBackend).mockImplementation(async () => okResponse(micpResult));
+
+  render(<CapillaryPressurePlot documentId="cp-1" config={{}} onConfigChange={() => {}} />);
+
+  const file = new File(['a,b\n1,2'], 'sample.csv', { type: 'text/csv' });
+  const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+  fireEvent.change(fileInput, { target: { files: [file] } });
+
+  await waitFor(() => {
+    expect(screen.getByText(/MICP/)).toBeTruthy();
+  }, { timeout: 3000 });
+  expect(screen.getByText(/PSSH1/)).toBeTruthy();
+  expect((screen.getByLabelText('Pc column') as HTMLSelectElement).value).toBe('0');
+  expect((screen.getByLabelText('Sw column') as HTMLSelectElement).value).toBe('1');
+});
+
+it('auto-maps centrifuge columns and plots points for a dropped file', async () => {
+  const { fetchBackend } = await import('../../lib/fetchBackend');
+  vi.mocked(fetchBackend).mockImplementation(async () => okResponse(centrifugeResult));
+
+  mockPendingUpload = { name: 'centrifuge_example.csv', contentB64: 'abc' };
+  render(<CapillaryPressurePlot documentId="cp-2" config={{}} onConfigChange={() => {}} />);
+
+  await waitFor(() => {
+    expect(screen.getByText(/CENTRIFUGE/)).toBeTruthy();
+  }, { timeout: 3000 });
+
+  expect((screen.getByLabelText('Pc column') as HTMLSelectElement).value).toBe('1');
+  expect((screen.getByLabelText('Sw column') as HTMLSelectElement).value).toBe('2');
+  expect(screen.getByText(/3 points/)).toBeTruthy();
+  expect(document.querySelectorAll('svg circle').length).toBe(3);
+});

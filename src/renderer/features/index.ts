@@ -2,6 +2,7 @@ import { Canvas1Plot } from './canvas-1.0/plotRegistration'
 import { CrossplotPlot } from './crossplot/plotRegistration'
 import { HistogramPlot } from './histogram/plotRegistration'
 import { DataCoveragePlotRegistration } from './data-coverage/plotRegistration'
+import { CapillaryPressurePlotRegistration } from './capillary-pressure/plotRegistration'
 import { DepthAlignPlotRegistration } from './depth-align/plotRegistration'
 import { UserNodesPlot } from './user-nodes/plotRegistration'
 import { QcCoveragePlotRegistration } from './workflow/qcCoverageRegistration'
@@ -16,6 +17,7 @@ export const PLOT_REGISTRY: PlotRegistration[] = [
   HistogramPlot,
   WorkflowPlot,
   DataCoveragePlotRegistration,
+  CapillaryPressurePlotRegistration,
   DepthAlignPlotRegistration,
   QcCoveragePlotRegistration,
   UserNodesPlot,

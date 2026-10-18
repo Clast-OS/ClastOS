@@ -19,6 +19,9 @@ from database.tables import (
     create_import_wizard_tables, seed_null_values, seed_curve_ranges,
     seed_display_defaults, seed_critical_aliases,
     create_zone_tables,
+    create_cp_datasets_table,
+    create_cp_samples_table,
+    create_cp_points_table,
 )
 from database.tables.proposals import create_proposal_tables
 from database.tables.depth_shift_tables import create_depth_shift_tables
@@ -78,6 +81,11 @@ def init_schema(
     create_catalog_tables(conn)
     create_import_wizard_tables(conn)
     create_inventory_tables(conn)
+
+    # Capillary pressure
+    create_cp_datasets_table(conn)
+    create_cp_samples_table(conn)
+    create_cp_points_table(conn)
     create_depth_shift_tables(conn)
 
     # Zone System

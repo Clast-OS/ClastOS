@@ -1,0 +1,173 @@
+"""Commit parsed capillary pressure data to DuckDB."""
+from __future__ import annotations
+
+import json
+import os
+import uuid
+from typing import Any, Dict, Optional
+
+import duckdb
+
+from loaders.capillary_pressure_parser import parse_capillary_file
+from services.loading_service import resolve_project
+from vault.vault import get_file_path
+
+
+def commit_capillary_file(
+    conn: duckdb.DuckDBPyConnection,
+    vault_file_path: str,
+    project_path: Optional[str] = None,
+    well_id: Optional[str] = None,
+    name_override: Optional[str] = None,
+    project_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    if project_path:
+        project_path = resolve_project(project_path)
+        from vault.vault import get_file_path
+        full_path = get_file_path(project_path, vault_file_path)
+        parsed = parse_capillary_file(full_path, preview_only=False)
+    else:
+        parsed = parse_capillary_file(vault_file_path, preview_only=False)
+
+    # resolve project_id
+    if project_id is None and well_id:
+        row = conn.execute("SELECT project_id FROM wells WHERE well_id = ?", [well_id]).fetchone()
+        if row:
+            project_id = row[0]
+    if project_id is None:
+        r = conn.execute("SELECT project_id FROM projects LIMIT 1").fetchone()
+        project_id = r[0] if r else None
+
+    # create a new well if none provided
+    if well_id is None and project_id is not None:
+        well_id = str(uuid.uuid4())
+        well_name = name_override or (parsed.get("samples", [{}])[0].get("sample_name") if parsed.get("samples") else None) or os.path.splitext(os.path.basename(vault_file_path))[0]
+        conn.execute(
+            "INSERT INTO wells (well_id, project_id, well_name, loaded_by) VALUES (?, ?, ?, ?)",
+            [well_id, project_id, well_name, "SYSTEM"],
+        )
+
+    dataset_id = str(uuid.uuid4())
+    mtype = parsed.get("measurement_type") or "MICP"
+    name = name_override or (vault_file_path.split("/")[-1] if vault_file_path else "capillary")
+    conn.execute(
+        "INSERT INTO cp_datasets (dataset_id, project_id, well_id, name, measurement_type, source_file, metadata_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [dataset_id, project_id, well_id, name, mtype, vault_file_path, json.dumps({"confidence": parsed.get("confidence")})],
+    )
+
+    sample_count = 0
+    point_count = 0
+    for s in parsed.get("samples", []):
+        sample_id = str(uuid.uuid4())
+        porosity = None
+        perm = None
+        pv = None
+        bv = None
+        meta = s.get("metadata") or {}
+        # best-effort porosity/permeability from metadata
+        for k, v in meta.items():
+            kl = k.lower()
+            if porosity is None and "porosity" in kl:
+                try:
+                    porosity = float(str(v).replace("%", ""))
+                    if porosity > 1:
+                        porosity = porosity / 100.0
+                except (ValueError, TypeError):
+                    pass
+            if perm is None and "permeab" in kl:
+                try:
+                    perm = float(str(v))
+                except (ValueError, TypeError):
+                    pass
+            if pv is None and "pore volume" in kl:
+                try:
+                    pv = float(str(v))
+                except (ValueError, TypeError):
+                    pass
+            if bv is None and "bulk volume" in kl:
+                try:
+                    bv = float(str(v))
+                except (ValueError, TypeError):
+                    pass
+        depth = s.get("depth_m")
+        conn.execute(
+            "INSERT INTO cp_samples (sample_id, dataset_id, sample_name, depth_m, porosity, permeability_md, pore_volume_cm3, bulk_volume_cm3, metadata_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [sample_id, dataset_id, s.get("sample_name", "sample"), depth, porosity, perm, pv, bv, json.dumps(meta)],
+        )
+        sample_count += 1
+        for i, row in enumerate(s.get("raw_rows", [])):
+            point_id = str(uuid.uuid4())
+            pc = None
+            sw = None
+            # try extract pc/sw from curve_points if aligned; else from row
+            if i < len(s.get("curve_points", [])):
+                cp = s["curve_points"][i]
+                pc = cp.get("pc_psia") or cp.get("pc")
+                sw = cp.get("sw_frac") or cp.get("sw")
+            raw_json = json.dumps(row)
+            conn.execute(
+                "INSERT INTO cp_points (point_id, sample_id, point_index, pc_psia, sw_frac, raw_json) VALUES (?, ?, ?, ?, ?, ?)",
+                [point_id, sample_id, i, pc, sw, raw_json],
+            )
+            point_count += 1
+
+    # Derived 1D curves for well canvas (porosity, permeability) when well_id present
+    derived_dataset_id = None
+    poro_curve_id = None
+    perm_curve_id = None
+    if well_id:
+        # collect sample depths with porosity/permeability
+        samples_with_depth = []
+        cur = conn.execute(
+            "SELECT sample_name, depth_m, porosity, permeability_md FROM cp_samples WHERE dataset_id = ?",
+            [dataset_id],
+        ).fetchall()
+        for row in cur:
+            if row[1] is not None:
+                samples_with_depth.append(row)
+        if samples_with_depth:
+            derived_dataset_id = str(uuid.uuid4())
+            name_ds = f"{name} (derived)"
+            depths = [r[1] for r in samples_with_depth]
+            conn.execute(
+                "INSERT INTO datasets (dataset_id, well_id, dataset_name, dataset_type, depth_type, depth_from, depth_to, date_loaded, loaded_by, is_active) VALUES (?, ?, ?, 'capillary_derived', 'MD', ?, ?, CURRENT_TIMESTAMP, 'SYSTEM', TRUE)",
+                [derived_dataset_id, well_id, name_ds, min(depths), max(depths)],
+            )
+            # porosity curve
+            poro_curve_id = str(uuid.uuid4())
+            conn.execute(
+                "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_type, unit, depth_from, depth_to, point_count, date_loaded, loaded_by, is_active) VALUES (?, ?, ?, 'PORO_CP', 'float', 'v/v', ?, ?, ?, CURRENT_TIMESTAMP, 'SYSTEM', TRUE)",
+                [poro_curve_id, derived_dataset_id, well_id, min(depths), max(depths), len(samples_with_depth)],
+            )
+            perm_curve_id = str(uuid.uuid4())
+            conn.execute(
+                "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_type, unit, depth_from, depth_to, point_count, date_loaded, loaded_by, is_active) VALUES (?, ?, ?, 'PERM_CP', 'float', 'mD', ?, ?, ?, CURRENT_TIMESTAMP, 'SYSTEM', TRUE)",
+                [perm_curve_id, derived_dataset_id, well_id, min(depths), max(depths), len(samples_with_depth)],
+            )
+            for row in samples_with_depth:
+                _name, depth, poro, perm = row
+                if poro is not None:
+                    conn.execute(
+                        "INSERT INTO curve_data (curve_id, depth, depth_original, value, value_original, unit_original, quality_flag) VALUES (?, ?, ?, ?, ?, 'v/v', 0)",
+                        [poro_curve_id, depth, depth, poro, poro],
+                    )
+                if perm is not None:
+                    conn.execute(
+                        "INSERT INTO curve_data (curve_id, depth, depth_original, value, value_original, unit_original, quality_flag) VALUES (?, ?, ?, ?, ?, 'mD', 0)",
+                        [perm_curve_id, depth, depth, perm, perm],
+                    )
+            # link back to cp_datasets
+            conn.execute(
+                "UPDATE cp_datasets SET derived_dataset_id = ?, porosity_curve_id = ?, permeability_curve_id = ? WHERE dataset_id = ?",
+                [derived_dataset_id, poro_curve_id, perm_curve_id, dataset_id],
+            )
+
+    return {
+        "dataset_id": dataset_id,
+        "measurement_type": mtype,
+        "sample_count": sample_count,
+        "point_count": point_count,
+        "derived_dataset_id": derived_dataset_id,
+        "porosity_curve_id": poro_curve_id,
+        "permeability_curve_id": perm_curve_id,
+    }
