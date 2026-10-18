@@ -135,7 +135,7 @@ def delete_shift_table(conn, table_id: str) -> None:
     conn.execute("UPDATE depth_shift_tables SET is_active = FALSE WHERE table_id = ?", [table_id])
 
 
-def _shift_one_curve(conn, curve_id: str, anchors: List[tuple], new_curve_name: Optional[str] = None, dataset_id: Optional[str] = None, preserve_sampling: bool = True, in_place: bool = False, inverse: bool = False) -> dict:
+def _shift_one_curve(conn, curve_id: str, anchors: List[tuple], new_curve_name: Optional[str] = None, dataset_id: Optional[str] = None, preserve_sampling: bool = True, in_place: bool = False, inverse: bool = False, preserve_curve_name: bool = False) -> dict:
     series = load_curve_series(conn, curve_id)
     depths = np.asarray(series["depths"], dtype=float)
     values = np.asarray(series["values"], dtype=float)
@@ -194,7 +194,12 @@ def _shift_one_curve(conn, curve_id: str, anchors: List[tuple], new_curve_name: 
     if dataset_id is None:
         dataset_id = orig_dataset_id
     # create curve
-    curve_name = new_curve_name or (series["curve_name"] + "_shifted")
+    if new_curve_name:
+        curve_name = new_curve_name
+    elif preserve_curve_name:
+        curve_name = series["curve_name"]
+    else:
+        curve_name = series["curve_name"] + "_shifted"
     # unique name
     existing = conn.execute(
         "SELECT curve_name FROM curves WHERE dataset_id = ? AND is_active = TRUE", [dataset_id]
@@ -279,7 +284,7 @@ def apply_shift_table(conn, table_id: str, target_dataset_id: str,
     created = []
     all_depths = []
     for (cid,) in curve_rows:
-        res = _shift_one_curve(conn, cid, pairs, dataset_id=new_dataset_id if create_new_dataset else None, preserve_sampling=preserve_sampling, in_place=not create_new_dataset, inverse=True)
+        res = _shift_one_curve(conn, cid, pairs, dataset_id=new_dataset_id if create_new_dataset else None, preserve_sampling=preserve_sampling, in_place=not create_new_dataset, inverse=True, preserve_curve_name=create_new_dataset)
         created.append(res)
         # track depth range
         s = load_curve_series(conn, res["curve_id"])
