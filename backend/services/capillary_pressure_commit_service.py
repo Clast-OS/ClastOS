@@ -94,7 +94,7 @@ def commit_capillary_file(
         )
         resolved_name = _well_name_from_metadata(parsed) or fallback_name
         existing = conn.execute(
-            "SELECT well_id FROM wells WHERE project_id = ? AND lower(well_name) = lower(?)",
+            "SELECT well_id FROM wells WHERE project_id = ? AND lower(well_name) = lower(?) AND is_active = TRUE",
             [project_id, resolved_name],
         ).fetchone()
         if existing:

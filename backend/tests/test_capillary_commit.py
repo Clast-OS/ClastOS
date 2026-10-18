@@ -158,3 +158,26 @@ def test_delete_dataset_removes_derived_curves(db):
     assert conn.execute("SELECT COUNT(*) FROM curve_data").fetchone()[0] == 0
     # the well itself survives
     assert conn.execute("SELECT COUNT(*) FROM wells").fetchone()[0] == 1
+
+
+@needs_examples
+def test_commit_after_well_deleted_creates_new_active_well(db):
+    from database.project_entities import soft_delete_well
+
+    conn, pid = db
+    first = commit_capillary_file(
+        conn, _path("centrifuge/centrifuge_example.csv"), None, None,
+        "centrifuge_example.csv", pid,
+    )
+    assert first["well_created"] is True
+    soft_delete_well(conn, first["well_id"])
+
+    second = commit_capillary_file(
+        conn, _path("centrifuge/centrifuge_example.csv"), None, None,
+        "centrifuge_example.csv", pid,
+    )
+    # must not reuse (and thus stay hidden behind) the soft-deleted well
+    assert second["well_created"] is True
+    assert second["well_id"] != first["well_id"]
+    assert conn.execute("SELECT well_id FROM wells WHERE is_active = TRUE").fetchall() == [(second["well_id"],)]
+    assert conn.execute("SELECT COUNT(*) FROM wells WHERE is_active = FALSE").fetchone()[0] == 1
