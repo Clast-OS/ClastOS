@@ -44,26 +44,26 @@ export function useProjectOpener(onProjectCreated: () => void) {
             onProjectCreated();
             return;
         }
-        const error = await res.json();
-        const detail: string = error.detail ?? '';
-        const isRecoverable =
-            detail.includes('WAL recovery failed') ||
-            detail.includes('locked by another process') ||
-            detail.includes('Could not set lock');
-        if (isRecoverable && !forceOpen) {
-            const confirmed = window.confirm(
-                'This project could not be opened — it may not have closed cleanly ' +
-                'or is locked by a previous session.\n\n' +
-                'Any unsaved changes from the last session may be lost.\n\n' +
-                'Attempt recovery and open the project anyway?'
-            );
+        const error = await res.json().catch(() => ({}));
+        const detail: string = typeof error?.detail === 'string'
+            ? error.detail
+            : 'The project could not be opened.';
+        const locked = res.status === 409;
+        const needsRecovery = detail.includes('write-ahead log');
+        if ((locked || needsRecovery) && !forceOpen) {
+            const confirmed = window.confirm(locked
+                ? 'This project is already open in another ClastOS session.\n\n' +
+                  'Force-close that session and open the project here? ' +
+                  'Any work in progress in the other session will be lost.'
+                : 'This project did not close cleanly and needs to be recovered ' +
+                  'from its last checkpoint.\n\n' +
+                  'Recover the project and open it anyway?');
             if (confirmed) {
                 await doOpenProject(path, true);
-                return;
             }
-        } else {
-            alert(`Failed to open project: ${detail}`);
+            return;
         }
+        window.alert(locked || needsRecovery ? detail : `Failed to open project: ${detail}`);
     }, [setActiveProject, onProjectCreated]);
 
     const handleOpenProject = useCallback(async (path: string) => {

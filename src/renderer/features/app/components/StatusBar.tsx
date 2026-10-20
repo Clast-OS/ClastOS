@@ -8,10 +8,22 @@ interface StatusBarProps {
     isWelcome?: boolean;
 }
 
+function containingFolder(location: string): string | null {
+    const trimmed = location.replace(/[\\/]+$/, '');
+    const cut = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+    return cut > 0 ? trimmed.slice(0, cut) : null;
+}
+
 const StatusBar: React.FC<StatusBarProps> = ({ isWelcome }) => {
     const { user, isLoading } = useAuthStore(useShallow((s) => ({ user: s.user, isLoading: s.isLoading })));
     const { currentProject, wells } = useProjectStore(useShallow((s) => ({ currentProject: s.currentProject, wells: s.wells })));
     const cursorDepth = useAppStore((s) => s.cursorDepth);
+    // Two projects can share a name in different folders, so the containing
+    // folder is shown next to the name to keep the open one unambiguous.
+    // Both separators are handled because the project path comes from the OS.
+    const projectFolder = currentProject?.location
+        ? containingFolder(currentProject.location)
+        : null;
 
     return (
         <div className="h-[28px] bg-base border-t border-elevated flex items-center justify-between px-3 text-[11px] text-text-muted font-jetbrains select-none z-50">
@@ -27,6 +39,14 @@ const StatusBar: React.FC<StatusBarProps> = ({ isWelcome }) => {
                         <span className="text-text-primary font-bold uppercase tracking-tight">
                             {currentProject.project_name}
                         </span>
+                        {projectFolder && (
+                            <span
+                                className="font-inter text-text-muted opacity-70 truncate max-w-[320px]"
+                                title={currentProject.location}
+                            >
+                                {projectFolder}
+                            </span>
+                        )}
                     </div>
                 )}
             </div>

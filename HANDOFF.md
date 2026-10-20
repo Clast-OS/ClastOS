@@ -1,3 +1,37 @@
+Last agent: DeepSeek V4.1 Flash Free
+
+Completed:
+- Finished the in-progress Optimized-DTW work in Depth Alignment:
+  - [src/renderer/features/depth-align/optimizeDtw.ts](/Users/evaristo_ariza/ClastOS/src/renderer/features/depth-align/optimizeDtw.ts) sweeps the DTW parameter grid per interval, seeds matching with a cross-correlation `shiftBias`, scores candidates against the warped reference, merges monotonic anchors, and compares the result with the current AUTO-DTW settings
+  - [src/renderer/features/depth-align/DepthAlignPlot.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/depth-align/DepthAlignPlot.tsx) adds the one-click Optimized-DTW action and now also disables AUTO-DTW while an optimization is running
+  - [src/renderer/features/depth-align/DepthAlignProperties.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/depth-align/DepthAlignProperties.tsx) adds the Optimized-DTW settings tab (`dtwOptimize` on the plot config) and no longer lists tie-point data — ties stay on the canvas
+  - [src/renderer/features/depth-align/dtw.js](/Users/evaristo_ariza/ClastOS/src/renderer/features/depth-align/dtw.js) accepts the signed `shiftBias` in the match cost without changing the default AUTO-DTW path
+  - tests: `optimizeDtw.test.ts`, `DepthAlignPlot.optimize.test.tsx` (including the AUTO-DTW busy lock), `DepthAlignProperties.test.tsx` (tie points stay off the properties panel; Optimized-DTW tab naming), plus the existing depth-align suite
+- Finished the project-open recovery work:
+  - [backend/database/project_db_connect.py](/Users/evaristo_ariza/ClastOS/backend/database/project_db_connect.py) now classifies DuckDB lock conflicts and WAL replay failures from the DuckDB message itself, never from the presence of a `.wal` file; forced recovery confirms the holder still owns the file, stops it (SIGTERM then SIGKILL only if wedged), and quarantines an unreplayable WAL as `*.wal.corrupt-<ts>` instead of deleting it
+  - [backend/api/errors.py](/Users/evaristo_ariza/ClastOS/backend/api/errors.py) + [backend/api/projects.py](/Users/evaristo_ariza/ClastOS/backend/api/projects.py) return a plain-English `409` for a locked project and an actionable `500` detail for an unrecoverable WAL
+  - [src/renderer/views/useProjectOpener.ts](/Users/evaristo_ariza/ClastOS/src/renderer/views/useProjectOpener.ts) offers force-close or recovery instead of the old destructive "remove the WAL" messaging
+  - [src/renderer/features/app/components/StatusBar.tsx](/Users/evaristo_ariza/ClastOS/src/renderer/features/app/components/StatusBar.tsx) shows the containing folder next to the project name so same-named projects in different folders are unambiguous
+  - tests: `backend/tests/test_project_db_lock_recovery.py`, `backend/tests/test_project_open_failures.py`, `src/renderer/views/useProjectOpener.test.tsx`, `src/renderer/features/app/components/StatusBar.test.tsx`
+- Updated [docs/CODEMAP.md](/Users/evaristo_ariza/ClastOS/docs/CODEMAP.md) for the typed project-open errors, forced-recovery behavior, and Optimized-DTW, and regenerated [docs/TESTS.md](/Users/evaristo_ariza/ClastOS/docs/TESTS.md) / [docs/codemap/api-routes.md](/Users/evaristo_ariza/ClastOS/docs/codemap/api-routes.md)
+
+Next:
+- Live-test Optimized-DTW on a real reference/target pair: confirm the applied ties beat AUTO-DTW visually, and check the per-interval sweep stays responsive on a long curve (it yields to the UI once per interval)
+- Live-test the locked-project flow with two app instances: confirm the 409 prompt, force-close, and that the holder's WAL is replayed; then test an unreplayable WAL and confirm it is quarantined rather than deleted
+- Decide whether to commit this slice; the worktree still contains unrelated untracked files outside it
+
+Warnings:
+- Full verification for this session:
+  - `npm run test:frontend` passes (`220 files, 792 tests`)
+  - `npm run test:backend` passes (`909 passed, 2 skipped`)
+  - `npm run typecheck` passes
+  - `npm run lint` passes
+  - `npm run docs:check` and `npm run docs:verify` pass
+- Optimized-DTW is renderer-side and reuses the untyped `dtw.js` through `dtwBridge.ts`; the `shiftBias` default of 0 preserves the previous AUTO-DTW behavior (covered by the existing depth-align tests)
+- Forced recovery terminates the other process that holds the project file after the user confirms; `_process_holds_file` uses `lsof` and falls back to trusting DuckDB's PID report when `lsof` is unavailable
+- Backend warnings are unchanged from earlier sessions: FastAPI `on_event` deprecations, Pydantic `dict()` deprecation in [backend/api/workflow_scope_oracle.py](/Users/evaristo_ariza/ClastOS/backend/api/workflow_scope_oracle.py), PWLS background-thread warning, and PydanticAI `OpenAIModel` deprecation
+- Keep staging narrow: `.kilocode/`, `dist/`, and other untracked paths are unrelated
+
 Last agent: Codex
 
 Completed:

@@ -91,7 +91,7 @@ Generated from `backend/api/registry.py` (`ROUTERS`). **161 routes across 6 modu
 | `POST` | `/projects/open` | `backend/api/projects.py:53` |
 | `POST` | `/projects/close` | `backend/api/projects.py:78` |
 | `GET` | `/projects/metadata` | `backend/api/projects.py:86` |
-| `GET` | `/projects/wells` | `backend/api/projects.py:91` |
+| `GET` | `/projects/wells` | `backend/api/projects.py:96` |
 | `PATCH` | `/projects/wells/{well_id}/rename` | `backend/api/project_items.py:21` |
 | `PATCH` | `/projects/datasets/{dataset_id}/rename` | `backend/api/project_items.py:44` |
 | `PATCH` | `/projects/curves/{curve_id}/rename` | `backend/api/project_items.py:67` |

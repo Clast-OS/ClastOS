@@ -7,7 +7,7 @@
  * points via `POST /depth-align/save`, so preview and output stay identical.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { ArrowRight, Check, Hand, Maximize2, MousePointer2, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowRight, Check, Hand, Maximize2, MousePointer2, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react'
 import { fetchBackendJson } from '../../lib/backendClient'
 import { SaveShiftTableDialog } from './SaveShiftTableDialog'
 import { usePlotInstance } from '../../hooks/usePlotInstance'
@@ -23,11 +23,12 @@ import { runDepthAlignReview } from './reviewApi'
 import { createAnchorId, deriveAnchorTrendDelta, ensureUniqueAnchorIds, fitViewport, insertAnchorSorted, sumAbsShift, type DepthViewport } from './alignGeometry'
 import { useElementSize } from './useElementSize'
 import { warpTargetToReference, extendWarpedDepths } from './warp'
-import { runAutoDTW } from './dtwBridge'
-import type { CurveSeries, DepthAlignAnchor, DepthAlignConfig, DepthAlignCurveRef, DepthAlignSaveResponse } from './types'
-import { DEFAULT_DTW_SETTINGS, DEFAULT_PREVIEW_POINTS } from './types'
+import { runAutoDTW, runOptimizedDTW, type OptimizeDtwResult } from './dtwBridge'
+import type { CurveSeries, DepthAlignAnchor, DepthAlignConfig, DepthAlignCurveRef, DepthAlignDtwOptimizeSettings, DepthAlignDtwSettings, DepthAlignSaveResponse } from './types'
+import { DEFAULT_DTW_OPTIMIZE_SETTINGS, DEFAULT_DTW_SETTINGS, DEFAULT_PREVIEW_POINTS } from './types'
 
 type SaveState = { status: 'idle' | 'saving' | 'saved' | 'error'; message: string }
+type OptimizeState = { busy: boolean; result: OptimizeDtwResult | null; message: string | null; error: string | null }
 
 export default function DepthAlignPlot(props: PlotComponentProps) {
   const { config, onConfigChange } = props
@@ -51,6 +52,7 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
   const [dropSlot, setDropSlot] = useState<'reference' | 'target' | null>(null)
   const [dropMessage, setDropMessage] = useState<string | null>(null)
   const [dtwBusy, setDtwBusy] = useState(false)
+  const [optimize, setOptimize] = useState<OptimizeState>({ busy: false, result: null, message: null, error: null })
   const [reviewBusy, setReviewBusy] = useState(false)
   const [reviewUndoAnchors, setReviewUndoAnchors] = useState<DepthAlignAnchor[] | null>(null)
   const [saveShiftOpen, setSaveShiftOpen] = useState(false)
@@ -421,7 +423,7 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
          {toolButton('add', 'Add tie point', Plus)}
          <button
            type="button"
-           disabled={!referenceSeries || !targetSeries || dtwBusy}
+           disabled={!referenceSeries || !targetSeries || dtwBusy || optimize.busy}
            onClick={() => {
              if (!referenceSeries || !targetSeries) return
              setDtwBusy(true)
@@ -445,6 +447,41 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
          >
            <Sparkles size={12} />{dtwBusy ? 'Running DTW...' : 'AUTO-DTW'}
          </button>
+         <button
+           type="button"
+           disabled={!referenceSeries || !targetSeries || optimize.busy || dtwBusy}
+           title="One-click alternative to AUTO-DTW: searches the best DTW parameters per interval and applies the result, scored against the original AUTO-DTW output."
+           onClick={() => {
+             if (!referenceSeries || !targetSeries) return
+             setOptimize({ busy: true, result: null, message: null, error: null })
+             window.setTimeout(async () => {
+               try {
+                 const result = await runOptimizedDTW(referenceSeries, targetSeries, {
+                   optimize: { ...DEFAULT_DTW_OPTIMIZE_SETTINGS, ...(activeConfig.dtwOptimize ?? {}) } as DepthAlignDtwOptimizeSettings,
+                   baseline: { ...DEFAULT_DTW_SETTINGS, ...(activeConfig.dtw ?? {}) } as DepthAlignDtwSettings,
+                 })
+                 const newAnchors = result.anchors
+                   .map((tie) => ({ id: createAnchorId(), refDepth: tie.refDepth, tgtDepth: tie.tgtDepth }))
+                   .sort((a, b) => a.refDepth - b.refDepth)
+                 commitAnchors(newAnchors)
+                 setSelectedAnchorId(null)
+                 setPending(null)
+                 setTool('select')
+                 setOptimize({
+                   busy: false,
+                   result,
+                   message: `Optimized-DTW applied ${newAnchors.length} tie point(s) across ${result.intervals.length} interval(s), tuned per interval · score ${result.baselineScore.toFixed(2)} → ${result.optimizedScore.toFixed(2)} vs original AUTO-DTW.`,
+                   error: null,
+                 })
+               } catch (error) {
+                 setOptimize({ busy: false, result: null, message: null, error: errorMessage(error) })
+               }
+             }, 0)
+           }}
+           className="flex items-center gap-1 rounded-[6px] border px-2 py-1 text-[11px] border-borderColor text-text-secondary hover:text-text-primary disabled:opacity-50"
+         >
+           <Wand2 size={12} />{optimize.busy ? 'Optimizing…' : 'Optimized-DTW'}
+         </button>
         <button
           type="button"
           disabled={!referenceSeries || !targetSeries || anchors.length === 0}
@@ -456,7 +493,7 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
         </button>
         <button
           type="button"
-          disabled={!referenceSeries || !targetSeries || anchors.length === 0 || reviewBusy || dtwBusy}
+          disabled={!referenceSeries || !targetSeries || anchors.length === 0 || reviewBusy || dtwBusy || optimize.busy}
           title="Run the numeric (+optional VLM) anchor review and show suggestions as ghost anchors."
           onClick={() => {
             if (!reference || !target || !referenceSeries || !targetSeries) return
@@ -537,6 +574,8 @@ export default function DepthAlignPlot(props: PlotComponentProps) {
         {dropMessage && <span className="text-[11px] text-[#F59E0B]">{dropMessage}</span>}
         {saveState.status === 'error' && <span className="text-[11px] text-red-400">{saveState.message}</span>}
         {saveState.status === 'saved' && <span className="text-[11px] text-[#22C55E]">{saveState.message}</span>}
+        {optimize.error && <span className="text-[11px] text-red-400">{optimize.error}</span>}
+        {optimize.message && <span className="text-[11px] text-text-secondary">{optimize.message}</span>}
       </div>
 
       <div

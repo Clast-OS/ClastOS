@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — do not edit by hand. Run:
      node scripts/generate-test-index.mjs -->
 
-**391 test files, ~1650 test cases across 23 areas.**
+**401 test files, ~1706 test cases across 25 areas.**
 
 Test counts are regex-derived and approximate; treat them as a size hint,
 not a coverage claim.
@@ -21,25 +21,27 @@ npm run test:full          # both stacks
 
 | Area | Files | Cases |
 | --- | --- | --- |
-| `backend/tests` | 178 | 891 |
+| `backend/tests` | 181 | 918 |
 | `features/workflow` | 58 | 226 |
 | `features/canvas-engine` | 17 | 80 |
+| `features/depth-align` | 7 | 77 |
 | `features/agent` | 28 | 72 |
-| `features/depth-align` | 4 | 65 |
 | `features/canvas-1.0` | 9 | 64 |
 | `features/crossplot` | 20 | 41 |
 | `features/user-nodes` | 13 | 36 |
 | `renderer/stores` | 8 | 36 |
 | `features/canvas` | 12 | 27 |
-| `renderer/views` | 8 | 22 |
+| `renderer/views` | 9 | 27 |
+| `features/project-browser` | 10 | 19 |
 | `features/inventory-intent` | 2 | 17 |
-| `features/project-browser` | 9 | 15 |
 | `features/histogram` | 6 | 14 |
 | `renderer/components` | 6 | 11 |
 | `main` | 2 | 8 |
 | `renderer/shared` | 2 | 7 |
 | `features/data-coverage` | 2 | 6 |
+| `features/capillary-pressure` | 1 | 5 |
 | `renderer/lib` | 2 | 5 |
+| `features/app` | 1 | 3 |
 | `renderer/hooks` | 2 | 3 |
 | `renderer/plots` | 1 | 2 |
 | `features/wellCanvas` | 1 | 1 |
@@ -76,6 +78,8 @@ npm run test:full          # both stacks
 - `backend/tests/test_calculate_vshale_batch_concurrency.py` — 1
 - `backend/tests/test_canvases_api_crud.py` — 1
 - `backend/tests/test_canvases_api_sanitization.py` — 4
+- `backend/tests/test_capillary_commit.py` — 9
+- `backend/tests/test_capillary_parser.py` — 8
 - `backend/tests/test_catalog_table_migrations.py` — 2
 - `backend/tests/test_chat_loop.py` — 2
 - `backend/tests/test_commit_log.py` — 2
@@ -159,9 +163,10 @@ npm run test:full          # both stacks
 - `backend/tests/test_prediction_regressor_algorithms.py` — 29
 - `backend/tests/test_proactive.py` — 9
 - `backend/tests/test_project_creation.py` — 3
+- `backend/tests/test_project_db_lock_recovery.py` — 8
 - `backend/tests/test_project_entity_deletes.py` — 4
 - `backend/tests/test_project_entity_file_delete.py` — 1
-- `backend/tests/test_project_open_failures.py` — 2
+- `backend/tests/test_project_open_failures.py` — 4
 - `backend/tests/test_project_open_legacy_schema.py` — 1
 - `backend/tests/test_project_open_no_pwls_sync.py` — 3
 - `backend/tests/test_project_trash.py` — 5
@@ -307,6 +312,16 @@ npm run test:full          # both stacks
 - `src/renderer/features/canvas-engine/wellTrackLayout.test.ts` — 6
 - `src/renderer/features/canvas-engine/ZoneCreationSection.test.tsx` — 2
 
+## features/depth-align
+
+- `src/renderer/features/depth-align/alignGeometry.test.ts` — 24
+- `src/renderer/features/depth-align/DepthAlignPlot.optimize.test.tsx` — 3
+- `src/renderer/features/depth-align/DepthAlignPlot.test.tsx` — 13
+- `src/renderer/features/depth-align/DepthAlignProperties.test.tsx` — 2
+- `src/renderer/features/depth-align/optimizeDtw.test.ts` — 7
+- `src/renderer/features/depth-align/useElementSize.test.tsx` — 4
+- `src/renderer/features/depth-align/warp.test.ts` — 24
+
 ## features/agent
 
 - `src/renderer/features/agent/agentProjectRefresh.test.ts` — 5
@@ -337,13 +352,6 @@ npm run test:full          # both stacks
 - `src/renderer/features/agent/sendAgentMessage.test.ts` — 5
 - `src/renderer/features/agent/syncZoneDatasetToCanvas.test.ts` — 1
 - `src/renderer/features/agent/toolUiAction.test.ts` — 2
-
-## features/depth-align
-
-- `src/renderer/features/depth-align/alignGeometry.test.ts` — 24
-- `src/renderer/features/depth-align/DepthAlignPlot.test.tsx` — 13
-- `src/renderer/features/depth-align/useElementSize.test.tsx` — 4
-- `src/renderer/features/depth-align/warp.test.ts` — 24
 
 ## features/canvas-1.0
 
@@ -428,19 +436,16 @@ npm run test:full          # both stacks
 - `src/renderer/views/CanvasContextMenu.test.tsx` — 1
 - `src/renderer/views/CanvasViewport.test.tsx` — 1
 - `src/renderer/views/useCanvasZones.test.tsx` — 4
+- `src/renderer/views/useProjectOpener.test.tsx` — 5
 - `src/renderer/views/useVisibleZoneFinalizer.test.tsx` — 2
 - `src/renderer/views/useWellCanvasTabSelection.test.tsx` — 3
 - `src/renderer/views/WellCanvasView.test.tsx` — 1
 - `src/renderer/views/WorkflowView.test.tsx` — 1
 
-## features/inventory-intent
-
-- `src/renderer/features/inventory-intent/api.test.ts` — 4
-- `src/renderer/features/inventory-intent/IntentTabPanel.test.tsx` — 13
-
 ## features/project-browser
 
 - `src/renderer/features/project-browser/__tests__/dragStart.test.tsx` — 3
+- `src/renderer/features/project-browser/components/CapillaryPressureNode.test.tsx` — 4
 - `src/renderer/features/project-browser/components/CoverageNode.test.tsx` — 3
 - `src/renderer/features/project-browser/components/DatasetNode.test.tsx` — 1
 - `src/renderer/features/project-browser/components/ProjectContextMenu.test.tsx` — 2
@@ -449,6 +454,11 @@ npm run test:full          # both stacks
 - `src/renderer/features/project-browser/components/TrashSection.test.tsx` — 1
 - `src/renderer/features/project-browser/hooks/useProjectBrowserDeleteActions.test.tsx` — 2
 - `src/renderer/features/project-browser/hooks/useProjectBrowserEffects.test.tsx` — 1
+
+## features/inventory-intent
+
+- `src/renderer/features/inventory-intent/api.test.ts` — 4
+- `src/renderer/features/inventory-intent/IntentTabPanel.test.tsx` — 13
 
 ## features/histogram
 
@@ -483,10 +493,18 @@ npm run test:full          # both stacks
 - `src/renderer/features/data-coverage/DataCoveragePlot.test.tsx` — 4
 - `src/renderer/features/data-coverage/DataCoverageProperties.test.tsx` — 2
 
+## features/capillary-pressure
+
+- `src/renderer/features/capillary-pressure/CapillaryPressurePlot.test.tsx` — 5
+
 ## renderer/lib
 
 - `src/renderer/lib/fetchBackend.test.ts` — 1
 - `src/renderer/lib/useClastOSEvents.test.ts` — 4
+
+## features/app
+
+- `src/renderer/features/app/components/StatusBar.test.tsx` — 3
 
 ## renderer/hooks
 

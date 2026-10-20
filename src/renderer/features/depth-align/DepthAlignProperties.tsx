@@ -1,12 +1,15 @@
 /**
  * Properties panel for the Depth Alignment view: the curve pair summary, the
- * tie-point list, the DTW settings, and the save destination.
+ * DTW settings, the Optimized-DTW search settings, and the save destination.
+ * Tie points stay on the canvas and are deliberately not listed here; the
+ * Optimized-DTW tab mirrors the DTW tab one-to-one.
  */
-import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { DEFAULT_DTW_SETTINGS, DEFAULT_OUTPUT_DATASET } from './types'
-import type { DepthAlignConfig, DepthAlignDtwSettings, DepthAlignCurveRef } from './types'
+import { DEFAULT_DTW_SETTINGS, DEFAULT_DTW_OPTIMIZE_SETTINGS, DEFAULT_OUTPUT_DATASET } from './types'
+import type { DepthAlignConfig, DepthAlignDtwSettings, DepthAlignDtwOptimizeSettings, DepthAlignCurveRef } from './types'
 import type { PlotPropertiesProps } from '../types'
+
+type Tab = 'alignment' | 'dtw' | 'optimize'
 
 function curveSummary(label: string, curve: DepthAlignCurveRef | null | undefined) {
   return (
@@ -25,16 +28,35 @@ function curveSummary(label: string, curve: DepthAlignCurveRef | null | undefine
 }
 
 export default function DepthAlignProperties({ config, onConfigChange }: PlotPropertiesProps) {
-  const [tab, setTab] = useState<'alignment' | 'dtw'>('alignment')
+  const [tab, setTab] = useState<Tab>('alignment')
   const activeConfig = config as DepthAlignConfig
-  const anchors = activeConfig.anchors ?? []
   const dtwSettings = { ...DEFAULT_DTW_SETTINGS, ...(activeConfig.dtw ?? {}) }
+  const optimizeSettings = { ...DEFAULT_DTW_OPTIMIZE_SETTINGS, ...(activeConfig.dtwOptimize ?? {}) }
   const targetName = activeConfig.target?.curveName ?? 'TARGET'
   const patch = (changes: Partial<DepthAlignConfig>) => onConfigChange({ ...activeConfig, ...changes })
   const patchDtw = (partial: Partial<DepthAlignDtwSettings>) => {
     patch({ dtw: { ...dtwSettings, ...partial } })
   }
-  const numberField = (label: string, key: keyof DepthAlignDtwSettings, min?: number, step?: number) => (
+  const patchOptimize = (partial: Partial<DepthAlignDtwOptimizeSettings>) => {
+    patch({ dtwOptimize: { ...optimizeSettings, ...partial } })
+  }
+  const tabButton = (value: Tab, label: string) => (
+    <button
+      type="button"
+      onClick={() => setTab(value)}
+      className={`rounded-[6px] border px-2 py-0.5 text-[10px] ${tab === value ? 'border-accentColor bg-[#252D3A]' : 'border-borderColor'}`}
+    >
+      {label}
+    </button>
+  )
+  const numberField = (
+    label: string,
+    settings: Record<string, number | undefined>,
+    onPatch: (partial: Record<string, number>) => void,
+    key: string,
+    min?: number,
+    step?: number,
+  ) => (
     <label className="block space-y-1 text-[11px] text-slate-300">
       <span>{label}</span>
       <input
@@ -42,77 +64,33 @@ export default function DepthAlignProperties({ config, onConfigChange }: PlotPro
         min={min}
         step={step}
         className="w-full rounded-[6px] border border-borderColor bg-base px-2 py-1.5 text-xs text-text-primary outline-none"
-        value={dtwSettings[key] ?? ''}
+        value={settings[key] ?? ''}
         onChange={(event) => {
           const value = Number(event.target.value)
-          if (Number.isFinite(value)) patchDtw({ [key]: value } as Partial<DepthAlignDtwSettings>)
+          if (Number.isFinite(value)) onPatch({ [key]: value })
         }}
       />
     </label>
   )
+  const dtwField = (label: string, key: keyof DepthAlignDtwSettings, min?: number, step?: number) =>
+    numberField(label, dtwSettings, (partial) => patchDtw(partial as Partial<DepthAlignDtwSettings>), key, min, step)
+  const optimizeField = (label: string, key: keyof DepthAlignDtwOptimizeSettings, min?: number, step?: number) =>
+    numberField(label, optimizeSettings, (partial) => patchOptimize(partial as Partial<DepthAlignDtwOptimizeSettings>), key, min, step)
 
   return (
     <div className="space-y-4 p-3">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <p className="text-xs uppercase tracking-widest text-slate-500">Depth Alignment</p>
-        <button
-          type="button"
-          onClick={() => setTab('alignment')}
-          className={`rounded-[6px] border px-2 py-0.5 text-[10px] ${tab === 'alignment' ? 'border-accentColor bg-[#252D3A]' : 'border-borderColor'}`}
-        >
-          Alignment
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('dtw')}
-          className={`rounded-[6px] border px-2 py-0.5 text-[10px] ${tab === 'dtw' ? 'border-accentColor bg-[#252D3A]' : 'border-borderColor'}`}
-        >
-          DTW
-        </button>
+        {tabButton('alignment', 'Alignment')}
+        {tabButton('dtw', 'DTW')}
+        {tabButton('optimize', 'Optimized-DTW')}
       </div>
 
-      {tab === 'alignment' ? (
+      {tab === 'alignment' && (
         <>
           <div className="space-y-2 rounded-[6px] border border-borderColor bg-base p-2">
             {curveSummary('Reference', activeConfig.reference)}
             {curveSummary('Target', activeConfig.target)}
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex items-center justify-between">
-              <p className="text-[10px] uppercase tracking-widest text-slate-500">Tie points ({anchors.length})</p>
-              {anchors.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => patch({ anchors: [] })}
-                  className="text-[10px] text-text-muted hover:text-text-primary"
-                >
-                  Clear all
-                </button>
-              )}
-            </div>
-            {anchors.length === 0 ? (
-              <p className="text-[11px] text-text-muted">No tie points yet.</p>
-            ) : (
-              <ul className="max-h-56 space-y-1 overflow-auto">
-                {anchors.map((anchor) => (
-                  <li key={anchor.id} className="flex items-center justify-between rounded-[6px] border border-borderColor px-2 py-1 text-[11px] text-text-secondary">
-                    <span>
-                      {anchor.refDepth.toFixed(2)} → {anchor.tgtDepth.toFixed(2)}
-                      <span className="text-text-muted"> (Δ {(anchor.tgtDepth - anchor.refDepth).toFixed(2)})</span>
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`Delete tie point ${anchor.refDepth.toFixed(2)}`}
-                      onClick={() => patch({ anchors: anchors.filter((item) => item.id !== anchor.id) })}
-                      className="text-text-muted hover:text-red-400"
-                    >
-                      <Trash2 size={11} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
 
           <div className="space-y-2">
@@ -148,18 +126,43 @@ export default function DepthAlignProperties({ config, onConfigChange }: PlotPro
             </label>
           </div>
         </>
-      ) : (
+      )}
+
+      {tab === 'dtw' && (
         <div className="space-y-2 rounded-[6px] border border-borderColor bg-base p-2">
-          {numberField('Reference prominence', 'refProminence', 0, 0.01)}
-          {numberField('Reference spacing', 'refSpacing', 1, 1)}
-          {numberField('Target prominence', 'tgtProminence', 0, 0.01)}
-          {numberField('Target spacing', 'tgtSpacing', 1, 1)}
-          {numberField('Cross-correlation window (windowSize)', 'windowSize', 1, 1)}
-          {numberField('Maximum shift (depth units)', 'maxShift', 0, 1)}
-          {numberField('Maximum stretch (ratio)', 'maxStretch', 0.5, 0.1)}
-          {numberField('Minimum match shift', 'minShift', 0, 0.1)}
+          {dtwField('Reference prominence', 'refProminence', 0, 0.01)}
+          {dtwField('Reference spacing', 'refSpacing', 1, 1)}
+          {dtwField('Target prominence', 'tgtProminence', 0, 0.01)}
+          {dtwField('Target spacing', 'tgtSpacing', 1, 1)}
+          {dtwField('Cross-correlation window (windowSize)', 'windowSize', 1, 1)}
+          {dtwField('Maximum shift (depth units)', 'maxShift', 0, 1)}
+          {dtwField('Maximum stretch (ratio)', 'maxStretch', 0.5, 0.1)}
+          {dtwField('Minimum match shift', 'minShift', 0, 0.1)}
           <p className="text-[10px] text-text-muted">
             AUTO-DTW uses these values whenever it runs. Defaults are tuned for typical GR curves.
+          </p>
+        </div>
+      )}
+
+      {tab === 'optimize' && (
+        <div className="space-y-2 rounded-[6px] border border-borderColor bg-base p-2">
+          {optimizeField('Interval depth length (0 = whole interval)', 'intervalLength', 0, 10)}
+          {optimizeField('Interval overlap (fraction)', 'intervalOverlap', 0, 0.05)}
+          {optimizeField('Prominence range min', 'prominenceMin', 0, 0.01)}
+          {optimizeField('Prominence range max', 'prominenceMax', 0, 0.01)}
+          {optimizeField('Prominence candidates', 'prominenceSteps', 1, 1)}
+          {optimizeField('Spacing range min', 'spacingMin', 1, 1)}
+          {optimizeField('Spacing range max', 'spacingMax', 1, 1)}
+          {optimizeField('Spacing candidates', 'spacingSteps', 1, 1)}
+          {optimizeField('Window range min', 'windowMin', 1, 1)}
+          {optimizeField('Window range max', 'windowMax', 1, 1)}
+          {optimizeField('Window candidates', 'windowSteps', 1, 1)}
+          {optimizeField('Max shift range min', 'maxShiftMin', 1, 1)}
+          {optimizeField('Max shift range max', 'maxShiftMax', 1, 1)}
+          {optimizeField('Max shift candidates', 'maxShiftSteps', 1, 1)}
+          {optimizeField('Maximum stretch merged anchors', 'maxStretch', 0.5, 0.1)}
+          <p className="text-[10px] text-text-muted">
+            Optimized-DTW sweeps these ranges per interval and keeps the parameter set with the best depth alignment — no manual tuning needed before Review anchors. Prominence and spacing search applies to both curves.
           </p>
         </div>
       )}

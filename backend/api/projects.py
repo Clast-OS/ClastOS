@@ -1,4 +1,4 @@
-from api.errors import server_error
+from api.errors import project_database_error, server_error
 from fastapi import APIRouter, HTTPException
 import logging
 from database.project_service import (
@@ -72,7 +72,7 @@ async def open_proj(req: ProjectOpenRequest) -> Dict[str, Any]:
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Project not found")
     except Exception as e:
-        raise server_error(e) from e
+        raise project_database_error(e) from e
 
 
 @router.post("/close")
@@ -85,7 +85,12 @@ async def close_proj() -> Dict[str, Any]:
 
 @router.get("/metadata")
 async def get_meta(path: str) -> Dict[str, Any]:
-    return get_project_metadata(path)
+    try:
+        return get_project_metadata(path)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Project not found")
+    except Exception as e:
+        raise project_database_error(e) from e
 
 
 @router.get("/wells")

@@ -195,7 +195,7 @@ function findLocalExtrema(signal, minProminence, minDistance, originalSignal) {
 /**
  * Feature matching using DTW
  */
-export function matchFeaturesDTW(refFeatures, tgtFeatures, refSignal, tgtSignal, maxShift = 150, windowSize = 10) {
+export function matchFeaturesDTW(refFeatures, tgtFeatures, refSignal, tgtSignal, maxShift = 150, windowSize = 10, shiftBias = 0) {
     const n_ref = refFeatures.length;
     const n_tgt = tgtFeatures.length;
     if (n_ref === 0 || n_tgt === 0) return [];
@@ -221,7 +221,7 @@ export function matchFeaturesDTW(refFeatures, tgtFeatures, refSignal, tgtSignal,
                     : Math.abs(tf.idx - rf.idx);
 
                 if (shift <= maxShift) {
-                    const mCost = computeMatchCost(rf, tf, refSignal, tgtSignal, windowSize);
+                    const mCost = computeMatchCost(rf, tf, refSignal, tgtSignal, windowSize, shiftBias);
                     const total = cost[i - 1][j - 1] + mCost;
                     if (total < cost[i][j]) {
                         cost[i][j] = total;
@@ -369,7 +369,7 @@ export function filterMatches(matches, refData, tgtData, maxStretch = 2.0, refSp
     return final;
 }
 
-function computeMatchCost(rf, tf, rs, ts, window) {
+function computeMatchCost(rf, tf, rs, ts, window, shiftBias = 0) {
     const typePenalty = rf.type !== tf.type ? 2.0 : 0.0;
     const valDiff = Math.abs(rf.value - tf.value);
 
@@ -409,11 +409,19 @@ function computeMatchCost(rf, tf, rs, ts, window) {
     const shapePenalty = (1.0 - correlation) * 2.0;
 
     // 2. DEPTH SHIFT PENALTY
-    const shift = (rf.depth !== undefined && tf.depth !== undefined)
-        ? Math.abs(rf.depth - tf.depth)
-        : Math.abs(rf.idx - tf.idx);
+    // Penalizes the deviation of a pair's shift from `shiftBias` — the
+    // anticipated (e.g. globally cross-correlated) depth shift. With the
+    // default bias of 0 this is the original absolute-shift penalty; a
+    // non-zero bias stops quasi-repetitive intervals from tie-locking onto
+    // the one-period alias just because it has the smaller |shift|.
+    // Convention: signedShift counts target depth minus reference depth,
+    // i.e. a positive pen means the feature sits deeper in the target — the
+    // same convention as the `shiftBias` parameter of matchFeaturesDTW.
+    const signedShift = (rf.depth !== undefined && tf.depth !== undefined)
+        ? (tf.depth - rf.depth)
+        : (tf.idx - rf.idx);
 
-    const distPenalty = shift * 0.1;
+    const distPenalty = Math.abs(signedShift - shiftBias) * 0.1;
 
     return typePenalty + (valDiff * 0.5) + (shapePenalty * 1.5) + distPenalty;
 }
