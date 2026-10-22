@@ -20,6 +20,7 @@ from .curve_data import (
     create_text_curve_data_table,
     create_depth_gaps_table,
 )
+from .tables_waveforms import create_waveform_channels_table
 from .deviation_surveys import (
     create_deviation_surveys_table,
     create_deviation_survey_data_table,
@@ -67,6 +68,7 @@ __all__ = [
     "create_curve_data_table",
     "create_text_curve_data_table",
     "create_depth_gaps_table",
+    "create_waveform_channels_table",
     "create_deviation_surveys_table",
     "create_deviation_survey_data_table",
     "create_formation_tops_table",

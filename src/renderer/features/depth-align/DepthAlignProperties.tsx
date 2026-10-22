@@ -139,7 +139,7 @@ export default function DepthAlignProperties({ config, onConfigChange }: PlotPro
           {dtwField('Maximum stretch (ratio)', 'maxStretch', 0.5, 0.1)}
           {dtwField('Minimum match shift', 'minShift', 0, 0.1)}
           <p className="text-[10px] text-text-muted">
-            AUTO-DTW uses these values whenever it runs. Defaults are tuned for typical GR curves.
+            AUTO-DTW uses these values whenever it runs. Prominence is z-normalized; spacing and minimum match shift are depth units (converted to samples from each curve's sampling step). Defaults are tuned for typical GR curves.
           </p>
         </div>
       )}
@@ -162,7 +162,7 @@ export default function DepthAlignProperties({ config, onConfigChange }: PlotPro
           {optimizeField('Max shift candidates', 'maxShiftSteps', 1, 1)}
           {optimizeField('Maximum stretch merged anchors', 'maxStretch', 0.5, 0.1)}
           <p className="text-[10px] text-text-muted">
-            Optimized-DTW sweeps these ranges per interval and keeps the parameter set with the best depth alignment — no manual tuning needed before Review anchors. Prominence and spacing search applies to both curves.
+            Optimized-DTW sweeps these ranges per interval and keeps the parameter set with the best depth alignment — no manual tuning needed before Review anchors. Prominence and spacing (depth units) search applies to both curves.
           </p>
         </div>
       )}

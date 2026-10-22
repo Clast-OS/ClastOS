@@ -6,10 +6,15 @@ from database.connection import get_db
 
 def get_file_path(project_path: str, identifier: str) -> str:
     conn = get_db.get_connection()
-    record = conn.execute("SELECT file_path FROM vault_files WHERE file_id = ? OR file_path = ?", [identifier, identifier]).fetchone()
-    if not record:
+    # fetchall() closes the result stream. fetchone() on this connection can
+    # leave it open and stall writes on another connection to the same file.
+    rows = conn.execute(
+        "SELECT file_path FROM vault_files WHERE file_id = ? OR file_path = ?",
+        [identifier, identifier],
+    ).fetchall()
+    if not rows:
         raise ValueError(f"File identifier {identifier} not found in vault_files")
-    abs_path = os.path.join(project_path, record[0])
+    abs_path = os.path.join(project_path, rows[0][0])
     if not os.path.exists(abs_path):
         raise FileNotFoundError(f"Vault file missing at: {abs_path}")
     return abs_path

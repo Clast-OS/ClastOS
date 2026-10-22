@@ -133,7 +133,7 @@ class AnalyzeDlisInput(BaseModel):
 class CommitLogInput(BaseModel):
     vault_file_path: str
     file_name: str
-    logical_file_index: int = 0
+    logical_file_index: int | None = None
     frame_name: str | None = None
 
 

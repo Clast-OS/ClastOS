@@ -40,7 +40,8 @@ async def analyze_dlis(_ctx: RunContext[AgentDeps], params: AnalyzeDlisInput) ->
     Reads metadata plus one index array per frame — no channel bulk data —
     so multi-MB files describe in milliseconds. Suggests the default frame;
     follow with ``resolve_columns`` and ``commit_import`` (approval-gated),
-    or the direct ``/load/commit`` route with the chosen logical file/frame.
+    or ``commit_log``, which loads every depth-indexed frame as its own
+    frame-named dataset unless a logical file or frame narrows it.
     """
     identifier = params.vault_file_path
     file_type = _vault_file_type(identifier)

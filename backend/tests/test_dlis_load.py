@@ -1,4 +1,5 @@
 """DLIS load tests: /load/analyze, /load/commit, and the agent analyze_dlis tool."""
+import json
 import os
 import uuid
 
@@ -7,7 +8,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from database.connection import get_db
-from tests.dlis_fixture_files import write_dlis, write_two_logical_file_dlis
+from tests.dlis_fixture_files import (
+    write_dlis,
+    write_indexless_frame_dlis,
+    write_two_frame_dlis,
+    write_two_logical_file_dlis,
+    write_waveform_dlis,
+)
 
 pytest.importorskip("dliswriter")
 
@@ -103,6 +110,9 @@ def test_commit_writes_well_dataset_curves_and_data(test_project):
     body = response.json()
     assert body["status"] == "complete"
     assert body["stats"]["curves_written"] == 2
+    assert body["stats"]["datasets_created"] == 1
+    assert body["stats"]["frames_loaded"] == 1
+    assert body["datasets"][0]["frame"] == "TEST-FRAME"
 
     well = conn.execute("SELECT well_id, well_name FROM wells WHERE well_name = 'TEST-WELL'").fetchone()
     assert well is not None
@@ -111,7 +121,7 @@ def test_commit_writes_well_dataset_curves_and_data(test_project):
         [well[0]],
     ).fetchone()
     assert dataset[1] == "DLIS"
-    assert dataset[2] == "Raw DLIS"
+    assert dataset[2] == "TEST-FRAME"
     rows = conn.execute(
         "SELECT COUNT(*) FROM curve_data WHERE curve_id IN"
         " (SELECT curve_id FROM curves WHERE dataset_id = ?)",
@@ -125,6 +135,74 @@ def test_commit_writes_well_dataset_curves_and_data(test_project):
         [dataset[0]],
     ).fetchall()
     assert [row[0] for row in depths] == pytest.approx(np.arange(100.0, 105.0, 0.5).tolist())
+
+
+def test_commit_stores_waveform_channels_compactly(test_project):
+    from services import waveform_store
+
+    conn = _stage_dlis(test_project, file_name="wave.dlis", writer=write_waveform_dlis)
+    response = client.post(
+        "/load/commit",
+        json={"project_path": test_project, "vault_file_path": "wave.dlis",
+              "filename": "wave.dlis"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["stats"]["waveform_channels_written"] == 2
+    dataset = body["datasets"][0]
+    assert dataset["waveform_channels"] == ["WFA3_MONO", "FARR"]
+    assert dataset["skipped_waveform_channels"] == []
+    dataset_id = dataset["dataset_id"]
+
+    # The dataset keeps advertising its stored waveform channels.
+    advertised = json.loads(conn.execute(
+        "SELECT waveform_channels FROM datasets WHERE dataset_id = ?",
+        [dataset_id],
+    ).fetchone()[0])
+    assert advertised == ["WFA3_MONO", "FARR"]
+
+    channels = waveform_store.list_waveform_channels(conn, dataset_id)
+    assert [c["channel_name"] for c in channels] == ["FARR", "WFA3_MONO"]
+    assert channels[1]["shape"] == [8, 32]
+    assert channels[1]["depth_from"] == pytest.approx(100.0)
+    assert channels[1]["depth_to"] == pytest.approx(103.5)
+
+    wave = waveform_store.load_waveform_channel(conn, dataset_id, "WFA3_MONO")
+    assert wave["value_dtype"] == "int16"
+    assert wave["values"].dtype == np.int16
+    assert wave["values"].shape == (8, 32)
+    # The fixture's depths descend; storage must follow the depth sort.
+    expected = np.arange(7 * 32, 8 * 32, dtype=np.int16) - 1000
+    assert (wave["values"][0] == expected).all()
+    assert wave["depths"] == pytest.approx(np.arange(100.0, 104.0, 0.5).tolist())
+    assert wave["depths_original"] == pytest.approx(np.arange(100.0, 104.0, 0.5).tolist())
+
+    # Compact by construction: one int16 per sample, nothing padded.
+    stored_bytes = conn.execute(
+        "SELECT octet_length(values) FROM waveform_channels"
+        " WHERE dataset_id = ? AND channel_name = 'WFA3_MONO'",
+        [dataset_id],
+    ).fetchone()[0]
+    assert stored_bytes == 8 * 32 * 2
+
+    farr = waveform_store.load_waveform_channel(conn, dataset_id, "FARR")
+    assert farr["value_dtype"] == "float32"
+    assert farr["values"].shape == (8, 4)
+    assert farr["values"][0] == pytest.approx(np.linspace(-1.0, 1.0, 32).reshape(8, 4)[-1])
+
+    # The project tree must actually show what was stored: the inventory view
+    # reads the waveform_channels rows, not the dataset's name summary.
+    wells = client.get("/projects/wells").json()["wells"]
+    tree_dataset = next(
+        ds for w in wells for ds in w["datasets"] if ds["id"] == dataset_id
+    )
+    by_name = {
+        wf["channel_name"]: wf for wf in tree_dataset["waveform_channels"]
+    }
+    assert by_name["WFA3_MONO"]["shape"] == [8, 32]
+    assert by_name["WFA3_MONO"]["value_dtype"] == "int16"
+    assert by_name["WFA3_MONO"]["n_levels"] == 8
+    assert by_name["FARR"]["value_dtype"] == "float32"
 
 
 def test_commit_reuses_existing_well(test_project):
@@ -144,6 +222,112 @@ def test_commit_reuses_existing_well(test_project):
     assert second.json()["stats"]["wells_created"] == 0
     assert conn.execute("SELECT COUNT(*) FROM wells").fetchone()[0] == 1
     assert conn.execute("SELECT COUNT(*) FROM datasets").fetchone()[0] == 2
+
+
+def test_commit_loads_every_frame_with_original_names(test_project):
+    conn = _stage_dlis(
+        test_project, file_name="frames.dlis", writer=write_two_frame_dlis
+    )
+    response = client.post(
+        "/load/commit",
+        json={"project_path": test_project, "vault_file_path": "frames.dlis",
+              "filename": "frames.dlis"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["stats"]["frames_loaded"] == 2
+    assert body["stats"]["frames_skipped"] == 0
+    assert [item["frame"] for item in body["datasets"]] == ["FRAME-A", "FRAME-B"]
+
+    names = conn.execute(
+        "SELECT dataset_name FROM datasets ORDER BY dataset_name"
+    ).fetchall()
+    assert [row[0] for row in names] == ["FRAME-A", "FRAME-B"]
+    by_dataset = conn.execute(
+        "SELECT d.dataset_name, c.curve_name FROM datasets d"
+        " JOIN curves c ON c.dataset_id = d.dataset_id"
+        " ORDER BY d.dataset_name, c.curve_name"
+    ).fetchall()
+    assert by_dataset == [
+        ("FRAME-A", "DEPT"), ("FRAME-A", "GR"),
+        ("FRAME-B", "DEPT2"), ("FRAME-B", "DT"),
+    ]
+    assert conn.execute("SELECT COUNT(*) FROM wells").fetchone()[0] == 1
+
+
+def test_commit_loads_frames_from_every_logical_file(test_project):
+    conn = _stage_dlis(
+        test_project, file_name="two.dlis", writer=write_two_logical_file_dlis
+    )
+    response = client.post(
+        "/load/commit",
+        json={"project_path": test_project, "vault_file_path": "two.dlis",
+              "filename": "two.dlis"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["stats"]["datasets_created"] == 2
+    assert body["stats"]["wells_created"] == 2
+    assert {item["well_name"] for item in body["datasets"]} == {"WELL-A", "WELL-B"}
+
+    rows = conn.execute(
+        "SELECT w.well_name, d.dataset_name FROM datasets d"
+        " JOIN wells w ON w.well_id = d.well_id"
+        " ORDER BY w.well_name"
+    ).fetchall()
+    assert rows == [("WELL-A", "FRAME-0"), ("WELL-B", "FRAME-1")]
+
+
+def test_commit_explicit_frame_loads_only_that_frame(test_project):
+    conn = _stage_dlis(
+        test_project, file_name="frames.dlis", writer=write_two_frame_dlis
+    )
+    response = client.post(
+        "/load/commit",
+        json={"project_path": test_project, "vault_file_path": "frames.dlis",
+              "filename": "frames.dlis", "frame_name": "FRAME-B"},
+    )
+    assert response.status_code == 200
+    assert response.json()["stats"]["datasets_created"] == 1
+    names = conn.execute("SELECT dataset_name FROM datasets").fetchall()
+    assert [row[0] for row in names] == ["FRAME-B"]
+    curves = conn.execute("SELECT curve_name FROM curves ORDER BY curve_name").fetchall()
+    assert [row[0] for row in curves] == ["DEPT2", "DT"]
+
+
+def test_commit_skips_unloadable_frame_with_plain_reason(test_project):
+    conn = _stage_dlis(
+        test_project, file_name="mixed.dlis", writer=write_indexless_frame_dlis
+    )
+    response = client.post(
+        "/load/commit",
+        json={"project_path": test_project, "vault_file_path": "mixed.dlis",
+              "filename": "mixed.dlis"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["stats"]["frames_loaded"] == 1
+    assert body["stats"]["frames_skipped"] == 1
+    assert body["skipped_frames"][0]["frame"] == "FRAME-B"
+    assert "no depth index" in body["skipped_frames"][0]["reason"]
+    names = conn.execute("SELECT dataset_name FROM datasets").fetchall()
+    assert [row[0] for row in names] == ["FRAME-A"]
+
+
+def test_commit_fails_plainly_when_no_frame_is_loadable(test_project):
+    _stage_dlis(
+        test_project, file_name="noindex.dlis",
+        writer=write_dlis, with_index=False,
+    )
+    response = client.post(
+        "/load/commit",
+        json={"project_path": test_project, "vault_file_path": "noindex.dlis",
+              "filename": "noindex.dlis"},
+    )
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert "No frames from 'noindex.dlis' could be loaded" in detail
+    assert "no depth index" in detail
 
 
 def test_agent_analyze_dlis_tool(workflow_client):

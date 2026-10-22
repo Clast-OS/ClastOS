@@ -135,6 +135,7 @@ describe('quickAddNodeFromPalette', () => {
     const ids = quickAddNodeFromPalette(workflowId, 'scope')
     expect(ids).toHaveLength(1)
     expect(store.getWorkflow(workflowId)?.nodes.map((node) => node.type)).toEqual(['scope'])
+    expect(useWorkflowStore.getState().focusRequest).toMatchObject({ workflowId, nodeId: ids[0] })
   })
 
   it('quick-adds Benchmark with its pipeline on double-click', () => {
@@ -147,6 +148,8 @@ describe('quickAddNodeFromPalette', () => {
       'ml_qc_audit',
       'ml_model_benchmark',
     ])
+    // Focus the node the user picked, not the Scope the pipeline attached.
+    expect(useWorkflowStore.getState().focusRequest?.nodeId).toBe(ids[2])
   })
 })
 
@@ -155,6 +158,7 @@ describe('wantsAttachedScope', () => {
     expect(wantsAttachedScope('phit')).toBe(true)
     expect(wantsAttachedScope('vshale')).toBe(true)
     expect(wantsAttachedScope('physics_prior')).toBe(true)
+    expect(wantsAttachedScope('acoustic_format')).toBe(true)
     expect(wantsAttachedScope('ml_train_regressor')).toBe(false)
     expect(wantsAttachedScope('crossplot')).toBe(false)
     expect(wantsAttachedScope('scope')).toBe(false)

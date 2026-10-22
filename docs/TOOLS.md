@@ -115,7 +115,7 @@ Generated from `backend/agent/tools/__init__.py`.
 | --- | --- | --- |
 | `analyze_las` | no | Preview a vault LAS file from headers only: well, depth range, curves. |
 | `commit_import` | yes |  |
-| `commit_log` | yes | Commit one vault LAS/DLIS file as log curves (DLIS uses the chosen logical file/frame). |
+| `commit_log` | yes | Commit one vault LAS/DLIS file as log curves (DLIS loads every frame as a frame-named dataset;… |
 | `load_files_from_folder` | no | Load every LAS/DLIS file in one folder into the active project. |
 
 ### `backend/agent/tools/intents.py`

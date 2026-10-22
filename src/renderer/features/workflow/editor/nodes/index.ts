@@ -1,4 +1,5 @@
 import { getPlotRegistration, getWorkflowNodes as getPlotWorkflowNodes } from '../../..'
+import { AcousticFormatNode, AcousticStcNode } from './acoustic'
 import { CrossplotNode } from './crossplot'
 import { DepthAlignNode } from './depthAlign'
 import { PickettPlotNode } from './pickett'
@@ -14,6 +15,8 @@ import type { WorkflowNodeRegistration } from './types'
 
 const NODE_REGISTRY: WorkflowNodeRegistration[] = [
   ScopeNode,
+  AcousticFormatNode,
+  AcousticStcNode,
   VshaleNode,
   PhitNode,
   PhysicsPriorNode,

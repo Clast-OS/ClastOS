@@ -16,6 +16,8 @@ export type PortType =
   | 'model'
   | 'table'
   | 'run_summary'
+  | 'acoustic_waveform'
+  | 'acoustic_map'
   | 'trigger'
 
 export type WorkflowNodeCategory =

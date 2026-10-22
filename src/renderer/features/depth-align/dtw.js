@@ -273,15 +273,19 @@ export function matchFeaturesDTW(refFeatures, tgtFeatures, refSignal, tgtSignal,
 
 /**
  * Post-process matches to ensure geological consistency
+ * @param {number} minShift - Prune matches whose |depth shift| is below this
+ *   minimum (depth units). Matches with shift < minShift are already aligned
+ *   and only add visual noise (horizontal lines on the matching track).
  */
-export function filterMatches(matches, refData, tgtData, maxStretch = 2.0, refSpacing = 10, tgtSpacing = 10) {
+export function filterMatches(matches, refData, tgtData, maxStretch = 2.0, refSpacing = 10, tgtSpacing = 10, minShift = 1.0) {
     if (matches.length === 0) return [];
 
     // 1. Bidirectional Proximity Merging
     // Merge nearby anchors on BOTH reference AND target tracks.
     // When two matches share a similar depth on either side, keep only the
     // one with the larger absolute shift (more geological significance).
-    // Tolerance is based on the user's spacing parameter (in samples) × depthStep.
+    // Tolerance is in depth units: spacing settings are depth units and
+    // refData/tgtData carry the curve's real sampling step.
     const TOLERANCE = Math.max(refSpacing * refData.depthStep, tgtSpacing * tgtData.depthStep, 1.0);
 
     // Helper: merge a sorted list of matches by proximity on a given depth key
@@ -331,8 +335,7 @@ export function filterMatches(matches, refData, tgtData, maxStretch = 2.0, refSp
     // 2. Minimum Shift Filter: prune near-zero-shift matches.
     // If d_ref ≈ d_tgt, the feature is already aligned — no correction needed.
     // These create horizontal lines in the matching track (visual noise).
-    const MIN_SHIFT = 1.0; // Depth units — matches with less shift than this are pruned
-    filtered = filtered.filter(m => m.shift >= MIN_SHIFT);
+    filtered = filtered.filter(m => m.shift >= minShift);
 
     // 2.5 Strict Feature Check: Ensure the merged matches still point to integer feature indices
     // `mergeByProximity` may inherit a tie line, we want to ensure it still ties specifically to
@@ -508,6 +511,19 @@ export function applyAlignmentWarp(refData, tgtData, matches) {
 }
 
 
+/** Median positive step of an ascending depth grid; null when no usable step exists. */
+function medianDepthStep(depths) {
+    const steps = [];
+    for (let i = 1; i < depths.length; i++) {
+        const step = depths[i] - depths[i - 1];
+        if (Number.isFinite(step) && step > 0) steps.push(step);
+    }
+    if (steps.length === 0) return null;
+    steps.sort((a, b) => a - b);
+    const mid = steps.length >> 1;
+    return steps.length % 2 === 0 ? (steps[mid - 1] + steps[mid]) / 2 : steps[mid];
+}
+
 export function runAutoDTW(refSeries, tgtSeries, options) {
     const refDepths = Array.isArray(refSeries.depth) ? refSeries.depth : [];
     const tgtDepths = Array.isArray(tgtSeries.depth) ? tgtSeries.depth : [];
@@ -515,17 +531,24 @@ export function runAutoDTW(refSeries, tgtSeries, options) {
     const tgtValues = Array.isArray(tgtSeries.value) ? tgtSeries.value : [];
     if (refDepths.length === 0 || tgtDepths.length === 0) return [];
     const opts = Object.assign({ refProminence:0.1, refSpacing:10, tgtProminence:0.1, tgtSpacing:10, windowSize:50, maxShift:250, maxStretch:2, minShift:1 }, options || {});
-    const refData = { depths: refDepths, values: refValues, depthStep: 1, nullValue: -999.25 };
-    const tgtData = { depths: tgtDepths, values: tgtValues, depthStep: 1, nullValue: -999.25 };
+    const refStep = medianDepthStep(refDepths) || 1;
+    const tgtStep = medianDepthStep(tgtDepths) || 1;
+    const refData = { depths: refDepths, values: refValues, depthStep: refStep, nullValue: -999.25 };
+    const tgtData = { depths: tgtDepths, values: tgtValues, depthStep: tgtStep, nullValue: -999.25 };
+    // Spacing settings are depth units (the values the user sees next to the
+    // curve unit); feature detection's `distance` is a sample count, so we
+    // convert with each curve's own sampling step instead of assuming 1.
+    const refSpacingSamples = Math.max(1, Math.round(opts.refSpacing / refStep));
+    const tgtSpacingSamples = Math.max(1, Math.round(opts.tgtSpacing / tgtStep));
     const refNorm = normalizeSignal(refValues);
     const tgtNorm = normalizeSignal(tgtValues);
-    const refFeatures = detectFeatures(refNorm, refValues, opts.refProminence, opts.refSpacing);
-    const tgtFeatures = detectFeatures(tgtNorm, tgtValues, opts.tgtProminence, opts.tgtSpacing);
+    const refFeatures = detectFeatures(refNorm, refValues, opts.refProminence, refSpacingSamples);
+    const tgtFeatures = detectFeatures(tgtNorm, tgtValues, opts.tgtProminence, tgtSpacingSamples);
     refFeatures.forEach(f => f.depth = refData.depths[Math.round(f.idx)]);
     tgtFeatures.forEach(f => f.depth = tgtData.depths[Math.round(f.idx)]);
     if (refFeatures.length === 0 || tgtFeatures.length === 0) return [];
     let rawMatches = matchFeaturesDTW(refFeatures, tgtFeatures, refNorm, tgtNorm, opts.maxShift, opts.windowSize);
-    let matches = filterMatches(rawMatches, refData, tgtData, opts.maxStretch, opts.refSpacing, opts.tgtSpacing);
+    let matches = filterMatches(rawMatches, refData, tgtData, opts.maxStretch, opts.refSpacing, opts.tgtSpacing, opts.minShift);
     if (!matches || matches.length === 0) return [];
     const out = [];
     const seen = new Set();

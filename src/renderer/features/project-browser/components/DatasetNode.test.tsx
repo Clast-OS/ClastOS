@@ -8,6 +8,39 @@ import DatasetNode from './DatasetNode';
 
 afterEach(() => { document.body.innerHTML = ''; });
 
+it('lists stored waveform channels under the dataset when expanded', async () => {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const dataset = {
+    id: 'dataset-1',
+    name: '60B',
+    dataset_type: 'dlis',
+    curves: [],
+    waveform_channels: [
+      { channel_name: 'WFA3_MONO', shape: [5948, 13, 512], value_dtype: 'int16', n_levels: 5948 },
+      { channel_name: 'FPAR', shape: [5948, 4], value_dtype: 'float32', n_levels: 5948 },
+    ],
+  };
+  await act(async () => root.render(<DatasetNode dataset={dataset as never} well={{ well_id: 'well-1', well_name: 'Well 1', datasets: [] }} selectedNode={null} expandedNodes={{ 'dataset-dataset-1': true }} formationTops={{}} projectUnit="m" onDragStart={() => {}} onInspect={() => {}} onContextMenu={() => {}} onToggleNode={() => {}} onCurveDragStart={() => {}} onCurveInspect={() => {}} onSelectNode={() => {}} fetchFormationTops={() => {}} />));
+  const texts = Array.from(host.querySelectorAll('span')).map((el) => el.textContent);
+  expect(texts).toContain('WFA3_MONO');
+  expect(texts).toContain('13×512');
+  expect(texts).toContain('FPAR');
+  expect(texts).toContain('4 samples');
+  // The collapsed badge counts the same channels.
+  expect(texts).toContain('2');
+  await act(async () => root.unmount());
+});
+
+it('hides the waveform badge when no channels are stored', async () => {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const dataset = { id: 'dataset-1', name: 'Raw LAS', dataset_type: 'las', curves: [] };
+  await act(async () => root.render(<DatasetNode dataset={dataset as never} well={{ well_id: 'well-1', well_name: 'Well 1', datasets: [] }} selectedNode={null} expandedNodes={{ 'dataset-dataset-1': true }} formationTops={{}} projectUnit="m" onDragStart={() => {}} onInspect={() => {}} onContextMenu={() => {}} onToggleNode={() => {}} onCurveDragStart={() => {}} onCurveInspect={() => {}} onSelectNode={() => {}} fetchFormationTops={() => {}} />));
+  expect(host.textContent).not.toContain('2');
+  await act(async () => root.unmount());
+});
+
 it('opens the zone context menu when a zonation row is right-clicked', async () => {
   const host = document.createElement('div');
   const root = createRoot(host);

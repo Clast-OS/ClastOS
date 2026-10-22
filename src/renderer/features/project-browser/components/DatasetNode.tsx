@@ -1,7 +1,7 @@
 // INVARIANT: Must be a module-level component (not defined inside another component).
 // Inner function components break native drag—see CurveNode.tsx for details.
 import React from 'react';
-import { ChevronDown, ChevronRight, Database, FlaskConical, GitBranch, Cpu, Layers } from 'lucide-react';
+import { ChevronDown, ChevronRight, Database, FlaskConical, GitBranch, Cpu, Layers, Waves } from 'lucide-react';
 import type { Curve, Dataset, Well, ZoneNode } from '../types';
 import CurveNode from './CurveNode';
 
@@ -25,6 +25,13 @@ interface FormationTopNode {
 }
 
 type ContextMenuNode = Curve | FormationTopNode;
+
+/** Human label for a stored waveform shape: [levels, 13, 512] → "13×512". */
+function waveformShapeLabel(shape: number[] | undefined): string {
+    if (!shape || shape.length < 2) return '';
+    const trailing = shape.slice(1);
+    return trailing.length >= 2 ? `${trailing[0]}×${trailing[1]}` : `${trailing[0]} samples`;
+}
 
 interface Props {
     dataset: Dataset;
@@ -55,9 +62,32 @@ const DatasetNode: React.FC<Props> = ({ dataset, well, selectedNode, expandedNod
                 <div onClick={(e) => onToggleNode(id, e)} className="mr-1 text-text-disabled hover:text-text-secondary cursor-pointer">{isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}</div>
                 <DatasetIcon size={14} className="text-text-muted mr-2 flex-shrink-0" />
                 <span className="text-[11px] text-text-secondary font-inter truncate">{dataset.name}</span>
+                {dataset.waveform_channels && dataset.waveform_channels.length > 0 && (
+                    <span
+                        className="ml-1 inline-flex items-center gap-0.5 text-[9px] text-text-muted font-inter flex-shrink-0"
+                        title={`Waveform channels: ${dataset.waveform_channels.map((wf) => wf.channel_name).join(', ')}`}
+                    >
+                        <Waves size={9} className="text-accentColor" />
+                        {dataset.waveform_channels.length}
+                    </span>
+                )}
             </div>
             {isExpanded && dataset.curves.map((curve) => (
                 <CurveNode key={curve.curve_id} curve={curve} dataset={dataset} well={well} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onDragStart={onCurveDragStart} onInspect={onCurveInspect} onContextMenu={onContextMenu} onToggleNode={onToggleNode} onSelectNode={onSelectNode} fetchFormationTops={fetchFormationTops} />
+            ))}
+            {isExpanded && (dataset.waveform_channels ?? []).map((wf) => (
+                <div
+                    key={`wf-${wf.channel_name}`}
+                    className="flex items-center justify-between h-[24px] select-none hover:bg-surface"
+                    style={{ paddingLeft: '36px', paddingRight: '8px' }}
+                    title={`${wf.channel_name}: ${wf.n_levels} levels, ${wf.value_dtype}`}
+                >
+                    <span className="flex items-center gap-1.5 min-w-0">
+                        <Waves size={9} className="text-text-muted shrink-0" />
+                        <span className="text-[10px] text-text-secondary font-inter truncate">{wf.channel_name}</span>
+                    </span>
+                    <span className="text-[10px] text-text-muted font-mono shrink-0">{waveformShapeLabel(wf.shape)}</span>
+                </div>
             ))}
             {isExpanded && dataset.dataset_type === 'zonation' && (dataset.zones ?? []).map((zone) => (
                 <div

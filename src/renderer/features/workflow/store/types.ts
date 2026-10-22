@@ -20,12 +20,19 @@ export interface WorkflowStoreNodeActions {
   markDownstreamStale: (workflowId: string, nodeId: string) => void
 }
 export interface WorkflowStoreGraphActions { addEdge: (workflowId: string, edge: Omit<WorkflowEdge, 'id'>) => string; removeEdge: (workflowId: string, edgeId: string) => void }
+export interface WorkflowFocusRequest { workflowId: string; nodeId: string; token: number }
+export interface WorkflowStoreUiActions {
+  focusRequest: WorkflowFocusRequest | null
+  /** Ask the workflow canvas to centre a freshly added node. Transient, never persisted. */
+  requestNodeFocus: (workflowId: string, nodeId: string) => void
+  clearNodeFocusRequest: () => void
+}
 export interface WorkflowStoreSelectors {
   getWorkflow: (id: string) => Workflow | undefined; getActiveWorkflow: () => Workflow | undefined; getNode: (workflowId: string, nodeId: string) => WorkflowNode | undefined
   getDownstreamNodes: (workflowId: string, nodeId: string) => WorkflowNode[]; getTopologicalOrder: (workflowId: string) => WorkflowNode[]
   getStaleNodes: (workflowId: string) => WorkflowNode[]; getEagerStaleNodes: (workflowId: string) => WorkflowNode[]
 }
-export type WorkflowStore = WorkflowStoreState & WorkflowStoreWorkflowActions & WorkflowStoreNodeActions & WorkflowStoreGraphActions & WorkflowStoreSelectors
+export type WorkflowStore = WorkflowStoreState & WorkflowStoreWorkflowActions & WorkflowStoreNodeActions & WorkflowStoreGraphActions & WorkflowStoreUiActions & WorkflowStoreSelectors
 export type SetWorkflowStore = StoreApi<WorkflowStore>['setState']
 export type GetWorkflowStore = StoreApi<WorkflowStore>['getState']
 export type WorkflowPatch = Partial<Workflow> & { globalExecutionMode?: GlobalExecutionMode }

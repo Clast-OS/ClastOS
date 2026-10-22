@@ -53,7 +53,15 @@ def resolve_family(conn, mnemonic: str | None) -> str:
     name = (mnemonic or "").strip()
     if not name:
         return OTHER
-    override = MNEMONIC_OVERRIDES.get(name.upper())
+    upper = name.upper()
+    # Sonic STC outputs: the mnemonic itself encodes P vs S, which the PWLS
+    # alias table has no row for. Prefix matching keeps versioned names
+    # (STC_P_R_2) in the right family. The RT_* QC pair deliberately stays OTHER.
+    if upper.startswith("STC_P_"):
+        return "SONIC_DTC"
+    if upper.startswith("STC_S_"):
+        return "SONIC_DTS"
+    override = MNEMONIC_OVERRIDES.get(upper)
     if override:
         return override
     row = conn.execute(

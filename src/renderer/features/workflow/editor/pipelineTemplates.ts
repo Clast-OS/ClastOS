@@ -164,11 +164,15 @@ export function quickAddNodeFromPalette(workflowId: string | null, type: string)
   const store = useWorkflowStore.getState()
   const workflow = store.getWorkflow(workflowId)
   if (!workflow) return []
-  if (isQcPipelineTarget(type)) {
-    return addQcPipeline(workflowId, type, nextFreeRowStart(workflow.nodes.map((node) => node.position)))
-  }
-  if (wantsAttachedScope(type)) {
-    return addScopeAttached(workflowId, type, nextFreeRowStart(workflow.nodes.map((node) => node.position)))
-  }
-  return [store.addNode(workflowId, type, nextFreeRowStart(workflow.nodes.map((node) => node.position)))]
+  const position = nextFreeRowStart(workflow.nodes.map((node) => node.position))
+  const ids = isQcPipelineTarget(type)
+    ? addQcPipeline(workflowId, type, position)
+    : wantsAttachedScope(type)
+      ? addScopeAttached(workflowId, type, position)
+      : [store.addNode(workflowId, type, position)]
+  // Quick-add places nodes below the existing rows, which can be outside the
+  // viewport. Ask the canvas to centre the node the user actually picked.
+  const created = ids.find((id) => store.getNode(workflowId, id)?.type === type)
+  if (created) store.requestNodeFocus(workflowId, created)
+  return ids
 }

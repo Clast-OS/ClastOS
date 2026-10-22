@@ -12,7 +12,7 @@ from api import (
     histogram,
     intent_routes, inventory as inventory_api, loading, ontology as ontology_api,
     project_items, project_trash,
-    projects, proposals, scope as scope_api, user_nodes, vault,
+    projects, proposals, scope as scope_api, sonic_lab, user_nodes, vault,
     workflow_runner, workflow_scope_oracle, zones_datasets, zones_edit,
 )
 
@@ -28,6 +28,7 @@ ROUTERS = [
     vault.router,
     loading.router,
     capillary_pressure.router,
+    sonic_lab.router,
     curves.router,
     canvases.router,
     canvases.legacy_router,

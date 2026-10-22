@@ -40,6 +40,16 @@ export const WorkflowNodeCard = memo(({ data, isConnectable }: NodeProps) => {
     if (!node) return
     setNodeWidthPx(workflowData.workflowId, workflowData.nodeId, node.widthPx + delta)
   }, [node, setNodeWidthPx, workflowData.nodeId, workflowData.workflowId])
+  const openNode = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!node || !registration?.onDoubleClick) return
+    event.stopPropagation()
+    registration.onDoubleClick({
+      workflowId: workflowData.workflowId,
+      nodeId: workflowData.nodeId,
+      config: node.config,
+      getWorkflow: () => useWorkflowStore.getState().getWorkflow(workflowData.workflowId),
+    })
+  }, [node, registration, workflowData.nodeId, workflowData.workflowId])
   if (!registration || !node) return null
   const Icon = registration.icon
   const rowCount = Math.max(registration.inputs.length, registration.outputs.length)
@@ -53,7 +63,7 @@ export const WorkflowNodeCard = memo(({ data, isConnectable }: NodeProps) => {
       : registration.displayName
 
   return (
-    <div onClick={selectNode} className="overflow-hidden rounded-[6px] border border-elevated shadow-xl" style={{ background: 'var(--color-surface)', width: isCompactInputOnly ? Math.min(node.widthPx, 280) : node.widthPx }}>
+    <div onClick={selectNode} onDoubleClick={openNode} title={registration.onDoubleClick ? 'Double-click to open the node view' : undefined} className="overflow-hidden rounded-[6px] border border-elevated shadow-xl" style={{ background: 'var(--color-surface)', width: isCompactInputOnly ? Math.min(node.widthPx, 280) : node.widthPx }}>
       <div className="flex items-center gap-2 px-3 py-2" style={{ background: registration.color }}>
         <Icon size={14} className="shrink-0 text-white" />
         <span className="flex-1 truncate text-sm font-medium text-white">{label}</span>

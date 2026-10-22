@@ -190,18 +190,24 @@ function isNull(value: number | null | undefined): boolean {
  */
 /** @internal Pure unit; exported for the test harness. */
 export function matchSlice(ref: CurveSlice, tgt: CurveSlice, params: DepthAlignDtwSettings, shiftBias = 0): TiePoint[] {
-  const refData = { depths: ref.depths, values: ref.values, depthStep: 1, nullValue: -999.25 }
-  const tgtData = { depths: tgt.depths, values: tgt.values, depthStep: 1, nullValue: -999.25 }
   if (ref.depths.length === 0 || tgt.depths.length === 0) return []
+  const refStep = medianStep(ref.depths) || 1
+  const tgtStep = medianStep(tgt.depths) || 1
+  const refData = { depths: ref.depths, values: ref.values, depthStep: refStep, nullValue: -999.25 }
+  const tgtData = { depths: tgt.depths, values: tgt.values, depthStep: tgtStep, nullValue: -999.25 }
+  // Spacing parameters are depth units (matching runAutoDTW in dtw.js);
+  // feature detection's `distance` is a sample count, so convert per curve.
+  const refSpacingSamples = Math.max(1, Math.round((params.refSpacing ?? 10) / refStep))
+  const tgtSpacingSamples = Math.max(1, Math.round((params.tgtSpacing ?? 10) / tgtStep))
   const refNorm = normalizeSignal(ref.values)
   const tgtNorm = normalizeSignal(tgt.values)
-  const refFeatures = detectFeatures(refNorm, ref.values, params.refProminence, params.refSpacing)
-  const tgtFeatures = detectFeatures(tgtNorm, tgt.values, params.tgtProminence, params.tgtSpacing)
+  const refFeatures = detectFeatures(refNorm, ref.values, params.refProminence, refSpacingSamples)
+  const tgtFeatures = detectFeatures(tgtNorm, tgt.values, params.tgtProminence, tgtSpacingSamples)
   if (refFeatures.length === 0 || tgtFeatures.length === 0) return []
   for (const feature of refFeatures) feature.depth = ref.depths[Math.round(feature.idx)] ?? undefined
   for (const feature of tgtFeatures) feature.depth = tgt.depths[Math.round(feature.idx)] ?? undefined
   const rawMatches = matchFeaturesDTW(refFeatures, tgtFeatures, refNorm, tgtNorm, params.maxShift, params.windowSize, shiftBias)
-  const matches = filterMatches(rawMatches, refData, tgtData, params.maxStretch, params.refSpacing, params.tgtSpacing)
+  const matches = filterMatches(rawMatches, refData, tgtData, params.maxStretch, params.refSpacing, params.tgtSpacing, params.minShift)
   const ties: TiePoint[] = []
   for (const match of matches) {
     const refDepth = ref.depths[match.refIdx]

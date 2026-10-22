@@ -31,6 +31,52 @@ def bulk_insert_curve_data(conn, curve_id: str, depths, values, flags, unit: str
     invalidate_coverage_intervals()
 
 
+def bulk_insert_curves_data(
+    conn,
+    curve_ids,
+    depth_arrays,
+    value_arrays,
+    flag_arrays,
+    units,
+    depth_original_arrays=None,
+) -> None:
+    """Insert rows for many curves in one registered relation.
+
+    One register/INSERT per frame is faster than per-curve inserts and keeps
+    the transaction's registered-relation count low on wide DLIS frames.
+    """
+    if not curve_ids:
+        return
+    raw_arrays = depth_original_arrays if depth_original_arrays is not None else depth_arrays
+    lengths = [len(v) for v in value_arrays]
+    if not lengths:
+        return
+    values_col = np.concatenate([np.asarray(v, dtype=float) for v in value_arrays])
+    data_map = {
+        "curve_id": np.repeat(np.asarray(curve_ids, dtype=object), lengths),
+        "depth": np.concatenate([np.asarray(d, dtype=float) for d in depth_arrays]),
+        "depth_original": np.concatenate([np.asarray(d, dtype=float) for d in raw_arrays]),
+        "value": np.where(np.isnan(values_col), 0.0, values_col).astype(float),
+        "value_original": values_col.astype(float),
+        "unit_original": np.repeat(np.asarray(units, dtype=object), lengths),
+        "quality_flag": np.concatenate(
+            [np.asarray(f, dtype=np.int32) for f in flag_arrays]
+        ),
+    }
+    temp_name = f"t_{uuid.uuid4().hex[:8]}"
+    conn.register(temp_name, data_map)
+    try:
+        conn.execute(
+            "INSERT INTO curve_data "
+            "(curve_id, depth, depth_original, value, value_original, unit_original, quality_flag) "
+            f"SELECT curve_id, depth, depth_original, value, value_original, unit_original, quality_flag FROM {temp_name}"
+        )
+    finally:
+        conn.unregister(temp_name)
+    from services.project_coverage import invalidate_coverage_intervals
+    invalidate_coverage_intervals()
+
+
 def get_commit_context(conn) -> Tuple[str, str]:
     """Get project_id and user_id from database."""
     project_row = conn.execute("SELECT project_id FROM projects LIMIT 1").fetchone()
@@ -86,8 +132,8 @@ def create_well(conn, well_meta: dict, project_id: str, user_id: str) -> str:
 
 def find_existing_well(conn, well_name: str, project_id: str) -> Optional[str]:
     """Return well_id if well exists, else None."""
-    row = conn.execute(
+    rows = conn.execute(
         "SELECT well_id FROM wells WHERE well_name = ? AND is_active = TRUE AND project_id = ?",
         [well_name, project_id],
-    ).fetchone()
-    return row[0] if row else None
+    ).fetchall()
+    return rows[0][0] if rows else None

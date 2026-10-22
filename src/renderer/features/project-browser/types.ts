@@ -15,6 +15,13 @@ export interface Zone {
     base_md: number | null;
 }
 
+export interface WaveformChannel {
+    channel_name: string;
+    shape: number[];
+    value_dtype: string;
+    n_levels: number;
+}
+
 export interface ZoneNode extends Zone {
     datasetId: string;
 }
@@ -26,6 +33,7 @@ export interface Dataset {
     curves: Curve[];
     source?: string | null;
     zones?: Zone[];
+    waveform_channels?: WaveformChannel[];
 }
 
 export interface Well {

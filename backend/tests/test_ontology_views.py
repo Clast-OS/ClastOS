@@ -54,6 +54,19 @@ def conn() -> duckdb.DuckDBPyConnection:
         " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP), ('s2', 'z1', 2, NULL, 150.0, 200.0,"
         " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
     )
+    c.execute(
+        "INSERT INTO waveform_channels (waveform_id, dataset_id, well_id,"
+        " channel_name, channel_name_original, unit_original, description,"
+        " dimension, shape, value_dtype, n_levels, depth_from, depth_to, values,"
+        " depths, depths_original, loaded_by, is_active)"
+        " VALUES ('wf1', 'd1', 'w1', 'WFA3_MONO', 'WFA3_MONO', '', 'monopole',"
+        " '[1, 13, 512]', '[8, 13, 512]', 'int16', 8, 100.0, 103.5, '', '', '',"
+        " 'tester', TRUE),"
+        " ('wf2', 'd1', 'w1', 'GONE_MONO', 'GONE_MONO', '', '', '[]', '[8, 4]',"
+        " 'int16', 8, 100.0, 103.5, '', '', '', 'tester', FALSE),"
+        " ('wf9', 'd9', 'w9', 'OTHER_MONO', 'OTHER_MONO', '', '', '[]', '[8, 4]',"
+        " 'int16', 8, 100.0, 103.5, '', '', '', 'tester', TRUE)"
+    )
     yield c
     c.close()
 
@@ -70,7 +83,12 @@ def test_view_shape_contract(conn: duckdb.DuckDBPyConnection) -> None:
     assert well["unit_system"] == "M"
     assert well["shift_tables"] == []
     dataset = next(ds for ds in well["datasets"] if ds["id"] == "d1")
-    assert set(dataset) == {"id", "name", "dataset_type", "curves"}
+    assert set(dataset) == {"id", "name", "dataset_type", "curves", "waveform_channels"}
+    waveform = dataset["waveform_channels"][0]
+    assert set(waveform) == {"channel_name", "shape", "value_dtype", "n_levels"}
+    assert (waveform["channel_name"], waveform["value_dtype"]) == ("WFA3_MONO", "int16")
+    assert waveform["shape"] == [8, 13, 512]
+    assert waveform["n_levels"] == 8
     curve = dataset["curves"][0]
     assert set(curve) == {"curve_id", "name", "unit", "category", "point_count"}
     assert (curve["name"], curve["unit"], curve["category"]) == ("GR", "GAPI", "raw")
@@ -93,6 +111,10 @@ def test_view_skips_empty_and_inactive(conn: duckdb.DuckDBPyConnection) -> None:
     assert [c["curve_id"] for c in curves] == ["c1"]
     zonation = next(ds for ds in well["datasets"] if ds["dataset_type"] == "zonation")
     assert [z["id"] for z in zonation["zones"]] == ["s1"]
+    # Waveform rows follow the same scoping rules as curves: only active
+    # rows of this well's datasets appear, in name order.
+    waveforms = next(ds for ds in well["datasets"] if ds["id"] == "d1")["waveform_channels"]
+    assert [wf["channel_name"] for wf in waveforms] == ["WFA3_MONO"]
     empty = next(w for w in inventory_wells(conn, "p1") if w["well_id"] == "w2")
     assert empty["datasets"] == []
     assert empty["curve_count"] == 0

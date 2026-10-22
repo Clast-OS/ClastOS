@@ -15,6 +15,8 @@ const COMPATIBLE: Record<PortType, PortType[]> = {
   model: ['model'],
   table: ['table'],
   run_summary: ['run_summary'],
+  acoustic_waveform: ['acoustic_waveform'],
+  acoustic_map: ['acoustic_map'],
   trigger: ['trigger'],
 }
 

@@ -13,6 +13,7 @@ import {
   type Edge,
   type IsValidConnection,
   type Node,
+  type ReactFlowInstance,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useShallow } from 'zustand/react/shallow'
@@ -51,6 +52,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
   const flowRef = useRef<HTMLDivElement>(null)
   const pendingWorkflowIdRef = useRef<string | null>(null)
   const [visible, setVisible] = useState(props.isVisible ?? true)
+  const [flowInstance, setFlowInstance] = useState<ReactFlowInstance<Node<WorkflowFlowNodeData>, Edge> | null>(null)
   const { workflows, activeWorkflowId, createWorkflow, setActiveWorkflow, addNode, addEdge: storeAddEdge, removeEdge, removeNode, updateNodePosition } = useWorkflowStore(useShallow((state) => ({
     workflows: state.workflows,
     activeWorkflowId: state.activeWorkflowId,
@@ -62,6 +64,8 @@ export default function WorkflowView(props: WorkflowViewProps) {
     removeNode: state.removeNode,
     updateNodePosition: state.updateNodePosition,
   })))
+  const focusRequest = useWorkflowStore((state) => state.focusRequest)
+  const clearNodeFocusRequest = useWorkflowStore((state) => state.clearNodeFocusRequest)
   const { instance, updateInstance } = usePlotInstance(props, 'workflow')
   const instanceConfig = (instance?.config as { workflowId?: string } | undefined) ?? {}
   const instanceWorkflowId = typeof instanceConfig.workflowId === 'string' ? instanceConfig.workflowId : null
@@ -113,6 +117,13 @@ export default function WorkflowView(props: WorkflowViewProps) {
     return workflowId ? workflows.find((entry) => entry.id === workflowId) : undefined
   }, [activeWorkflowId, instanceWorkflowId, workflows])
   const workflowId = workflow?.id ?? null
+  useEffect(() => {
+    if (!flowInstance || !focusRequest || focusRequest.workflowId !== workflowId) return
+    const node = useWorkflowStore.getState().getNode(focusRequest.workflowId, focusRequest.nodeId)
+    clearNodeFocusRequest()
+    if (!node) return
+    void flowInstance.setCenter(node.position.x + node.widthPx / 2, node.position.y + 80, { zoom: flowInstance.getZoom(), duration: 300 })
+  }, [clearNodeFocusRequest, flowInstance, focusRequest, workflowId])
   const rfNodes = useMemo<Node<WorkflowFlowNodeData>[]>(() => (workflow?.nodes ?? []).map((node) => ({
     id: node.id,
     type: 'workflowNode',
@@ -212,7 +223,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
       <WorkflowToolbar workflowId={workflowId} />
       <div className="flex flex-1 overflow-hidden">
         <div ref={flowRef} className="flex-1">
-          <ReactFlow nodes={nodes} edges={edges} defaultViewport={WORKFLOW_DEFAULT_VIEWPORT} connectionMode={ConnectionMode.Loose} isValidConnection={isValidConnection} onDrop={onDrop} onConnect={onConnect} onDragOver={onDragOver} onEdgesDelete={onEdgesDelete} onEdgesChange={onEdgesChange} onNodesChange={onNodesChange} onNodesDelete={onNodesDelete} onNodeDragStop={onNodeDragStop} nodeTypes={WORKFLOW_NODE_TYPES} proOptions={WORKFLOW_PRO_OPTIONS}>
+          <ReactFlow nodes={nodes} edges={edges} defaultViewport={WORKFLOW_DEFAULT_VIEWPORT} connectionMode={ConnectionMode.Loose} isValidConnection={isValidConnection} onInit={setFlowInstance} onDrop={onDrop} onConnect={onConnect} onDragOver={onDragOver} onEdgesDelete={onEdgesDelete} onEdgesChange={onEdgesChange} onNodesChange={onNodesChange} onNodesDelete={onNodesDelete} onNodeDragStop={onNodeDragStop} nodeTypes={WORKFLOW_NODE_TYPES} proOptions={WORKFLOW_PRO_OPTIONS}>
             <Background variant={BackgroundVariant.Dots} color="var(--color-elevated)" gap={24} size={1} />
             <Controls style={{ background: 'var(--color-surface)', border: '1px solid var(--color-elevated)' }} />
             <MiniMap style={{ background: 'var(--color-base)', border: '1px solid var(--color-elevated)' }} nodeColor="var(--color-elevated)" />

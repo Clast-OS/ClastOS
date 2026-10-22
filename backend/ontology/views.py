@@ -4,6 +4,7 @@ Project-scoped canonical well tree for agent, slash, and renderer paths.
 """
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import duckdb
@@ -53,6 +54,38 @@ def inventory_wells(
     return wells
 
 
+def _dataset_waveform_channels(
+    conn: duckdb.DuckDBPyConnection, well_id: str
+) -> dict[str, list[dict[str, Any]]]:
+    """Stored waveform channels per dataset, keyed by dataset_id.
+
+    Read from the ``waveform_channels`` table rather than the datasets JSON
+    summary: the tree must show what is actually stored — and processable by
+    the Sonic Lab — not what a load once advertised.
+    """
+    rows = conn.execute(
+        "SELECT dataset_id, channel_name, shape, value_dtype, n_levels"
+        " FROM waveform_channels WHERE well_id = ? AND is_active = TRUE"
+        " ORDER BY channel_name",
+        [well_id],
+    ).fetchall()
+    by_dataset: dict[str, list[dict[str, Any]]] = {}
+    for dataset_id, name, shape_json, dtype, n_levels in rows:
+        try:
+            shape = [int(value) for value in json.loads(shape_json or "[]")]
+        except (TypeError, ValueError):
+            shape = []
+        by_dataset.setdefault(dataset_id, []).append(
+            {
+                "channel_name": name,
+                "shape": shape,
+                "value_dtype": dtype,
+                "n_levels": int(n_levels),
+            }
+        )
+    return by_dataset
+
+
 def _log_datasets(
     conn: duckdb.DuckDBPyConnection, well_id: str
 ) -> list[dict[str, Any]]:
@@ -64,6 +97,7 @@ def _log_datasets(
         " ORDER BY d.dataset_name",
         [well_id],
     ).fetchall()
+    waveforms = _dataset_waveform_channels(conn, well_id)
     datasets = []
     for dr in ds_rows:
         c_rows = conn.execute(
@@ -77,6 +111,7 @@ def _log_datasets(
                 "id": dr[0],
                 "name": dr[1],
                 "dataset_type": dr[2],
+                "waveform_channels": waveforms.get(dr[0], []),
                 "curves": [
                     {
                         "curve_id": c[0],

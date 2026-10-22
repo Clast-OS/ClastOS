@@ -44,6 +44,7 @@ referenced file has moved.
 - [Shared Components (src/renderer/components/)](#shared-components-srcrenderercomponents)
 - [Petrophysics Equations (backend/petrophysics/equations/vshale/)](#petrophysics-equations-backendpetrophysicsequationsvshale)
 - [Depth Alignment (manual tie-point)](#depth-alignment-manual-tie-point)
+- [Sonic Processing Lab](#sonic-processing-lab)
 - [Backend Services (backend/services/)](#backend-services-backendservices)
 - [Electron Main Process (src/main/)](#electron-main-process-srcmain)
 - [Backend App/Test Harness](#backend-apptest-harness)
@@ -73,6 +74,7 @@ Tables split into `backend/database/tables/`:
 - projects, wells, datasets — backend/database/tables/projects.py
 - aliases, pwls_properties, curve_display_defaults — backend/database/tables/curves.py
 - curve_data, text_curve_data, depth_gaps — backend/database/tables/curve_data.py
+- waveform_channels — backend/database/tables/tables_waveforms.py (compact DLIS multi-sample channels: one row per channel with little-endian BLOBs — int16 raw counts / float32 — plus float64 depths in project units and untouched originals; written by commit_dlis_service via services/waveform_store.py, bridged to the STC cache contract by services/waveform_lab.py)
 - deviation_surveys, deviation_survey_data — backend/database/tables/deviation_surveys.py
 - formation_tops — backend/database/tables/formation_tops.py
 - vault_files, audit_log — backend/database/tables/vault_audit.py
@@ -113,6 +115,7 @@ Tables split into `backend/database/tables/`:
   - Frontend helpers for project Trash list, restore, and guarded empty requests
 - **DatasetNode.tsx** — src/renderer/features/project-browser/components/DatasetNode.tsx:62
   - Zonation rows now expose the project-browser context menu on right-click with stable zone node ids
+  - Stored waveform channels render as child rows under an expanded dataset (name + geometry in JetBrains Mono) plus a collapsed Waves count badge; rows come from the `waveform_channels` table via the inventory view payload
 - **ProjectContextMenu.tsx** — src/renderer/features/project-browser/components/ProjectContextMenu.tsx:55
   - Zone context menus now surface a destructive “Remove Zone” action
 - **DeleteConfirmBox.tsx** — src/renderer/features/project-browser/components/DeleteConfirmBox.tsx:13
@@ -334,9 +337,9 @@ Tables split into `backend/database/tables/`:
 - **services/dlis_inventory.py** — backend/services/dlis_inventory.py:1
   - DLIS holdings scoping: groups vault DLIS/LIS rows per well via linked well, user hint, then filename stem; never reads file bytes; emits `dlis_holdings` coverage rows (`declared_not_measured`) until `analyze_dlis` measures them
 - **loaders/dlis_parser.py** — backend/loaders/dlis_parser.py:1
-  - dlisio-backed DLIS parse: lists every logical file (D-028), selects one depth-indexed frame, returns LAS-compatible curves/depths with preview truncation; multi-sample channels are skipped by name, never silently; all dlisio reads stay inside the open-file block. `describe_dlis_file` gives the header-only variant (frames/channels/suggested frame, one index array per frame max) for agent previews
+  - dlisio-backed DLIS parse: lists every logical file (D-028), selects one depth-indexed frame, returns LAS-compatible curves/depths with preview truncation; `iter_dlis_frames` opens the file once and walks every frame for load-all commits, reporting unloadable frames (no depth index, unreadable data) instead of aborting; multi-sample channels are skipped by name, never silently; all dlisio reads stay inside the open-file block. `describe_dlis_file` gives the header-only variant (frames/channels/suggested frame, one index array per frame max) for agent previews
 - **services/dlis_parser_service.py / commit_dlis_service.py** — backend/services/dlis_parser_service.py:1
-  - `parse_dlis_file` re-export plus `commit_dlis` (one frame → `Raw DLIS` dataset, `dataset_type DLIS`, well dedup, alias auto-measurement); `/load/analyze` and `/load/commit` route `.dlis`/`.lis` holdings through them
+  - `parse_dlis_file` re-export plus `commit_dlis`: by default every depth-indexed frame in every logical file becomes its own `dataset_type DLIS` dataset named after the original frame (`60B`, `10B`, ...), with well dedup and alias auto-measurement; a named logical file or frame narrows the load. Unloadable frames are reported in `skipped_frames`; the load fails only when no frame can be written. `/load/analyze` and `/load/commit` route `.dlis`/`.lis` holdings through them
 - **services/skills/** — backend/services/skills/ (paths.py, registry.py)
   - Project `Skills/*.skill.md` discovery with seed-overridable roots (`backend/services/skills/seed/`, `$CLASTOS_SKILL_LIBRARY`, `<project>/Skills/`); project wins on id match. Tiny frontmatter parser, no new dependencies. Full catalog: docs/DB_INVESTIGATION_SKILLS.md
   - Chained intake stage turns now carry only each stage's declared tools; tabular, OCR, semantic-resolution, search, and load-plan tools are available only to their owning stage.
@@ -368,7 +371,7 @@ Tables split into `backend/database/tables/`:
 - **tools/catalog.py** — backend/agent/tools/catalog.py:1
   - Catalog tools for `resolve_columns`, `browse_pwls`, and deferred `learn_alias`
 - **tools/import_las.py** — backend/agent/tools/import_las.py:14
-  - Import tools for LAS preview analysis and deferred typed import commit; `analyze_las` is header-only (512KB read, no data arrays) and refuses DLIS identifiers/paths with an inventoried-not-parsed redirect to `inventory_dlis_holdings`; `commit_log` commits one vault LAS/DLIS file as log curves via `/load/commit` (DLIS with chosen logical file/frame), approval-gated; `load_files_from_folder` vaults (checksum-reused, no duplicate vault rows) then commits every LAS/DLIS file in one folder in one call with a header preview per entry (dry_run vaults without committing), resolving the acting user for the `vault_files.loaded_by` FK; `folder_path` is optional and falls back to the snapshot `data_directory`, refusing paths inside the project folder
+  - Import tools for LAS preview analysis and deferred typed import commit; `analyze_las` is header-only (512KB read, no data arrays) and refuses DLIS identifiers/paths with an inventoried-not-parsed redirect to `inventory_dlis_holdings`; `commit_log` commits one vault LAS/DLIS file as log curves via `/load/commit` (DLIS by default loads every depth-indexed frame as its own frame-named dataset; a logical file or frame narrows it), approval-gated; `load_files_from_folder` vaults (checksum-reused, no duplicate vault rows) then commits every LAS/DLIS file in one folder in one call with a header preview per entry (dry_run vaults without committing), resolving the acting user for the `vault_files.loaded_by` FK; `folder_path` is optional and falls back to the snapshot `data_directory`, refusing paths inside the project folder
 - **tools/canvas.py** — backend/agent/tools/canvas.py:1
   - Canvas tools for reads plus deferred create/update/delete operations
 - **tools/metadata.py** — backend/agent/tools/metadata.py:19
@@ -404,7 +407,7 @@ Tables split into `backend/database/tables/`:
 - **tests/test_dlis_inventory.py** — backend/tests/test_dlis_inventory.py:1
   - Covers filename/user-hint/linked-well grouping, LAS-sibling vs DLIS-load disposition, `declared_not_measured` coverage rows, the `inventory_dlis_holdings` tool, `analyze_las` DLIS refusal, and the `parse_las_file` `.dlis`/`.lis` guard
 - **tests/test_dlis_parser.py / test_dlis_load.py** — backend/tests/test_dlis_parser.py:1
-  - Parser: synthetic dliswriter fixtures (built at test time, never committed) covering channel values/units, preview truncation, logical-file and frame selection, index-less frames, and plain-English failures. Load: `/load/analyze` + `/load/commit` end to end (well/dataset/curve writes, well reuse), the `analyze_dlis` agent tool, and its LAS redirect
+  - Parser: synthetic dliswriter fixtures (built at test time, never committed) covering channel values/units, preview truncation, logical-file and frame selection, index-less frames, the load-all frame iterator, and plain-English failures. Load: `/load/analyze` + `/load/commit` end to end (one dataset per original frame name, multi-logical-file loads, explicit frame narrowing, unloadable-frame skip reasons, well/dataset/curve writes, well reuse), the `analyze_dlis` agent tool, and its LAS redirect
 - **tests/test_agent_errors.py** — backend/tests/test_agent_errors.py:1
   - Covers provider error text plus the new PydanticAI model-probe behavior in `connect_profile(...)`
 - **tests/test_calculate_vshale_batch_concurrency.py** — backend/tests/test_calculate_vshale_batch_concurrency.py:6
@@ -820,6 +823,22 @@ semantics are shared.
 - **Explorer drag-and-drop** — curves dragged from the project browser (`CURVE_DRAG_MIME` from src/renderer/shared/types/drag.ts) drop onto the REFERENCE / TARGET tracks (column under the pointer wins, otherwise the first empty slot); the dropped curve's well always wins, so a counterpart curve from another well is cleared with an explanatory message — both curves must belong to one well
 - **Tests** — backend/tests/test_depth_align_api.py + backend/tests/fixtures/depth_align.py; src/renderer/features/depth-align/DepthAlignPlot.test.tsx (tie points, save flow, explorer drag-and-drop slot routing/highlighting/same-well clearing), DepthAlignPlot.optimize.test.tsx (Optimized-DTW applies per-interval ties and surfaces plain-English failures), optimizeDtw.test.ts (candidate grid, interval partition, per-interval shift recovery, baseline scoring); src/renderer/features/workflow/editor/workflowDepthAlign.test.ts (launch resolution, anchor preservation, panel launch); src/renderer/components/TopNav.test.tsx (top-nav button opens the empty plot)
 - **Anchor review (VLM-assisted)** — `backend/anchor_review/` package (critic, proposer_numeric, render, vlm_client, schema, prompts, snapper, pipeline, probe, edit_log, eval, config, types, warp); `POST /depth-align/review` in backend/api/depth_align.py; frontend `src/renderer/features/depth-align/reviewApi.ts` + "Review anchors" button and suggestion panel in DepthAlignPlot.tsx. See docs/ANCHOR_REVIEW_ARCHITECTURE.md.
+
+## Sonic Processing Lab
+
+Waveform formatting from already-loaded DLIS files plus slowness-time-coherence
+processing, as the `sonic_lab` Analysis plot and two workflow nodes. Full detail:
+[`docs/SONIC_PROCESSING_LAB.md`](SONIC_PROCESSING_LAB.md).
+
+- **Compute** — backend/petrophysics/acoustic/ (`params.py`, `stc.py`, `modes.py`, `picks.py`); a direct port of `~/Side_Projects/PINN/Acoustic_Processing/build_main_stc_RT_fast.py`, R/T modes only
+- **Cache** — backend/services/acoustic_store.py; `.npy` waveforms/depth/vendor curves under `<project>/acoustic_cache/<key>/` with a sha256+size+mtime `manifest.json`
+- **DB waveforms** — `/load/commit` stores every multi-sample DLIS channel compactly in the `waveform_channels` project table (services/waveform_store.py); `services/waveform_lab.py` `waveform_cache_from_dataset` rebuilds the in-memory `AcousticCache` contract from those rows, so the lab can process waveforms without the original DLIS on disk
+- **Orchestration** — backend/services/workflow_acoustic.py (params whitelist with camelCase aliases, run, curve shaping, projection encoding, uploads)
+- **Jobs** — backend/services/acoustic_jobs.py; chunked process pool (fork when available, spawn when frozen), cooperative cancel, bounded run retention
+- **Nodes** — backend/workflow/nodes/acoustic.py (`acoustic_format`, `acoustic_stc`); `acoustic_format` resolves the loaded DLIS from the scope well and gates on tool metadata plus channel geometry; `acoustic_stc` is async by default so `/workflow/run` does not hold the DB lock for a full log
+- **API** — backend/api/sonic_lab.py, registered in backend/api/registry.py
+- **Renderer** — src/renderer/features/sonic-lab/ (view, API client, wiggle/heatmap canvases, pick log); workflow registrations in editor/nodes/acoustic.ts
+- **Gate** — backend/tests/test_petrophysics_acoustic_fixtures.py compares against fixtures generated by executing the original script; regenerate with `scripts/make_acoustic_fixtures.py` under the PINN virtualenv
 
 ## Backend Services (backend/services/)
 - **db_orchestrator.py** — async singleton queue for serialized DB tasks; now recreates its queue/worker per event loop so repeated FastAPI `TestClient` startup/shutdown cycles do not fail teardown with cross-loop `asyncio.Queue` binding errors

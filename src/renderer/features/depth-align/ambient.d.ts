@@ -29,5 +29,7 @@ declare module '*.js' {
     maxStretch?: number,
     refSpacing?: number,
     tgtSpacing?: number,
+    /** Depth-unit floor beneath which a matched pair is pruned (the DTW tab's "Minimum match shift"). */
+    minShift?: number,
   ): Array<{ refIdx: number; tgtIdx: number }>
 }

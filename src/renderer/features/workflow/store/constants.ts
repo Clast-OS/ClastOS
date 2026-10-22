@@ -8,7 +8,7 @@ export const DEFAULT_OUTPUT_CONFIG: OutputConfig = {
 }
 
 export const REMOVED_NODE_TYPES = new Set([
-  'canvas_view', 'crossplot', 'curve_output', 'curve_selector', 'vshale_linear', 'well_canvas', 'well_source',
+  'acoustic_dlis_load', 'canvas_view', 'crossplot', 'curve_output', 'curve_selector', 'vshale_linear', 'well_canvas', 'well_source',
 ])
 
 export const DEFAULT_NODE_WIDTH_PX = 360

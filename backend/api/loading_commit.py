@@ -26,7 +26,9 @@ class CommitRequest(BaseModel):
     data_start_row: int = 2
     depth_unit: str = "m"
     project_unit: str = "m"
-    logical_file_index: int = 0
+    # Omitted (None) loads every frame in every logical file. The agent passes
+    # a logical file to narrow the load; a frame name loads just that frame.
+    logical_file_index: Optional[int] = None
     frame_name: Optional[str] = None
 
 
@@ -63,7 +65,11 @@ def _resolve_project(request_path: Optional[str]) -> str:
 
 @router.post("/commit")
 def commit_load(req: CommitRequest):
-    """Read LAS/CSV from vault, parse, and write to database."""
+    """Read LAS/CSV/DLIS from vault, parse, and write to database.
+
+    A DLIS file commits every depth-indexed frame as its own dataset named
+    after the frame; DLIS has no single "one dataset per file" rule.
+    """
     project_path = _resolve_project(req.project_path)
     file_type = detect_file_type(f"{project_path}/{req.vault_file_path}")
 

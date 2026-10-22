@@ -2,12 +2,21 @@ import type { LucideIcon } from 'lucide-react'
 import type { WorkflowPort } from '../../../types'
 import type {
   NodeCanvasTemplate,
+  Workflow,
   WorkflowConfigField,
   WorkflowCustomization,
   WorkflowInputBindingRule,
   WorkflowNodeCategory,
   WorkflowNodeKind,
 } from '../types'
+
+export interface NodeDoubleClickContext {
+  workflowId: string
+  nodeId: string
+  config: Record<string, unknown>
+  /** Lazy lookup: only nodes that act on double-click pay for reading the workflow. */
+  getWorkflow: () => Workflow | undefined
+}
 
 export interface WorkflowNodeRegistration {
   type: string
@@ -25,6 +34,8 @@ export interface WorkflowNodeRegistration {
   customization: WorkflowCustomization
   defaultCanvasTemplate: NodeCanvasTemplate | null
   editor?: React.ComponentType<{ workflowId: string; nodeId: string; config: Record<string, unknown> }>
+  /** Canvas double-click action, e.g. opening a node's dedicated view. */
+  onDoubleClick?: (context: NodeDoubleClickContext) => void
   scopeHints?: {
     autoAttachScope?: boolean
     zoneModeDefault?: string

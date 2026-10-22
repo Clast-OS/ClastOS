@@ -30,12 +30,14 @@ export interface DepthAlignConfig {
 
 export interface DepthAlignDtwSettings {
   refProminence?: number
+  /** Minimum feature spacing in depth units (converted to samples per curve's sampling step). */
   refSpacing?: number
   tgtProminence?: number
   tgtSpacing?: number
   windowSize?: number
   maxShift?: number
   maxStretch?: number
+  /** Depth-unit floor beneath which matched pairs are pruned (already aligned). */
   minShift?: number
 }
 
@@ -58,7 +60,7 @@ export interface DepthAlignDtwOptimizeSettings {
   prominenceMin?: number
   prominenceMax?: number
   prominenceSteps?: number
-  /** Candidate range for minimum feature spacing (samples), applied to both curves. */
+  /** Candidate range for minimum feature spacing (depth units), applied to both curves. */
   spacingMin?: number
   spacingMax?: number
   spacingSteps?: number

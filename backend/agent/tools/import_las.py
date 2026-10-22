@@ -122,14 +122,14 @@ async def commit_import(_ctx: RunContext[AgentDeps], params: ImportCommitInput) 
 
 
 async def commit_log(_ctx: RunContext[AgentDeps], params: CommitLogInput) -> dict:
-    """Commit one vault LAS/DLIS file as log curves (DLIS uses the chosen logical file/frame)."""
+    """Commit one vault LAS/DLIS file as log curves (DLIS loads every frame as a frame-named dataset; a logical file or frame narrows it)."""
     data = params.model_dump() if hasattr(params, "model_dump") else params
     get = data.get if isinstance(data, dict) else lambda key: getattr(data, key)
     try:
         result = commit_load(CommitRequest(
             vault_file_path=get("vault_file_path"),
             filename=get("file_name"),
-            logical_file_index=get("logical_file_index") or 0,
+            logical_file_index=get("logical_file_index"),
             frame_name=get("frame_name"),
         ))
     except HTTPException as exc:
@@ -277,9 +277,10 @@ async def load_files_from_folder(_ctx: RunContext[AgentDeps], params: FolderLoad
     is vaulted first (byte-for-byte with SHA-256, reused when already
     vaulted), previewed from headers only, then committed through the same
     /load/commit pipeline the import wizard uses. Duplicate wells are
-    reused, not re-created. DLIS files commit their default depth-indexed
-    frame. dry_run=True vaults without committing; the header preview in each
-    entry is the whole answer, no follow-up analyze calls needed.
+    reused, not re-created. DLIS files commit every depth-indexed frame as
+    its own frame-named dataset. dry_run=True vaults without committing; the
+    header preview in each entry is the whole answer, no follow-up analyze
+    calls needed.
     folder_path is optional: omitted, the agent panel's data directory is
     used when set. A request referring to that panel directory is complete on
     its own; use dry_run=false for an actual import unless the user requests a preview.

@@ -13,7 +13,7 @@ interface WorkflowRunNodeRecord { node_id: string; status: 'idle' | 'done' | 'er
 interface WorkflowRunRecord { nodes: WorkflowRunNodeRecord[] }
 const isBackendRunnableType = (type: string) => (
   type === 'scope' || type === 'vshale' || type === 'phit' || type === 'physics_prior' || type === 'ml_pca' || type === 'ml_cluster_analysis' ||
-  type === 'ml_train_regressor' || type === 'ml_predict' || type === 'ml_qc_audit' || type === 'ml_model_benchmark' || isUserNodeType(type)
+  type === 'ml_train_regressor' || type === 'ml_predict' || type === 'acoustic_format' || type === 'acoustic_stc' || type === 'ml_qc_audit' || type === 'ml_model_benchmark' || isUserNodeType(type)
 )
 const DEFAULT_OUTPUT_CONFIG = { target: 'parent', datasetName: '', suffix: '', onConflict: 'overwrite' } as const
 const normalizeNodeConfig = (type: string, config: Record<string, unknown>) => ({ ...getDefaultNodeConfig(type), ...config })
