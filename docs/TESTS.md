@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — do not edit by hand. Run:
      node scripts/generate-test-index.mjs -->
 
-**401 test files, ~1706 test cases across 25 areas.**
+**413 test files, ~1917 test cases across 26 areas.**
 
 Test counts are regex-derived and approximate; treat them as a size hint,
 not a coverage claim.
@@ -21,10 +21,10 @@ npm run test:full          # both stacks
 
 | Area | Files | Cases |
 | --- | --- | --- |
-| `backend/tests` | 181 | 918 |
-| `features/workflow` | 58 | 226 |
+| `backend/tests` | 188 | 1110 |
+| `features/workflow` | 61 | 236 |
 | `features/canvas-engine` | 17 | 80 |
-| `features/depth-align` | 7 | 77 |
+| `features/depth-align` | 8 | 79 |
 | `features/agent` | 28 | 72 |
 | `features/canvas-1.0` | 9 | 64 |
 | `features/crossplot` | 20 | 41 |
@@ -32,7 +32,7 @@ npm run test:full          # both stacks
 | `renderer/stores` | 8 | 36 |
 | `features/canvas` | 12 | 27 |
 | `renderer/views` | 9 | 27 |
-| `features/project-browser` | 10 | 19 |
+| `features/project-browser` | 10 | 23 |
 | `features/inventory-intent` | 2 | 17 |
 | `features/histogram` | 6 | 14 |
 | `renderer/components` | 6 | 11 |
@@ -42,6 +42,7 @@ npm run test:full          # both stacks
 | `features/capillary-pressure` | 1 | 5 |
 | `renderer/lib` | 2 | 5 |
 | `features/app` | 1 | 3 |
+| `features/sonic-lab` | 1 | 3 |
 | `renderer/hooks` | 2 | 3 |
 | `renderer/plots` | 1 | 2 |
 | `features/wellCanvas` | 1 | 1 |
@@ -51,6 +52,7 @@ npm run test:full          # both stacks
 
 - `backend/tests/anchor_review/test_pipeline_ids.py` — 2
 - `backend/tests/anchor_review/test_smoke.py` — 5
+- `backend/tests/test_acoustic_store.py` — 46
 - `backend/tests/test_agent_add_curve_scope.py` — 3
 - `backend/tests/test_agent_add_curve_to_canvas.py` — 3
 - `backend/tests/test_agent_analyze_summary.py` — 3
@@ -113,8 +115,8 @@ npm run test:full          # both stacks
 - `backend/tests/test_display_defaults_resistivity_sonic.py` — 6
 - `backend/tests/test_display_defaults_reversed_scale.py` — 6
 - `backend/tests/test_dlis_inventory.py` — 8
-- `backend/tests/test_dlis_load.py` — 9
-- `backend/tests/test_dlis_parser.py` — 9
+- `backend/tests/test_dlis_load.py` — 15
+- `backend/tests/test_dlis_parser.py` — 15
 - `backend/tests/test_embeddings.py` — 7
 - `backend/tests/test_histogram_api.py` — 2
 - `backend/tests/test_histogram_data.py` — 9
@@ -156,6 +158,9 @@ npm run test:full          # both stacks
 - `backend/tests/test_ontology_views.py` — 3
 - `backend/tests/test_openmp_guard.py` — 3
 - `backend/tests/test_osdu_reference_data.py` — 2
+- `backend/tests/test_petrophysics_acoustic_fixtures.py` — 11
+- `backend/tests/test_petrophysics_acoustic_picks.py` — 28
+- `backend/tests/test_petrophysics_acoustic_stc.py` — 17
 - `backend/tests/test_petrophysics_operator_failures.py` — 2
 - `backend/tests/test_petrophysics_operator_success.py` — 3
 - `backend/tests/test_phit_bateman_konen.py` — 7
@@ -164,12 +169,12 @@ npm run test:full          # both stacks
 - `backend/tests/test_proactive.py` — 9
 - `backend/tests/test_project_creation.py` — 3
 - `backend/tests/test_project_db_lock_recovery.py` — 8
-- `backend/tests/test_project_entity_deletes.py` — 4
+- `backend/tests/test_project_entity_deletes.py` — 5
 - `backend/tests/test_project_entity_file_delete.py` — 1
 - `backend/tests/test_project_open_failures.py` — 4
 - `backend/tests/test_project_open_legacy_schema.py` — 1
 - `backend/tests/test_project_open_no_pwls_sync.py` — 3
-- `backend/tests/test_project_trash.py` — 5
+- `backend/tests/test_project_trash.py` — 12
 - `backend/tests/test_projects_api.py` — 4
 - `backend/tests/test_proposals.py` — 5
 - `backend/tests/test_readiness_codes_parity.py` — 1
@@ -193,6 +198,7 @@ npm run test:full          # both stacks
 - `backend/tests/test_slash_ontology_scope.py` — 7
 - `backend/tests/test_slash_paths.py` — 3
 - `backend/tests/test_sliding_window.py` — 5
+- `backend/tests/test_sonic_lab_api.py` — 17
 - `backend/tests/test_sop_execution_summary.py` — 3
 - `backend/tests/test_sop_node_policies.py` — 2
 - `backend/tests/test_sop_registry_planner_helpers.py`
@@ -211,6 +217,8 @@ npm run test:full          # both stacks
 - `backend/tests/test_vault_additive.py` — 2
 - `backend/tests/test_vault_project_backfill.py` — 3
 - `backend/tests/test_vault_store_verify.py` — 4
+- `backend/tests/test_waveform_store.py` — 12
+- `backend/tests/test_workflow_acoustic.py` — 41
 - `backend/tests/test_workflow_benchmark.py` — 12
 - `backend/tests/test_workflow_curve_output_overwrite.py` — 2
 - `backend/tests/test_workflow_library_api.py` — 3
@@ -233,6 +241,7 @@ npm run test:full          # both stacks
 
 ## features/workflow
 
+- `src/renderer/features/workflow/editor/components/acousticPaletteQuickAdd.test.tsx` — 1
 - `src/renderer/features/workflow/editor/components/EntityPanel.test.tsx` — 3
 - `src/renderer/features/workflow/editor/components/nodePaletteGroups.test.ts` — 2
 - `src/renderer/features/workflow/editor/components/phitConfig.test.ts` — 5
@@ -271,6 +280,7 @@ npm run test:full          # both stacks
 - `src/renderer/features/workflow/editor/components/vshaleConfig.test.ts` — 2
 - `src/renderer/features/workflow/editor/components/VshalePreviewRows.test.tsx` — 6
 - `src/renderer/features/workflow/editor/components/vshaleStats.test.ts` — 1
+- `src/renderer/features/workflow/editor/components/WorkflowNodeCard.doubleClick.test.tsx` — 1
 - `src/renderer/features/workflow/editor/components/WorkflowNodePalette.test.tsx` — 1
 - `src/renderer/features/workflow/editor/components/WorkflowNodePaletteDoubleClick.test.tsx` — 2
 - `src/renderer/features/workflow/editor/components/WorkflowToolbar.test.tsx` — 4
@@ -280,6 +290,7 @@ npm run test:full          # both stacks
 - `src/renderer/features/workflow/editor/nodes/userNodeLabel.test.ts` — 1
 - `src/renderer/features/workflow/editor/openSavedModelWorkflow.test.ts` — 1
 - `src/renderer/features/workflow/editor/openSavedWorkflow.test.ts` — 2
+- `src/renderer/features/workflow/editor/openSonicLab.test.ts` — 8
 - `src/renderer/features/workflow/editor/pipelineTemplates.test.ts` — 16
 - `src/renderer/features/workflow/editor/runUserNodeFromScope.test.ts` — 1
 - `src/renderer/features/workflow/editor/runWorkflow.test.ts` — 7
@@ -318,6 +329,7 @@ npm run test:full          # both stacks
 - `src/renderer/features/depth-align/DepthAlignPlot.optimize.test.tsx` — 3
 - `src/renderer/features/depth-align/DepthAlignPlot.test.tsx` — 13
 - `src/renderer/features/depth-align/DepthAlignProperties.test.tsx` — 2
+- `src/renderer/features/depth-align/dtw.test.ts` — 2
 - `src/renderer/features/depth-align/optimizeDtw.test.ts` — 7
 - `src/renderer/features/depth-align/useElementSize.test.tsx` — 4
 - `src/renderer/features/depth-align/warp.test.ts` — 24
@@ -447,11 +459,11 @@ npm run test:full          # both stacks
 - `src/renderer/features/project-browser/__tests__/dragStart.test.tsx` — 3
 - `src/renderer/features/project-browser/components/CapillaryPressureNode.test.tsx` — 4
 - `src/renderer/features/project-browser/components/CoverageNode.test.tsx` — 3
-- `src/renderer/features/project-browser/components/DatasetNode.test.tsx` — 1
+- `src/renderer/features/project-browser/components/DatasetNode.test.tsx` — 3
 - `src/renderer/features/project-browser/components/ProjectContextMenu.test.tsx` — 2
 - `src/renderer/features/project-browser/components/SavedModelsSection.test.tsx` — 1
 - `src/renderer/features/project-browser/components/SavedWorkflowSection.test.tsx` — 1
-- `src/renderer/features/project-browser/components/TrashSection.test.tsx` — 1
+- `src/renderer/features/project-browser/components/TrashSection.test.tsx` — 3
 - `src/renderer/features/project-browser/hooks/useProjectBrowserDeleteActions.test.tsx` — 2
 - `src/renderer/features/project-browser/hooks/useProjectBrowserEffects.test.tsx` — 1
 
@@ -505,6 +517,10 @@ npm run test:full          # both stacks
 ## features/app
 
 - `src/renderer/features/app/components/StatusBar.test.tsx` — 3
+
+## features/sonic-lab
+
+- `src/renderer/features/sonic-lab/SonicLabView.test.tsx` — 3
 
 ## renderer/hooks
 

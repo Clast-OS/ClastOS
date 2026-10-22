@@ -38,9 +38,12 @@ const TrashSection: React.FC<Props> = ({ activeProjectId, refreshToken, onRestor
     const empty = useCallback(async () => {
         try {
             const purged = await emptyTrash();
-            const retained = purged.retained?.wells ?? 0;
-            setMessage(`Purged ${purged.wells} wells, ${purged.datasets} datasets, ${purged.curves} curves`
-                + (retained > 0 ? ` — ${retained} well(s) retained, still referenced by active curves` : ''));
+            const retained = purged.retained;
+            const retainedNote = retained && retained.wells + retained.datasets + retained.curves > 0
+                ? ` — retained (still referenced by active curves): ${retained.wells} well(s),`
+                    + ` ${retained.datasets} dataset(s), ${retained.curves} curve(s)`
+                : '';
+            setMessage(`Purged ${purged.wells} wells, ${purged.datasets} datasets, ${purged.curves} curves${retainedNote}`);
             await load();
             onRestored();
         } catch (error) {

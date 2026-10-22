@@ -25,6 +25,7 @@ def run_migration(conn: duckdb.DuckDBPyConnection) -> None:
     _backfill_vault_project_ids(conn)
     _drop_legacy_curve_data_not_null(conn)
     _backfill_neutron_reversed_scale(conn)
+    _heal_purge_data_shuttle(conn)
 
 
 def _backfill_vault_project_ids(conn: duckdb.DuckDBPyConnection) -> None:
@@ -53,6 +54,21 @@ def _backfill_vault_project_ids(conn: duckdb.DuckDBPyConnection) -> None:
             )
     except Exception as e:
         logger.warning("Migration could not backfill vault project ids: %s", e)
+
+
+def _heal_purge_data_shuttle(conn: duckdb.DuckDBPyConnection) -> None:
+    """Finish trash-purge data shuttles a crash interrupted.
+
+    Empty Trash temporarily re-points a data-carrying curve's rows through
+    a twin row because DuckDB cannot update such a curve in place. A crash
+    mid-purge can leave the data on the twin; heal it back on project open
+    so no curve is ever left without its data.
+    """
+    try:
+        from database.project_entities.trash_purge import heal_purge_twins
+        heal_purge_twins(conn)
+    except Exception as e:
+        logger.warning("Migration could not heal purge data shuttles: %s", e)
 
 
 def _drop_legacy_curve_data_not_null(conn: duckdb.DuckDBPyConnection) -> None:

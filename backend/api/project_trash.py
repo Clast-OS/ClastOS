@@ -5,7 +5,9 @@ from fastapi import APIRouter, HTTPException
 
 from database.audit import log_action
 from database.connection import get_db
-from database.project_service import get_current_user, list_trash_items, purge_trash, restore_trash_item
+from database.project_service import (
+    get_current_user, list_trash_items, purge_trash, restore_trash_item, TrashPurgeBlockedError,
+)
 
 router = APIRouter(prefix="/projects", tags=["project-trash"])
 
@@ -26,6 +28,8 @@ async def empty_trash() -> Dict[str, Any]:
         purged = purge_trash(conn)
         _log_purge(conn, purged)
         return {"status": "success", "purged": purged}
+    except TrashPurgeBlockedError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
     except Exception as e:
         raise server_error(e) from e
 

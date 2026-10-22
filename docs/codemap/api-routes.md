@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — do not edit by hand. Regenerate with:
      cd backend && python3 backend/scripts/generate_api_routes.py -->
 
-Generated from `backend/api/registry.py` (`ROUTERS`). **161 routes across 6 modules.**
+Generated from `backend/api/registry.py` (`ROUTERS`). **178 routes across 6 modules.**
 
 ## `backend/api/curves_routes`
 
@@ -100,9 +100,9 @@ Generated from `backend/api/registry.py` (`ROUTERS`). **161 routes across 6 modu
 | `DELETE` | `/projects/wells/{well_id}` | `backend/api/project_items.py:122` |
 | `DELETE` | `/projects/datasets/{dataset_id}` | `backend/api/project_items.py:139` |
 | `DELETE` | `/projects/curves/{curve_id}` | `backend/api/project_items.py:156` |
-| `GET` | `/projects/trash` | `backend/api/project_trash.py:13` |
-| `POST` | `/projects/trash/empty` | `backend/api/project_trash.py:21` |
-| `POST` | `/projects/trash/{item_type}/{item_id}/restore` | `backend/api/project_trash.py:33` |
+| `GET` | `/projects/trash` | `backend/api/project_trash.py:15` |
+| `POST` | `/projects/trash/empty` | `backend/api/project_trash.py:23` |
+| `POST` | `/projects/trash/{item_type}/{item_id}/restore` | `backend/api/project_trash.py:37` |
 | `POST` | `/proposals` | `backend/api/proposals.py:40` |
 | `GET` | `/proposals/pending` | `backend/api/proposals.py:58` |
 | `GET` | `/proposals/{proposal_id}` | `backend/api/proposals.py:72` |
@@ -112,7 +112,7 @@ Generated from `backend/api/registry.py` (`ROUTERS`). **161 routes across 6 modu
 | `GET` | `/vault/files` | `backend/api/vault.py:43` |
 | `GET` | `/load/debug-lasio` | `backend/api/loading_routes.py:41` |
 | `POST` | `/load/analyze` | `backend/api/loading_routes.py:47` |
-| `POST` | `/load/commit` | `backend/api/loading_commit.py:64` |
+| `POST` | `/load/commit` | `backend/api/loading_commit.py:66` |
 | `POST` | `/capillary/analyze` | `backend/api/capillary_pressure.py:44` |
 | `POST` | `/capillary/commit` | `backend/api/capillary_pressure.py:56` |
 | `POST` | `/capillary/analyze-upload` | `backend/api/capillary_pressure.py:71` |
@@ -121,6 +121,23 @@ Generated from `backend/api/registry.py` (`ROUTERS`). **161 routes across 6 modu
 | `GET` | `/capillary/wells/{well_id}/datasets` | `backend/api/capillary_pressure.py:110` |
 | `DELETE` | `/capillary/datasets/{dataset_id}` | `backend/api/capillary_pressure.py:167` |
 | `GET` | `/capillary/health` | `backend/api/capillary_pressure.py:179` |
+| `POST` | `/sonic/inspect` | `backend/api/sonic_lab.py:154` |
+| `POST` | `/sonic/inspect-upload` | `backend/api/sonic_lab.py:184` |
+| `POST` | `/sonic/extract` | `backend/api/sonic_lab.py:211` |
+| `POST` | `/sonic/cache/delete` | `backend/api/sonic_lab.py:246` |
+| `POST` | `/sonic/section` | `backend/api/sonic_lab.py:272` |
+| `POST` | `/sonic/map` | `backend/api/sonic_lab.py:295` |
+| `POST` | `/sonic/vendor` | `backend/api/sonic_lab.py:313` |
+| `POST` | `/sonic/waveform-info` | `backend/api/sonic_lab.py:331` |
+| `POST` | `/sonic/run` | `backend/api/sonic_lab.py:368` |
+| `GET` | `/sonic/jobs` | `backend/api/sonic_lab.py:407` |
+| `GET` | `/sonic/job/{job_id}` | `backend/api/sonic_lab.py:412` |
+| `POST` | `/sonic/job/{job_id}/cancel` | `backend/api/sonic_lab.py:420` |
+| `DELETE` | `/sonic/job/{job_id}` | `backend/api/sonic_lab.py:428` |
+| `GET` | `/sonic/job/{job_id}/projection` | `backend/api/sonic_lab.py:434` |
+| `GET` | `/sonic/job/{job_id}/picks` | `backend/api/sonic_lab.py:456` |
+| `POST` | `/sonic/job/{job_id}/picks` | `backend/api/sonic_lab.py:481` |
+| `POST` | `/sonic/job/{job_id}/commit` | `backend/api/sonic_lab.py:501` |
 | `GET` | `/canvases` | `backend/api/canvases.py:47` |
 | `GET` | `/canvases/{canvas_id}` | `backend/api/canvases.py:56` |
 | `POST` | `/canvases` | `backend/api/canvases.py:65` |

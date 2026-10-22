@@ -85,3 +85,29 @@ def test_hard_delete_curve_clears_parent_links():
         assert conn.execute("SELECT parent_curve_id FROM curves WHERE curve_id = ?", [child_id]).fetchone() == (None,)
     finally:
         get_db.close()
+
+
+def test_hard_delete_curve_detaches_data_carrying_descendant():
+    """Deleting a curve with a data-carrying descendant must not crash.
+
+    The old in-place detach (UPDATE parent_curve_id) violates DuckDB 1.4.4's
+    FK check whenever the descendant holds curve_data rows — an UPDATE on
+    an FK column of a row with child rows is rejected. The shuttle detach
+    clears the link without ever touching the descendant's data.
+    """
+    conn, dataset_id, parent_id, child_id = _seed_graph()
+    try:
+        conn.execute(
+            "INSERT INTO curve_data (curve_id, depth, depth_original, value,"
+            " value_original, unit_original, quality_flag)"
+            " VALUES (?, 0, 0, 1, 1, 'gAPI', 0)", [child_id],
+        )
+        assert hard_delete_curve(conn, parent_id) == 'PARENT'
+        assert conn.execute(
+            "SELECT parent_curve_id FROM curves WHERE curve_id = ?", [child_id]
+        ).fetchone() == (None,)
+        assert conn.execute(
+            "SELECT COUNT(*) FROM curve_data WHERE curve_id = ?", [child_id]
+        ).fetchone()[0] == 1
+    finally:
+        get_db.close()
