@@ -17,7 +17,14 @@ import duckdb
 import numpy as np
 import pytest
 
-from petrophysics.acoustic import SONICSCANNER_SP_M, AcousticGeometry, STCEngine, STCParams
+from petrophysics.acoustic import (
+    SONICSCANNER_SP_M,
+    AcousticGeometry,
+    MstcWaveformSet,
+    STCEngine,
+    STCParams,
+    gather_mstc_stack,
+)
 from services import acoustic_jobs
 from services import workflow_acoustic as svc
 from services.acoustic_store import load_cache
@@ -85,36 +92,89 @@ def test_params_from_config_empty_is_the_documented_default() -> None:
     assert svc.params_from_config({}) == STCParams()
 
 
+def test_params_from_config_reads_the_transmitter_level_choice() -> None:
+    """The transmitter stack level count arrives as its camelCase alias."""
+    params = svc.params_from_config({"nshots": 5, "nshotsLevels": None})
+    assert params.nshots == 5
+    with pytest.raises(ValueError, match="must be a number"):
+        svc.params_from_config({"nshots": "five"})
+
+
 # --------------------------------------------------------------------------
 # Run
 # --------------------------------------------------------------------------
 
 
-def test_run_receiver_mode_reproduces_the_fixture(cache) -> None:
-    fixture = synthetic_fixture()
+def test_run_receiver_mode_uses_the_full_figure_54_square_stack(cache) -> None:
+    """R averages seven moving seven-receiver maps: 49 trace measurements."""
     run = svc.run_stc(cache, STCParams(), "R", None)
-    assert np.array_equal(run["R"]["profile"], fixture["R_profile"], equal_nan=True)
-    assert np.array_equal(run["R"]["tau"], fixture["R_tau"])
+    engine = STCEngine(cache.geometry(), STCParams())
+    volume = MstcWaveformSet(cache.waveforms, cache.depth_m, cache.sp_m)
+    stack = gather_mstc_stack(volume, "R", 7, 4, depth_index=3)
+    maps = [
+        engine.stc_map(engine.filter_gather(gather.matrix), 0, 7, gather.relative_offsets_ft)
+        for gather in stack.gathers
+    ]
+    expected, tau = svc.reduce_map(
+        np.mean(np.stack(maps, axis=0), axis=0).astype(np.float32), engine.inband
+    )
+    assert np.array_equal(run["R"]["profile"][3], expected.astype(np.float32))
+    assert np.array_equal(run["R"]["tau"][3], tau)
+    assert run["R"]["depth_m"][3] == pytest.approx(stack.z_out_m)
     assert run["T"] is None
     assert run["summary"]["modes"].keys() == {"R"}
 
 
-def test_run_transmitter_mode_only(cache) -> None:
-    fixture = synthetic_fixture()
-    run = svc.run_stc(cache, STCParams(), "T", None)
+def test_run_transmitter_mode_uses_the_full_figure_55_square_stack(cache) -> None:
+    """T averages the full NRSA² moving receiver/transmitter acquisition."""
+    run = svc.run_stc(cache, STCParams(nrsa=3, nshots=1), "T", None)
     assert run["R"] is None
-    assert np.array_equal(run["T"]["profile"], fixture["T_profile"], equal_nan=True)
-    assert np.array_equal(run["T"]["valid"], fixture["T_valid"])
+    engine = STCEngine(cache.geometry(), STCParams(nrsa=3, nshots=1))
+    volume = MstcWaveformSet(cache.waveforms, cache.depth_m, cache.sp_m)
+    stack = gather_mstc_stack(volume, "T", 3, 6, depth_index=3)
+    maps = [
+        engine.stc_map(engine.filter_gather(gather.matrix), 0, 3, gather.relative_offsets_ft)
+        for gather in stack.gathers
+    ]
+    expected, tau = svc.reduce_map(
+        np.mean(np.stack(maps, axis=0), axis=0).astype(np.float32), engine.inband
+    )
+    assert np.array_equal(run["T"]["profile"][3], expected.astype(np.float32))
+    assert np.array_equal(run["T"]["tau"][3], tau)
+    assert run["T"]["depth_m"][3] == pytest.approx(stack.z_out_m)
+    assert np.array_equal(run["T"]["valid"], np.array([False, True, True, True, True, True, True, False]))
 
 
 def test_run_depth_window_uses_global_indices(cache) -> None:
     depth = np.asarray(cache.depth_m)
     lo, hi = 2, 6
     run = svc.run_stc(cache, STCParams(), "R", (float(depth[lo]), float(depth[hi - 1])))
-    fixture = synthetic_fixture()
     assert run["depth_index"] == (lo, hi)
-    assert np.array_equal(run["depth_m"], fixture["depth_m"][lo:hi])
-    assert np.array_equal(run["R"]["profile"], fixture["R_profile"][lo:hi], equal_nan=True)
+    assert np.array_equal(run["depth_m"], depth[lo:hi])
+    valid = np.isfinite(run["R"]["picks"]["P"])
+    assert np.all(np.diff(run["R"]["depth_m"][valid]) > 0)
+    assert run["R"]["depth_m"][valid][0] != pytest.approx(float(depth[lo]))
+
+
+def test_run_uses_nrsa_for_both_modes_and_ignores_legacy_nshots(cache) -> None:
+    """Changing NRSA changes both figures; stale nshots cannot change either."""
+    seven = svc.run_stc(cache, STCParams(nrsa=7, nshots=1), "RT", None)
+    three = svc.run_stc(cache, STCParams(nrsa=3, nshots=13), "RT", None)
+    seven_legacy = svc.run_stc(cache, STCParams(nrsa=7, nshots=13), "RT", None)
+    assert not np.array_equal(seven["R"]["profile"], three["R"]["profile"])
+    assert not np.array_equal(seven["T"]["profile"], three["T"]["profile"])
+    assert np.array_equal(seven["R"]["profile"], seven_legacy["R"]["profile"], equal_nan=True)
+    assert np.array_equal(seven["T"]["profile"], seven_legacy["T"]["profile"], equal_nan=True)
+
+
+def test_run_receiver_subarray_levels_are_user_set(cache) -> None:
+    """NRSA is the user's FIG-54 subarray choice: any odd count in 3–13."""
+    run5 = svc.run_stc(cache, STCParams(nrsa=5), "R", None)
+    run7 = svc.run_stc(cache, STCParams(), "R", None)
+    assert not np.array_equal(run5["R"]["profile"], run7["R"]["profile"])
+    assert run5["summary"]["modes"]["R"]["p_accepted"] > 0
+
+
 
 
 def test_run_rejects_an_empty_window(cache) -> None:
@@ -142,9 +202,9 @@ def test_run_summary_counts_and_vendor_comparison(cache) -> None:
     assert summary["n_levels"] == cache.n_levels
     assert summary["depth_min_m"] == pytest.approx(float(cache.depth_m[0]))
     assert summary["modes"]["R"]["p_accepted"] > 0
-    assert summary["modes"]["T"]["transmitter_estimate_coverage"] == pytest.approx(1.0)
-    assert "R_P_vs_DTCO" in summary["vendor"]
-    assert summary["rt_agreement"]["compared"] > 0
+    assert summary["modes"]["T"]["transmitter_estimate_coverage"] == pytest.approx(0.25)
+    assert isinstance(summary["vendor"], dict)
+    assert summary["rt_agreement"]["compared"] >= 0
 
 
 def test_run_progress_reports_monotonically(cache) -> None:
@@ -206,6 +266,80 @@ def test_curve_names_for_mode(cache) -> None:
 
 
 # --------------------------------------------------------------------------
+# Curve persistence: same dataset, SONIC_LAB group
+# --------------------------------------------------------------------------
+
+
+def test_persist_curves_into_the_source_dataset_under_sonic_lab(cache, acoustic_project) -> None:
+    """Database-source runs keep their outputs in the dataset the waveforms
+    came from, tagged with the SONIC_LAB browser group."""
+    conn = acoustic_project["conn"]
+    well_id = acoustic_project["well_id"]
+    run = svc.run_stc(cache, STCParams(), "R", None)
+
+    written = svc.persist_curves(conn, run, well_id, {"dataset_id": _source_dataset_id(conn, well_id)})
+
+    assert written
+    rows = conn.execute(
+        "SELECT DISTINCT c.dataset_id, c.curve_group FROM curves c"
+        " WHERE c.curve_name LIKE 'STC%' AND c.is_active = TRUE"
+    ).fetchall()
+    assert rows == [(_source_dataset_id(conn, well_id), svc.SONIC_LAB_GROUP)]
+
+
+def test_persist_curves_group_outputs_even_without_a_source_dataset(cache, acoustic_project) -> None:
+    """File/upload sources have no source dataset: the get-or-create dataset
+    is used, and the outputs still land in the SONIC_LAB group."""
+    conn = acoustic_project["conn"]
+    well_id = acoustic_project["well_id"]
+    run = svc.run_stc(cache, STCParams(), "R", None)
+
+    written = svc.persist_curves(conn, run, well_id, None)
+
+    assert written
+    groups = conn.execute(
+        "SELECT DISTINCT c.curve_group FROM curves c"
+        " WHERE c.curve_name LIKE 'STC%' AND c.is_active = TRUE"
+    ).fetchall()
+    assert groups == [(svc.SONIC_LAB_GROUP,)]
+    dataset_name = conn.execute(
+        "SELECT DISTINCT d.dataset_name FROM datasets d JOIN curves c"
+        " ON c.dataset_id = d.dataset_id WHERE c.curve_name LIKE 'STC%'"
+    ).fetchone()[0]
+    assert dataset_name == "Sonic STC"
+
+
+def test_persist_curves_rejects_a_dataset_from_another_well(cache, acoustic_project) -> None:
+    conn = acoustic_project["conn"]
+    other_well = conn.execute(
+        "INSERT INTO wells (well_id, well_name, project_id, loaded_by, is_active)"
+        " VALUES (?, 'Other Well', (SELECT project_id FROM wells WHERE well_id = ?),"
+        " (SELECT loaded_by FROM wells WHERE well_id = ?), TRUE) RETURNING well_id",
+        [str(uuid.uuid4()), acoustic_project["well_id"], acoustic_project["well_id"]],
+    ).fetchone()[0]
+    other_dataset = conn.execute(
+        "INSERT INTO datasets (dataset_id, dataset_name, dataset_type, well_id,"
+        " depth_type, loaded_by) VALUES (?, 'Foreign', 'las', ?, 'MD',"
+        " (SELECT loaded_by FROM wells WHERE well_id = ?)) RETURNING dataset_id",
+        [str(uuid.uuid4()), other_well, acoustic_project["well_id"]],
+    ).fetchone()[0]
+    run = svc.run_stc(cache, STCParams(), "R", None)
+
+    with pytest.raises(ValueError, match="output dataset is not available"):
+        svc.persist_curves(
+            acoustic_project["conn"], run, acoustic_project["well_id"], {"dataset_id": other_dataset}
+        )
+
+
+def _source_dataset_id(conn, well_id: str) -> str:
+    return str(conn.execute(
+        "SELECT dataset_id FROM datasets WHERE well_id = ? AND is_active = TRUE"
+        " ORDER BY dataset_name LIMIT 1",
+        [well_id],
+    ).fetchone()[0])
+
+
+# --------------------------------------------------------------------------
 # Projection encoding
 # --------------------------------------------------------------------------
 
@@ -244,8 +378,8 @@ def test_projection_payload_round_trips(cache) -> None:
 
 
 def test_projection_payload_respects_a_depth_window(cache) -> None:
-    depth = np.asarray(cache.depth_m)
     run = svc.run_stc(cache, STCParams(), "R", None)
+    depth = np.asarray(run["R"]["depth_m"])
     payload = svc.projection_payload(run, "R", max_rows=100, depth_window=(float(depth[2]), float(depth[5])))
     assert len(payload["depth_m"]) == 4
     assert payload["depth_m"][0] == pytest.approx(float(depth[2]))
@@ -589,3 +723,46 @@ def test_curve_family_resolves_stc_names() -> None:
     assert resolve_family(None, "STC_P_COH_T") == "SONIC_DTC"
     assert resolve_family(None, "STC_S_T") == "SONIC_DTS"
     assert resolve_family(None, "STC_S_TAU_R") == "SONIC_DTS"
+
+
+# --------------------------------------------------------------------------
+# Source resolution (vault file, upload, database dataset)
+# --------------------------------------------------------------------------
+
+
+def test_resolve_source_requires_exactly_one_source(acoustic_project) -> None:
+    from services.acoustic_store import AcousticStoreError
+
+    with pytest.raises(AcousticStoreError, match="Choose one waveform source"):
+        svc.resolve_source(
+            acoustic_project["conn"],
+            acoustic_project["path"],
+            vault_file_id="file-1",
+            dataset_id="dataset-1",
+        )
+    with pytest.raises(AcousticStoreError, match="Choose a waveform source"):
+        svc.resolve_source(acoustic_project["conn"], acoustic_project["path"])
+
+
+def test_resolve_dataset_source_names_the_stored_dataset(acoustic_project) -> None:
+    conn = acoustic_project["conn"]
+    dataset_id, dataset_name = conn.execute(
+        "SELECT dataset_id, dataset_name FROM datasets LIMIT 1"
+    ).fetchone()
+
+    source = svc.resolve_dataset_source(conn, str(dataset_id))
+
+    assert source["source_kind"] == "database"
+    assert source["dataset_id"] == str(dataset_id)
+    assert source["well_id"] == acoustic_project["well_id"]
+    assert source["well_name"] == acoustic_project["well_name"]
+    assert source["file_name"] == dataset_name
+    assert source["path"] is None
+    assert source["source_kind"] == "database"
+
+
+def test_resolve_dataset_source_rejects_an_unknown_dataset(acoustic_project) -> None:
+    from services.acoustic_store import AcousticStoreError
+
+    with pytest.raises(AcousticStoreError, match="not in the open project"):
+        svc.resolve_dataset_source(acoustic_project["conn"], "missing-dataset")

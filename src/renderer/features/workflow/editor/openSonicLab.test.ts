@@ -94,7 +94,10 @@ describe('resolveSonicLabTarget', () => {
         waveformChannel: 'WFA1_MONO',
         depthChannel: 'TDEP',
         mode: 'T',
-        params: { cohThr: 0.5, pMin: 45, pMax: 180, sMin: 210, sMax: 480, winUs: 400 },
+        params: {
+          cohThr: 0.5, pMin: 45, pMax: 180, sMin: 210, sMax: 480, winUs: 400,
+          nrsa: 7, nshots: 7,
+        },
       },
     })
   })
@@ -133,6 +136,27 @@ describe('openSonicLabForNode', () => {
     expect(openSonicLabForNode(useWorkflowStore.getState().getWorkflow(workflowId), formatter, store)).toBe(true)
     expect(store.getState().focusPlotInWorkspace).toHaveBeenCalledWith('sonic_lab-existing')
     expect(store.getState().openPlotInWorkspace).not.toHaveBeenCalled()
+  })
+
+  it('does not focus a database tab that still carries the same file id', () => {
+    const workflowId = newWorkflow('Acoustic')
+    const formatter = addNode(workflowId, 'acoustic_format')
+    setOutputs(workflowId, formatter, FORMAT_OUTPUTS)
+    const layout: IJsonModel = {
+      ...makeLayout(),
+      layout: {
+        type: 'tab',
+        id: 'sonic_lab-database',
+        name: 'Sonic Processing Lab',
+        component: 'sonic_lab',
+        config: { sourceKind: 'database', datasetId: 'ds-1', fileId: 'file-1' },
+      } as unknown as IJsonModel['layout'],
+    }
+    const store = fakeStore({ workspaces: [{ id: 'ws-1', name: 'Analysis', layout, createdAt: 0, modifiedAt: 0 }] })
+
+    expect(openSonicLabForNode(useWorkflowStore.getState().getWorkflow(workflowId), formatter, store)).toBe(true)
+    expect(store.getState().openPlotInWorkspace).toHaveBeenCalled()
+    expect(store.getState().focusPlotInWorkspace).not.toHaveBeenCalled()
   })
 
   it('creates an analysis workspace when none is active', () => {

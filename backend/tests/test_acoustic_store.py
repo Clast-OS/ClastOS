@@ -409,12 +409,49 @@ def test_capability_rejects_a_dipole_only_file() -> None:
     assert "WFA3_MONO" in capability["reason"]
 
 
-def test_capability_rejects_the_shorter_monopole_spacing() -> None:
+def test_capability_accepts_other_recording_lengths() -> None:
+    """Monopole P&S Standard records 13 x 1000 @ 20 µs; geometry not sample count gates."""
     capability = store.acoustic_capability(
-        _inspection([], [_channel("WFA1_MONO", [1, 13, 256])])
+        _inspection([], [_channel("WFA3_MONO", [1, 13, 1000])])
+    )
+    assert capability["supported"] is True
+    assert capability["geometry"] == {
+        "n_receivers": 13, "n_samples": 1000, "leading_dims": [],
+    }
+
+
+def test_capability_rejects_a_deck_without_thirteen_receivers() -> None:
+    capability = store.acoustic_capability(
+        _inspection([], [_channel("WFA1_MONO", [1, 8, 256])])
     )
     assert capability["supported"] is False
-    assert "13 receivers x 512 samples" in capability["reason"]
+    assert "13 receivers" in capability["reason"]
+
+
+def test_capability_rejects_a_too_short_trace() -> None:
+    capability = store.acoustic_capability(
+        _inspection([], [_channel("WFA3_MONO", [1, 13, 8])])
+    )
+    assert capability["supported"] is False
+    assert "at least 16 samples" in capability["reason"]
+
+
+def test_capability_flags_a_declared_step_that_differs_from_the_default() -> None:
+    """A 20 µs Monopole P&S Standard capture must not silently run at 10 µs."""
+    channel = _channel("WFA3_MONO", [1, 13, 1000])
+    channel["waveform_step_us"] = 20.0
+    capability = store.acoustic_capability(_inspection([], [channel]))
+    assert capability["supported"] is True
+    assert "20" in capability["dt_note"]
+    assert "sampleIntervalUs" in capability["dt_note"]
+
+
+def test_capability_is_quiet_when_the_declared_step_matches() -> None:
+    channel = _channel("WFA3_MONO", [1, 13, 512])
+    channel["waveform_step_us"] = 10.0
+    capability = store.acoustic_capability(_inspection([], [channel]))
+    assert capability["supported"] is True
+    assert capability.get("dt_note") is None
 
 
 def test_capability_rejects_a_multi_component_array() -> None:

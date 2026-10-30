@@ -1,35 +1,48 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, FileUp, Loader2, Play, RefreshCw, Square, Waves } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AlertTriangle, Play, Square, Waves } from 'lucide-react'
 
 import {
   cancelJob,
   decodeArray,
-  decodeUint8,
-  deleteCache,
-  extractCache,
   getCoherenceMap,
   getJob,
   getPicks,
   getProjection,
   getSection,
+  getVendor,
   getWaveformInfo,
-  inspectSource,
-  inspectUpload,
-  listVaultFiles,
+  listDatabaseWaveforms,
   startRun,
   type CoherenceMapResult,
-  type InspectResult,
+  type DatabaseWaveformSources,
   type JobStatus,
   type PicksResult,
   type ProjectionResult,
   type SectionResult,
-  type VaultFileRow,
+  type SourceRef,
+  type VendorResult,
   type WaveformInfo,
 } from './api'
+import DatabaseWaveformPicker, { firstDatabasePick, type WaveformPick } from './components/DatabaseWaveformPicker'
 import HeatmapCanvas from './components/HeatmapCanvas'
-import PicksLog from './components/PicksLog'
+import ProjectionPanel from './components/ProjectionPanel'
+import SonicControlPanel from './components/SonicControlPanel'
+import SonicLogTrack from './components/SonicLogTrack'
 import WiggleCanvas from './components/WiggleCanvas'
-import { readConfig, resolveParams, toBackendParams, type SonicLabConfig, type SonicMode } from './types'
+import {
+  availableModes,
+  pickAtDepth,
+  vendorReferences,
+  type DepthPicks,
+} from './sonicDisplay'
+import {
+  readConfig,
+  resolveParams,
+  toBackendParams,
+  type SonicLabConfig,
+  type SonicMode,
+  type StcParamKey,
+} from './types'
 
 interface SonicLabViewProps {
   documentId: string
@@ -37,56 +50,79 @@ interface SonicLabViewProps {
   onConfigChange: (config: unknown) => void
 }
 
-type Tab = 'section' | 'map' | 'projection' | 'picks'
+interface RunPayloads {
+  projection: Record<'R' | 'T', ProjectionResult | null>
+  picks: Record<'R' | 'T', PicksResult | null>
+  errors: Partial<Record<'R' | 'T', string>>
+}
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'section', label: 'Waveforms' },
-  { id: 'map', label: 'Coherence map' },
-  { id: 'projection', label: 'Projection' },
-  { id: 'picks', label: 'Picks' },
-]
+const EMPTY_RUN: RunPayloads = {
+  projection: { R: null, T: null },
+  picks: { R: null, T: null },
+  errors: {},
+}
+
+const EMPTY_MAPS: Record<'R' | 'T', CoherenceMapResult | null> = { R: null, T: null }
 
 export default function SonicLabView({ documentId, config: rawConfig, onConfigChange }: SonicLabViewProps) {
   const config = useMemo(() => readConfig(rawConfig), [rawConfig])
-  // Depend on the params object, not the whole config: an unrelated config
-  // edit must not invalidate the coherence-map request.
-  const params = useMemo(() => resolveParams(config), [config.params])
+  const persistedParams = useMemo(() => resolveParams(config), [config])
+  // Plot-document updates may return on a later render. Keep the selected
+  // Figure 54/55 aperture locally authoritative until that round-trip has
+  // caught up, so the control, maps, and run payload cannot disagree.
+  const [pendingNrsa, setPendingNrsa] = useState<number | null>(null)
+  useEffect(() => {
+    if (pendingNrsa !== null && persistedParams.nrsa === pendingNrsa) setPendingNrsa(null)
+  }, [pendingNrsa, persistedParams.nrsa])
+  const params = useMemo(
+    () =>
+      pendingNrsa === null
+        ? persistedParams
+        : { ...persistedParams, nrsa: pendingNrsa, nshots: pendingNrsa },
+    [pendingNrsa, persistedParams],
+  )
+  const backendParams = useMemo(() => toBackendParams(params), [params])
+  const paramsKey = useMemo(() => JSON.stringify(backendParams), [backendParams])
+  const configRef = useRef(config)
+  configRef.current = config
 
-  const [vaultFiles, setVaultFiles] = useState<VaultFileRow[]>([])
-  const [inspect, setInspect] = useState<InspectResult | null>(null)
+  const [database, setDatabase] = useState<DatabaseWaveformSources | null>(null)
+  const [databaseError, setDatabaseError] = useState<string | null>(null)
   const [info, setInfo] = useState<WaveformInfo | null>(null)
-  const [fileId, setFileId] = useState<string | null>(config.fileId ?? null)
-  const [tempId, setTempId] = useState<string | null>(config.tempId ?? null)
+  const datasetId = config.datasetId ?? null
+  const jobId = config.jobId ?? null
+  const reconnectedJobId = useRef<string | null>(null)
+
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const [tab, setTab] = useState<Tab>('section')
   const [depthIndex, setDepthIndex] = useState(0)
-  const [nDepths, setNDepths] = useState(21)
-  const [receiver, setReceiver] = useState(6)
-  const [view, setView] = useState<'section' | 'gather'>('section')
-  const [align, setAlign] = useState(false)
-
   const [section, setSection] = useState<SectionResult | null>(null)
-  const [map, setMap] = useState<CoherenceMapResult | null>(null)
-  const [mapMode, setMapMode] = useState<'R' | 'T'>('R')
+  const [maps, setMaps] = useState<Record<'R' | 'T', CoherenceMapResult | null>>(EMPTY_MAPS)
+  // A map is only meaningful for one exact source, depth, and STC parameter
+  // set. Keep that identity with the payload so an older level can never be
+  // rendered while a newly selected level is calculating.
+  const [mapsKey, setMapsKey] = useState<string | null>(null)
+  const [mapErrors, setMapErrors] = useState<Partial<Record<'R' | 'T', string>>>({})
+  const [vendor, setVendor] = useState<VendorResult | null>(null)
+  const [projectionMode, setProjectionMode] = useState<'R' | 'T'>('R')
 
   const [job, setJob] = useState<JobStatus | null>(null)
-  const [projection, setProjection] = useState<ProjectionResult | null>(null)
-  const [picks, setPicks] = useState<PicksResult | null>(null)
-  const [displayMode, setDisplayMode] = useState<'R' | 'T'>('R')
+  const [runData, setRunData] = useState<RunPayloads>(EMPTY_RUN)
+  const [runDataLoading, setRunDataLoading] = useState(false)
+  const [payloadVersion, setPayloadVersion] = useState(0)
+  const lastRunVersion = useRef(0)
+  const [runSignature, setRunSignature] = useState<string | null>(null)
 
-  const source = useMemo(
+  const source = useMemo<SourceRef>(
     () =>
-      tempId
-        ? ({ tempId } as const)
-        : fileId
-          ? ({ vaultFileId: fileId } as const)
-          : ({} as const),
-    [fileId, tempId],
+      datasetId
+        ? { datasetId, waveformChannel: config.waveformChannel ?? null }
+        : {},
+    [config.waveformChannel, datasetId],
   )
-  const hasSource = Boolean(fileId || tempId)
+  const hasSource = Boolean(datasetId)
 
   const applyInfo = useCallback(
     (next: WaveformInfo) => {
@@ -95,7 +131,6 @@ export default function SonicLabView({ documentId, config: rawConfig, onConfigCh
         if (current > 0 && current < next.n_levels) return current
         return Math.floor(next.n_levels / 2)
       })
-      setReceiver((current) => Math.min(current, next.n_receivers - 1))
       if (next.depth_min_m !== null && next.depth_max_m !== null) {
         setNotice(
           `${next.n_levels} levels · ${next.depth_min_m.toFixed(1)}–${next.depth_max_m.toFixed(1)} m · ${next.waveform_channel}`,
@@ -107,60 +142,80 @@ export default function SonicLabView({ documentId, config: rawConfig, onConfigCh
 
   const update = useCallback(
     (patch: Partial<SonicLabConfig>) => {
-      onConfigChange({ ...config, ...patch })
+      onConfigChange({ ...configRef.current, ...patch })
     },
-    [config, onConfigChange],
+    [onConfigChange],
   )
 
-  // Auto-inspect a freshly selected file so waveform channels and geometry
-  // surface without a manual click.
-  useEffect(() => {
-    if (!hasSource || inspect || busy) return
-    let alive = true
-    setBusy('inspect')
+  const resetAnalysis = useCallback(() => {
+    setSection(null)
+    setMaps(EMPTY_MAPS)
+    setMapsKey(null)
+    setMapErrors({})
+    setVendor(null)
+    setRunData(EMPTY_RUN)
+    setRunDataLoading(false)
+    setRunSignature(null)
+    setJob(null)
     setError(null)
-    inspectSource(source, config.frame)
-      .then((result) => {
-        if (!alive) return
-        setInspect(result)
-        if (result.suggested_frame) update({ frame: result.suggested_frame })
-        if (result.suggested_waveform_channel) {
-          update({ waveformChannel: result.suggested_waveform_channel })
-        }
-      })
-      .catch((err: Error) => {
-        if (alive) setError((err as Error).message)
-      })
-      .finally(() => {
-        if (alive) setBusy(null)
-      })
-    return () => {
-      alive = false
+  }, [])
+
+  const cancelActiveRun = useCallback(() => {
+    if (job && (job.status === 'queued' || job.status === 'running')) {
+      void cancelJob(job.job_id).catch(() => undefined)
     }
-  }, [hasSource, inspect, busy, source, config.frame, update])
+  }, [job])
+
+  const applyPick = useCallback(
+    (pick: WaveformPick) => {
+      cancelActiveRun()
+      setInfo(null)
+      setBusy(null)
+      resetAnalysis()
+      update({
+        datasetId: pick.datasetId,
+        waveformChannel: pick.channel ?? config.waveformChannel,
+      })
+    },
+    [cancelActiveRun, config.waveformChannel, resetAnalysis, update],
+  )
+
+
+  // The source identity is derived from config, so edits made in the right
+  // properties rail invalidate the same local payloads as the header controls.
+  const sourceIdentity = `database:${datasetId ?? ''}:${config.waveformChannel ?? ''}`
+  const lastSourceIdentity = useRef(sourceIdentity)
+  const sourceIdentityRef = useRef(sourceIdentity)
+  sourceIdentityRef.current = sourceIdentity
+  useEffect(() => {
+    if (lastSourceIdentity.current === sourceIdentity) return
+    lastSourceIdentity.current = sourceIdentity
+    setInfo(null)
+    setBusy(null)
+    resetAnalysis()
+    reconnectedJobId.current = null
+    update({ jobId: null, runSignature: null })
+  }, [datasetId, sourceIdentity])
 
   useEffect(() => {
     let alive = true
-    listVaultFiles()
-      .then((rows) => {
-        if (!alive) return
-        const dlisRows = rows.filter((row) => row.file_type?.toLowerCase() === 'dlis')
-        setVaultFiles(dlisRows)
-        // Auto-select the most recently loaded DLIS when none is chosen, so a
-        // well that was just loaded surfaces its waveforms without a manual pick.
-        if (!fileId && !tempId && dlisRows.length > 0) {
-          const first = dlisRows[0].file_id
-          setFileId(first)
-          update({ fileId: first, tempId: null })
-        }
+    listDatabaseWaveforms()
+      .then((payload) => {
+        if (alive) setDatabase(payload)
       })
       .catch((err: Error) => {
-        if (alive) setError(`Could not list vault files: ${err.message}`)
+        if (alive) setDatabaseError(`Could not list loaded waveforms: ${err.message}`)
       })
     return () => {
       alive = false
     }
   }, [])
+
+  useEffect(() => {
+    if (datasetId || !database) return
+    const pick = firstDatabasePick(database.wells)
+    if (pick) applyPick(pick)
+  }, [applyPick, database, datasetId])
 
   // Probe for an existing cache whenever the source changes.
   useEffect(() => {
@@ -175,241 +230,318 @@ export default function SonicLabView({ documentId, config: rawConfig, onConfigCh
       .then((next) => {
         if (alive) applyInfo(next)
       })
-      .catch(() => {
-        if (alive) setNotice('No waveform cache yet — inspect the file, then extract.')
+      .catch((err: Error) => {
+        if (!alive) return
+        setError(err.message)
       })
     return () => {
       alive = false
     }
   }, [applyInfo, hasSource, source])
 
-  const handleInspect = useCallback(async () => {
-    if (!hasSource) return
-    setBusy('inspect')
-    setError(null)
-    try {
-      const result = await inspectSource(source, config.frame)
-      setInspect(result)
-      if (result.suggested_frame) update({ frame: result.suggested_frame })
-      if (result.suggested_waveform_channel) {
-        update({ waveformChannel: result.suggested_waveform_channel })
-      }
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(null)
-    }
-  }, [config.frame, hasSource, source, update])
-
-  const handleExtract = useCallback(
-    async (force = false) => {
-      if (!hasSource) return
-      setBusy('extract')
-      setError(null)
-      setNotice('Reading waveforms from the DLIS — a 1 GB file takes about 20 seconds.')
-      try {
-        const result = await extractCache(source, {
-          frame: config.frame ?? '60B',
-          waveformChannel: config.waveformChannel ?? 'WFA3_MONO',
-          depthChannel: config.depthChannel ?? null,
-          force,
-        })
-        const next = await getWaveformInfo(source)
-        applyInfo(next)
-        setNotice(
-          `Cache ready in ${(result.manifest.extract_seconds ?? 0).toFixed(1)} s · ${result.manifest.n_levels} levels`,
-        )
-      } catch (err) {
-        setError((err as Error).message)
-      } finally {
-        setBusy(null)
-      }
-    },
-    [applyInfo, config.depthChannel, config.frame, config.waveformChannel, hasSource, source],
-  )
-
-  const handleDeleteCache = useCallback(async () => {
-    if (!hasSource) return
-    setBusy('delete')
-    setError(null)
-    try {
-      await deleteCache(source)
-      setInfo(null)
-      setSection(null)
-      setMap(null)
-      setNotice('Cache deleted.')
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(null)
-    }
-  }, [hasSource, source])
-
-  const handleUpload = useCallback(
-    async (file: File) => {
-      setBusy('upload')
-      setError(null)
-      try {
-        const buffer = await file.arrayBuffer()
-        const bytes = new Uint8Array(buffer)
-        let binary = ''
-        const chunk = 0x8000
-        for (let i = 0; i < bytes.length; i += chunk) {
-          binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
-        }
-        const result = await inspectUpload(file.name, btoa(binary))
-        setTempId(result.temp_id ?? null)
-        setFileId(null)
-        update({
-          tempId: result.temp_id ?? null,
-          fileId: null,
-          frame: result.suggested_frame || config.frame,
-          waveformChannel: result.suggested_waveform_channel || config.waveformChannel,
-        })
-        setInspect(result)
-        setNotice(`${file.name} uploaded — extract it to analyse.`)
-      } catch (err) {
-        setError((err as Error).message)
-      } finally {
-        setBusy(null)
-      }
-    },
-    [config.frame, config.waveformChannel, update],
-  )
-
-  // -- display fetches ----------------------------------------------------
   const currentDepth = useMemo(() => {
     if (!info) return null
     return info.depth_min_m === null || info.depth_max_m === null
       ? null
       : info.depth_min_m + ((info.depth_max_m - info.depth_min_m) * depthIndex) / Math.max(1, info.n_levels - 1)
   }, [depthIndex, info])
+  const coherenceMapKey = `${sourceIdentity}|${currentDepth ?? ''}|${paramsKey}`
 
+  const handleSeekDepth = useCallback(
+    (depth: number) => {
+      if (!info || info.depth_min_m === null || info.depth_max_m === null) return
+      const fraction = (depth - info.depth_min_m) / Math.max(1e-9, info.depth_max_m - info.depth_min_m)
+      setDepthIndex(Math.max(0, Math.min(info.n_levels - 1, Math.round(fraction * (info.n_levels - 1)))))
+    },
+    [info],
+  )
+
+  const handleParam = useCallback(
+    (key: StcParamKey, value: number) => {
+      update({ params: { ...configRef.current.params, [key]: value } })
+    },
+    [update],
+  )
+
+  const handleStackLevels = useCallback(
+    (value: number) => {
+      // Figure 54/55 use the same physical aperture: NRSA receiver positions
+      // for R and NRSA transmitter positions for T. Keep nshots in step only
+      // so older saved documents remain self-describing; computation uses
+      // NRSA for both modes.
+      setPendingNrsa(value)
+      update({ params: { ...configRef.current.params, nrsa: value, nshots: value } })
+    },
+    [update],
+  )
+
+  const handleReset = useCallback(() => {
+    update({ params: {}, panelGamma: 1.8 })
+  }, [update])
+
+  // Selected gather (one depth, all receivers).
   useEffect(() => {
-    if (!info || !hasSource || tab !== 'section' || currentDepth === null) return
+    if (!info || !hasSource || currentDepth === null) return
     let alive = true
     const timer = window.setTimeout(() => {
-      getSection(source, currentDepth, nDepths, align)
+      getSection(source, currentDepth, 1)
         .then((result) => {
           if (alive) setSection(result)
         })
         .catch((err: Error) => {
           if (alive) setError(err.message)
         })
-    }, 220)
+    }, 80)
     return () => {
       alive = false
       window.clearTimeout(timer)
     }
-  }, [align, currentDepth, hasSource, info, nDepths, source, tab])
+  }, [currentDepth, hasSource, info, source])
 
+  // Both R and T coherence maps are needed at the selected depth. The fetch
+  // keys off paramsKey (the actual backend parameter set) so parameter edits
+  // refetch the maps, while display-only config changes (gamma, dataset name)
+  // do not trigger compute churn. Rapid picks coalesce in the debounce.
   useEffect(() => {
-    if (!info || !hasSource || tab !== 'map' || currentDepth === null) return
+    if (!info || !hasSource || currentDepth === null) return
     let alive = true
-    setMap(null)
+    const requestKey = coherenceMapKey
+    // Do not leave a map from another level on screen during the debounce or
+    // while the new request is in flight. A blank panel is unambiguous; a
+    // stale map is not.
+    setMaps(EMPTY_MAPS)
+    setMapsKey(null)
+    setMapErrors({})
     const timer = window.setTimeout(() => {
-      getCoherenceMap(source, currentDepth, mapMode, toBackendParams(params))
-        .then((result) => {
-          if (alive) setMap(result)
+      Promise.allSettled([
+        getCoherenceMap(source, currentDepth, 'R', backendParams),
+        getCoherenceMap(source, currentDepth, 'T', backendParams),
+      ]).then(([r, t]) => {
+        if (!alive) return
+        setMaps({
+          R: r.status === 'fulfilled' ? r.value : null,
+          T: t.status === 'fulfilled' ? t.value : null,
         })
-        .catch((err: Error) => {
-          if (alive) setError(err.message)
+        setMapsKey(requestKey)
+        setMapErrors({
+          ...(r.status === 'rejected' ? { R: plainError(r.reason) } : {}),
+          ...(t.status === 'rejected' ? { T: plainError(t.reason) } : {}),
         })
-    }, 220)
+      })
+    }, 180)
     return () => {
       alive = false
       window.clearTimeout(timer)
     }
-  }, [currentDepth, hasSource, info, mapMode, params, source, tab])
+  }, [coherenceMapKey, currentDepth, hasSource, info, paramsKey, source])
+
+  // Vendor DTCO/DTSM are reference overlays only; never picks.
+  useEffect(() => {
+    if (!info || !hasSource || info.vendor_channels.length === 0) {
+      setVendor(null)
+      return
+    }
+    let alive = true
+    getVendor(source)
+      .then((payload) => {
+        if (alive) setVendor(payload)
+      })
+      .catch(() => {
+        if (alive) setVendor(null)
+      })
+    return () => {
+      alive = false
+    }
+  }, [hasSource, info, source])
 
   // -- runs ---------------------------------------------------------------
   const running = job !== null && (job.status === 'queued' || job.status === 'running')
 
   useEffect(() => {
     if (!job || (job.status !== 'queued' && job.status !== 'running')) return
+    let alive = true
     const timer = window.setInterval(() => {
       getJob(job.job_id)
         .then((next) => {
+          if (!alive) return
           setJob(next)
           if (next.status === 'done') {
             setNotice(next.summary ? summarise(next) : 'Run complete.')
           } else if (next.status === 'error') {
+            setRunDataLoading(false)
             setError(next.error ?? 'The run failed.')
+          } else if (next.status === 'cancelled') {
+            setRunDataLoading(false)
+            setNotice(next.message || 'Run cancelled.')
           }
         })
-        .catch((err: Error) => setError(err.message))
-    }, 700)
-    return () => window.clearInterval(timer)
+        .catch((err: Error) => {
+          if (alive) setError(err.message)
+        })
+    }, 1000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
   }, [job])
 
   const handleRun = useCallback(async () => {
     if (!hasSource || !info) return
+    const requestKey = sourceIdentityRef.current
     setBusy('run')
     setError(null)
-    setProjection(null)
-    setPicks(null)
+    setRunData(EMPTY_RUN)
+    setRunDataLoading(true)
     try {
       const result = await startRun(source, {
         mode: config.mode ?? 'RT',
-        params: toBackendParams(params),
+        params: backendParams,
         wellId: info.well_id,
         writeCurves: Boolean(config.writeCurves && info.well_id),
         datasetName: config.datasetName,
         label: `STC ${config.mode ?? 'RT'} · ${info.file_name}`,
       })
+      if (sourceIdentityRef.current !== requestKey) {
+        void cancelJob(result.job_id).catch(() => undefined)
+        return
+      }
       setNotice(result.message)
-      setJob(await getJob(result.job_id))
-      setDisplayMode(config.mode === 'T' ? 'T' : 'R')
+      setRunSignature(`${paramsKey}|${config.mode ?? 'RT'}`)
+      const next = await getJob(result.job_id)
+      if (sourceIdentityRef.current !== requestKey) {
+        void cancelJob(result.job_id).catch(() => undefined)
+        return
+      }
+      setJob(next)
+      if (sourceIdentityRef.current === requestKey) {
+        update({ jobId: result.job_id, runSignature: `${paramsKey}|${config.mode ?? 'RT'}` })
+      }
+      if (next.status === 'done') {
+        setNotice(next.summary ? summarise(next) : 'Run complete.')
+      } else if (next.status === 'error') {
+        setRunDataLoading(false)
+        setError(next.error ?? 'The run failed.')
+      } else if (next.status === 'cancelled') {
+        setRunDataLoading(false)
+        setNotice(next.message || 'Run cancelled.')
+      }
     } catch (err) {
-      setError((err as Error).message)
+      if (sourceIdentityRef.current === requestKey) setError((err as Error).message)
     } finally {
-      setBusy(null)
+      if (sourceIdentityRef.current === requestKey) {
+        setRunDataLoading(false)
+        setBusy(null)
+      }
     }
-  }, [config.datasetName, config.mode, config.writeCurves, hasSource, info, params, source])
+  }, [backendParams, config.datasetName, config.mode, config.writeCurves, hasSource, info, params, paramsKey, source])
+
+
+  // Reconnect to a persisted job after the lab is remounted, so completed
+  // runs do not have to be repeated.
+  useEffect(() => {
+    if (!hasSource || !jobId || reconnectedJobId.current === jobId) return
+    reconnectedJobId.current = jobId
+    let alive = true
+    getJob(jobId)
+      .then((next) => {
+        if (!alive) return
+        setJob(next)
+        if (next.status === 'done') setNotice(next.summary ? summarise(next) : 'Run complete.')
+      })
+      .catch((err) => {
+        if (!alive) return
+        reconnectedJobId.current = null
+        setJob(null)
+        setRunData(EMPTY_RUN)
+        setRunDataLoading(false)
+        if (err instanceof Error && 'status' in err && (err as { status?: number }).status === 404) {
+          update({ jobId: null, runSignature: null })
+        } else {
+          setError(err instanceof Error ? err.message : 'Could not restore the previous run.')
+        }
+      })
+    return () => {
+      alive = false
+    }
+  }, [hasSource, jobId])
+
+  useEffect(() => {
+    if (!jobId) {
+      setJob(null)
+      setRunData(EMPTY_RUN)
+      setRunDataLoading(false)
+    }
+  }, [jobId])
 
   const handleCancel = useCallback(async () => {
     if (!job) return
     try {
-      setJob(await cancelJob(job.job_id))
+      const next = await cancelJob(job.job_id)
+      setJob(next)
+      setRunDataLoading(false)
+      setNotice(
+        next.status === 'done'
+          ? next.summary
+            ? summarise(next)
+            : 'Run complete.'
+          : next.message || 'Run cancelled.',
+      )
     } catch (err) {
       setError((err as Error).message)
     }
   }, [job])
 
-  // Fetch the heavy payloads only when the run is done and the tab wants them.
+  // One payload fetch per finished run: both modes, projection and picks.
   useEffect(() => {
-    if (!job || job.status !== 'done') return
-    const mode = displayMode
+    if (!job || !job.has_run) return
+    if (job.run_version === lastRunVersion.current && job.status !== 'done') return
+    lastRunVersion.current = job.run_version
+    const modes = availableModes(job.summary?.modes, job.mode)
+    if (modes.length === 0) {
+      setRunDataLoading(false)
+      return
+    }
     let alive = true
-    if (tab === 'projection' && !projection) {
-      getProjection(job.job_id, mode, 800)
-        .then((payload) => {
-          if (alive) setProjection(payload)
+    setRunDataLoading(true)
+    setRunData((current) => ({ ...current, errors: {} }))
+
+    // Fetch picks first so detected peak slownesses can be drawn before the
+    // heavier projection images arrive.
+    void Promise.allSettled(modes.map((mode) => getPicks(job.job_id, mode))).then((pickResults) => {
+      if (!alive) return
+      setRunData((current) => {
+        const picks = { ...current.picks }
+        const errors = { ...current.errors }
+        pickResults.forEach((result, index) => {
+          const mode = modes[index]
+          if (result.status === 'fulfilled') picks[mode] = result.value
+          else if (!errors[mode]) errors[mode] = plainError(result.reason)
         })
-        .catch((err: Error) => {
-          if (alive) setError(err.message)
+        return { ...current, picks, errors }
+      })
+    })
+
+    Promise.allSettled(modes.map((mode) => getProjection(job.job_id, mode, 2000))).then((projectionResults) => {
+      if (!alive) return
+      setRunData((current) => {
+        const projection = { ...current.projection }
+        const errors = { ...current.errors }
+        projectionResults.forEach((result, index) => {
+          const mode = modes[index]
+          if (result.status === 'fulfilled') projection[mode] = result.value
+          else if (!errors[mode]) errors[mode] = plainError(result.reason)
         })
-    }
-    if (tab === 'picks' && !picks) {
-      getPicks(job.job_id, mode)
-        .then((payload) => {
-          if (alive) setPicks(payload)
-        })
-        .catch((err: Error) => {
-          if (alive) setError(err.message)
-        })
-    }
+        return { ...current, projection, errors }
+      })
+      setRunDataLoading(false)
+    })
+
     return () => {
       alive = false
     }
-  }, [displayMode, job, picks, projection, tab])
+  }, [job, payloadVersion])
 
-  const refreshPayloads = useCallback(() => {
-    if (!job || job.status !== 'done') return
-    setProjection(null)
-    setPicks(null)
-  }, [job])
-
+  // -- display payloads ---------------------------------------------------
   const sectionTraces = useMemo(() => {
     if (!section) return null
     return decodeArray(section.traces) as Float32Array
@@ -420,15 +552,78 @@ export default function SonicLabView({ documentId, config: rawConfig, onConfigCh
     return [rows, receivers, samples]
   }, [section])
 
-  const mapValues = useMemo(() => {
-    if (!map) return null
-    return decodeArray(map.map) as Float32Array
-  }, [map])
+  const currentMaps = mapsKey === coherenceMapKey ? maps : EMPTY_MAPS
+  const mapValues = useMemo(
+    () => ({
+      R: currentMaps.R ? (decodeArray(currentMaps.R.map) as Float32Array) : null,
+      T: currentMaps.T ? (decodeArray(currentMaps.T.map) as Float32Array) : null,
+    }),
+    [currentMaps],
+  )
 
-  const projectionValues = useMemo(() => {
-    if (!projection) return null
-    return decodeUint8(projection.values_b64)
-  }, [projection])
+  const depthPicks: Record<'R' | 'T', DepthPicks> = useMemo(
+    () => ({
+      R: pickAtDepth(runData.picks.R, currentDepth),
+      T: pickAtDepth(runData.picks.T, currentDepth),
+    }),
+    [currentDepth, runData.picks],
+  )
+  const references = useMemo(() => vendorReferences(vendor, currentDepth), [currentDepth, vendor])
+  const depthMin = info?.depth_min_m ?? 0
+  const depthMax = info?.depth_max_m ?? 0
+  const depthWindow = config.depthWindow ?? null
+  const viewDepthMin = depthWindow
+    ? Math.max(depthMin, (currentDepth ?? depthMin) - depthWindow / 2)
+    : depthMin
+  const viewDepthMax = depthWindow
+    ? Math.min(depthMax, viewDepthMin + depthWindow)
+    : depthMax
+  const runModes = availableModes(job?.summary?.modes, job?.mode)
+  const stale =
+    job?.status === 'done' &&
+    runSignature !== null &&
+    runSignature !== `${paramsKey}|${config.mode ?? 'RT'}`
+  const [mainTab, setMainTab] = useState<'analysis' | 'logs'>('analysis')
+
+  const logTrack = (mode: 'R' | 'T') => (
+    <Card
+      title={`${mode} log (m)`}
+      hint="click/drag selects depth"
+      actions={
+        <span className="flex items-center gap-2 text-[9px] text-slate-500">
+          <Legend color="#ffffff" label="P/S" />
+          <Legend color="#4dd0e1" label="DTCO" />
+          <Legend color="#ffd60a" label="DTSM" />
+        </span>
+      }
+    >
+      <div className="h-[420px] min-[1500px]:h-[calc(100vh_-_220px)]">
+        <SonicLogTrack
+          projection={runData.projection[mode]}
+          picks={runData.picks[mode]}
+          vendor={vendor}
+          params={params}
+          gamma={config.panelGamma ?? 1.8}
+          depthMin={viewDepthMin}
+          depthMax={viewDepthMax}
+          axisDepthMax={viewDepthMax}
+          selectedDepth={currentDepth}
+          onSeek={handleSeekDepth}
+          depthWindow={config.depthWindow ?? null}
+          onDepthWindowChange={(value) => update({ depthWindow: value })}
+          emptyMessage={
+            runDataLoading
+              ? 'Loading run picks…'
+              : runData.errors[mode]
+                ? runData.errors[mode]
+                : runModes.includes(mode)
+                  ? 'Run STC to populate this track.'
+                  : `Run STC in ${mode} mode to populate this track.`
+          }
+        />
+      </div>
+    </Card>
+  )
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#0b1020] text-slate-200" data-document-id={documentId}>
@@ -436,76 +631,9 @@ export default function SonicLabView({ documentId, config: rawConfig, onConfigCh
         <Waves className="h-4 w-4 text-sky-400" />
         <span className="mr-2 text-xs font-semibold tracking-wide text-slate-300">SONIC PROCESSING LAB</span>
 
-        <select
-          aria-label="DLIS file"
-          className="h-8 max-w-[22rem] rounded border border-slate-700 bg-[#111a33] px-2 text-xs"
-          value={tempId ? '__upload__' : (fileId ?? '')}
-          onChange={(event) => {
-            const value = event.target.value
-            if (value === '__upload__') return
-            setTempId(null)
-            setFileId(value || null)
-            setSection(null)
-            setMap(null)
-            setProjection(null)
-            setPicks(null)
-            setJob(null)
-            update({ fileId: value || null, tempId: null })
-          }}
-        >
-          <option value="">Select a DLIS file…</option>
-          {tempId ? <option value="__upload__">Uploaded file</option> : null}
-          {vaultFiles.map((row) => (
-            <option key={row.file_id} value={row.file_id}>
-              {row.file_name}
-            </option>
-          ))}
-        </select>
-
-        <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-slate-700 px-2 text-xs hover:border-slate-500">
-          <FileUp className="h-3.5 w-3.5" />
-          Upload
-          <input
-            type="file"
-            accept=".dlis,.DLIS"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              if (file) void handleUpload(file)
-              event.target.value = ''
-            }}
-          />
-        </label>
-
-        <button
-          type="button"
-          className="inline-flex h-8 items-center gap-1 rounded border border-slate-700 px-2 text-xs hover:border-slate-500 disabled:opacity-40"
-          disabled={!hasSource || busy !== null}
-          onClick={() => void handleInspect()}
-        >
-          {busy === 'inspect' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-          Inspect
-        </button>
-        <button
-          type="button"
-          className="inline-flex h-8 items-center gap-1 rounded border border-sky-700 bg-sky-900/40 px-2 text-xs hover:border-sky-500 disabled:opacity-40"
-          disabled={!hasSource || busy !== null}
-          onClick={() => void handleExtract(false)}
-        >
-          {busy === 'extract' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-          Extract waveforms
-        </button>
-        {info ? (
-          <button
-            type="button"
-            className="h-8 rounded border border-slate-700 px-2 text-xs text-slate-400 hover:border-rose-600 hover:text-rose-300 disabled:opacity-40"
-            disabled={busy !== null}
-            onClick={() => void handleDeleteCache()}
-            title="Delete the cached waveforms for this source"
-          >
-            Clear cache
-          </button>
-        ) : null}
+        <span className="truncate text-xs text-slate-500" data-testid="database-source-label">
+          {info ? `${info.well_name || 'Well'} · ${info.file_name} · ${info.waveform_channel}` : 'Choose waveforms in the source panel'}
+        </span>
 
         <span className="ml-auto flex items-center gap-2">
           <select
@@ -553,341 +681,177 @@ export default function SonicLabView({ documentId, config: rawConfig, onConfigCh
       ) : null}
 
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-60 shrink-0 flex-col gap-3 overflow-y-auto border-r border-slate-800 p-3 text-[11px]">
-          <Section title="Source">
-            {inspect ? (
-              <div className="space-y-1 text-slate-400">
-                <div className="truncate text-slate-300">{inspect.file_name}</div>
-                <div>{inspect.frames.length} frames · LF {inspect.logical_file_index + 1}</div>
-                <div className="truncate">frame {config.frame}</div>
-                <div className="truncate">channel {config.waveformChannel}</div>
-                <div className="truncate">well {inspect.well_name || '—'}</div>
-                {inspect.suggested_geometry ? (
-                  <div>
-                    {inspect.suggested_geometry.n_receivers} rx × {inspect.suggested_geometry.n_samples} samples
-                  </div>
-                ) : (
-                  <div className="text-amber-400">No multi-sample channel found in this frame.</div>
-                )}
-              </div>
-            ) : (
-              <p className="text-slate-500">Inspect the file to confirm the frame and waveform channel.</p>
-            )}
-          </Section>
-
-          <Section title="Depth">
-            {info ? (
-              <>
-                <div className="flex items-center justify-between text-slate-400">
-                  <span>{currentDepth?.toFixed(2) ?? '—'} m</span>
-                  <span>
-                    {depthIndex + 1}/{info.n_levels}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  className="w-full accent-sky-500"
-                  min={0}
-                  max={Math.max(0, info.n_levels - 1)}
-                  value={depthIndex}
-                  onChange={(event) => setDepthIndex(Number(event.target.value))}
-                />
-                <label className="mt-1 flex items-center justify-between gap-2 text-slate-400">
-                  <span>Neighbours</span>
-                  <select
-                    className="h-7 rounded border border-slate-700 bg-[#111a33] px-1"
-                    value={nDepths}
-                    onChange={(event) => setNDepths(Number(event.target.value))}
-                  >
-                    {[11, 21, 51, 101].map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="mt-1 flex items-center justify-between gap-2 text-slate-400">
-                  <span>Receiver</span>
-                  <select
-                    className="h-7 rounded border border-slate-700 bg-[#111a33] px-1"
-                    value={receiver}
-                    onChange={(event) => setReceiver(Number(event.target.value))}
-                  >
-                    {Array.from({ length: info.n_receivers }, (_, index) => (
-                      <option key={index} value={index}>
-                        R{index + 1}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="mt-2 flex items-center gap-2 text-slate-400">
-                  <input
-                    type="checkbox"
-                    className="accent-sky-500"
-                    checked={align}
-                    onChange={(event) => setAlign(event.target.checked)}
-                  />
-                  Align on first break
-                </label>
-              </>
-            ) : (
-              <p className="text-slate-500">Extract waveforms first.</p>
-            )}
-          </Section>
-
-          <Section title="STC parameters">
-            <NumberField
-              label="Coherence"
-              value={params.cohThr}
-              step={0.05}
-              min={0}
-              max={1}
-              onChange={(value) => update({ params: { ...config.params, cohThr: value } })}
-            />
-            <NumberField
-              label="P band lo"
-              value={params.pMin}
-              step={5}
-              min={20}
-              max={400}
-              onChange={(value) => update({ params: { ...config.params, pMin: value } })}
-            />
-            <NumberField
-              label="P band hi"
-              value={params.pMax}
-              step={5}
-              min={40}
-              max={800}
-              onChange={(value) => update({ params: { ...config.params, pMax: value } })}
-            />
-            <NumberField
-              label="S band lo"
-              value={params.sMin}
-              step={10}
-              min={60}
-              max={800}
-              onChange={(value) => update({ params: { ...config.params, sMin: value } })}
-            />
-            <NumberField
-              label="S band hi"
-              value={params.sMax}
-              step={10}
-              min={80}
-              max={1200}
-              onChange={(value) => update({ params: { ...config.params, sMax: value } })}
-            />
-            <NumberField
-              label="Window (us)"
-              value={params.winUs}
-              step={10}
-              min={120}
-              max={800}
-              onChange={(value) => update({ params: { ...config.params, winUs: value } })}
-            />
-          </Section>
-
-          <Section title="Output">
-            <label className="flex items-center gap-2 text-slate-400">
-              <input
-                type="checkbox"
-                className="accent-sky-500"
-                checked={Boolean(config.writeCurves)}
-                onChange={(event) => update({ writeCurves: event.target.checked })}
+        <aside className="flex w-[280px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-slate-800 p-3 text-[11px]">
+          <Card title="Source">
+            <div className={busy !== null || running ? 'pointer-events-none opacity-50' : ''}>
+              <DatabaseWaveformPicker
+                sources={database}
+                error={databaseError}
+                datasetId={datasetId}
+                channel={config.waveformChannel ?? null}
+                onChange={applyPick}
               />
-              Write STC curves to the project
-            </label>
-            <div className="mt-1 truncate text-slate-500">
-              {info?.well_id ? `well ${info.well_id}` : 'no well assigned'}
             </div>
-            <input
-              className="mt-1 h-7 w-full rounded border border-slate-700 bg-[#111a33] px-2 text-[11px]"
-              value={config.datasetName ?? ''}
-              placeholder="Dataset name"
-              onChange={(event) => update({ datasetName: event.target.value })}
-            />
-          </Section>
+          </Card>
 
-          {job ? <RunSummary job={job} onRefresh={refreshPayloads} /> : null}
+          <SonicControlPanel
+            params={params}
+            onParam={handleParam}
+            onStackLevels={handleStackLevels}
+            gamma={config.panelGamma ?? 1.8}
+            onGamma={(value) => update({ panelGamma: value })}
+            depthIndex={depthIndex}
+            nLevels={info?.n_levels ?? 0}
+            currentDepth={currentDepth}
+            depthMin={info?.depth_min_m ?? null}
+            depthMax={info?.depth_max_m ?? null}
+            onDepthIndex={setDepthIndex}
+            onRun={() => void handleRun()}
+            onReset={handleReset}
+            running={running}
+            busy={busy !== null}
+            job={job}
+            stale={stale}
+            config={config}
+            onConfigChange={update}
+            wellId={info?.well_id ?? null}
+            nReceivers={info?.n_receivers ?? 13}
+          />
         </aside>
 
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex items-center gap-1 border-b border-slate-800 px-2 py-1">
-            {TABS.map((entry) => (
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3">
+          <div className="mb-3 flex gap-1">
+            {(['analysis', 'logs'] as const).map((tab) => (
               <button
-                key={entry.id}
+                key={tab}
                 type="button"
-                className={`rounded px-2 py-1 text-[11px] ${
-                  tab === entry.id
-                    ? 'bg-slate-800 text-slate-100'
-                    : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+                className={`rounded border px-3 py-1 text-[10px] ${
+                  mainTab === tab
+                    ? 'border-sky-600 bg-sky-900/40 text-sky-200'
+                    : 'border-slate-700 text-slate-400 hover:border-slate-500'
                 }`}
-                onClick={() => setTab(entry.id)}
+                onClick={() => setMainTab(tab)}
               >
-                {entry.label}
+                {tab === 'analysis' ? 'Analysis' : 'R/T logs'}
               </button>
             ))}
-            {tab === 'section' ? (
-              <span className="ml-2 flex items-center gap-1 text-[11px] text-slate-400">
-                <button
-                  type="button"
-                  className={`rounded px-1.5 py-0.5 ${view === 'section' ? 'bg-slate-800' : ''}`}
-                  onClick={() => setView('section')}
-                >
-                  Section
-                </button>
-                <button
-                  type="button"
-                  className={`rounded px-1.5 py-0.5 ${view === 'gather' ? 'bg-slate-800' : ''}`}
-                  onClick={() => setView('gather')}
-                >
-                  Gather
-                </button>
-              </span>
-            ) : null}
-            {tab === 'map' || tab === 'projection' || tab === 'picks' ? (
-              <span className="ml-auto flex items-center gap-2 text-[11px] text-slate-400">
-                {busy === 'run' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                <span>{job?.message ?? ''}</span>
-                <select
-                  className="h-7 rounded border border-slate-700 bg-[#111a33] px-1"
-                  value={displayMode}
-                  onChange={(event) => {
-                    setDisplayMode(event.target.value as 'R' | 'T')
-                    setProjection(null)
-                    setPicks(null)
-                  }}
-                >
-                  <option value="R">Receiver</option>
-                  <option value="T">Transmitter</option>
-                </select>
-                {job?.status === 'done' ? (
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 rounded border border-slate-700 px-1.5 py-0.5 hover:border-slate-500"
-                    onClick={refreshPayloads}
-                  >
-                    <RefreshCw className="h-3 w-3" /> reload
-                  </button>
-                ) : null}
-              </span>
-            ) : (
-              <span className="ml-auto text-[11px] text-slate-500">
-                {info ? `${info.depth_min_m?.toFixed(1)}–${info.depth_max_m?.toFixed(1)} m` : ''}
-              </span>
-            )}
           </div>
 
-          <div className="relative min-h-0 flex-1">
-            {tab === 'section' ? (
-              <WiggleCanvas
-                traces={sectionTraces}
-                shape={sectionShape}
-                receiver={receiver}
-                view={view}
-                depthLabel="depth (m) →"
-                timeLabel={section ? `time · dt ${section.dt_us.toFixed(1)} us` : 'time'}
-              />
-            ) : null}
-            {tab === 'map' ? (
-              <div className="flex h-full flex-col">
-                <div className="flex items-center gap-2 border-b border-slate-800 px-2 py-1 text-[11px] text-slate-400">
-                  <span>Mode</span>
-                  {(['R', 'T'] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      className={`rounded px-1.5 py-0.5 ${
-                        mapMode === mode ? 'bg-slate-800 text-slate-100' : ''
-                      }`}
-                      onClick={() => setMapMode(mode)}
-                    >
-                      {mode === 'R' ? 'Receiver' : 'Transmitter'}
-                    </button>
-                  ))}
-                  {map ? <span className="ml-auto">{map.depth_m.toFixed(2)} m</span> : null}
-                </div>
-                <div className="min-h-0 flex-1">
-                  <HeatmapCanvas
-                    values={mapValues}
-                    rows={map?.times.length ?? 0}
-                    columns={map?.slowness.length ?? 0}
-                    xValues={map?.slowness ?? null}
-                    yValues={map?.times ?? null}
-                    xLabel="slowness (us/ft)"
-                    yLabel="time (us)"
-                    variant="coherence"
+          {mainTab === 'analysis' ? (
+            <div className="space-y-3">
+              <Card
+                title={`Gather @ ${section?.depth_m[0]?.toFixed(2) ?? currentDepth?.toFixed(2) ?? '—'} m R-depth`}
+                hint="filtered · dashed = R pick P cyan / S yellow"
+              >
+                <div className="h-[300px]">
+                  <WiggleCanvas
+                    traces={sectionTraces}
+                    shape={sectionShape}
+                    dtUs={section?.dt_us ?? info?.dt_us ?? 10}
+                    spM={section?.sp_m ?? info?.sp_m ?? null}
+                    picks={depthPicks.R}
+                    depthLabel={currentDepth ? `${currentDepth.toFixed(2)} m` : ''}
                   />
                 </div>
-              </div>
-            ) : null}
-            {tab === 'projection' ? (
-              <HeatmapCanvas
-                values={projectionValues}
-                rows={projection?.shape[0] ?? 0}
-                columns={projection?.shape[1] ?? 0}
-                xValues={projection?.slowness ?? null}
-                yValues={projection?.depth_m ?? null}
-                xLabel="slowness (us/ft)"
-                yLabel="depth (m)"
-                variant="projection"
-              />
-            ) : null}
-            {tab === 'picks' ? <PicksLog picks={picks} mode={displayMode} /> : null}
+              </Card>
 
-            {!info && tab !== 'picks' ? (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="rounded border border-slate-800 bg-[#0b1020]/90 px-4 py-3 text-center text-xs text-slate-400">
-                  Select a DLIS, inspect it, then extract waveforms.
-                </div>
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+                {(['R', 'T'] as const).map((mode) => (
+                  <Card
+                    key={mode}
+                    title={`${mode}-mode map · NRSA ${params.nrsa === 13 ? 'Full' : params.nrsa}`}
+                    hint="X = time · Y = slowness · contours ρ = 0.6/0.75/0.9"
+                  >
+                    {mapErrors[mode] ? (
+                      <p className="mb-1 text-[10px] text-rose-300">{mapErrors[mode]}</p>
+                    ) : null}
+                    <div className="h-[320px]">
+                      <HeatmapCanvas
+                        values={mapValues[mode]}
+                        slowness={currentMaps[mode]?.slowness ?? []}
+                        times={currentMaps[mode]?.times ?? []}
+                        inband={currentMaps[mode]?.inband ?? []}
+                        params={params}
+                        picks={depthPicks[mode]}
+                        references={references}
+                        label={
+                          mode === 'R'
+                            ? `R: ${currentMaps.R?.geometry.measurement_count ?? params.nrsa ** 2} traces (${currentMaps.R?.geometry.nrsa ?? params.nrsa} × ${currentMaps.R?.geometry.nrsa ?? params.nrsa}) · output ${currentMaps.R?.geometry.output_depth_m.toFixed(2) ?? '—'} m`
+                            : `T: ${currentMaps.T?.geometry.measurement_count ?? params.nrsa ** 2} traces (${currentMaps.T?.geometry.nrsa ?? params.nrsa} × ${currentMaps.T?.geometry.nrsa ?? params.nrsa}) · output ${currentMaps.T?.geometry.output_depth_m.toFixed(2) ?? '—'} m`
+                        }
+                        gamma={config.panelGamma ?? 1.8}
+                        emptyMessage={
+                          mapErrors[mode] ? 'Map unavailable.' : info ? 'Computing map…' : 'Open a source to compute the map.'
+                        }
+                      />
+                    </div>
+                  </Card>
+                ))}
               </div>
-            ) : null}
-          </div>
+
+              <Card title="Projection ρ(s)" hint="max coherence over the head-wave time band">
+                {runData.errors[projectionMode] ? (
+                  <p className="mb-1 text-[10px] text-rose-300">{runData.errors[projectionMode]}</p>
+                ) : null}
+                <ProjectionPanel
+                  map={currentMaps[projectionMode]}
+                  params={params}
+                  picks={runData.picks}
+                  references={references}
+                  mode={projectionMode}
+                  onModeChange={setProjectionMode}
+                  depth={currentDepth}
+                  stale={stale}
+                />
+              </Card>
+
+              {job ? <RunSummary job={job} onRefresh={() => setPayloadVersion((value) => value + 1)} /> : null}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+              {logTrack('R')}
+              {logTrack('T')}
+            </div>
+          )}
         </main>
       </div>
     </div>
   )
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function plainError(reason: unknown): string {
+  return reason instanceof Error ? reason.message : String(reason)
+}
+
+function Card({
+  title,
+  hint,
+  actions,
+  children,
+}: {
+  title: string
+  hint?: string
+  actions?: React.ReactNode
+  children: React.ReactNode
+}) {
   return (
-    <section className="rounded border border-slate-800 bg-[#0e1730] p-2">
-      <h3 className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{title}</h3>
+    <section className="rounded border border-slate-800 bg-[#0d1119] p-3">
+      <div className="mb-2 flex flex-wrap items-baseline gap-2">
+        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">{title}</h2>
+        {hint ? <span className="text-[10px] text-slate-500">{hint}</span> : null}
+        {actions ? <span className="ml-auto">{actions}</span> : null}
+      </div>
       {children}
     </section>
   )
 }
 
-function NumberField({
-  label,
-  value,
-  onChange,
-  step,
-  min,
-  max,
-}: {
-  label: string
-  value: number
-  onChange: (value: number) => void
-  step: number
-  min: number
-  max: number
-}) {
+function Legend({ color, label }: { color: string; label: string }) {
   return (
-    <label className="mb-1 flex items-center justify-between gap-2 text-slate-400">
-      <span className="truncate">{label}</span>
-      <input
-        type="number"
-        className="h-7 w-20 rounded border border-slate-700 bg-[#111a33] px-1 text-right font-mono"
-        value={value}
-        step={step}
-        min={min}
-        max={max}
-        onChange={(event) => {
-          const next = Number(event.target.value)
-          if (Number.isFinite(next)) onChange(next)
-        }}
-      />
-    </label>
+    <span className="inline-flex items-center gap-1">
+      <span className="h-2 w-2 rounded-sm" style={{ background: color }} />
+      {label}
+    </span>
   )
 }
 
@@ -895,8 +859,8 @@ function RunSummary({ job, onRefresh }: { job: JobStatus; onRefresh: () => void 
   const summary = job.summary
   const modes = summary ? Object.entries(summary.modes) : []
   return (
-    <Section title="Run">
-      <div className="space-y-1 text-slate-400">
+    <Card title="Run summary" hint={job.message}>
+      <div className="space-y-1 text-[11px] text-slate-400">
         <div className="flex items-center justify-between">
           <span className="truncate text-slate-300">{job.label || job.mode}</span>
           <span
@@ -914,62 +878,40 @@ function RunSummary({ job, onRefresh }: { job: JobStatus; onRefresh: () => void 
           </span>
         </div>
         <div className="h-1 w-full overflow-hidden rounded bg-slate-800">
-          <div
-            className="h-full bg-sky-500 transition-[width]"
-            style={{ width: `${Math.round(job.progress * 100)}%` }}
-          />
-        </div>
-        <div className="flex justify-between">
-          <span>{Math.round(job.progress * 100)}%</span>
-          <span>{job.elapsed_s !== null ? `${job.elapsed_s.toFixed(1)} s` : ''}</span>
+          <div className="h-full bg-sky-500 transition-[width]" style={{ width: `${Math.round(job.progress * 100)}%` }} />
         </div>
         {modes.map(([mode, block]) => (
-          <div key={mode} className="rounded bg-[#111a33] px-2 py-1">
-            <div className="text-slate-300">{block.label}</div>
-            <div className="flex justify-between">
-              <span>P picks</span>
-              <span className="font-mono text-sky-300">
-                {block.p_accepted} · {block.p_median_us_ft?.toFixed(1) ?? '—'} us/ft
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span>S picks</span>
-              <span className="font-mono text-emerald-300">
-                {block.s_accepted} · {block.s_median_us_ft?.toFixed(1) ?? '—'}
-              </span>
-            </div>
+          <div key={mode} className="flex flex-wrap gap-x-3 gap-y-0.5 rounded bg-[#111a33] px-2 py-1">
+            <span className="text-slate-300">{block.label}</span>
+            <span>
+              P <span className="font-mono text-sky-300">{block.p_accepted}</span>
+              {block.p_median_us_ft !== null ? <span className="font-mono text-slate-500"> · {block.p_median_us_ft.toFixed(1)}</span> : null}
+            </span>
+            <span>
+              S <span className="font-mono text-amber-300">{block.s_accepted}</span>
+              {block.s_median_us_ft !== null ? <span className="font-mono text-slate-500"> · {block.s_median_us_ft.toFixed(1)}</span> : null}
+            </span>
           </div>
         ))}
         {summary?.rt_agreement ? (
           <div className="flex justify-between">
-            <span>RT within {summary.rt_agreement.tolerance_us_ft} us/ft</span>
+            <span>RT within {summary.rt_agreement.tolerance_us_ft} µs/ft</span>
             <span className="font-mono">
               {summary.rt_agreement.within_tolerance}/{summary.rt_agreement.compared}
             </span>
           </div>
         ) : null}
-        {summary?.vendor
-          ? Object.entries(summary.vendor).map(([name, stats]) => (
-              <div key={name} className="flex justify-between text-slate-500">
-                <span className="truncate">{name}</span>
-                <span className="font-mono">
-                  {stats.median_bias_us_ft > 0 ? '+' : ''}
-                  {stats.median_bias_us_ft.toFixed(1)}
-                </span>
-              </div>
-            ))
-          : null}
-        {job.curves.length > 0 ? (
+        {job.status === 'done' ? (
           <button
             type="button"
             className="mt-1 w-full rounded border border-slate-700 px-1 py-0.5 text-[10px] hover:border-slate-500"
             onClick={onRefresh}
           >
-            {job.curves.length} curves written
+            {job.curves.length > 0 ? `${job.curves.length} curves written · ` : ''}refresh payloads
           </button>
         ) : null}
       </div>
-    </Section>
+    </Card>
   )
 }
 

@@ -48,7 +48,8 @@ def get_curve(
 ) -> OntologyObject | None:
     """Fetch one curve with PWLS-first family enrichment."""
     row = conn.execute(
-        "SELECT c.curve_id, c.curve_name, c.measurement, c.well_id, c.dataset_id"
+        "SELECT c.curve_id, c.curve_name, c.measurement, c.well_id, c.dataset_id,"
+        " c.curve_group"
         " FROM curves c JOIN wells w ON w.well_id = c.well_id"
         " WHERE c.curve_id = ? AND w.project_id = ? AND c.is_active = TRUE",
         [curve_id, project_id],
@@ -63,6 +64,7 @@ def get_curve(
         "family": resolve_family(conn, row[1]),
         "well_id": row[3],
         "dataset_id": row[4],
+        "curve_group": row[5] or None,
         "interfaces": ["DepthIndexed", "Measurable"],
     }
 

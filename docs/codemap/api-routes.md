@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — do not edit by hand. Regenerate with:
      cd backend && python3 backend/scripts/generate_api_routes.py -->
 
-Generated from `backend/api/registry.py` (`ROUTERS`). **178 routes across 6 modules.**
+Generated from `backend/api/registry.py` (`ROUTERS`). **179 routes across 6 modules.**
 
 ## `backend/api/curves_routes`
 
@@ -121,23 +121,24 @@ Generated from `backend/api/registry.py` (`ROUTERS`). **178 routes across 6 modu
 | `GET` | `/capillary/wells/{well_id}/datasets` | `backend/api/capillary_pressure.py:110` |
 | `DELETE` | `/capillary/datasets/{dataset_id}` | `backend/api/capillary_pressure.py:167` |
 | `GET` | `/capillary/health` | `backend/api/capillary_pressure.py:179` |
-| `POST` | `/sonic/inspect` | `backend/api/sonic_lab.py:154` |
-| `POST` | `/sonic/inspect-upload` | `backend/api/sonic_lab.py:184` |
-| `POST` | `/sonic/extract` | `backend/api/sonic_lab.py:211` |
-| `POST` | `/sonic/cache/delete` | `backend/api/sonic_lab.py:246` |
-| `POST` | `/sonic/section` | `backend/api/sonic_lab.py:272` |
-| `POST` | `/sonic/map` | `backend/api/sonic_lab.py:295` |
-| `POST` | `/sonic/vendor` | `backend/api/sonic_lab.py:313` |
-| `POST` | `/sonic/waveform-info` | `backend/api/sonic_lab.py:331` |
-| `POST` | `/sonic/run` | `backend/api/sonic_lab.py:368` |
-| `GET` | `/sonic/jobs` | `backend/api/sonic_lab.py:407` |
-| `GET` | `/sonic/job/{job_id}` | `backend/api/sonic_lab.py:412` |
-| `POST` | `/sonic/job/{job_id}/cancel` | `backend/api/sonic_lab.py:420` |
-| `DELETE` | `/sonic/job/{job_id}` | `backend/api/sonic_lab.py:428` |
-| `GET` | `/sonic/job/{job_id}/projection` | `backend/api/sonic_lab.py:434` |
-| `GET` | `/sonic/job/{job_id}/picks` | `backend/api/sonic_lab.py:456` |
-| `POST` | `/sonic/job/{job_id}/picks` | `backend/api/sonic_lab.py:481` |
-| `POST` | `/sonic/job/{job_id}/commit` | `backend/api/sonic_lab.py:501` |
+| `GET` | `/sonic/database` | `backend/api/sonic_lab.py:200` |
+| `POST` | `/sonic/inspect` | `backend/api/sonic_lab.py:223` |
+| `POST` | `/sonic/inspect-upload` | `backend/api/sonic_lab.py:256` |
+| `POST` | `/sonic/extract` | `backend/api/sonic_lab.py:283` |
+| `POST` | `/sonic/cache/delete` | `backend/api/sonic_lab.py:319` |
+| `POST` | `/sonic/section` | `backend/api/sonic_lab.py:346` |
+| `POST` | `/sonic/map` | `backend/api/sonic_lab.py:369` |
+| `POST` | `/sonic/vendor` | `backend/api/sonic_lab.py:387` |
+| `POST` | `/sonic/waveform-info` | `backend/api/sonic_lab.py:405` |
+| `POST` | `/sonic/run` | `backend/api/sonic_lab.py:447` |
+| `GET` | `/sonic/jobs` | `backend/api/sonic_lab.py:506` |
+| `GET` | `/sonic/job/{job_id}` | `backend/api/sonic_lab.py:511` |
+| `POST` | `/sonic/job/{job_id}/cancel` | `backend/api/sonic_lab.py:519` |
+| `DELETE` | `/sonic/job/{job_id}` | `backend/api/sonic_lab.py:527` |
+| `GET` | `/sonic/job/{job_id}/projection` | `backend/api/sonic_lab.py:533` |
+| `GET` | `/sonic/job/{job_id}/picks` | `backend/api/sonic_lab.py:555` |
+| `POST` | `/sonic/job/{job_id}/picks` | `backend/api/sonic_lab.py:580` |
+| `POST` | `/sonic/job/{job_id}/commit` | `backend/api/sonic_lab.py:600` |
 | `GET` | `/canvases` | `backend/api/canvases.py:47` |
 | `GET` | `/canvases/{canvas_id}` | `backend/api/canvases.py:56` |
 | `POST` | `/canvases` | `backend/api/canvases.py:65` |

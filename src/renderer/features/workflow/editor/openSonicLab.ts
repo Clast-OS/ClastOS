@@ -16,6 +16,8 @@ const STC_PARAM_KEYS: Array<[source: string, lab: string]> = [
   ['sLo', 'sMin'],
   ['sHi', 'sMax'],
   ['winUs', 'winUs'],
+  ['nrsa', 'nrsa'],
+  ['nshots', 'nshots'],
 ]
 
 type SonicLabWorkspaceState = Pick<
@@ -61,7 +63,12 @@ export function resolveSonicLabTarget(workflow: Workflow | undefined, nodeId: st
   return {
     fileId: readString(source.fileId),
     mode,
-    config: { ...defaultSource(), ...source, mode, params: stcParams(node.config) },
+    config: {
+      ...defaultSource(),
+      ...source,
+      mode,
+      params: stcParams(node.config),
+    },
   }
 }
 
@@ -75,7 +82,7 @@ export function openSonicLabForNode(
   if (!target) return false
   ensureWorkspace(store.getState())
   const workspace = store.getState()
-  const existing = findSonicLabTabId(workspace, target.fileId)
+  const existing = findSonicLabTabId(workspace, sourceKey(target.config))
   if (existing) return workspace.focusPlotInWorkspace(existing)
   return Boolean(workspace.openPlotInWorkspace(SONIC_LAB_TYPE, { name: SONIC_LAB_NAME, config: target.config }))
 }
@@ -85,22 +92,37 @@ function ensureWorkspace(workspace: SonicLabWorkspaceState): void {
   workspace.createWorkspace('Analysis')
 }
 
-/** Reuse an already-open lab for the same file instead of stacking duplicate tabs. */
-function findSonicLabTabId(workspace: SonicLabWorkspaceState, fileId: string | null): string | null {
+/** Reuse an already-open lab for the same source instead of stacking duplicate tabs. */
+function findSonicLabTabId(workspace: SonicLabWorkspaceState, key: string | null): string | null {
   const layout = workspace.workspaces.find((entry) => entry.id === workspace.activeWorkspaceId)?.layout.layout
   if (!layout || typeof layout !== 'object') return null
   const stack: LayoutNodeLike[] = [layout as LayoutNodeLike]
   while (stack.length > 0) {
     const node = stack.pop() as LayoutNodeLike
-    if (node.type === 'tab' && node.component === SONIC_LAB_TYPE && node.id && readConfigFileId(node.config) === fileId) return node.id
+    if (node.type === 'tab' && node.component === SONIC_LAB_TYPE && node.id && sourceKey(node.config) === key) return node.id
     if (node.children) stack.push(...node.children)
   }
   return null
 }
 
-function readConfigFileId(config: unknown): string | null {
+/** One tab per source: a database dataset is as distinct as a vault file. */
+function sourceKey(config: unknown): string | null {
   if (typeof config !== 'object' || config === null) return null
-  return readString((config as { fileId?: unknown }).fileId)
+  const value = config as {
+    sourceKind?: unknown
+    fileId?: unknown
+    tempId?: unknown
+    datasetId?: unknown
+  }
+  const datasetId = readString(value.datasetId)
+  const fileId = readString(value.fileId)
+  const tempId = readString(value.tempId)
+  const database =
+    value.sourceKind === 'database' ||
+    (value.sourceKind !== 'file' && datasetId !== null)
+  if (database) return datasetId ? `dataset:${datasetId}` : null
+  if (fileId) return `file:${fileId}`
+  return tempId ? `upload:${tempId}` : null
 }
 
 function upstreamWaveformNode(workflow: Workflow | undefined, nodeId: string): WorkflowNode | undefined {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
-import { listVaultFiles, type VaultFileRow } from './api'
+import { listDatabaseWaveforms, type DatabaseWaveformSources } from './api'
+import DatabaseWaveformPicker, { type WaveformPick } from './components/DatabaseWaveformPicker'
 import { readConfig, type SonicLabConfig, type SonicMode } from './types'
 
 interface SonicLabPropertiesProps {
@@ -12,16 +13,17 @@ interface SonicLabPropertiesProps {
 /** Right-rail properties: source binding and display defaults. */
 export default function SonicLabProperties({ config: rawConfig, onConfigChange }: SonicLabPropertiesProps) {
   const config = readConfig(rawConfig)
-  const [files, setFiles] = useState<VaultFileRow[]>([])
+  const [database, setDatabase] = useState<DatabaseWaveformSources | null>(null)
+  const [databaseError, setDatabaseError] = useState<string | null>(null)
 
   useEffect(() => {
     let alive = true
-    listVaultFiles()
-      .then((rows) => {
-        if (alive) setFiles(rows.filter((row) => row.file_type?.toLowerCase() === 'dlis'))
+    listDatabaseWaveforms()
+      .then((payload) => {
+        if (alive) setDatabase(payload)
       })
-      .catch(() => {
-        if (alive) setFiles([])
+      .catch((err: Error) => {
+        if (alive) setDatabaseError(`Could not list loaded waveforms: ${err.message}`)
       })
     return () => {
       alive = false
@@ -29,54 +31,22 @@ export default function SonicLabProperties({ config: rawConfig, onConfigChange }
   }, [])
 
   const update = (patch: Partial<SonicLabConfig>) => onConfigChange({ ...config, ...patch })
+  const handlePick = (pick: WaveformPick) =>
+    update({
+      sourceKind: 'database',
+      datasetId: pick.datasetId,
+      waveformChannel: pick.channel ?? config.waveformChannel,
+    })
 
   return (
     <div className="flex flex-col gap-3 p-3 text-xs">
-      <label className="flex flex-col gap-1">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Vault DLIS</span>
-        <select
-          className="h-8 rounded border border-slate-700 bg-[#111a33] px-2"
-          value={config.fileId ?? ''}
-          onChange={(event) => update({ fileId: event.target.value || null, tempId: null })}
-        >
-          <option value="">None</option>
-          {files.map((row) => (
-            <option key={row.file_id} value={row.file_id}>
-              {row.file_name}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Frame</span>
-        <input
-          className="h-8 rounded border border-slate-700 bg-[#111a33] px-2 font-mono"
-          value={config.frame ?? ''}
-          placeholder="60B"
-          onChange={(event) => update({ frame: event.target.value })}
-        />
-      </label>
-
-      <label className="flex flex-col gap-1">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Waveform channel</span>
-        <input
-          className="h-8 rounded border border-slate-700 bg-[#111a33] px-2 font-mono"
-          value={config.waveformChannel ?? ''}
-          placeholder="WFA3_MONO"
-          onChange={(event) => update({ waveformChannel: event.target.value })}
-        />
-      </label>
-
-      <label className="flex flex-col gap-1">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Depth channel</span>
-        <input
-          className="h-8 rounded border border-slate-700 bg-[#111a33] px-2 font-mono"
-          value={config.depthChannel ?? ''}
-          placeholder="auto"
-          onChange={(event) => update({ depthChannel: event.target.value || null })}
-        />
-      </label>
+      <DatabaseWaveformPicker
+        sources={database}
+        error={databaseError}
+        datasetId={config.datasetId ?? null}
+        channel={config.waveformChannel ?? null}
+        onChange={handlePick}
+      />
 
       <label className="flex flex-col gap-1">
         <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Default mode</span>

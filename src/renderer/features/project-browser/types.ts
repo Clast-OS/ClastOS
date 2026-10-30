@@ -6,6 +6,8 @@ export interface Curve {
     point_count: number;
     measurement?: string | null;
     standard_mnemonic?: string | null;
+    /** Named sub-folder inside the dataset (e.g. SONIC_LAB); null = ungrouped. */
+    curve_group?: string | null;
 }
 
 export interface Zone {

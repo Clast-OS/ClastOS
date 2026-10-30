@@ -127,6 +127,8 @@ def test_waveform_info_reports_cached_geometry(sonic_project) -> None:
     assert body["n_samples"] == 512
     assert body["well_id"] == sonic_project["well_id"]
     assert body["vendor_channels"] == ["dtco"]
+    assert len(body["sp_m"]) == 13
+    assert body["ref_receiver"] == 6
 
 
 def test_section_returns_raw_gathers(sonic_project) -> None:
@@ -180,7 +182,7 @@ def test_map_returns_the_full_grid(sonic_project) -> None:
     fixture = synthetic_fixture()
     response = sonic_project["client"].post(
         "/sonic/map",
-        json={"vaultFileId": sonic_project["file_id"], "depth": float(fixture["depth_m"][2]), "mode": "R"},
+        json={"vaultFileId": sonic_project["file_id"], "depth": float(fixture["depth_m"][3]), "mode": "R"},
     )
     body = response.json()
     assert response.status_code == 200, body
@@ -190,16 +192,85 @@ def test_map_returns_the_full_grid(sonic_project) -> None:
     # Time on Y, slowness on X: 44 x 236, ready for a row-major image.
     assert coherence.shape == (44, 236)
     assert 0.0 <= float(coherence.max()) <= 1.0001
+    assert body["geometry"] == {
+        "nrsa": 7,
+        "measurement_count": 49,
+        "receiver_subarrays": [
+            list(range(7, 14)), list(range(6, 13)), list(range(5, 12)),
+            list(range(4, 11)), list(range(3, 10)), list(range(2, 9)),
+            list(range(1, 8)),
+        ],
+        "firing_depths_m": fixture["depth_m"][0:7].tolist(),
+        "output_depth_m": body["depth_m"],
+    }
+    assert body["input_depth_m"] == pytest.approx(float(fixture["depth_m"][3]))
 
 
-def test_map_transmitter_mode_stacks_the_window(sonic_project) -> None:
+def test_map_transmitter_mode_uses_the_exact_nrsa_diagonal(sonic_project) -> None:
     fixture = synthetic_fixture()
     response = sonic_project["client"].post(
         "/sonic/map",
         json={"vaultFileId": sonic_project["file_id"], "depth": float(fixture["depth_m"][4]), "mode": "T"},
     )
     assert response.status_code == 200, response.json()
-    assert _decode(response.json()["map"]).shape == (44, 236)
+    body = response.json()
+    assert _decode(body["map"]).shape == (44, 236)
+    assert body["geometry"]["nrsa"] == 7
+    assert body["geometry"]["measurement_count"] == 49
+    assert body["geometry"]["receiver_subarrays"] == [
+        list(range(7, 14)), list(range(6, 13)), list(range(5, 12)),
+        list(range(4, 11)), list(range(3, 10)), list(range(2, 9)),
+        list(range(1, 8)),
+    ]
+    assert body["geometry"]["firing_depths_m"] == pytest.approx(
+        fixture["depth_m"][1:8]
+    )
+    assert body["depth_m"] == pytest.approx(float(fixture["depth_m"][4]))
+
+
+def test_map_rejects_an_nrsa_aperture_larger_than_the_available_depth_window(sonic_project) -> None:
+    """An 11×11 map needs eleven real tool positions; it cannot be padded."""
+    fixture = synthetic_fixture()
+    response = sonic_project["client"].post(
+        "/sonic/map",
+        json={
+            "vaultFileId": sonic_project["file_id"],
+            "depth": float(fixture["depth_m"][4]),
+            "mode": "R",
+            "params": {"nrsa": 11, "nshots": 11},
+        },
+    )
+    body = response.json()
+    assert response.status_code == 400, body
+    assert "11 consecutive tool positions" in body["detail"]
+
+
+@pytest.mark.parametrize("mode", ["R", "T"])
+def test_map_for_a_level_is_independent_of_previous_level_requests(sonic_project, mode: str) -> None:
+    """Returning to L5 must reproduce the exact L5 map, not its request history."""
+    depth = float(synthetic_fixture()["depth_m"][4])
+
+    def request(level: int) -> dict:
+        response = sonic_project["client"].post(
+            "/sonic/map",
+            json={
+                "vaultFileId": sonic_project["file_id"],
+                "depth": depth,
+                "mode": mode,
+                "params": {"nrsa": level, "nshots": level},
+            },
+        )
+        assert response.status_code == 200, response.json()
+        return response.json()
+
+    first_l5 = request(5)
+    request(3)
+    from_l3_to_l5 = request(5)
+    request(7)
+    from_l7_to_l5 = request(5)
+
+    assert from_l3_to_l5["map"] == first_l5["map"]
+    assert from_l7_to_l5["map"] == first_l5["map"]
 
 
 def test_map_rejects_an_unknown_mode(sonic_project) -> None:
@@ -221,6 +292,208 @@ def test_vendor_returns_curves_with_none_for_nulls(sonic_project) -> None:
     assert set(body["curves"]) == {"dtco"}
     assert body["curves"]["dtco"][4] is None
     assert len(body["depth_m"]) == 8
+
+
+# --------------------------------------------------------------------------
+# Database-backed waveforms (the lab picker's source)
+# --------------------------------------------------------------------------
+
+
+@pytest.fixture
+def database_waveforms(sonic_project) -> dict:
+    """One dataset whose waveforms were already loaded into the project DB."""
+    from services import waveform_store
+
+    conn = get_db.get_connection()
+    user_id = conn.execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
+    dataset_id = str(uuid.uuid4())
+    conn.execute(
+        "INSERT INTO datasets (dataset_id, well_id, dataset_name, dataset_type,"
+        " depth_type, loaded_by) VALUES (?, ?, 'Sonic DB', 'DLIS', 'MD', ?)",
+        [dataset_id, sonic_project["well_id"], user_id],
+    )
+    fixture = synthetic_fixture()
+    raw = np.ascontiguousarray(fixture["raw"].astype(np.int16))
+    depths = np.ascontiguousarray(fixture["depth_m"].astype(np.float64))
+    waveform_store.insert_waveform_channel(
+        conn,
+        dataset_id=dataset_id,
+        well_id=sonic_project["well_id"],
+        channel=waveform_store.prepare_waveform(
+            {
+                "mnemonic_original": "WFA3_MONO",
+                "mnemonic_standard": "WFA3_MONO",
+                "unit_original": "",
+                "description": "far monopole traces",
+                "dimension": [13, 512],
+                "shape": list(raw.shape),
+                "values": raw,
+            }
+        ),
+        depths=depths,
+        depths_original=depths,
+        user_id=user_id,
+    )
+    return {**sonic_project, "dataset_id": dataset_id, "raw": raw, "depths": depths}
+
+
+def test_database_lists_loaded_waveforms_for_the_picker(database_waveforms) -> None:
+    body = database_waveforms["client"].get("/sonic/database").json()
+
+    assert body["project_id"]
+    well = next(
+        item for item in body["wells"] if item["well_id"] == database_waveforms["well_id"]
+    )
+    dataset = next(
+        item
+        for item in well["datasets"]
+        if item["dataset_id"] == database_waveforms["dataset_id"]
+    )
+    channel = dataset["channels"][0]
+    assert channel["channel_name"] == "WFA3_MONO"
+    assert channel["shape"] == [8, 13, 512]
+    assert channel["n_receivers"] == 13
+    assert channel["n_samples"] == 512
+    assert channel["processable"] is True
+    assert dataset["default_channel"] == "WFA3_MONO"
+    assert body["stats"]["processable_channels"] >= 1
+
+
+def test_database_source_reports_geometry_without_a_cache(database_waveforms) -> None:
+    response = database_waveforms["client"].post(
+        "/sonic/waveform-info",
+        json={
+            "datasetId": database_waveforms["dataset_id"],
+            "waveformChannel": "WFA3_MONO",
+        },
+    )
+    body = response.json()
+    assert response.status_code == 200, body
+    assert body["source_kind"] == "database"
+    assert body["dataset_id"] == database_waveforms["dataset_id"]
+    assert body["well_id"] == database_waveforms["well_id"]
+    assert body["file_name"] == "Sonic DB"
+    assert body["cache_dir"] == ""
+    assert body["n_levels"] == 8
+    assert body["n_receivers"] == 13
+    assert body["n_samples"] == 512
+    assert body["frame"] is None
+
+
+def test_database_section_reads_the_stored_traces(database_waveforms) -> None:
+    response = database_waveforms["client"].post(
+        "/sonic/section",
+        json={
+            "datasetId": database_waveforms["dataset_id"],
+            "waveformChannel": "WFA3_MONO",
+            "depth": float(database_waveforms["depths"][3]),
+            "nDepths": 3,
+        },
+    )
+    body = response.json()
+    assert response.status_code == 200, body
+    assert body["index"] == 3
+    traces = _decode(body["traces"])
+    assert traces.shape == (3, 13, 512)
+    assert np.array_equal(
+        traces, np.asarray(database_waveforms["raw"][2:5], dtype=np.float32)
+    )
+
+
+def test_database_source_runs_and_commits_stc_curves(database_waveforms) -> None:
+    source = {
+        "datasetId": database_waveforms["dataset_id"],
+        "waveformChannel": "WFA3_MONO",
+    }
+    response = database_waveforms["client"].post(
+        "/sonic/run",
+        json={**source, "mode": "R", "wellId": database_waveforms["well_id"]},
+    )
+    body = response.json()
+    assert response.status_code == 200, body
+    status = _wait(database_waveforms["client"], body["job_id"])
+    assert status["status"] == "done", status
+    assert status["summary"]["modes"]["R"]["p_accepted"] == 2
+
+    commit = database_waveforms["client"].post(
+        f"/sonic/job/{body['job_id']}/commit",
+        json={"wellId": database_waveforms["well_id"], "datasetName": "Sonic DB STC"},
+    )
+    committed = commit.json()
+    assert commit.status_code == 200, committed
+    assert len(committed["curves"]) == 6
+    assert committed["curves"][0]["curve_name"].startswith("STC_P_R")
+
+    # Outputs stay in the dataset the waveforms came from, under the
+    # SONIC_LAB browser group — not in a separate "Sonic DB STC" dataset.
+    rows = get_db.get_connection().execute(
+        "SELECT DISTINCT c.dataset_id, c.curve_group FROM curves c"
+        " WHERE c.curve_name LIKE 'STC%' AND c.is_active = TRUE"
+    ).fetchall()
+    assert rows == [(database_waveforms["dataset_id"], "SONIC_LAB")]
+
+
+def test_database_source_rejects_dlis_only_actions(database_waveforms) -> None:
+    client = database_waveforms["client"]
+    source = {"datasetId": database_waveforms["dataset_id"]}
+
+    extract = client.post("/sonic/extract", json=source)
+    assert extract.status_code == 400
+    assert "already loaded" in extract.json()["detail"]
+
+    inspect = client.post("/sonic/inspect", json=source)
+    assert inspect.status_code == 400
+    assert "already loaded" in inspect.json()["detail"]
+
+    cleared = client.post("/sonic/cache/delete", json=source)
+    assert cleared.status_code == 400
+    assert "already loaded" in cleared.json()["detail"]
+
+
+def test_database_source_rejects_a_flat_parameter_channel(database_waveforms) -> None:
+    from services import waveform_store
+
+    conn = get_db.get_connection()
+    user_id = conn.execute("SELECT user_id FROM users LIMIT 1").fetchone()[0]
+    waveform_store.insert_waveform_channel(
+        conn,
+        dataset_id=database_waveforms["dataset_id"],
+        well_id=database_waveforms["well_id"],
+        channel=waveform_store.prepare_waveform(
+            {
+                "mnemonic_original": "FPAR",
+                "mnemonic_standard": "FPAR",
+                "unit_original": "",
+                "description": "flat parameter array",
+                "dimension": [4],
+                "shape": [8, 4],
+                "values": np.zeros((8, 4), dtype=np.float32),
+            }
+        ),
+        depths=database_waveforms["depths"],
+        depths_original=database_waveforms["depths"],
+        user_id=user_id,
+    )
+
+    body = database_waveforms["client"].get("/sonic/database").json()
+    dataset = next(
+        item
+        for well in body["wells"]
+        for item in well["datasets"]
+        if item["dataset_id"] == database_waveforms["dataset_id"]
+    )
+    flat = next(
+        item for item in dataset["channels"] if item["channel_name"] == "FPAR"
+    )
+    assert flat["processable"] is False
+    assert flat["reason"]
+
+    response = database_waveforms["client"].post(
+        "/sonic/waveform-info",
+        json={"datasetId": database_waveforms["dataset_id"], "waveformChannel": "FPAR"},
+    )
+    assert response.status_code == 400
+    assert "trace array" in response.json()["detail"]
 
 
 def test_cache_delete_then_reopen_rebuilds(sonic_project) -> None:
@@ -261,8 +534,8 @@ def test_run_lifecycle_projection_and_picks(sonic_project) -> None:
 
     status = _wait(sonic_project["client"], job_id)
     assert status["status"] == "done", status
-    assert status["summary"]["modes"]["R"]["p_accepted"] == 8
-    assert status["summary"]["modes"]["T"]["p_accepted"] == 8
+    assert status["summary"]["modes"]["R"]["p_accepted"] == 2
+    assert status["summary"]["modes"]["T"]["p_accepted"] == 2
 
     projection = sonic_project["client"].get(
         f"/sonic/job/{job_id}/projection", params={"mode": "R", "max_rows": 8}
@@ -277,7 +550,7 @@ def test_run_lifecycle_projection_and_picks(sonic_project) -> None:
         f"/sonic/job/{job_id}/picks", params={"mode": "R"}
     ).json()
     assert picks["count"] == 8
-    assert sum(1 for value in picks["P"] if value is not None) == 8
+    assert sum(1 for value in picks["P"] if value is not None) == 2
     assert all(value is None for value in picks["S"])
 
     jobs = sonic_project["client"].get("/sonic/jobs").json()["jobs"]

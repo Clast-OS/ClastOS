@@ -8,6 +8,23 @@ from services.dataset_naming import get_unique_dataset_name
 
 
 def resolve_dataset_id(conn, curve: dict, output_config: dict, user_id: str) -> str:
+    # An explicit dataset pins the output to an existing dataset (the Sonic
+    # Lab writes into the dataset its waveforms came from). It must exist,
+    # be active, and belong to the same well as the curve being written.
+    explicit = str(output_config.get("dataset_id") or "").strip()
+    if explicit:
+        row = conn.execute(
+            "SELECT dataset_id FROM datasets WHERE dataset_id = ? AND well_id = ?"
+            " AND is_active = TRUE",
+            [explicit, curve["well_id"]],
+        ).fetchone()
+        if not row:
+            raise ValueError(
+                f"The output dataset is not available for this well, so the "
+                f"curves cannot be saved into it. Reload the project or pick "
+                f"another dataset."
+            )
+        return explicit
     target = output_config.get("target")
     if target == "parent" and curve.get("dataset_id"):
         return curve["dataset_id"]

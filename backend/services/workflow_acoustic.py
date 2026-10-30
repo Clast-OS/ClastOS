@@ -21,12 +21,14 @@ import numpy as np
 
 from petrophysics.acoustic import (
     AcousticGeometry,
+    MstcBoundaryError,
+    MstcStack,
+    MstcWaveformSet,
     STCEngine,
     STCParams,
-    receiver_map,
+    gather_mstc_stack,
     reduce_map,
     track,
-    transmitter_stack,
 )
 from petrophysics.acoustic.picks import GAP_KEYS
 from services.acoustic_store import (
@@ -58,6 +60,12 @@ CURVE_SPECS = (
 )
 
 MODE_LABEL = {"R": "receiver", "T": "transmitter"}
+
+#: Browser group every Sonic Lab / STC output is saved under. Curves stay in
+#: their dataset; the group is the named sub-folder the project browser shows
+#: (dataset → SONIC_LAB → curves). Set on the persist path so every writer
+#: (lab run, lab commit, workflow node) carries it without caller discipline.
+SONIC_LAB_GROUP = "SONIC_LAB"
 
 
 class AcousticCancelled(RuntimeError):
@@ -93,6 +101,39 @@ def resolve_vault_source(conn, vault_file_id: str, project_path: str) -> dict[st
         "file_name": str(file_name or os.path.basename(full_path)),
         "path": full_path,
         "file_type": str(file_type or "dlis").lower(),
+        "source_kind": "vault",
+    }
+
+
+def resolve_dataset_source(conn, dataset_id: str) -> dict[str, Any]:
+    """Locate a dataset whose waveforms are already stored in the project DB.
+
+    Database sources have no file on disk: the Sonic Lab bridge rebuilds the
+    cache contract from ``waveform_channels`` instead of reading a DLIS. The
+    identity returned here matches the vault/upload shape so every route and
+    job can carry one source dict.
+    """
+    row = conn.execute(
+        "SELECT d.dataset_id, d.dataset_name, d.well_id, w.well_name"
+        " FROM datasets d JOIN wells w ON w.well_id = d.well_id"
+        " WHERE d.dataset_id = ? AND d.is_active = TRUE AND w.is_active = TRUE",
+        [dataset_id],
+    ).fetchone()
+    if not row:
+        raise AcousticStoreError(
+            "That dataset is not in the open project, or it has been removed."
+        )
+    return {
+        # A dataset key can never collide with a vault ``file_id``; the prefix
+        # keeps that explicit where a source dict is logged or labelled.
+        "file_id": f"dataset:{row[0]}",
+        "dataset_id": str(row[0]),
+        "well_id": str(row[2]) if row[2] else None,
+        "well_name": str(row[3] or ""),
+        "file_name": str(row[1]),
+        "path": None,
+        "file_type": "dataset",
+        "source_kind": "database",
     }
 
 
@@ -240,8 +281,8 @@ def _no_source_message(
         dataset = f" [{item['dataset_name']}]" if item.get("dataset_name") else ""
         lines.append(f"- {item['file_name']}{dataset}: {item.get('reason') or 'unusable'}")
     lines.append(
-        "Load a SonicScanner monopole DLIS (WFA3_MONO, 13 receivers x 512 samples) "
-        "for this well first."
+        "Load a SonicScanner monopole DLIS (WFA3_MONO, 13 receivers) for this "
+        "well first."
     )
     return "\n".join(lines)
 
@@ -346,7 +387,10 @@ def params_from_config(config: dict[str, Any] | None) -> STCParams:
             continue
         raw = payload[name]
         try:
-            values[name] = int(raw) if name in ("filt_len", "nrsa", "nshots") else float(raw)
+            if name in ("filt_len", "nrsa", "nshots"):
+                values[name] = int(raw)
+            else:
+                values[name] = float(raw)
         except (TypeError, ValueError) as exc:
             raise ValueError(f"STC parameter '{name}' must be a number.") from exc
     return STCParams(**values)
@@ -357,17 +401,54 @@ def params_from_config(config: dict[str, Any] | None) -> STCParams:
 # --------------------------------------------------------------------------
 
 
-def _frame_reader(cache: AcousticCache, engine: STCEngine):
-    frames: dict[int, np.ndarray] = {}
-    anchors: dict[int, float] = {}
+def _mstc_volume(cache: AcousticCache) -> MstcWaveformSet:
+    """Expose the cache as the Figure 54/55 waveform volume."""
+    return MstcWaveformSet(
+        np.asarray(cache.waveforms),
+        depths_m=np.asarray(cache.depth_m, dtype=float),
+        spacing_m=np.asarray(cache.sp_m, dtype=float),
+    )
 
-    def frame(index: int) -> np.ndarray:
-        if index not in frames:
-            frames[index] = engine.filter_gather(np.asarray(cache.waveforms[index]))
-            anchors[index] = engine.anchor(frames[index])
-        return frames[index]
 
-    return frames, anchors, frame
+def _mstc_start_receiver(cache: AcousticCache, params: STCParams) -> int:
+    """Use one deterministic, centred physical receiver sub-array.
+
+    The lab has no receiver-window control.  Centring keeps the selected NRSA
+    aperture symmetric about the tool's reference receiver, and, critically,
+    makes the same physical receiver trajectory serve both Figure 54 and
+    Figure 55.  This is a one-based index because the MSTC contract uses tool
+    receiver labels rather than Python offsets.
+    """
+    return (int(cache.n_receivers) - int(params.nrsa)) // 2 + 1
+
+
+def _mstc_map(
+    engine: STCEngine,
+    volume: MstcWaveformSet,
+    cache: AcousticCache,
+    params: STCParams,
+    mode: str,
+    depth_index: int,
+):
+    """Build and average the complete Figure 54 or 55 NRSA² stack."""
+    stack = gather_mstc_stack(
+        volume,
+        mode,
+        int(params.nrsa),
+        _mstc_start_receiver(cache, params),
+        depth_index=depth_index,
+    )
+    maps = [
+        engine.stc_map(
+            engine.filter_gather(gather.matrix),
+            0,
+            gather.nrsa,
+            gather.relative_offsets_ft,
+        )
+        for gather in stack.gathers
+    ]
+    coherence = np.mean(np.stack(maps, axis=0), axis=0).astype(np.float32)
+    return coherence, stack
 
 
 def compute_products(
@@ -384,8 +465,9 @@ def compute_products(
     """Depth loop for one global index range. No tracking, no summary.
 
     Split out from :func:`run_stc` so a worker process can compute a chunk and
-    return only the reduced products. The chunk needs a ±nshots/2 frame halo,
-    which it filters itself — filtering is a pure function of the raw gather, so
+    return only the reduced products. The chunk needs a frame halo at least
+    half the widest user-chosen stack window, which it filters itself —
+    filtering is a pure function of the raw gather, so
     this is bit-identical to computing the whole log in one pass.
     """
     mode = str(mode or "RT").upper()
@@ -404,18 +486,25 @@ def compute_products(
     want_t = mode in ("T", "RT")
     ns = engine.n_slowness
 
-    r_profile = np.zeros((n, ns), dtype=np.float32) if want_r else None
+    r_profile = np.full((n, ns), np.nan, dtype=np.float32) if want_r else None
     r_tau = np.zeros((n, ns), dtype=np.int16) if want_r else None
     t_profile = np.full((n, ns), np.nan, dtype=np.float32) if want_t else None
     t_tau = np.zeros((n, ns), dtype=np.int16) if want_t else None
     t_valid = np.zeros(n, dtype=bool) if want_t else None
 
-    frames, anchors, frame_of = _frame_reader(cache, engine)
-    shot_maps: dict[int, np.ndarray] = {}
-    shot_start, shot_rel = engine.centered_subarray()
-    nrsa = int(params.nrsa)
-    half = int(params.nshots) // 2
-    keep_back = half + 3
+    volume = _mstc_volume(cache)
+    if want_r:
+        central_midpoint = _mstc_start_receiver(cache, params) - 1 + int(params.nrsa) // 2
+        r_depth_m = (
+            np.asarray(cache.depth_m[lo:hi], dtype=float)
+            + float(np.asarray(cache.sp_m, dtype=float)[central_midpoint])
+        )
+    else:
+        r_depth_m = None
+    # A boundary has no valid transmitter aperture. Keep its nominal level
+    # depth alongside the all-NaN product so axis consumers remain aligned;
+    # valid cells are replaced by the Figure 55 transmitter midpoint below.
+    t_depth_m = np.asarray(cache.depth_m[lo:hi], dtype=float).copy() if want_t else None
 
     started = time.time()
 
@@ -423,35 +512,36 @@ def compute_products(
         if cancel is not None and cancel.is_set():
             raise AcousticCancelled("The acoustic run was cancelled.")
 
-    def centered(index: int) -> np.ndarray:
-        if index not in shot_maps:
-            shot_maps[index] = engine.stc_map(frame_of(index), shot_start, nrsa, shot_rel)
-        return shot_maps[index]
-
     for offset, di in enumerate(range(lo, hi)):
         check_cancel()
 
+        # Figure 54: NRSA moving receiver sub-arrays at NRSA tool positions.
+        # The resulting NRSA² trace measurements are combined as map stack.
         if want_r:
-            profile, tau = reduce_map(receiver_map(engine, frame_of(di)), engine.inband)
-            r_profile[offset] = profile
-            r_tau[offset] = tau
+            try:
+                coherence, stack = _mstc_map(engine, volume, cache, params, "R", di)
+            except MstcBoundaryError:
+                pass
+            else:
+                profile, tau = reduce_map(coherence, engine.inband)
+                r_profile[offset] = profile
+                r_tau[offset] = tau
+                r_depth_m[offset] = stack.z_out_m
 
         if want_t:
-            for j in range(di - half, di + half + 1):
-                if 0 <= j < n_full:
-                    centered(j)
-            stacked = transmitter_stack(engine, shot_maps, anchors, di, n_full)
-            if stacked is not None:
-                profile, tau = reduce_map(stacked, engine.inband)
+            # Figure 55: NRSA receiver sub-arrays collected at NRSA separate
+            # transmitter positions. The NRSA² traces are combined as map
+            # stack; no anchor alignment or fallback changes the geometry.
+            try:
+                coherence, stack = _mstc_map(engine, volume, cache, params, "T", di)
+            except MstcBoundaryError:
+                pass
+            else:
+                profile, tau = reduce_map(coherence, engine.inband)
                 t_profile[offset] = profile
                 t_tau[offset] = tau
+                t_depth_m[offset] = stack.z_out_m
                 t_valid[offset] = True
-
-        for key in [key for key in frames if key < di - keep_back]:
-            del frames[key]
-            anchors.pop(key, None)
-        for key in [key for key in shot_maps if key < di - keep_back]:
-            del shot_maps[key]
 
         if progress is not None and (offset % max(1, progress_every) == 0 or offset == n - 1):
             fraction = (offset + 1) / n
@@ -465,8 +555,10 @@ def compute_products(
         "n_full": n_full,
         "r_profile": r_profile,
         "r_tau": r_tau,
+        "r_depth_m": r_depth_m,
         "t_profile": t_profile,
         "t_tau": t_tau,
+        "t_depth_m": t_depth_m,
         "t_valid": t_valid,
         "elapsed_s": round(time.time() - started, 2),
     }
@@ -538,6 +630,7 @@ def run_stc(
         run["R"] = {
             "profile": products["r_profile"],
             "tau": products["r_tau"],
+            "depth_m": products["r_depth_m"],
             "picks": logs,
             "gap_stats": {"P": stats_p, "S": stats_s},
         }
@@ -546,6 +639,7 @@ def run_stc(
         run["T"] = {
             "profile": products["t_profile"],
             "tau": products["t_tau"],
+            "depth_m": products["t_depth_m"],
             "valid": products["t_valid"],
             "picks": logs,
             "gap_stats": {"P": stats_p, "S": stats_s},
@@ -595,7 +689,9 @@ def summarise_run(run: dict[str, Any], cache: AcousticCache | None = None) -> di
 
     r_block, t_block = run.get("R"), run.get("T")
     if r_block is not None and t_block is not None:
-        difference = r_block["picks"]["P"] - t_block["picks"]["P"]
+        difference = r_block["picks"]["P"] - _resample_at_depth(
+            t_block["depth_m"], t_block["picks"]["P"], r_block["depth_m"]
+        )
         finite = np.isfinite(difference)
         tolerance = float(run["params"].rt_tol)
         summary["rt_agreement"] = {
@@ -616,9 +712,26 @@ def _nanmedian(values: np.ndarray) -> float | None:
     return float(np.median(finite)) if finite.size else None
 
 
+def _resample_at_depth(
+    source_depth_m: np.ndarray,
+    source_values: np.ndarray,
+    target_depth_m: np.ndarray,
+) -> np.ndarray:
+    """Linearly compare values only after placing them at physical depth."""
+    source_depth = np.asarray(source_depth_m, dtype=float)
+    source = np.asarray(source_values, dtype=float)
+    target = np.asarray(target_depth_m, dtype=float)
+    valid = np.isfinite(source_depth) & np.isfinite(source)
+    if int(valid.sum()) < 2:
+        return np.full(target.shape, np.nan, dtype=float)
+    x = source_depth[valid]
+    y = source[valid]
+    output = np.interp(target, x, y)
+    return np.where((target >= x[0]) & (target <= x[-1]), output, np.nan)
+
+
 def _vendor_comparison(run: dict[str, Any], cache: AcousticCache) -> dict[str, Any]:
     """QC comparison against vendor slowness. Never feeds a pick."""
-    lo, hi = run["depth_index"]
     out: dict[str, Any] = {}
     pairs = (("R", "dtco"), ("T", "dtco"), ("R", "dtsm"), ("T", "dtsm"))
     for mode, vendor_name in pairs:
@@ -626,7 +739,11 @@ def _vendor_comparison(run: dict[str, Any], cache: AcousticCache) -> dict[str, A
         vendor = cache.vendor.get(vendor_name)
         if block is None or vendor is None:
             continue
-        reference = np.asarray(vendor[lo:hi], dtype=float)
+        reference = _resample_at_depth(
+            cache.depth_m,
+            vendor,
+            block.get("depth_m", run["depth_m"]),
+        )
         for curve, key in (("P", "P"), ("S", "S")):
             picks = block["picks"][key]
             finite = np.isfinite(picks) & np.isfinite(reference)
@@ -670,13 +787,13 @@ def curve_dicts(
             "The waveform source has no well assigned. Attach it to a well "
             "before writing STC curves."
         )
-    depth = [float(value) for value in np.asarray(run["depth_m"], dtype=float)]
     curves: list[dict[str, Any]] = []
 
     for tag in ("R", "T"):
         block = run.get(tag)
         if block is None:
             continue
+        depth = [float(value) for value in np.asarray(block.get("depth_m", run["depth_m"]), dtype=float)]
         picks = block["picks"]
         series = {
             "P": picks["P"],
@@ -708,7 +825,10 @@ def curve_dicts(
 
     r_block, t_block = run.get("R"), run.get("T")
     if r_block is not None and t_block is not None:
-        difference = r_block["picks"]["P"] - t_block["picks"]["P"]
+        difference = r_block["picks"]["P"] - _resample_at_depth(
+            t_block["depth_m"], t_block["picks"]["P"], r_block["depth_m"]
+        )
+        r_depth = [float(value) for value in np.asarray(r_block["depth_m"], dtype=float)]
         tolerance = float(run["params"].rt_tol)
         flag = np.where(np.isfinite(difference), (np.abs(difference) > tolerance).astype(float), np.nan)
         curves.append({
@@ -718,7 +838,7 @@ def curve_dicts(
             "curve_name": f"{prefix}STC_RT_DIFF",
             "unit": "us/ft",
             "measurement": None,
-            "depth": depth,
+            "depth": r_depth,
             "value": _series(difference),
             "summary": {"note": "Receiver minus transmitter compressional slowness", "mode": "QC"},
         })
@@ -729,7 +849,7 @@ def curve_dicts(
             "curve_name": f"{prefix}STC_RT_FLAG",
             "unit": "",
             "measurement": None,
-            "depth": depth,
+            "depth": r_depth,
             "value": _series(flag),
             "summary": {
                 "note": f"1 where |R-T| exceeds {tolerance:g} us/ft",
@@ -747,9 +867,11 @@ def persist_curves(
 ) -> list[dict[str, Any]]:
     """Write every curve a run produces and return the saved descriptors.
 
-    ``target=None`` is the get-or-create path: the first curve creates the
-    dataset, the rest reuse it by name. ``target="new"`` would mint one dataset
-    per curve, which is never what a multi-curve run wants.
+    Outputs always land in the ``SONIC_LAB`` browser group. When
+    ``output_config['dataset_id']`` names the dataset the waveforms came from
+    (the Sonic Lab's database sources), the curves are saved into that same
+    dataset; otherwise ``target=None`` is the get-or-create path: the first
+    curve creates the dataset, the rest reuse it by name.
     """
     from services.workflow_curve_output import save_curve_output
 
@@ -757,6 +879,7 @@ def persist_curves(
         "target": None,
         "dataset_name": "Sonic STC",
         "on_conflict": "overwrite",
+        "curve_group": SONIC_LAB_GROUP,
     }
     config.update(output_config or {})
     written: list[dict[str, Any]] = []
@@ -828,7 +951,7 @@ def projection_payload(
     if block is None:
         raise ValueError(f"No {mode} products in this run.")
     profile = np.asarray(block["profile"], dtype=np.float32)
-    depth = np.asarray(run["depth_m"], dtype=float)
+    depth = np.asarray(block.get("depth_m", run["depth_m"]), dtype=float)
     if depth_window is not None:
         lo, hi = _window_indices(depth, depth_window)
         profile = profile[lo:hi]
@@ -937,15 +1060,29 @@ def resolve_source(
     *,
     vault_file_id: str | None = None,
     temp_id: str | None = None,
+    dataset_id: str | None = None,
 ) -> dict[str, Any]:
-    """Resolve exactly one of a vault file or an upload to a readable path."""
-    if vault_file_id and temp_id:
-        raise AcousticStoreError("Pass either a vault file or an upload, not both.")
+    """Resolve exactly one of a vault file, an upload, or a database dataset."""
+    chosen = [bool(vault_file_id), bool(temp_id), bool(dataset_id)]
+    if sum(chosen) > 1:
+        raise AcousticStoreError(
+            "Choose one waveform source: a vault file, an upload, or a dataset "
+            "already loaded in the project, not several."
+        )
     if temp_id:
-        return resolve_upload(project_path, temp_id)
+        return {**resolve_upload(project_path, temp_id), "source_kind": "upload"}
+    if dataset_id:
+        return resolve_dataset_source(conn, dataset_id)
     if vault_file_id:
         return resolve_vault_source(conn, vault_file_id, project_path)
-    raise AcousticStoreError("Choose a DLIS file first.")
+    raise AcousticStoreError(
+        "Choose a waveform source first: a DLIS file, an upload, or waveforms "
+        "already loaded in the project database."
+    )
+
+
+_DB_WAVEFORM_CACHE: dict[tuple[str, str | None, float, int, str | None], "AcousticCache"] = {}
+_DB_WAVEFORM_CACHE_LOCK = threading.RLock()
 
 
 def open_cache_for_source(
@@ -954,24 +1091,87 @@ def open_cache_for_source(
     *,
     vault_file_id: str | None = None,
     temp_id: str | None = None,
+    dataset_id: str | None = None,
     frame: str = DEFAULT_FRAME,
-    waveform_channel: str = DEFAULT_WAVEFORM_CHANNEL,
+    waveform_channel: str | None = None,
     depth_channel: str | None = None,
     dt_us: float = DEFAULT_DT_US,
     ref_receiver: int = DEFAULT_REF_RECEIVER,
     force: bool = False,
     progress: Progress | None = None,
+    materialize: bool = False,
 ) -> tuple[AcousticCache, dict[str, Any]]:
-    """Resolve a vault file or upload, build/reuse its cache, and open it."""
+    """Resolve a source, build/reuse its cache when needed, and open it.
+
+    Vault files and uploads are extracted to an on-disk cache; a database
+    dataset is rebuilt in memory from its stored ``waveform_channels`` rows.
+    """
     source = resolve_source(
-        conn, project_path, vault_file_id=vault_file_id, temp_id=temp_id
+        conn,
+        project_path,
+        vault_file_id=vault_file_id,
+        temp_id=temp_id,
+        dataset_id=dataset_id,
     )
+    if source["source_kind"] == "database":
+        from services.waveform_lab import waveform_cache_from_dataset
+        from services.acoustic_store import cache_dir as _cache_dir, load_cache as _load_cache, _write_manifest
+
+        # Rebuilding the cache reads every stored sample from DuckDB. Keep a
+        # process-local copy keyed by dataset/channel/geometry so repeated
+        # display and map requests do not re-read or block on the database.
+        version = None
+        try:
+            row = conn.execute(
+                "SELECT max(date_loaded) FROM waveform_channels "
+                "WHERE dataset_id = ? AND is_active = TRUE",
+                [source["dataset_id"]],
+            ).fetchone()
+            version = None if row is None else row[0]
+        except Exception:
+            version = None
+        key = (
+            str(source["dataset_id"]),
+            waveform_channel,
+            float(dt_us),
+            int(ref_receiver),
+            None if version is None else str(version),
+        )
+        with _DB_WAVEFORM_CACHE_LOCK:
+            cache = _DB_WAVEFORM_CACHE.get(key)
+            if cache is None:
+                cache = waveform_cache_from_dataset(
+                    conn,
+                    source["dataset_id"],
+                    channel_name=waveform_channel,
+                    dt_us=dt_us,
+                    ref_receiver=ref_receiver,
+                )
+                # Keep a modest number of datasets in memory; evict the oldest.
+                if len(_DB_WAVEFORM_CACHE) >= 8:
+                    oldest = next(iter(_DB_WAVEFORM_CACHE))
+                    _DB_WAVEFORM_CACHE.pop(oldest, None)
+                _DB_WAVEFORM_CACHE[key] = cache
+
+        # For a run, materialise the in-memory cache to disk so the worker pool
+        # can mmap it in separate processes instead of staying single-threaded.
+        if materialize:
+            directory = _cache_dir(project_path, f"dataset_{source['dataset_id']}_{cache.manifest.get('waveform_channel')}")
+            os.makedirs(directory, exist_ok=True)
+            np.save(os.path.join(directory, "waveforms.npy"), np.ascontiguousarray(cache.waveforms), allow_pickle=False)
+            np.save(os.path.join(directory, "depth_m.npy"), np.ascontiguousarray(cache.depth_m), allow_pickle=False)
+            _write_manifest(directory, cache.manifest)
+            cache = _load_cache(directory)
+            return cache, {**source, "cache_dir": directory, "manifest": cache.manifest}
+
+        return cache, {**source, "cache_dir": "", "manifest": cache.manifest}
+
     directory = cache_dir(project_path, source["file_id"])
     manifest = ensure_cache(
         source["path"],
         directory,
         frame=frame,
-        waveform_channel=waveform_channel,
+        waveform_channel=waveform_channel or DEFAULT_WAVEFORM_CHANNEL,
         depth_channel=depth_channel,
         dt_us=dt_us,
         ref_receiver=ref_receiver,
@@ -1061,43 +1261,44 @@ def map_payload(
     index: int,
     mode: str = "R",
 ) -> dict[str, Any]:
-    """One depth's full slowness-time coherence map (236 x 44 by default)."""
+    """One exact Figure 54 or Figure 55 coherence map at a selected level."""
     mode = str(mode or "R").upper()
     if mode not in ("R", "T"):
         raise ValueError("Show either the receiver (R) or transmitter (T) map.")
     engine = STCEngine(cache.geometry(), params)
-    if mode == "R":
-        coherence = receiver_map(engine, engine.filter_gather(np.asarray(cache.waveforms[index])))
-    else:
-        shot_maps = {}
-        anchors = {}
-        start, rel = engine.centered_subarray()
-        nrsa = int(params.nrsa)
-        half = int(params.nshots) // 2
-        for j in range(index - half, index + half + 1):
-            if not 0 <= j < cache.n_levels:
-                continue
-            frame = engine.filter_gather(np.asarray(cache.waveforms[j]))
-            anchors[j] = engine.anchor(frame)
-            shot_maps[j] = engine.stc_map(frame, start, nrsa, rel)
-        stacked = transmitter_stack(engine, shot_maps, anchors, index, cache.n_levels)
-        if stacked is None:
-            raise ValueError(
-                "No transmitter-mode map here: too few usable shots in the "
-                "±3 depth window."
-            )
-        coherence = stacked
-    # STC maps are (slowness, time). The lab draws time on Y and slowness on X,
-    # so transpose here: a row-major (time, slowness) image needs no client-side
-    # re-indexing and keeps the payload self-describing.
+    if not 0 <= int(index) < cache.n_levels:
+        raise ValueError(f"Depth index {index} is outside the loaded waveform range.")
+    coherence, stack = _mstc_map(
+        engine,
+        _mstc_volume(cache),
+        cache,
+        params,
+        mode,
+        int(index),
+    )
+    # STC maps are (slowness, time). The lab draws slowness on Y and time on
+    # X, and the payload is row-major, so transpose to (time, slowness): the
+    # frontend then reads values[ti * ns + si] with no client-side re-indexing
+    # and the payload stays self-describing.
     image = np.ascontiguousarray(np.asarray(coherence, dtype=np.float32).T)
     return {
         "mode": mode,
-        "depth_m": float(cache.depth_m[index]),
+        "depth_m": float(stack.z_out_m),
+        "input_depth_m": float(cache.depth_m[index]),
         "index": int(index),
         "slowness": [float(value) for value in engine.slowness],
         "times": [float(value) for value in engine.times],
         "inband": [bool(value) for value in engine.inband],
+        "geometry": {
+            "nrsa": int(stack.nrsa),
+            "measurement_count": int(stack.measurement_count),
+            "receiver_subarrays": [
+                [int(value) for value in receiver_indices]
+                for receiver_indices in stack.receiver_subarrays
+            ],
+            "firing_depths_m": [float(value) for value in stack.firing_depths_m],
+            "output_depth_m": float(stack.z_out_m),
+        },
         "map": encode_array(image, "float32"),
     }
 
@@ -1114,7 +1315,7 @@ def picks_payload(
     block = run.get(str(mode).upper())
     if block is None:
         raise ValueError(f"No {mode} products in this run.")
-    depth = np.asarray(run["depth_m"], dtype=float)
+    depth = np.asarray(block.get("depth_m", run["depth_m"]), dtype=float)
     lo, hi = _window_indices(depth, (depth_min, depth_max))
     picks = block["picks"]
     n = hi - lo

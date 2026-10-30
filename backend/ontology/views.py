@@ -101,7 +101,8 @@ def _log_datasets(
     datasets = []
     for dr in ds_rows:
         c_rows = conn.execute(
-            "SELECT curve_id, curve_name, unit_original, curve_type, point_count"
+            "SELECT curve_id, curve_name, unit_original, curve_type, point_count,"
+            " COALESCE(curve_group, '')"
             " FROM curves WHERE dataset_id = ? AND is_active = TRUE"
             " AND point_count > 0 ORDER BY curve_name",
             [dr[0]],
@@ -119,6 +120,9 @@ def _log_datasets(
                         "unit": c[2],
                         "category": c[3],
                         "point_count": c[4],
+                        # Named sub-folder inside the dataset ("" = ungrouped);
+                        # the browser nests grouped curves under their group.
+                        "curve_group": c[5] or None,
                     }
                     for c in c_rows
                 ],

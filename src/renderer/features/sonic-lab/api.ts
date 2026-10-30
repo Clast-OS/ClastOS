@@ -70,18 +70,64 @@ export interface ExtractResult {
 
 export interface WaveformInfo {
   cache_dir: string
+  source_kind: 'vault' | 'upload' | 'database' | null
+  dataset_id: string | null
   well_id: string | null
+  well_name: string | null
   file_name: string
-  frame: string
+  frame: string | null
   waveform_channel: string
-  depth_channel: string
+  depth_channel: string | null
   n_levels: number
   n_receivers: number
   n_samples: number
   dt_us: number
+  /** Source-to-receiver offsets in metres, transmitter-first. */
+  sp_m: number[]
+  ref_receiver: number
   depth_min_m: number | null
   depth_max_m: number | null
   vendor_channels: string[]
+}
+
+export interface DatabaseWaveformChannel {
+  channel_name: string
+  shape: number[]
+  n_levels: number
+  n_receivers: number | null
+  n_samples: number | null
+  value_dtype: string
+  depth_from: number | null
+  depth_to: number | null
+  processable: boolean
+  reason: string | null
+}
+
+export interface DatabaseWaveformDataset {
+  dataset_id: string
+  dataset_name: string
+  dataset_type: string
+  default_channel: string | null
+  processable_channels: number
+  channels: DatabaseWaveformChannel[]
+}
+
+export interface DatabaseWaveformWell {
+  well_id: string
+  well_name: string
+  datasets: DatabaseWaveformDataset[]
+}
+
+export interface DatabaseWaveformSources {
+  project_id: string
+  unit_system: string
+  wells: DatabaseWaveformWell[]
+  stats: {
+    wells: number
+    datasets: number
+    channels: number
+    processable_channels: number
+  }
 }
 
 export interface EncodedArray {
@@ -103,10 +149,18 @@ export interface SectionResult {
 export interface CoherenceMapResult {
   mode: string
   depth_m: number
+  input_depth_m: number
   index: number
   slowness: number[]
   times: number[]
   inband: boolean[]
+  geometry: {
+    nrsa: number
+    measurement_count: number
+    receiver_subarrays: number[][]
+    firing_depths_m: number[]
+    output_depth_m: number
+  }
   map: EncodedArray
 }
 
@@ -154,6 +208,7 @@ export interface JobStatus {
   summary: JobSummary | null
   curves: { curve_id: string; curve_name: string; unit: string; measurement: string | null }[]
   has_run: boolean
+  run_version: number
 }
 
 export interface ProjectionResult {
@@ -201,6 +256,8 @@ export interface VaultFileRow {
 export interface SourceRef {
   vaultFileId?: string | null
   tempId?: string | null
+  datasetId?: string | null
+  waveformChannel?: string | null
 }
 
 /** Decode a little-endian base64 array into a typed array. */
@@ -222,6 +279,10 @@ export function decodeUint8(base64: string): Uint8Array {
 
 export const listVaultFiles = async (): Promise<VaultFileRow[]> =>
   fetchBackend('/vault/files').then(json<VaultFileRow[]>)
+
+/** Waveform channels already loaded in the project database, nested for picking. */
+export const listDatabaseWaveforms = async (): Promise<DatabaseWaveformSources> =>
+  fetchBackend('/sonic/database').then(json<DatabaseWaveformSources>)
 
 export const inspectSource = async (source: SourceRef, frame?: string): Promise<InspectResult> =>
   fetchBackend('/sonic/inspect', {

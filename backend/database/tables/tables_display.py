@@ -44,6 +44,7 @@ def create_curves_table(conn):
             version_number INTEGER NOT NULL DEFAULT 1,
             parent_curve_id TEXT REFERENCES curves(curve_id),
             processing_note TEXT,
+            curve_group TEXT,
             date_loaded TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             loaded_by TEXT NOT NULL REFERENCES users(user_id),
             is_active BOOLEAN NOT NULL DEFAULT TRUE
@@ -61,6 +62,9 @@ def create_curves_table(conn):
     conn.execute("ALTER TABLE curves ADD COLUMN IF NOT EXISTS version_number INTEGER")
     conn.execute("ALTER TABLE curves ADD COLUMN IF NOT EXISTS parent_curve_id TEXT")
     conn.execute("ALTER TABLE curves ADD COLUMN IF NOT EXISTS processing_note TEXT")
+    # Named sub-folder inside a dataset (e.g. SONIC_LAB). NULL = ungrouped,
+    # the curve sits directly under its dataset in the browser.
+    conn.execute("ALTER TABLE curves ADD COLUMN IF NOT EXISTS curve_group TEXT")
     conn.execute("ALTER TABLE curves ADD COLUMN IF NOT EXISTS date_loaded TIMESTAMP")
     conn.execute("ALTER TABLE curves ADD COLUMN IF NOT EXISTS is_active BOOLEAN")
     conn.execute("UPDATE curves SET unit_conversion_applied = COALESCE(unit_conversion_applied, FALSE)")

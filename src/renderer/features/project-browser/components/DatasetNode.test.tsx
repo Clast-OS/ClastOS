@@ -32,6 +32,32 @@ it('lists stored waveform channels under the dataset when expanded', async () =>
   await act(async () => root.unmount());
 });
 
+it('nests grouped curves under an expandable group row', async () => {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const dataset = {
+    id: 'dataset-1',
+    name: 'Sonic DB',
+    dataset_type: 'dlis',
+    curves: [
+      { curve_id: 'c-gr', name: 'GR', curve_type: 'raw', point_count: 10 },
+      { curve_id: 'c-stc', name: 'STC_P_R', curve_type: 'workflow', point_count: 8, curve_group: 'SONIC_LAB' },
+    ],
+  };
+  const render = (expandedNodes: Record<string, boolean>) => act(async () => root.render(
+    <DatasetNode dataset={dataset as never} well={{ well_id: 'well-1', well_name: 'Well 1', datasets: [] }} selectedNode={null} expandedNodes={expandedNodes} formationTops={{}} projectUnit="m" onDragStart={() => {}} onInspect={() => {}} onContextMenu={() => {}} onToggleNode={() => {}} onCurveDragStart={() => {}} onCurveInspect={() => {}} onSelectNode={() => {}} fetchFormationTops={() => {}} />,
+  ));
+  await render({ 'dataset-dataset-1': true });
+  // The dataset is open: the ungrouped curve and the SONIC_LAB group row are
+  // visible, but grouped curves stay hidden until the group is expanded.
+  expect(host.textContent).toContain('GR');
+  expect(host.textContent).toContain('SONIC_LAB');
+  expect(host.textContent).not.toContain('STC_P_R');
+  await render({ 'dataset-dataset-1': true, 'group-dataset-1-SONIC_LAB': true });
+  expect(host.textContent).toContain('STC_P_R');
+  await act(async () => root.unmount());
+});
+
 it('hides the waveform badge when no channels are stored', async () => {
   const host = document.createElement('div');
   const root = createRoot(host);

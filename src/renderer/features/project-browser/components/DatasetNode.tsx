@@ -1,7 +1,7 @@
 // INVARIANT: Must be a module-level component (not defined inside another component).
 // Inner function components break native drag—see CurveNode.tsx for details.
 import React from 'react';
-import { ChevronDown, ChevronRight, Database, FlaskConical, GitBranch, Cpu, Layers, Waves } from 'lucide-react';
+import { ChevronDown, ChevronRight, Database, FlaskConical, GitBranch, Cpu, Layers, Waves, Folder } from 'lucide-react';
 import type { Curve, Dataset, Well, ZoneNode } from '../types';
 import CurveNode from './CurveNode';
 
@@ -55,6 +55,18 @@ const DatasetNode: React.FC<Props> = ({ dataset, well, selectedNode, expandedNod
     const isExpanded = expandedNodes[id];
     const isSelected = selectedNode === id;
     const DatasetIcon = getDatasetIcon(dataset.dataset_type);
+    // Curves carrying a curve_group (e.g. SONIC_LAB) nest under an expandable
+    // group row inside the dataset; ungrouped curves stay directly attached.
+    const grouped = dataset.curves.filter((curve) => (curve.curve_group ?? '').trim() !== '');
+    const ungrouped = dataset.curves.filter((curve) => (curve.curve_group ?? '').trim() === '');
+    const groupNames: string[] = [];
+    for (const curve of grouped) {
+        const group = (curve.curve_group ?? '').trim();
+        if (!groupNames.includes(group)) groupNames.push(group);
+    }
+    const renderCurve = (curve: Curve) => (
+        <CurveNode key={curve.curve_id} curve={curve} dataset={dataset} well={well} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onDragStart={onCurveDragStart} onInspect={onCurveInspect} onContextMenu={onContextMenu} onToggleNode={onToggleNode} onSelectNode={onSelectNode} fetchFormationTops={fetchFormationTops} />
+    );
     return (
         <div>
             <div draggable onDragStart={(e) => onDragStart(e, well, dataset)} onClick={() => onInspect(dataset, well, id)} onContextMenu={(e) => onContextMenu(e, 'dataset', dataset, id)} className={`flex items-center h-[28px] cursor-pointer select-none transition-colors ${isSelected ? 'bg-elevated' : 'hover:bg-surface'}`} style={{ paddingLeft: '16px', paddingRight: '8px' }}>
@@ -72,9 +84,30 @@ const DatasetNode: React.FC<Props> = ({ dataset, well, selectedNode, expandedNod
                     </span>
                 )}
             </div>
-            {isExpanded && dataset.curves.map((curve) => (
-                <CurveNode key={curve.curve_id} curve={curve} dataset={dataset} well={well} selectedNode={selectedNode} expandedNodes={expandedNodes} formationTops={formationTops} projectUnit={projectUnit} onDragStart={onCurveDragStart} onInspect={onCurveInspect} onContextMenu={onContextMenu} onToggleNode={onToggleNode} onSelectNode={onSelectNode} fetchFormationTops={fetchFormationTops} />
-            ))}
+            {isExpanded && ungrouped.map(renderCurve)}
+            {isExpanded && groupNames.map((group) => {
+                const groupId = `group-${dataset.id}-${group}`;
+                const groupExpanded = expandedNodes[groupId];
+                return (
+                    <div key={groupId}>
+                        <div
+                            onClick={(e) => onToggleNode(groupId, e)}
+                            className="flex items-center h-[24px] cursor-pointer select-none transition-colors hover:bg-surface"
+                            style={{ paddingLeft: '24px', paddingRight: '8px' }}
+                        >
+                            <div className="mr-1 text-text-disabled hover:text-text-secondary">{groupExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}</div>
+                            <Folder size={12} className="text-text-muted mr-2 flex-shrink-0" />
+                            <span className="text-[11px] text-text-secondary font-inter truncate">{group}</span>
+                            <span className="ml-1 text-[9px] text-text-muted font-jetbrains flex-shrink-0">{grouped.filter((curve) => (curve.curve_group ?? '').trim() === group).length}</span>
+                        </div>
+                        {groupExpanded && (
+                            <div style={{ paddingLeft: '16px' }}>
+                                {grouped.filter((curve) => (curve.curve_group ?? '').trim() === group).map(renderCurve)}
+                            </div>
+                        )}
+                    </div>
+                );
+            })}
             {isExpanded && (dataset.waveform_channels ?? []).map((wf) => (
                 <div
                     key={`wf-${wf.channel_name}`}

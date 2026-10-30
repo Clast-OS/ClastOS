@@ -90,11 +90,29 @@ def test_view_shape_contract(conn: duckdb.DuckDBPyConnection) -> None:
     assert waveform["shape"] == [8, 13, 512]
     assert waveform["n_levels"] == 8
     curve = dataset["curves"][0]
-    assert set(curve) == {"curve_id", "name", "unit", "category", "point_count"}
+    assert set(curve) == {"curve_id", "name", "unit", "category", "point_count", "curve_group"}
     assert (curve["name"], curve["unit"], curve["category"]) == ("GR", "GAPI", "raw")
+    # Ungrouped curves carry no group so the browser attaches them directly.
+    assert curve["curve_group"] is None
     zonation = next(ds for ds in well["datasets"] if ds["dataset_type"] == "zonation")
     assert set(zonation) == {"id", "name", "dataset_type", "curves", "zones"}
     assert set(zonation["zones"][0]) == {"id", "name", "top_md", "base_md"}
+
+
+def test_view_exposes_curve_groups(conn: duckdb.DuckDBPyConnection) -> None:
+    """Grouped curves (e.g. SONIC_LAB outputs) carry their group name."""
+    conn.execute(
+        "INSERT INTO curves (curve_id, curve_name, curve_type, unit, unit_original,"
+        " depth_from, depth_to, point_count, well_id, dataset_id, measurement,"
+        " curve_group, loaded_by, is_active) VALUES ('c2', 'STC_P_R', 'workflow',"
+        " 'us/ft', 'us/ft', 100.0, 200.0, 10, 'w1', 'd1', 'sonic_dt',"
+        " 'SONIC_LAB', 'tester', TRUE)"
+    )
+    well = next(w for w in inventory_wells(conn, "p1") if w["well_id"] == "w1")
+    dataset = next(ds for ds in well["datasets"] if ds["id"] == "d1")
+    by_name = {c["name"]: c for c in dataset["curves"]}
+    assert by_name["STC_P_R"]["curve_group"] == "SONIC_LAB"
+    assert by_name["GR"]["curve_group"] is None
 
 
 def test_view_is_project_scoped(conn: duckdb.DuckDBPyConnection) -> None:

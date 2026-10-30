@@ -1,8 +1,11 @@
 """Acoustic waveform cache: one DLIS pass into plain ``.npy`` files.
 
 SonicScanner DLIS frames carry every waveform as a multi-sample channel
-(``WFA3_MONO`` is ``[1, 13, 512]``), which the generic curve loader deliberately
-skips. This module owns the dedicated path for them.
+(``WFA3_MONO`` is ``[1, 13, 512]`` in the reference file), which the generic
+curve loader deliberately skips. This module owns the dedicated path for them.
+Recordings with a different sample count (e.g. a 13 x 1000 @ 20 µs Monopole
+P&S Standard capture) are cached with the same layout; the STC kernel reads
+``dt_us`` and ``ref_receiver`` from the manifest instead of assuming geometry.
 
 Layout under ``<project>/acoustic_cache/<key>/``::
 
@@ -245,6 +248,49 @@ def _channel_shape(channel: Any) -> list[int]:
         return []
 
 
+def _channel_us_attribute(channel: Any, needles: tuple[str, ...]) -> float | None:
+    """Declared waveform timing (µs) from vendor channel attributes, if any.
+
+    SonicScanner files record the recording trajectory ("Waveform start",
+    "Waveform step") as extra channel attributes that dlisio surfaces verbatim;
+    DLIS itself has no standard waveform-rate field. The scan is advisory: no
+    match, an odd unit, or an unreadable value all return ``None`` and nothing
+    downstream changes. Values are only trusted when the attached unit states
+    microseconds (or is absent).
+    """
+    try:
+        attributes = dict(getattr(channel, "attributes", None) or {})
+    except Exception:
+        return None
+    if not attributes:
+        return None
+    for key, value in attributes.items():
+        text = str(key).lower()
+        if not any(needle in text for needle in needles):
+            continue
+        number = _number_with_us_unit(value)
+        if number is not None:
+            return number
+    return None
+
+
+def _number_with_us_unit(value: Any) -> float | None:
+    """The first numeric element of an attribute whose unit says microseconds."""
+    candidates = value if isinstance(value, (list, tuple)) else [value]
+    for item in candidates:
+        units = ""
+        if isinstance(item, (list, tuple)) and len(item) == 2:
+            units = str(item[-1] or "").lower()
+            item = item[0]
+        try:
+            number = float(item)
+        except (TypeError, ValueError):
+            continue
+        if not units or "us" in units or "µs" in units or "micros" in units:
+            return number
+    return None
+
+
 def _is_waveform_shape(dimension: Iterable[int]) -> bool:
     """A waveform channel is a depth-indexed array of traces."""
     dims = [d for d in dimension if d != 1]
@@ -258,13 +304,20 @@ def _waveform_channels(frame: Any) -> list[dict[str, Any]]:
         if not name.upper().startswith(_WAVEFORM_PREFIXES):
             continue
         dims = _channel_shape(channel)
-        out.append({
+        entry = {
             "name": name,
             "unit": str(getattr(channel, "units", "") or ""),
             "description": str(getattr(channel, "long_name", "") or ""),
             "dimension": dims,
             "loadable": _is_waveform_shape(dims),
-        })
+        }
+        declared_start = _channel_us_attribute(channel, ("start",))
+        declared_step = _channel_us_attribute(channel, ("step", "sample", "period"))
+        if declared_start is not None:
+            entry["waveform_start_us"] = declared_start
+        if declared_step is not None:
+            entry["waveform_step_us"] = declared_step
+        out.append(entry)
     return out
 
 
@@ -438,7 +491,9 @@ def _waveform_geometry(channel: dict[str, Any] | None) -> dict[str, Any] | None:
 # --------------------------------------------------------------------------
 
 #: Channels the monopole STC kernel can consume, best first. The far-monopole
-#: WFA3_MONO is the 13 x 512 array the kernel geometry is built from.
+#: WFA3_MONO is the reference 13 x 512 array, but any 13-receiver monopole
+#: recording passes the geometry gate (sample count and interval come from the
+#: manifest, not from a hardcoded 512).
 PREFERRED_MONOPOLE = ("WFA3_MONO",)
 
 #: Tool names/descriptions that identify an acoustic tool family. The DLIS
@@ -530,8 +585,10 @@ def acoustic_capability(
     geometry = result["geometry"]
     if (
         geometry is None
+        or "n_receivers" not in geometry
+        or "n_samples" not in geometry
         or geometry["n_receivers"] != 13
-        or geometry["n_samples"] != 512
+        or int(geometry["n_samples"]) < 16
         or geometry["leading_dims"]
     ):
         found = (
@@ -541,9 +598,23 @@ def acoustic_capability(
         )
         result["reason"] = (
             f"Channel '{selected['name']}' is {found}; the {SUPPORTED_FAMILY} STC "
-            f"kernel expects 13 receivers x 512 samples (WFA3_MONO)."
+            f"kernel needs 13 receivers and at least 16 samples per trace "
+            f"(the reference WFA3_MONO array is 13 x 512)."
         )
         return result
+
+    # The kernel's timing (FIR band, coherence window, head-wave band, τ) is
+    # computed from the configured sample interval. When the file declares a
+    # different waveform step, say so loudly instead of returning numbers that
+    # are silently wrong by the mismatch factor.
+    declared_step = selected.get("waveform_step_us")
+    if declared_step is not None and abs(float(declared_step) - DEFAULT_DT_US) > 1e-6:
+        result["dt_note"] = (
+            f"Channel '{selected['name']}' declares a {float(declared_step):g} µs "
+            f"waveform step; the STC sample interval is configured at "
+            f"{DEFAULT_DT_US:g} µs. Set sampleIntervalUs to match before "
+            f"trusting any time-derived value."
+        )
 
     result["supported"] = True
     return result
@@ -837,10 +908,13 @@ def _extract(
             )
 
         depth_unit = ""
+        waveform_channel_object = None
         for channel in chosen.channels:
-            if str(getattr(channel, "name", "") or "") == depth_name:
+            name = str(getattr(channel, "name", "") or "")
+            if name == depth_name:
                 depth_unit = str(getattr(channel, "units", "") or "")
-                break
+            if name == waveform_channel:
+                waveform_channel_object = channel
         depth_factors, depth_unit_text = depth_factors_from_units(depth_unit)
 
         report(0.05, "Reading every channel in a single pass")
@@ -908,6 +982,19 @@ def _extract(
     for name, values in vendor_arrays.items():
         _atomic_save_npy(os.path.join(directory, f"{name}.npy"), values)
 
+    declared_start = _channel_us_attribute(waveform_channel_object, ("start",))
+    declared_step = _channel_us_attribute(
+        waveform_channel_object, ("step", "sample", "period")
+    )
+    dt_note = None
+    if declared_step is not None and abs(float(declared_step) - float(dt_us)) > 1e-6:
+        # Advisory only: the sample interval is the configured one, but a file
+        # that declares a different step must be visible in the manifest.
+        dt_note = (
+            f"Channel '{waveform_channel}' declares a {float(declared_step):g} µs "
+            f"waveform step; the stored sample interval is {float(dt_us):g} µs."
+        )
+
     sp_m = default_sp_m(n_receivers)
     manifest: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
@@ -930,6 +1017,13 @@ def _extract(
         "waveform_dtype": str(waveforms.dtype),
         "dt_us": float(dt_us),
         "ref_receiver": int(ref_receiver),
+        "waveform_start_us_declared": (
+            None if declared_start is None else float(declared_start)
+        ),
+        "waveform_step_us_declared": (
+            None if declared_step is None else float(declared_step)
+        ),
+        "dt_note": dt_note,
         "sp_m": [float(v) for v in sp_m],
         "tr_spacing_m": [float(v) for v in sp_m],
         "vendor_channels": vendor_names,

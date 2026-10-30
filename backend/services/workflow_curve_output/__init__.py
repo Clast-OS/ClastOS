@@ -25,17 +25,20 @@ def save_curve_output(conn, curve: dict, config: dict, output_config: dict) -> d
     # so existing workflow outputs are byte-identical.
     curve_type = str(output_config.get("curve_type") or "workflow")
     processing_note = str(output_config.get("processing_note") or f"Workflow output for {project_id}")
+    # Named group inside the dataset (e.g. SONIC_LAB); None keeps the curve
+    # directly under its dataset in the browser tree.
+    curve_group = str(output_config.get("curve_group") or "").strip() or None
     conn.execute(
         "INSERT INTO curves (curve_id, dataset_id, well_id, curve_name, curve_name_original, "
         "curve_type, unit_original, unit, measurement, depth_from, depth_to, point_count, min_value, max_value, "
-        "mean_value, version_number, loaded_by, parent_curve_id, processing_note) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "mean_value, version_number, loaded_by, parent_curve_id, processing_note, curve_group) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             curve_id, dataset_id, curve["well_id"], curve_name, curve_name, curve_type, curve["unit"], curve["unit"],
             str(curve.get("measurement") or "") or None,
             float(curve["depth"][0]), float(curve["depth"][-1]), int(np.isfinite(values).sum()),
             float(np.nanmin(values)), float(np.nanmax(values)), float(np.nanmean(values)), version_number,
-            user_id, parent_curve_id or curve.get("source_curve_id"), processing_note,
+            user_id, parent_curve_id or curve.get("source_curve_id"), processing_note, curve_group,
         ],
     )
     bulk_insert_curve_data(conn, curve_id, np.asarray(curve["depth"], dtype=float), values, flags, curve["unit"])

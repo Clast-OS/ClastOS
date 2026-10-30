@@ -34,11 +34,12 @@ def project(tmp_path):
         [user_id],
     )
     # Project unit system 'ft': the bridge must convert depths to metres.
+    project_id = str(uuid.uuid4())
     connection.execute(
         "INSERT INTO projects (project_id, project_name, coordinate_system,"
         " depth_reference, unit_system, created_by, software_version)"
         " VALUES (?, 'WF Project', 'EPSG:4326', 'KB', 'ft', ?, '0.1.0')",
-        [str(uuid.uuid4()), user_id],
+        [project_id, user_id],
     )
     well_id = str(uuid.uuid4())
     dataset_id = str(uuid.uuid4())
@@ -54,7 +55,11 @@ def project(tmp_path):
         [dataset_id, well_id, user_id],
     )
     return SimpleNamespace(
-        db=connection, dataset_id=dataset_id, well_id=well_id, user_id=user_id
+        db=connection,
+        project_id=project_id,
+        dataset_id=dataset_id,
+        well_id=well_id,
+        user_id=user_id,
     )
 
 
@@ -218,3 +223,84 @@ def test_waveform_cache_rejects_flat_channels(project):
 def test_waveform_cache_without_channels_is_plain_english(project):
     with pytest.raises(AcousticStoreError, match="no waveform channels"):
         waveform_lab.waveform_cache_from_dataset(project.db, project.dataset_id)
+
+
+def test_waveform_cache_rejects_a_single_receiver_gather(project):
+    _insert(project, "WFA3_MONO", np.zeros((4, 1, 16), dtype=np.int16))
+    with pytest.raises(AcousticStoreError, match="two receivers"):
+        waveform_lab.waveform_cache_from_dataset(project.db, project.dataset_id)
+
+
+# --------------------------------------------------------------------------
+# Source listing (the lab picker contract)
+# --------------------------------------------------------------------------
+
+
+def test_list_waveform_sources_nests_wells_datasets_and_channels(project):
+    _insert(project, "WFA3_MONO", np.zeros((4, 3, 16), dtype=np.int16))
+    _insert(project, "FARR", np.zeros((4, 2), dtype=np.float32))
+
+    payload = waveform_lab.list_waveform_sources(project.db)
+
+    assert payload["project_id"] == project.project_id
+    assert payload["unit_system"] == "ft"
+    assert payload["stats"] == {
+        "wells": 1,
+        "datasets": 1,
+        "channels": 2,
+        "processable_channels": 1,
+    }
+    well = payload["wells"][0]
+    assert well["well_name"] == "WF-WELL"
+    dataset = well["datasets"][0]
+    assert dataset["dataset_id"] == project.dataset_id
+    assert dataset["default_channel"] == "WFA3_MONO"
+    assert dataset["processable_channels"] == 1
+    by_name = {item["channel_name"]: item for item in dataset["channels"]}
+    assert by_name["WFA3_MONO"]["processable"] is True
+    assert by_name["WFA3_MONO"]["n_receivers"] == 3
+    assert by_name["WFA3_MONO"]["reason"] is None
+    # Flat parameter arrays are listed so the picker can explain why they
+    # cannot be processed, never silently hidden.
+    assert by_name["FARR"]["processable"] is False
+    assert by_name["FARR"]["n_receivers"] is None
+    assert "needs" in by_name["FARR"]["reason"]
+
+
+def test_list_waveform_sources_scopes_to_the_project(project):
+    """A waveform row in another project must never leak into the picker."""
+    _insert(project, "WFA3_MONO", np.zeros((4, 3, 16), dtype=np.int16))
+    other_project = str(uuid.uuid4())
+    other_well = str(uuid.uuid4())
+    other_dataset = str(uuid.uuid4())
+    project.db.execute(
+        "INSERT INTO projects (project_id, project_name, coordinate_system,"
+        " depth_reference, unit_system, created_by, software_version)"
+        " VALUES (?, 'Other', 'EPSG:4326', 'KB', 'm', ?, '0.1.0')",
+        [other_project, project.user_id],
+    )
+    project.db.execute(
+        "INSERT INTO wells (well_id, project_id, well_name, loaded_by)"
+        " VALUES (?, ?, 'OTHER-WELL', ?)",
+        [other_well, other_project, project.user_id],
+    )
+    project.db.execute(
+        "INSERT INTO datasets (dataset_id, well_id, dataset_name, dataset_type,"
+        " depth_type, loaded_by) VALUES (?, ?, '60B', 'DLIS', 'MD', ?)",
+        [other_dataset, other_well, project.user_id],
+    )
+    store.insert_waveform_channel(
+        project.db,
+        dataset_id=other_dataset,
+        well_id=other_well,
+        channel=store.prepare_waveform(
+            _channel("WFA3_MONO", np.zeros((4, 3, 16), dtype=np.int16))
+        ),
+        depths=np.arange(4, dtype=float),
+        depths_original=np.arange(4, dtype=float),
+        user_id=project.user_id,
+    )
+
+    payload = waveform_lab.list_waveform_sources(project.db, project.project_id)
+    assert [well["well_id"] for well in payload["wells"]] == [project.well_id]
+    assert payload["stats"]["channels"] == 1

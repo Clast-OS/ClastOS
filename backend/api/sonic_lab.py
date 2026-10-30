@@ -15,7 +15,10 @@ from pydantic import BaseModel, Field
 
 from api.errors import server_error
 from api.route_helpers import require_project_connection
+from database.connection import get_db
+from database.connection_project import get_active_project
 from services import acoustic_jobs
+from services import waveform_lab
 from services import workflow_acoustic as svc
 from services.acoustic_store import (
     AcousticStoreError,
@@ -38,7 +41,11 @@ router = APIRouter(prefix="/sonic", tags=["sonic"])
 class SourceRef(BaseModel):
     vaultFileId: Optional[str] = None
     tempId: Optional[str] = None
+    datasetId: Optional[str] = None
     projectPath: Optional[str] = None
+    #: Only meaningful for a database source: file caches already pin their
+    #: channel in the manifest, and re-passing a different one would rebuild.
+    waveformChannel: Optional[str] = None
 
 
 class InspectRequest(SourceRef):
@@ -128,22 +135,84 @@ def _project(request: SourceRef) -> str:
 
 
 def _source_args(request: SourceRef) -> dict[str, Any]:
-    if not request.vaultFileId and not request.tempId:
+    chosen = [bool(request.vaultFileId), bool(request.tempId), bool(request.datasetId)]
+    if sum(chosen) > 1:
         raise HTTPException(
             status_code=400,
-            detail="Choose a DLIS file (vault file or upload) first.",
+            detail=(
+                "Choose one waveform source: a DLIS file, an upload, or a "
+                "dataset already loaded in the project."
+            ),
         )
-    return {"vault_file_id": request.vaultFileId, "temp_id": request.tempId}
+    if not any(chosen):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Choose a waveform source first: a DLIS file, an upload, or "
+                "waveforms already loaded in the project database."
+            ),
+        )
+    args: dict[str, Any] = {
+        "vault_file_id": request.vaultFileId,
+        "temp_id": request.tempId,
+        "dataset_id": request.datasetId,
+    }
+    if request.datasetId and request.waveformChannel:
+        args["waveform_channel"] = request.waveformChannel
+    return args
 
 
-def _open(request: SourceRef, **overrides: Any):
-    """Resolve the source and open its cache, outside the DB lock."""
+def _reject_database_source(request: SourceRef, action: str) -> None:
+    """Refuse DLIS-only actions on a source that is already in the database."""
+    if request.datasetId:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Waveforms already loaded in the project database need no "
+                f"{action}. Pick a channel to open them."
+            ),
+        )
+
+
+def _open(request: SourceRef, materialize: bool = False, **overrides: Any):
+    """Resolve the source and open its cache, holding the DB lock.
+
+    DuckDB connections are not safe for concurrent use; the frontend fires R
+    and T map requests in parallel, so the lock must cover resolution and cache
+    construction. The returned cache is already materialised (in memory for a
+    database source, mmap-backed for a vault file), so callers can read it
+    after the lock is released.
+    """
     project_path = _project(request)
-    conn = require_project_connection()
     args = _source_args(request)
     args.update({key: value for key, value in overrides.items() if value is not None})
-    cache, source = svc.open_cache_for_source(conn, project_path, **args)
+    args["materialize"] = materialize
+    with get_db.locked_connection() as conn:
+        cache, source = svc.open_cache_for_source(conn, project_path, **args)
     return cache, source, project_path
+
+
+# --------------------------------------------------------------------------
+# Sources
+# --------------------------------------------------------------------------
+
+
+@router.get("/database")
+def database_sources():
+    """Waveforms already loaded in the project database, nested for picking.
+
+    Wells → datasets → channels mirrors the Scope Oracle's universe shape, so
+    the lab's picker can drive three linked selects the same way the workflow
+    node pickers drive wells, datasets, and curves.
+    """
+    active_project = get_active_project()
+    if not active_project.get("project_id") or not active_project.get("project_path"):
+        raise HTTPException(status_code=400, detail="No project is open.")
+    try:
+        with get_db.locked_connection() as conn:
+            return waveform_lab.list_waveform_sources(conn)
+    except Exception as exc:
+        raise _http_error(exc) from exc
 
 
 # --------------------------------------------------------------------------
@@ -155,14 +224,19 @@ def _open(request: SourceRef, **overrides: Any):
 def inspect(request: InspectRequest):
     """Header-only structure report: frames, waveform channels, geometry."""
     try:
+        _reject_database_source(request, "inspection")
         project_path = _project(request)
-        conn = require_project_connection()
-        source = svc.resolve_source(
-            conn,
-            project_path,
-            vault_file_id=request.vaultFileId,
-            temp_id=request.tempId,
-        )
+        with get_db.locked_connection() as conn:
+            source = svc.resolve_source(
+                conn,
+                project_path,
+                vault_file_id=request.vaultFileId,
+                temp_id=request.tempId,
+            )
+            well_id = source.get("well_id")
+            cached = cache_is_current(
+                cache_dir(project_path, source["file_id"]), source["path"]
+            )
         info = inspect_dlis(
             source["path"],
             logical_file_index=int(request.logicalFileIndex),
@@ -170,10 +244,8 @@ def inspect(request: InspectRequest):
         )
         info["vault_file_id"] = request.vaultFileId
         info["temp_id"] = request.tempId
-        info["well_id"] = source.get("well_id")
-        info["cached"] = cache_is_current(
-            cache_dir(project_path, source["file_id"]), source["path"]
-        )
+        info["well_id"] = well_id
+        info["cached"] = cached
         return info
     except HTTPException:
         raise
@@ -212,14 +284,15 @@ def inspect_upload(request: InspectUploadRequest):
 def extract(request: ExtractRequest):
     """Build (or reuse) the waveform cache. Returns the manifest."""
     try:
+        _reject_database_source(request, "extraction")
         project_path = _project(request)
-        conn = require_project_connection()
-        source = svc.resolve_source(
-            conn,
-            project_path,
-            vault_file_id=request.vaultFileId,
-            temp_id=request.tempId,
-        )
+        with get_db.locked_connection() as conn:
+            source = svc.resolve_source(
+                conn,
+                project_path,
+                vault_file_id=request.vaultFileId,
+                temp_id=request.tempId,
+            )
         directory = cache_dir(project_path, source["file_id"])
         manifest = ensure_cache(
             source["path"],
@@ -247,14 +320,15 @@ def extract(request: ExtractRequest):
 def delete_cache(request: DeleteCacheRequest):
     """Drop a cache so the next request re-extracts from the DLIS."""
     try:
+        _reject_database_source(request, "cache clearing")
         project_path = _project(request)
-        conn = require_project_connection()
-        source = svc.resolve_source(
-            conn,
-            project_path,
-            vault_file_id=request.vaultFileId,
-            temp_id=request.tempId,
-        )
+        with get_db.locked_connection() as conn:
+            source = svc.resolve_source(
+                conn,
+                project_path,
+                vault_file_id=request.vaultFileId,
+                temp_id=request.tempId,
+            )
         directory = cache_dir(project_path, source["file_id"])
         clear_cache(directory)
         return {"cache_dir": directory, "cleared": True}
@@ -288,7 +362,7 @@ def section(request: SectionRequest):
     except Exception as exc:
         raise _http_error(exc) from exc
     finally:
-        if cache is not None:
+        if cache is not None and getattr(cache, "directory", ""):
             cache.close()
 
 
@@ -306,7 +380,7 @@ def coherence_map(request: MapRequest):
     except Exception as exc:
         raise _http_error(exc) from exc
     finally:
-        if cache is not None:
+        if cache is not None and getattr(cache, "directory", ""):
             cache.close()
 
 
@@ -324,7 +398,7 @@ def vendor(request: VendorRequest):
     except Exception as exc:
         raise _http_error(exc) from exc
     finally:
-        if cache is not None:
+        if cache is not None and getattr(cache, "directory", ""):
             cache.close()
 
 
@@ -337,7 +411,10 @@ def waveform_info(request: SourceRef):
         manifest = cache.manifest
         return {
             "cache_dir": source["cache_dir"],
+            "source_kind": source.get("source_kind"),
+            "dataset_id": source.get("dataset_id"),
             "well_id": source.get("well_id"),
+            "well_name": source.get("well_name"),
             "file_name": source.get("file_name"),
             "frame": manifest.get("frame"),
             "waveform_channel": manifest.get("waveform_channel"),
@@ -346,6 +423,8 @@ def waveform_info(request: SourceRef):
             "n_receivers": cache.n_receivers,
             "n_samples": cache.n_samples,
             "dt_us": cache.dt_us,
+            "sp_m": [float(value) for value in cache.sp_m],
+            "ref_receiver": int(cache.ref_receiver),
             "depth_min_m": manifest.get("depth_min_m"),
             "depth_max_m": manifest.get("depth_max_m"),
             "vendor_channels": sorted((cache.vendor or {}).keys()),
@@ -356,7 +435,7 @@ def waveform_info(request: SourceRef):
     except Exception as exc:
         raise _http_error(exc) from exc
     finally:
-        if cache is not None:
+        if cache is not None and getattr(cache, "directory", ""):
             cache.close()
 
 
@@ -369,20 +448,40 @@ def waveform_info(request: SourceRef):
 def run(request: RunRequest):
     """Queue an STC run and return its handle immediately."""
     cache = None
+    transferred = False
     try:
         cache, source, _project_path = _open(request)
         params = svc.params_from_config(request.params)
         depth_range = _depth_range(request.depthFrom, request.depthTo)
         well_id = request.wellId or source.get("well_id")
+        if source.get("source_kind") == "database":
+            from services.acoustic_store import cache_dir as _cache_dir
+
+            directory = _cache_dir(_project_path, f"dataset_{source['dataset_id']}_{(cache.manifest or {}).get('waveform_channel') or 'default'}")
+            job_cache = cache
+            transferred = True
+        else:
+            directory = source["cache_dir"]
+            job_cache = None
+            transferred = False
         job_id = acoustic_jobs.submit(
-            source["cache_dir"],
+            directory,
             params,
             request.mode,
             depth_range,
             label=request.label or f"STC {request.mode} · {source.get('file_name') or ''}".strip(),
             well_id=str(well_id) if well_id else None,
             write_curves=bool(request.writeCurves and well_id),
-            output_config={"dataset_name": request.datasetName},
+            output_config={
+                "dataset_name": request.datasetName,
+                # Database sources: keep the outputs in the dataset the
+                # waveforms came from (under the SONIC_LAB group). File and
+                # upload sources have no dataset, so they fall back to the
+                # named get-or-create dataset.
+                "dataset_id": source.get("dataset_id"),
+            },
+            cache=job_cache,
+            materialize=source.get("source_kind") == "database",
         )
         return {
             "job_id": job_id,
@@ -400,7 +499,7 @@ def run(request: RunRequest):
     except Exception as exc:
         raise _http_error(exc) from exc
     finally:
-        if cache is not None:
+        if cache is not None and not transferred and getattr(cache, "directory", ""):
             cache.close()
 
 
@@ -515,16 +614,16 @@ def job_commit(job_id: str, request: CommitRequest):
             )
         from database.connection import get_db
 
+        # Base the commit on the job's own output config so a run started on a
+        # database dataset still commits into that dataset (and its SONIC_LAB
+        # group) even though the request only restates name and conflict mode.
+        commit_config = {
+            **(job.output_config or {}),
+            "dataset_name": request.datasetName,
+            "on_conflict": request.onConflict,
+        }
         with get_db.locked_connection() as conn:
-            written = svc.persist_curves(
-                conn,
-                run,
-                well_id,
-                {
-                    "dataset_name": request.datasetName,
-                    "on_conflict": request.onConflict,
-                },
-            )
+            written = svc.persist_curves(conn, run, well_id, commit_config)
         job.curves = written
         return {"job_id": job_id, "well_id": well_id, "curves": written}
     except KeyError as exc:

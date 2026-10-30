@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — do not edit by hand. Run:
      node scripts/generate-test-index.mjs -->
 
-**413 test files, ~1917 test cases across 26 areas.**
+**418 test files, ~2023 test cases across 26 areas.**
 
 Test counts are regex-derived and approximate; treat them as a size hint,
 not a coverage claim.
@@ -21,8 +21,8 @@ npm run test:full          # both stacks
 
 | Area | Files | Cases |
 | --- | --- | --- |
-| `backend/tests` | 188 | 1110 |
-| `features/workflow` | 61 | 236 |
+| `backend/tests` | 190 | 1189 |
+| `features/workflow` | 61 | 237 |
 | `features/canvas-engine` | 17 | 80 |
 | `features/depth-align` | 8 | 79 |
 | `features/agent` | 28 | 72 |
@@ -30,9 +30,10 @@ npm run test:full          # both stacks
 | `features/crossplot` | 20 | 41 |
 | `features/user-nodes` | 13 | 36 |
 | `renderer/stores` | 8 | 36 |
+| `features/sonic-lab` | 4 | 28 |
 | `features/canvas` | 12 | 27 |
 | `renderer/views` | 9 | 27 |
-| `features/project-browser` | 10 | 23 |
+| `features/project-browser` | 10 | 24 |
 | `features/inventory-intent` | 2 | 17 |
 | `features/histogram` | 6 | 14 |
 | `renderer/components` | 6 | 11 |
@@ -42,7 +43,6 @@ npm run test:full          # both stacks
 | `features/capillary-pressure` | 1 | 5 |
 | `renderer/lib` | 2 | 5 |
 | `features/app` | 1 | 3 |
-| `features/sonic-lab` | 1 | 3 |
 | `renderer/hooks` | 2 | 3 |
 | `renderer/plots` | 1 | 2 |
 | `features/wellCanvas` | 1 | 1 |
@@ -52,7 +52,7 @@ npm run test:full          # both stacks
 
 - `backend/tests/anchor_review/test_pipeline_ids.py` — 2
 - `backend/tests/anchor_review/test_smoke.py` — 5
-- `backend/tests/test_acoustic_store.py` — 46
+- `backend/tests/test_acoustic_store.py` — 50
 - `backend/tests/test_agent_add_curve_scope.py` — 3
 - `backend/tests/test_agent_add_curve_to_canvas.py` — 3
 - `backend/tests/test_agent_analyze_summary.py` — 3
@@ -96,6 +96,7 @@ npm run test:full          # both stacks
 - `backend/tests/test_curve_data_null_migration.py` — 1
 - `backend/tests/test_curve_dedupe.py` — 4
 - `backend/tests/test_curve_family.py` — 11
+- `backend/tests/test_curve_group_migration.py` — 2
 - `backend/tests/test_curves_api_admin.py` — 2
 - `backend/tests/test_curves_api_data.py` — 3
 - `backend/tests/test_curves_api_dev.py` — 1
@@ -155,12 +156,13 @@ npm run test:full          # both stacks
 - `backend/tests/test_multi_well_trendline.py` — 1
 - `backend/tests/test_ontology_api.py` — 2
 - `backend/tests/test_ontology_service.py` — 12
-- `backend/tests/test_ontology_views.py` — 3
+- `backend/tests/test_ontology_views.py` — 4
 - `backend/tests/test_openmp_guard.py` — 3
 - `backend/tests/test_osdu_reference_data.py` — 2
 - `backend/tests/test_petrophysics_acoustic_fixtures.py` — 11
+- `backend/tests/test_petrophysics_acoustic_mstc.py` — 36
 - `backend/tests/test_petrophysics_acoustic_picks.py` — 28
-- `backend/tests/test_petrophysics_acoustic_stc.py` — 17
+- `backend/tests/test_petrophysics_acoustic_stc.py` — 33
 - `backend/tests/test_petrophysics_operator_failures.py` — 2
 - `backend/tests/test_petrophysics_operator_success.py` — 3
 - `backend/tests/test_phit_bateman_konen.py` — 7
@@ -198,7 +200,7 @@ npm run test:full          # both stacks
 - `backend/tests/test_slash_ontology_scope.py` — 7
 - `backend/tests/test_slash_paths.py` — 3
 - `backend/tests/test_sliding_window.py` — 5
-- `backend/tests/test_sonic_lab_api.py` — 17
+- `backend/tests/test_sonic_lab_api.py` — 23
 - `backend/tests/test_sop_execution_summary.py` — 3
 - `backend/tests/test_sop_node_policies.py` — 2
 - `backend/tests/test_sop_registry_planner_helpers.py`
@@ -217,8 +219,8 @@ npm run test:full          # both stacks
 - `backend/tests/test_vault_additive.py` — 2
 - `backend/tests/test_vault_project_backfill.py` — 3
 - `backend/tests/test_vault_store_verify.py` — 4
-- `backend/tests/test_waveform_store.py` — 12
-- `backend/tests/test_workflow_acoustic.py` — 41
+- `backend/tests/test_waveform_store.py` — 15
+- `backend/tests/test_workflow_acoustic.py` — 52
 - `backend/tests/test_workflow_benchmark.py` — 12
 - `backend/tests/test_workflow_curve_output_overwrite.py` — 2
 - `backend/tests/test_workflow_library_api.py` — 3
@@ -290,7 +292,7 @@ npm run test:full          # both stacks
 - `src/renderer/features/workflow/editor/nodes/userNodeLabel.test.ts` — 1
 - `src/renderer/features/workflow/editor/openSavedModelWorkflow.test.ts` — 1
 - `src/renderer/features/workflow/editor/openSavedWorkflow.test.ts` — 2
-- `src/renderer/features/workflow/editor/openSonicLab.test.ts` — 8
+- `src/renderer/features/workflow/editor/openSonicLab.test.ts` — 9
 - `src/renderer/features/workflow/editor/pipelineTemplates.test.ts` — 16
 - `src/renderer/features/workflow/editor/runUserNodeFromScope.test.ts` — 1
 - `src/renderer/features/workflow/editor/runWorkflow.test.ts` — 7
@@ -427,6 +429,13 @@ npm run test:full          # both stacks
 - `src/renderer/stores/wellCanvasTabSelection.test.ts` — 6
 - `src/renderer/stores/workflowStore.test.ts` — 11
 
+## features/sonic-lab
+
+- `src/renderer/features/sonic-lab/components/DatabaseWaveformPicker.test.tsx` — 5
+- `src/renderer/features/sonic-lab/components/SonicControlPanel.test.tsx` — 10
+- `src/renderer/features/sonic-lab/sonicDisplay.test.ts` — 5
+- `src/renderer/features/sonic-lab/SonicLabView.test.tsx` — 8
+
 ## features/canvas
 
 - `src/renderer/features/canvas/hooks/dropCurveHandler.test.ts` — 1
@@ -459,7 +468,7 @@ npm run test:full          # both stacks
 - `src/renderer/features/project-browser/__tests__/dragStart.test.tsx` — 3
 - `src/renderer/features/project-browser/components/CapillaryPressureNode.test.tsx` — 4
 - `src/renderer/features/project-browser/components/CoverageNode.test.tsx` — 3
-- `src/renderer/features/project-browser/components/DatasetNode.test.tsx` — 3
+- `src/renderer/features/project-browser/components/DatasetNode.test.tsx` — 4
 - `src/renderer/features/project-browser/components/ProjectContextMenu.test.tsx` — 2
 - `src/renderer/features/project-browser/components/SavedModelsSection.test.tsx` — 1
 - `src/renderer/features/project-browser/components/SavedWorkflowSection.test.tsx` — 1
@@ -517,10 +526,6 @@ npm run test:full          # both stacks
 ## features/app
 
 - `src/renderer/features/app/components/StatusBar.test.tsx` — 3
-
-## features/sonic-lab
-
-- `src/renderer/features/sonic-lab/SonicLabView.test.tsx` — 3
 
 ## renderer/hooks
 

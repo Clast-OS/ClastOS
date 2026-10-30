@@ -136,7 +136,9 @@ class STCParams:
     vr_lo: float = 1.4
     vr_hi: float = 3.5
 
-    # Transmitter mode shot window (depths): 7 -> di-3 .. di+3
+    # Legacy persisted transmitter-window field.  Figure 55 uses ``nrsa`` as
+    # its transmitter-position count; Sonic Lab keeps this mirror in sync for
+    # older saved configurations.
     nshots: int = 7
 
     # -- derived ---------------------------------------------------------
@@ -169,8 +171,11 @@ class STCParams:
         return i0, i1, ok
 
     def validate(self, geometry: AcousticGeometry) -> None:
-        if self.nrsa < 2:
-            raise ValueError("The STC subarray needs at least two receivers.")
+        if self.nrsa < 3 or self.nrsa > 13 or self.nrsa % 2 == 0:
+            raise ValueError(
+                f"The receiver subarray must be an odd number of receivers "
+                f"between 3 and 13 (got {self.nrsa})."
+            )
         if self.nrsa > geometry.n_receivers:
             raise ValueError(
                 f"The STC subarray ({self.nrsa}) is larger than the receiver "
@@ -196,3 +201,8 @@ class STCParams:
             raise ValueError("The P band must sit below the S band.")
         if self.t0_min >= self.t0_max:
             raise ValueError("The intercept-time window is inverted.")
+        if self.nshots < 1 or self.nshots > 13 or self.nshots % 2 == 0:
+            raise ValueError(
+                f"The transmitter stack must be an odd number of levels between "
+                f"1 and 13; 1 turns the shot stacking off (got {self.nshots})."
+            )

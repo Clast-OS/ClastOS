@@ -25,7 +25,10 @@ from petrophysics.acoustic import (
     fir,
     receiver_map,
     reduce_map,
+    sheared_start,
     transmitter_stack,
+    transmitter_synthetic_stack,
+    usable_shots,
 )
 
 # --------------------------------------------------------------------------
@@ -285,19 +288,38 @@ def test_transmitter_stack_averages_aligned_shots(engine: STCEngine) -> None:
     assert np.allclose(stacked, np.mean([m for m in maps.values()], axis=0), atol=1e-6)
 
 
-def test_transmitter_stack_rejects_inconsistent_anchors(engine: STCEngine) -> None:
-    shape = (engine.n_slowness, engine.n_times)
-    maps = {j: np.full(shape, 0.5, dtype=np.float32) for j in range(6)}
-    # Alternating anchors 1000 / 9000 us: no four shots agree within tolerance.
-    anchors = {j: (1000.0 if j % 2 == 0 else 9000.0) for j in range(6)}
-    assert transmitter_stack(engine, maps, anchors, depth_index=3, n_depth=10) is None
+def test_transmitter_stack_keeps_all_measurable_shots_when_anchors_vary(engine: STCEngine) -> None:
+    stack_engine = STCEngine(engine.geometry, STCParams(nshots=11))
+    shape = (stack_engine.n_slowness, stack_engine.n_times)
+    # Anchor spread changes the alignment shifts, not the selected stack count.
+    maps = {j: np.full(shape, 0.5, dtype=np.float32) for j in range(15)}
+    anchors = {j: (1000.0 if j % 2 == 0 else 9000.0) for j in range(15)}
+    kept, detail = usable_shots(stack_engine, anchors, depth_index=7, n_depth=15)
+    assert kept == detail["window"]
+    assert len(kept) == 11
+    stacked = transmitter_stack(stack_engine, maps, anchors, depth_index=7, n_depth=15)
+    assert stacked is not None
 
 
-def test_transmitter_stack_needs_four_shots(engine: STCEngine) -> None:
+def test_transmitter_stack_computes_from_partial_window(engine: STCEngine) -> None:
+    """Stacking is an SNR aid: fewer than four shots must still compute."""
     shape = (engine.n_slowness, engine.n_times)
     maps = {j: np.full(shape, 0.5, dtype=np.float32) for j in range(3)}
     anchors = {j: 1000.0 for j in range(3)}
-    assert transmitter_stack(engine, maps, anchors, depth_index=1, n_depth=3) is None
+    stacked = transmitter_stack(engine, maps, anchors, depth_index=1, n_depth=3)
+    assert stacked is not None
+    assert np.allclose(stacked, 0.5, atol=1e-6)
+
+
+def test_transmitter_stack_computes_from_single_shot() -> None:
+    """nshots=1 (stacking option off) is a plain centered-subarray map."""
+    engine = STCEngine(AcousticGeometry(sp_m=SONICSCANNER_SP_M.copy()), STCParams(nshots=1))
+    shape = (engine.n_slowness, engine.n_times)
+    maps = {j: np.full(shape, 0.25 + 0.05 * j, dtype=np.float32) for j in range(6)}
+    anchors = {j: 1000.0 for j in range(6)}
+    stacked = transmitter_stack(engine, maps, anchors, depth_index=3, n_depth=6)
+    assert stacked is not None
+    assert np.allclose(stacked, maps[3], atol=1e-6)
 
 
 def test_transmitter_stack_ignores_missing_shot_maps(engine: STCEngine) -> None:
@@ -307,3 +329,128 @@ def test_transmitter_stack_ignores_missing_shot_maps(engine: STCEngine) -> None:
     del maps[2]  # one shot's map never got computed
     stacked = transmitter_stack(engine, maps, anchors, depth_index=3, n_depth=10)
     assert stacked is not None
+
+
+def test_sheared_start_walks_one_column_per_firing(engine: STCEngine) -> None:
+    """FIG-55: the NRSA window shifts one receiver column per firing turn."""
+    n_rx = engine.geometry.n_receivers
+    assert [sheared_start(n_rx, 7, o) for o in range(-3, 4)] == list(range(7))
+    assert sheared_start(n_rx, 7, 0) == 3  # the centered subarray for 13 receivers
+
+
+def test_sheared_start_clamps_inside_the_array(engine: STCEngine) -> None:
+    """NRSA + levels wider than the array clamp instead of going out of bounds."""
+    n_rx = engine.geometry.n_receivers
+    assert sheared_start(n_rx, 9, -3) == 0
+    assert sheared_start(n_rx, 9, 3) == n_rx - 9
+    assert 0 <= sheared_start(n_rx, 12, 0) <= n_rx - 12
+
+
+# Transmitter synthetic stack — FIG-55 sheared cross-firing maps
+# --------------------------------------------------------------------------
+
+
+def test_synthetic_stack_means_the_sheared_pair_maps(engine: STCEngine) -> None:
+    """Each active transmitter contributes its own sheared window's map."""
+    shape = (engine.n_slowness, engine.n_times)
+    # depth_index=3 with nshots=3 uses firings 2, 3, 4 — sheared starts 2, 3, 4.
+    pairs = [(2, 2), (3, 3), (4, 4)]
+    maps = {(j, s): np.full(shape, 0.1 * j + 0.01 * s, dtype=np.float32) for j, s in pairs}
+    # Decoys: same shots keyed with unsheared starts must never join the mean.
+    maps[(4, 3)] = np.full(shape, 9.0, dtype=np.float32)
+    anchors = {j: 1000.0 for j in range(6)}
+    stacked = transmitter_synthetic_stack(engine, maps, anchors, 3, 6)
+    assert stacked is not None
+    expected = np.mean([maps[k] for k in pairs], axis=0)
+    assert np.allclose(stacked, expected, atol=1e-6)
+    assert not np.allclose(stacked, maps[(4, 3)][slice(None)], atol=1e-6)
+
+
+def test_synthetic_stack_aligns_a_late_shot(engine: STCEngine) -> None:
+    """A late firing's map is time-aligned to the window median before stacking."""
+    shape = (engine.n_slowness, engine.n_times)
+    di = 1
+    t_step = engine.params.t_step
+    base = np.full(shape, 0.3, dtype=np.float32)
+    # The late firing's ridge sits one time column later...
+    late = np.zeros(shape, dtype=np.float32)
+    late[:, 1:] = base[:, :-1]
+    maps = {(0, 2): base, (1, 3): base, (2, 4): late}
+    # ...and arrived t_step later, so alignment moves it back to the median.
+    anchors = {0: 1000.0, 1: 1000.0, 2: 1000.0 + t_step}
+    stacked = transmitter_synthetic_stack(engine, maps, anchors, di, 6)
+    assert stacked is not None
+    # The aligned late firing recovers its ridge exactly; only the zero-filled
+    # trailing column differs from the on-time maps.
+    assert np.allclose(stacked[:, :-1], base[:, :-1], atol=1e-6)
+    assert np.allclose(stacked[:, -1], 2.0 / 3.0 * 0.3, atol=1e-6)
+
+
+def test_synthetic_stack_keeps_anchor_outliers_in_the_selected_window(engine: STCEngine) -> None:
+    shape = (engine.n_slowness, engine.n_times)
+    maps = {(j, sheared_start(13, 7, j - 1)): np.full(shape, 0.5, dtype=np.float32) for j in (0, 1, 2)}
+    maps[(3, sheared_start(13, 7, 2))] = np.full(shape, 5.0, dtype=np.float32)
+    # A two-cell anchor spread used to exceed the rejection tolerance. It now
+    # changes only the map alignment: all four selected, measurable shots stay.
+    anchors = {0: 1000.0, 1: 1000.0, 2: 1000.0, 3: 1000.0 + 2 * engine.params.t_step}
+    stacked = transmitter_synthetic_stack(engine, maps, anchors, 1, 6)
+    assert stacked is not None
+    assert np.allclose(stacked[:, 2:-2], 1.625, atol=1e-6)
+
+
+def test_synthetic_stack_never_blocks_on_a_lone_firing(engine: STCEngine) -> None:
+    """One usable firing still produces a synthetic map — stacking never gates."""
+    shape = (engine.n_slowness, engine.n_times)
+    maps = {(3, 3): np.full(shape, 0.25, dtype=np.float32)}
+    # Three in-window firings have anchors, but only one has a primed sheared
+    # map here, so the stack still computes from that available map.
+    anchors = {2: 1000.0, 3: 1000.0, 5: 9000.0, 4: float("nan"), 1: float("nan"), 0: float("nan")}
+    stacked = transmitter_synthetic_stack(engine, maps, anchors, 3, 6)
+    assert stacked is not None
+    assert np.allclose(stacked, 0.25, atol=1e-6)
+
+
+def test_synthetic_stack_returns_none_without_any_first_break(engine: STCEngine) -> None:
+    shape = (engine.n_slowness, engine.n_times)
+    maps = {(j, 3): np.full(shape, 0.5, dtype=np.float32) for j in range(4)}
+    anchors = {j: float("nan") for j in range(4)}
+    assert transmitter_synthetic_stack(engine, maps, anchors, 2, 4) is None
+
+
+# --------------------------------------------------------------------------
+# User-decided stacking counts
+# --------------------------------------------------------------------------
+
+
+def test_validate_menus_the_user_settable_counts() -> None:
+    """NRSA and the transmitter stack are odd user choices."""
+    geometry = AcousticGeometry(sp_m=SONICSCANNER_SP_M.copy())
+    for nrsa in (3, 5, 7, 9, 11, 13):
+        STCParams(nrsa=nrsa).validate(geometry)
+    for bad in (1, 2, 4, 8, 15):
+        with pytest.raises(ValueError, match="odd number of receivers"):
+            STCParams(nrsa=bad).validate(geometry)
+    for nshots in (1, 3, 5, 7, 9, 11, 13):
+        STCParams(nshots=nshots).validate(geometry)
+    for bad in (0, 2, 4, 14):
+        with pytest.raises(ValueError, match="transmitter stack"):
+            STCParams(nshots=bad).validate(geometry)
+
+
+def test_usable_shots_window_is_the_chosen_level_count(engine: STCEngine) -> None:
+    """Both stackers share the gate, so the chosen count shapes both windows.
+
+    With no explicit count the gate stays in sync with the transmitter
+    stack's window; a level count of 1 collapses to the centred shot.
+    """
+    anchors = {j: 1000.0 for j in range(6)}
+    for depth_index, count in ((2, 3), (3, 5)):
+        kept, detail = usable_shots(engine, anchors, depth_index, 6, levels=count)
+        expected = list(range(depth_index - count // 2, depth_index + count // 2 + 1))
+        assert detail["window"] == expected
+        assert kept == expected
+    _, default_detail = usable_shots(engine, anchors, 2, 6)
+    assert default_detail["window"] == list(range(6))  # nshots=7 clamped at the edge
+    kept, detail = usable_shots(engine, anchors, 2, 6, levels=1)
+    assert detail["window"] == [2]
+    assert kept == [2]
